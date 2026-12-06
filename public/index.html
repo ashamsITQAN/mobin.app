@@ -3103,7 +3103,7 @@ async function recitationCard(p) {
       btn("استمع إلى الصفحة", () => listenIn(su, a, b), !offS, offS);
       btn("استمع من أول الصفحة إلى آخر السورة", () => listenIn(su, a, m), false, offS || end, end ? "الصفحة تنتهي بآخر السورة." : "");
       btn("استمع إلى السورة كاملة", () => listenIn(su, 1, m), offS);
-    } else all.forEach(([su, [a, b]], i) => { const offS = !recTimed(rec, su); btn(`استمع إلى ما في الصفحة من سورة ${surahName(su)}`, () => listenIn(su, a, b), i === 0 && !offS, offS); });
+    } else all.forEach(([su, [a, b]], i) => { const offS = !recTimed(rec, su); btn(a === 1 && b >= meta.surahs[su].ayahs ? `استمع إلى ${surahName(su)}` : `استمع إلى ما في الصفحة من ${surahName(su)}`, () => listenIn(su, a, b), i === 0 && !offS, offS); });
     const top = document.createElement("div"); top.className = "pl-pick"; top.append(pick, pace);
     el.append(top, row);
     if (untimed) { const w = para(UNTIMED); w.className = "warn"; el.append(w); }
@@ -5016,6 +5016,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 17, d: "٦ ديسمبر ٢٠٢٦", items: [
+    ["زر «استماع» في أعلى النافذة", "صار المشغّل زرًّا ظاهرًا في سطر «الآية · السورة · الصفحة»، بدل تبويب في آخر الصف. من الآية: استمع إلى الآية أو منها إلى آخر السورة أو احفظ منها. ومن السورة: استمع إليها. ومن الصفحة: استمع إلى الصفحة، وإن كان فيها أكثر من سورة فلكل سورة زرها. وأي تبويب يعيدك إلى المحتوى."],
+  ] },
   { n: 16, d: "٦ ديسمبر ٢٠٢٦", items: [
     ["المفصّل في التجويد", "في نافذة الآية، تبويب «التجويد» ← «المفصّل»: «المفصل في تجويد كلام الله المنزل» لآيات القرآن كلها، يشرح أحكام كل كلمة في الآية، والأرقام فيه هوامش للتعريفات والتنبيهات. إعداد أحمد محمود شمس، ويُحدَّث من موقعه كل يوم."],
   ] },
