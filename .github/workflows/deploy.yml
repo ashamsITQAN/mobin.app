@@ -29,6 +29,11 @@ jobs:
           pipx install itqan-cli
           itqan install
           python3 scripts/fanar.py fanar-assets public
+      # «المفصل في تجويد كلام الله المنزل», prepared by Ahmad Shams, from its public API on every (daily) build: its terms
+      # ask apps to take it from the API and keep it updated, not to hold a frozen copy. If the API is down, the rest deploys.
+      - name: Al-Mufassal tajweed (almufassal.com API)
+        continue-on-error: true
+        run: python3 scripts/mufassal.py public
       - name: Similar phrases (QUL mutashabihat export)
         run: |
           curl -fsSL --retry 3 "https://s3.us-east-1.wasabisys.com/static-cdn.tarteel.ai/qul-exports/mutashabihat/1722613172-vnm9h-mutashabihat.zip" -o /tmp/mutashabihat.zip \

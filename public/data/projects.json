@@ -180,9 +180,25 @@
     "ord": 1
   },
   {
+    "id": "mufassal-tajweed",
+    "level": "ayah",
+    "group": "tajweed",
+    "groupName": "التجويد",
+    "short": "المفصّل",
+    "ord": 1,
+    "name": "المفصل في تجويد كلام الله المنزل",
+    "kind": "نصي",
+    "source": "المفصل",
+    "credit": "المفصل في تجويد كلام الله المنزل، إعداد أحمد محمود شمس، برواية حفص عن عاصم (almufassal.com)",
+    "file": "content/mufassal-tajweed/{page}.json"
+  },
+  {
     "id": "tajweed",
     "level": "ayah",
+    "group": "tajweed",
     "groupName": "التجويد",
+    "short": "أحكام التجويد",
+    "ord": 2,
     "name": "أحكام التجويد في كلمات العزيز الحميد (أحمد الطويل)",
     "kind": "نصي",
     "source": "فنار",
