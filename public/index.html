@@ -3939,6 +3939,8 @@ async function rvFill() {
   if (list.some((x) => x.id === keep)) sel.value = keep;
   recPicker(sel, list, sel.closest("label"));
   $("#shr-rv-row").hidden = $("#shr-rv").hidden = false;
+  // The first time the button is there: what it makes.
+  if (shareBox.classList.contains("open")) tour("rvtip", [["#shr-rv-row", "اختر القارئ، ثم اضغط «فيديو بصوت القارئ»: ملف MP4 يناسب واتساب، فيه بطاقة الآيات وتلاوتها، وما يُتلى يتلوّن آيةً، وجملةً وكلمةً حيث يكون التزمين بالكلمة. يُصنع الفيديو في مدة التلاوة نفسها."]]);
 }
 // Drive: each voice comment once, as iqra-vn-<id>.<ext> in the app's folder; what a note of another device holds comes down.
 async function voiceSync() {
@@ -4919,6 +4921,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 15, d: "٦ ديسمبر ٢٠٢٦", items: [
+    ["فيديو الآيات بصوت قارئ", "شارك آيات بصوت القارئ الذي تختاره في فيديو يناسب واتساب: اضغط مطوّلًا على آية، ثم «مشاركة»، ثم «الآية فقط»، واختر الآيات والقارئ، ثم «فيديو بصوت القارئ». وما يُتلى يتلوّن في الفيديو مع التلاوة."],
+  ] },
   { n: 14, d: "٤ ديسمبر ٢٠٢٦", items: [
     ["المنشاوي مزمّنًا كاملًا", "تلاوة الشيخ محمد صديق المنشاوي (المصحف المرتل الثاني) صارت مزمّنة في المصحف كله على مستوى الآية والجملة والكلمة: استمع واحفظ، ويتبع التظليل القارئ كلمة كلمة."],
   ] },
