@@ -4178,6 +4178,7 @@ $("#shr-kind").addEventListener("click", (e) => { const b = e.target.closest("bu
 $("#shr-count").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (b) setShareCount(+b.dataset.v); });
 /* A card over the share window while a video is made: the step, a bar, and the count. The words change at most about three
    times a second and the numbers keep one width, so the count reads steadily (Ahmad: it trembled); the bar moves smoothly. */
+const ltrIso = (x) => "\u2066" + x + "\u2069";   // a time like ١:٠٥ kept in its order inside Arabic text
 function busy(title) {
   const box = $("#shr-busy"), fill = $("#busy-fill"), step = $("#busy-step"), num = $("#busy-num");
   let last = 0, lastStep = "";
@@ -4206,14 +4207,14 @@ async function shareAs(kind) {
       const rc = $("#shr-rv-reciter").value; store.set("rvreciter", rc);
       const b = busy("جارٍ صنع الفيديو");
       try {
-        const v = await reciteVideo(d, rc, (t, all) => t < 0 ? b.set("إنتاج ملف الفيديو", all, `${ar(Math.floor(all * 100))}٪`) : b.set("تسجيل التلاوة (لا يُسمع صوتها)", all ? t / all : 0, `${clockMs(t)} من ${clockMs(all)}`));
+        const v = await reciteVideo(d, rc, (t, all) => t < 0 ? b.set("إنتاج ملف الفيديو", all, `${ar(Math.floor(all * 100))}٪`) : b.set("تسجيل التلاوة (لا يُسمع صوتها)", all ? t / all : 0, `${ltrIso(clockMs(t))} من ${ltrIso(clockMs(all))}`));
         b.close(); return done(await deliver(v.blob, `${d.name}-r${rc}.${v.ext}`, v.blob.type), "الفيديو");
       } finally { b.close(); }
     }
     if (kind === "video") {   // made in real time: the voice plays once, silently, into the recorder
       const b = busy("جارٍ صنع الفيديو");
       try {
-        const v = await videoOf(d, (t, all) => b.set("تسجيل تعليقك الصوتي (لا يُسمع)", all ? t / all : 0, `${clockMs(t)} من ${clockMs(all)}`));
+        const v = await videoOf(d, (t, all) => b.set("تسجيل تعليقك الصوتي (لا يُسمع)", all ? t / all : 0, `${ltrIso(clockMs(t))} من ${ltrIso(clockMs(all))}`));
         b.close(); return done(await deliver(v.blob, d.name + "." + v.ext, v.blob.type), "الفيديو");
       } finally { b.close(); }
     }
