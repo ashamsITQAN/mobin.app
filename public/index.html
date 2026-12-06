@@ -332,6 +332,14 @@ body:not(.by-ayah) .art svg g.word:hover .hit,.art svg g.word:is(.sel,.prs) .hit
 #shr-preview[hidden]{display:none}#shr-preview{margin:0 0 10px;display:flex;flex-direction:column;align-items:center;gap:4px}#shr-preview img{display:block;max-width:100%;max-height:42vh;width:auto;height:auto;border-radius:10px;border:1px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.12);background:#eef1ee}#shr-preview figcaption{margin:0;font-size:12px}
 .rng{display:flex;gap:10px;flex-wrap:wrap}.rng label{display:flex;align-items:center;gap:6px;font-size:14px}.rng select{font:inherit;font-size:15px;padding:6px 8px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
 .shr-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* While a video is made: a card over the share window, not a line at its foot (Ahmad: «I did not notice anything was happening») */
+#shr-busy[hidden]{display:none}#shr-busy{position:fixed;inset:0;z-index:3;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,var(--panel) 70%,transparent);border-radius:inherit}
+.busy-card{width:min(320px,100%);background:var(--panel);color:var(--ink);border:2px solid var(--accent);border-radius:16px;padding:18px 16px 14px;text-align:center;box-shadow:0 8px 28px rgba(0,0,0,.25);display:flex;flex-direction:column;align-items:center;gap:8px}
+.busy-title{margin:0;font-size:18px;font-weight:600}.busy-step{margin:0;font-size:14.5px}
+.busy-bar{width:100%;height:10px;border-radius:5px;background:color-mix(in srgb,var(--accent) 18%,transparent);overflow:hidden}.busy-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s linear}
+.busy-num{margin:0;font-size:15px;font-variant-numeric:tabular-nums;min-height:1.5em}.busy-note{margin:0;font-size:12.5px}
+.busy-spin{width:30px;height:30px;border-radius:50%;border:3px solid color-mix(in srgb,var(--accent) 25%,transparent);border-top-color:var(--accent);animation:busyspin 1s linear infinite}
+@keyframes busyspin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.busy-spin{animation:none;border-top-color:color-mix(in srgb,var(--accent) 25%,transparent)}.busy-bar i{transition:none}}
 .shr-opts .btn[hidden]{display:none}.shr-opts .btn{display:flex;flex-direction:column;gap:2px;align-items:flex-start;text-align:start;padding:10px 12px}
 .shr-opts .btn strong{font-size:14px;font-weight:600}.shr-opts .btn small{font-size:12px;color:var(--muted);white-space:normal}
 @media (max-width:480px){.sh-nav{gap:6px;padding-inline:10px}.sh-nav button{padding:6px 8px;font-size:12px;white-space:nowrap}}
@@ -1125,6 +1133,16 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
       <button type="button" class="btn" id="shr-copy"><strong>نسخ النص</strong><small>للصقه في أي مكان</small></button>
     </div>
     <p class="note" id="shr-msg" role="status" style="margin:0"></p>
+    <div id="shr-busy" hidden role="alertdialog" aria-modal="true" aria-labelledby="busy-title" aria-describedby="busy-step">
+      <div class="busy-card">
+        <span class="busy-spin" aria-hidden="true"></span>
+        <p class="busy-title" id="busy-title">جارٍ صنع الفيديو</p>
+        <p class="busy-step" id="busy-step" aria-live="polite"></p>
+        <div class="busy-bar" aria-hidden="true"><i id="busy-fill"></i></div>
+        <p class="busy-num" id="busy-num"></p>
+        <p class="note busy-note">لا تغلق النافذة ولا تنتقل إلى تطبيق آخر حتى ينتهي.</p>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -3618,14 +3636,16 @@ async function paintDoc(d, pageH) {
   const items = d.range ? [] : [{ h: 64, draw: (g, y) => { g.fillStyle = "#1b2421"; g.font = "600 40px " + UI; g.fillText(d.title, W - P, y + 44); } }];
   if (d.range) {   // the surah's header in a gold frame, the range under it, then the printed lines, each centred
     const block = d.range.block, f = (inner - 80) / Math.max(1, block.clientWidth - 28);
+    let strip = 0;
     for (const sv of block.querySelectorAll("svg")) {
+      const si = strip++;   // which printed line (strip) a word sits on: its band follows that line, never a guess from heights
       const x = await svgImage(sv, f, ""), kind = sv.dataset.kind, sr = sv.getBoundingClientRect();
       // each word's band (and each ayah's end mark), in the strip's own picture: for colouring what is recited in a video
       // (the basmala as one band, ayah 0: it is recited before the first ayah of a surah)
-      const rel = kind === "hdr" ? [] : kind === "basm" ? [{ key: "", ayah: 0, x: 0, y: 0, w: x.w, h: x.h }] : [...sv.querySelectorAll("g.word, g.ayah-mark")].map((w) => {
+      const rel = kind === "hdr" ? [] : kind === "basm" ? [{ key: "", ayah: 0, strip: si, x: 0, y: 0, w: x.w, h: x.h }] : [...sv.querySelectorAll("g.word, g.ayah-mark")].map((w) => {
         const m = (w.querySelector(".hit") || w).getBoundingClientRect(), k = w.dataset.wordKey || w.dataset.ayahKey || "";
         const x0 = Math.max(0, (m.left - sr.left) * f), y0 = Math.max(0, (m.top - sr.top) * f), x1 = Math.min(x.w, (m.right - sr.left) * f), y1 = Math.min(x.h, (m.bottom - sr.top) * f);
-        return { key: w.dataset.wordKey || "", ayah: +k.split(":")[1], x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+        return { key: w.dataset.wordKey || "", ayah: +k.split(":")[1], strip: si, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
       }).filter((b) => b.w > 0 && b.h > 0);
       if (kind === "hdr") {
         items.push({ h: x.h + 40, draw: (g, y) => { g.fillStyle = "#f7f1e1"; g.strokeStyle = "#a67c2e"; g.lineWidth = 2.5; g.beginPath(); g.roundRect(P + 20, y + 6, inner - 40, x.h + 24, 16); g.fill(); g.stroke(); g.drawImage(x.im, (W - x.w) / 2, y + 18, x.w, x.h); } });
@@ -3848,13 +3868,15 @@ async function reciteVideo(d, reciter, onTick) {
   const foot = who ? `القارئ ${who.who || who.name.split(" · ")[0]} برواية ${who.riw || "حفص عن عاصم"}` + (who.pub ? ` - ${who.pub}` : "") : "";
   const r = await paintDoc({ ...d, foot }, 0), src = r.canvases[0], W = src.width, H = src.height + (src.height % 2);
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
-  // The card's lines (boxes whose middles lie within half a box of each other), and one height for every band on every line,
-  // so the colour neither rises nor falls from word to word or layer to layer (Ahmad)
-  const lines = [];
-  r.boxes.forEach((b) => { const m = b.y + b.h / 2, u = lines.find((x) => Math.abs(x.m - m) < b.h / 2);
-    if (u) { u.t = Math.min(u.t, b.y); u.b = Math.max(u.b, b.y + b.h); u.m = (u.t + u.b) / 2; } else lines.push({ t: b.y, b: b.y + b.h, m }); });
-  r.boxes.forEach((b) => { b.line = lines.find((x) => Math.abs(x.m - (b.y + b.h / 2)) < b.h / 2) || lines[0]; });
-  const hs = lines.map((x) => x.b - x.t).sort((p, q) => p - q), bh = hs.length ? hs[hs.length >> 1] : 0;
+  // The card's lines are its printed strips: every word of a strip shares one middle (the median of its words' middles), and
+  // every band on every line one height (the median word height), so the colour neither rises nor falls from word to word or
+  // layer to layer (Ahmad). Guessing lines from the words' heights once split a strip, so some words sat higher or lower (Ahmad, 6 Dec 2026).
+  const med = (a) => { const s = a.slice().sort((p, q) => p - q); return s.length ? s[s.length >> 1] : 0; };
+  const lines = new Map();
+  r.boxes.forEach((b) => { const u = lines.get(b.strip) || { mids: [], hs: [] }; if (b.key || b.ayah === 0) { u.mids.push(b.y + b.h / 2); u.hs.push(b.h); } lines.set(b.strip, u); });
+  lines.forEach((u) => { u.m = med(u.mids); });
+  r.boxes.forEach((b) => { b.line = lines.get(b.strip); if (!isFinite(b.line.m) || !b.line.mids.length) b.line.m = b.y + b.h / 2; });
+  const bh = med(r.boxes.filter((b) => b.key).map((b) => b.h)) || med(r.boxes.map((b) => b.h));
   const band = (pick, tint) => {   // the chosen words as one band on each line they sit on
     const rows = new Map();
     r.boxes.filter(pick).forEach((b) => { const u = rows.get(b.line); rows.set(b.line, u ? { x: Math.min(u.x, b.x), r: Math.max(u.r, b.x + b.w) } : { x: b.x, r: b.x + b.w }); });
@@ -4154,6 +4176,24 @@ function openShare(d, offerBare) {   // offerBare: the ayah of the open window m
 }
 $("#shr-kind").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; shareBare = b.dataset.v === "bare"; setShareCount(1); });
 $("#shr-count").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (b) setShareCount(+b.dataset.v); });
+/* A card over the share window while a video is made: the step, a bar, and the count. The words change at most about three
+   times a second and the numbers keep one width, so the count reads steadily (Ahmad: it trembled); the bar moves smoothly. */
+function busy(title) {
+  const box = $("#shr-busy"), fill = $("#busy-fill"), step = $("#busy-step"), num = $("#busy-num");
+  let last = 0, lastStep = "";
+  $("#busy-title").textContent = title; step.textContent = "جارٍ التجهيز…"; num.textContent = ""; fill.style.width = "0%";
+  box.hidden = false;
+  return {
+    set(s, frac, n) {
+      fill.style.width = Math.max(0, Math.min(100, frac * 100)) + "%";
+      const now = performance.now();
+      if (s !== lastStep) { lastStep = s; step.textContent = s; last = 0; }
+      if (now - last < 350) return;
+      last = now; num.textContent = n;
+    },
+    close() { box.hidden = true; },
+  };
+}
 async function shareAs(kind) {
   const d = shareDoc, msg = $("#shr-msg"); if (!d) return;
   const done = (r, what) => { msg.textContent = r === "saved+copied" ? `نُزّلت ${what} في مجلد التنزيلات، ونُسخت أيضًا: الصقها مباشرة (Ctrl+V) في واتساب أو فيسبوك.` : r === "saved" ? `نُزّل ${what} في مجلد التنزيلات؛ أرفقه من هناك في واتساب أو فيسبوك أو البريد.` : r === "shared" ? "تمت المشاركة." : ""; };
@@ -4164,12 +4204,18 @@ async function shareAs(kind) {
     msg.textContent = "جارٍ التجهيز…";
     if (kind === "rv") {   // made in real time too: the recitation plays once, silently, into the recorder
       const rc = $("#shr-rv-reciter").value; store.set("rvreciter", rc);
-      const v = await reciteVideo(d, rc, (t, all) => { msg.textContent = t < 0 ? `جارٍ إعداد الملف: ${ar(Math.round(all * 100))}٪… لا تغلق النافذة.` : `جارٍ تسجيل التلاوة: ${clockMs(t)} من ${clockMs(all)}… لا تغلق النافذة.`; });
-      return done(await deliver(v.blob, `${d.name}-r${rc}.${v.ext}`, v.blob.type), "الفيديو");
+      const b = busy("جارٍ صنع الفيديو");
+      try {
+        const v = await reciteVideo(d, rc, (t, all) => t < 0 ? b.set("إنتاج ملف الفيديو", all, `${ar(Math.floor(all * 100))}٪`) : b.set("تسجيل التلاوة (لا يُسمع صوتها)", all ? t / all : 0, `${clockMs(t)} من ${clockMs(all)}`));
+        b.close(); return done(await deliver(v.blob, `${d.name}-r${rc}.${v.ext}`, v.blob.type), "الفيديو");
+      } finally { b.close(); }
     }
     if (kind === "video") {   // made in real time: the voice plays once, silently, into the recorder
-      const v = await videoOf(d, (t, all) => { msg.textContent = `جارٍ صنع الفيديو: ${clockMs(t)} من ${clockMs(all)}… لا تغلق النافذة.`; });
-      return done(await deliver(v.blob, d.name + "." + v.ext, v.blob.type), "الفيديو");
+      const b = busy("جارٍ صنع الفيديو");
+      try {
+        const v = await videoOf(d, (t, all) => b.set("تسجيل تعليقك الصوتي (لا يُسمع)", all ? t / all : 0, `${clockMs(t)} من ${clockMs(all)}`));
+        b.close(); return done(await deliver(v.blob, d.name + "." + v.ext, v.blob.type), "الفيديو");
+      } finally { b.close(); }
     }
     if (kind === "png") {
       if (d.range && d.range.lines > RANGE_PNG_LINES) { $("#shr-png").disabled = true; msg.textContent = `الصورة تتسع لصفحة واحدة من المصحف (${ar(RANGE_PNG_LINES)} سطرًا)، والآيات المختارة ${ar(d.range.lines)} سطرًا. اختر PDF أو النص، أو قلّل المدى.`; return; }
