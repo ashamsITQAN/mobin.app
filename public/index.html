@@ -2671,12 +2671,16 @@ const tkSteps = (steps) => steps.map((s) => ({ start: s.st, end: s.en, reps: s.r
 /* The plan: a list of steps, each a run of ayahs repeated some number of times. */
 const KIND = { talqin: "تلقين", wasl: "وصل", sard: "سرد", listen: "استماع" };
 // The units of the session (whole ayahs, groups of ayahs, or the reciter's breath groups) and the step made from two of them.
+// Where hearing an ayah starts: the first ayah of a surah from the start of its file, so the basmala before it is heard with it
+// (Ahmad, 6 Dec 2026), as the reciter video does; al-Fatiha's basmala is its first ayah, and at-Tawbah has none.
+const withBasmala = (su, a) => a === 1 && su !== 1 && su !== 9;
+const ayahStart = (t, su, a) => withBasmala(su, a) ? 0 : t.at[a][0];
 function hzUnits(c, t, fine) {
   // Units are whole ayahs, or the reciter's breath groups ("جمل") when the recitation has them.
   let units = [];
   const phrases = c.unit === "g" && fine;
-  if (phrases) units = fine.groups.filter((g) => g[2] >= c.from && g[3] <= c.to).map((g) => ({ a: g[2], b: g[3], st: g[0], en: g[1], k: g[4] }));
-  else for (let a = c.from, n = phrases ? 1 : +c.unit || 1; a <= c.to; a += n) { const b = Math.min(c.to, a + n - 1); units.push({ a, b, st: t.at[a][0], en: t.at[b][1] }); }
+  if (phrases) units = fine.groups.filter((g) => g[2] >= c.from && g[3] <= c.to).map((g, i, all) => ({ a: g[2], b: g[3], st: withBasmala(c.surah, g[2]) && !all.slice(0, i).some((h) => h[2] === g[2]) ? 0 : g[0], en: g[1], k: g[4] }));
+  else for (let a = c.from, n = phrases ? 1 : +c.unit || 1; a <= c.to; a += n) { const b = Math.min(c.to, a + n - 1); units.push({ a, b, st: ayahStart(t, c.surah, a), en: t.at[b][1] }); }
   const label = (u, v) => {
     if (!phrases) return rangeLabel(u.a, v.b);
     if (u === v) return `الآية ${ar(u.a)} · الجملة ${ar(u.k)} من ${ar(fine.count[u.a])}`;
@@ -2804,7 +2808,7 @@ async function startSession(c) {
   }
   for (let a = c.from; a <= c.to; a++) if (!t.at[a]) { toast("توقيت بعض هذه الآيات غير متوفر لهذا القارئ."); return; }
   let tk;
-  if (c.listen) { steps = [{ kind: "listen", a: c.from, b: c.to, st: t.at[c.from][0], en: t.at[c.to][1], reps: 1, label: rangeLabel(c.from, c.to) }]; tk = listenSession(T, c, steps[0]); }
+  if (c.listen) { steps = [{ kind: "listen", a: c.from, b: c.to, st: ayahStart(t, c.surah, c.from), en: t.at[c.to][1], reps: 1, label: rangeLabel(c.from, c.to) }]; tk = listenSession(T, c, steps[0]); }
   else { const U = hzUnits(c, t, fine); tk = new T.Session(U.tk, tkOpts(c)); steps = tk.steps.map(U.step); }
   if (!steps.length) { toast("لا توجد خطوات في هذه الجلسة."); return; }
   S = { c, t, fine, steps, T, tk, ph: [], wd: "", i: 0, rep: 0, phase: "play", paused: false, gapLeft: 0, gapAll: 0, last: 0, now: 0 };
@@ -3833,7 +3837,7 @@ async function reciteVideo(d, reciter, onTick) {
   if (!tr.at || !tr.at[from] || !tr.at[to]) throw Object.assign(new Error("untimed"), { say: "تلاوة هذا القارئ غير مزمّنة لهذه الآيات في فنار، فلا يمكن قصّها." });
   const fine = await loadFine(reciter, su).catch(() => null);
   // from the first ayah of a surah, the opening (and the basmala the card shows) comes too
-  const st = from === 1 && su !== 1 && su !== 9 ? 0 : tr.at[from][0], en = tr.at[to][1];
+  const st = ayahStart(tr, su, from), en = tr.at[to][1];
   // Three layers, as Ahmad asked: the ayah being recited, the reciter's sentence (breath group) within it, the word within that.
   // Without word timings, the ayah alone.
   const words = [], groups = [];
