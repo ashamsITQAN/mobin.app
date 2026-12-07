@@ -5016,6 +5016,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 18, d: "٧ ديسمبر ٢٠٢٦", items: [
+    ["البحث بمطالع الأرباع", "اكتب في البحث أول كلمات الربع كما يحفظه الحفّاظ، مثل «سيقول السفهاء» أو «قد سمع»، فيظهر في أعلى النتائج الربع وحزبه وجزؤه وصفحته."],
+  ] },
   { n: 17, d: "٦ ديسمبر ٢٠٢٦", items: [
     ["زر «استماع» في أعلى النافذة", "صار المشغّل زرًّا ظاهرًا في سطر «الآية · السورة · الصفحة»، بدل تبويب في آخر الصف. من الآية: استمع إلى الآية أو منها إلى آخر السورة أو احفظ منها. ومن السورة: استمع إليها. ومن الصفحة: استمع إلى الصفحة، وإن كان فيها أكثر من سورة فلكل سورة زرها. وأي تبويب يعيدك إلى المحتوى."],
   ] },
@@ -5616,6 +5619,23 @@ function searchPlaces(query) {
   } else {
     const name = q.replace(/^(سوره|السوره)\s+/, ""), bare = (t) => fold(t).replace(/^ال/, "");
     if (name.length >= 2) Object.keys(meta.surahs).filter((k) => fold(meta.surahs[k].name).includes(name) || bare(meta.surahs[k].name).includes(name.replace(/^ال/, ""))).slice(0, 8).forEach(sur);
+    // a quarter (and so a hizb or juz) by its opening words, as huffaz know them: «سيقول السفهاء» (Dec 2026). From the start
+    // of its first ayah, the next one joined when the first is under four words («حم»); spaces and alifs aside, since
+    // «يا أيها» is «ياأيها» in the text. The same rule as the fihris component (ashamsITQAN/fihris).
+    const key = (t) => t.replace(/[\sا]/g, ""), qk = key(q);
+    if (qk.length >= 3 && corpus) {
+      if (!searchPlaces.at) { searchPlaces.at = new Map(); corpus.forEach((r, i) => searchPlaces.at.set(r.s + ":" + r.a, i)); }
+      (meta.rub || []).map((r) => {
+        const i = searchPlaces.at.get(r.ayah), a = corpus[i];
+        if (!a) return null;
+        const w = a.words.length < 4 && corpus[i + 1] ? a.words.concat(corpus[i + 1].words) : a.words, nw = a.words.length < 4 && corpus[i + 1] ? a.norm.concat(corpus[i + 1].norm) : a.norm;
+        return key(nw.join("")).startsWith(qk) ? { r, w } : null;
+      }).filter(Boolean).slice(0, 8).forEach(({ r, w }) => {
+        const qn = (r.n - 1) % 4, s = +r.ayah.split(":")[0];
+        out.push([`${["الحزب", "ربع الحزب", "نصف الحزب", "ثلاثة أرباع الحزب"][qn]} ${ar(r.hizb)} · الجزء ${ar(Math.ceil(r.hizb / 2))}`,
+          `سورة ${meta.surahs[s].name} ﴿${w.slice(0, 5).join(" ")}${w.length > 5 ? "…" : ""}﴾ · الصفحة ${ar(r.page)}`, () => jump(r.page, r.ayah)]);
+      });
+    }
   }
   return out;
 }
