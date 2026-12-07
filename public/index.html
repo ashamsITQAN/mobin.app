@@ -880,6 +880,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <div class="opt"><h3><label for="set-author">اسمي في التعليقات التي أنشرها</label></h3><input id="set-author" type="text" dir="auto" maxlength="60" autocomplete="name" placeholder="اكتب اسمك" style="flex:0 1 220px;min-width:0;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit"></div>
     <fieldset class="mine"><legend>المزامنة عبر Google Drive</legend>
       <p class="note" id="dr-status" role="status"></p>
+      <p class="note" id="dr-who" hidden></p>
       <div class="acts"><button type="button" class="btn main" id="dr-link">ربط Google Drive</button><button type="button" class="btn main" id="dr-sync" hidden>مزامنة الآن</button><button type="button" class="btn" id="dr-unlink" hidden>إلغاء الربط</button></div>
       <p class="note">تُحفظ علاماتك وتعليقاتك ونشاطك في مجلد خاص بالتطبيق داخل حسابك، ولا يطّلع التطبيق على بقية ملفاتك.</p>
       <div class="opt"><h3><label for="set-recbk">حفظ تسجيلات تلاوتي في النسخة الاحتياطية على Drive</label></h3><input id="set-recbk" type="checkbox" class="sw"></div>
@@ -4455,6 +4456,27 @@ function folGapSkip(T, p0, end) {
   // (a stretch too short to be a skip leaves FOL.from where it was: the caller shows it as read)
   FOL.pos = end; return true;
 }
+// The ayah being read comes first (Ahmad, 7 Dec 2026: «لا يتجاوز للآية التالية حتى يقرأ القارئ الآية الحالية»). Reading
+// that goes on in a later ayah while words of this one were not heard (three words or more, or a whole ayah: the same
+// evidence as folSkipped) is not followed there: the place stays, and the reader is prompted with its next words.
+// A phrase passed over inside the same ayah is still followed past (folGapSkip, folSkipped).
+function folCross(p0, q) {
+  const { ug, rows, n } = FOL; if (p0 == null || q == null || q <= p0 || p0 >= n) return false;
+  if (ug[Math.min(n - 1, q)] === ug[p0]) return false;
+  const ws = folWordsIn(p0, q).filter(([g, w]) => { const r = FOL.done.get(rows[g][0] + ":" + rows[g][1]); return !(r && w >= r[0] && w <= r[1]); });
+  const whole = (g) => !FOL.done.has(rows[g][0] + ":" + rows[g][1]) && ws.filter((x) => x[0] === g).length >= rows[g][3].length;
+  return ws.length >= 3 || ws.some((x) => whole(x[0]));
+}
+// Held at the place: the reader is told where they are to go on from, and its next words are shown for a moment.
+function folHold(H, other) {
+  if (!FOL.away) FOL.away = { cut: H.length, hit: null, shown: false };
+  FOL.away.hold = true; if (FOL.take) FOL.take.away = true;
+  const g0 = FOL.ug[Math.min(FOL.n - 1, FOL.pos)], g1 = FOL.ug[Math.max(0, Math.min(FOL.n, other) - 1)];
+  if (FOL.away.heldAt === g1) return; FOL.away.heldAt = g1;   // said once for each ayah read ahead
+  folAway({ pos: other, from: other });
+  FOL.hintPos = FOL.pos; folHint(true);
+  tsSay(`لم تُكمل ${folName(g0)} بعد؛ ما تقرؤه الآن من الآية ${ar(FOL.rows[g1][1])}. أكمل من موضعك، وانظر الكلمتين اللتين تظهران لحظة.`);
+}
 // Whole words of the text in units [p, q): the words passed over with nothing heard in them.
 function folWordsIn(p, q) {
   const { ug, uw, rows } = FOL, out = [];
@@ -4539,7 +4561,12 @@ function folHeard(d) {   // one chunk of the take: the settled units so far
     // The reading left the place it was following. The place is kept: the reader is told which other place the reading
     // matches and chooses whether to go there. Reading on from the kept place takes the following up again by itself.
     const since = H.slice(FOL.away.cut), back = since.slice(-28);
-    if (back.length >= 9 && folTrack(H, fresh, back, 0.3)) { folAway(null); FOL.bad = 0; }
+    const p0 = FOL.pos;
+    if (back.length >= 9 && folTrack(H, fresh, back, 0.3)) {
+      if (folCross(p0, FOL.heardFrom)) { const other = FOL.pos; FOL.pos = p0; folHold(H, other); return; }
+      if (FOL.pos < p0 && FOL.heardFrom < FOL.from) FOL.from = FOL.heardFrom;
+      folAway(null); FOL.bad = 0;
+    }
     else {
       const hit = folLocate(since, d.isFinal);
       // the same passage: a little further on, or back within the ayah before; further back (a repeat from earlier ayat)
@@ -4547,12 +4574,10 @@ function folHeard(d) {   // one chunk of the take: the settled units so far
       // (going back: to the ayah before the one being read on a shorter stretch heard, further back only on a longer one)
       const prevAyah = hit && FOL.ug[Math.max(0, hit.pos - 1)] >= FOL.ug[Math.max(0, FOL.pos - 1)] - 1;   // (the ayah before the last one read)
       if (hit && hit.pos < FOL.pos && FOL.take) FOL.take.back = true;
+      // further on, in the next ayat: held at the place (Ahmad), once it is clear the reading is there
+      if (hit && hit.from > FOL.pos && (folAhead(hit.from) || hit.pos < FOL.pos + 70) && folCross(FOL.pos, hit.from)) { if (since.length >= 20 || d.isFinal) folHold(H, hit.pos); return; }
       if (hit && hit.pos < FOL.pos + 70 && (hit.pos > folFloor() || (hit.pos > FOL.pos - 500 && (since.length >= (prevAyah ? 24 : 40) || d.isFinal)))) { const p0 = FOL.pos; FOL.pos = hit.pos; FOL.from = hit.from; folAway(null); FOL.bad = 0; if (hit.pos > p0) folGapSkip(since, p0, hit.pos); else if (FOL.take) FOL.take.low = Math.min(FOL.take.low == null ? Infinity : FOL.take.low, hit.from); }
       else if (hit && hit.pos > FOL.pos - 500 && hit.pos < FOL.pos + 70) return;
-      // A skip ahead: the reading clearly goes on at an ayah one or two after the one being read, in the same surah. The
-      // nearest place forward is taken; the ayat passed over stay unshown and the reader is told which.
-      else if (hit && hit.from > FOL.pos && (since.length >= 30 || d.isFinal) && folAhead(hit.from)) { const p0 = FOL.pos; FOL.pos = hit.pos; FOL.from = hit.from; FOL.away = null; $("#ts-bar").classList.remove("away"); $("#ts-jump").hidden = true; FOL.bad = 0; if (!folGapSkip(since, p0, hit.pos)) { FOL.heardFrom = hit.from; FOL.pos = hit.pos; folSkipped(p0); } }
-      else if (hit && hit.from > FOL.pos && folAhead(hit.from)) return;   // a skip ahead not yet clear: wait for more of it, silently
       else { if (hit && FOL.ug[hit.pos - 1] !== 0 && (!FOL.away.hit || FOL.ug[FOL.away.hit.pos - 1] !== FOL.ug[hit.pos - 1])) folAway(hit); else if (!FOL.away.shown && since.length >= 24) folAway(undefined); return; }
     }
     folReveal(); return;
@@ -4577,7 +4602,11 @@ function folHeard(d) {   // one chunk of the take: the settled units so far
     let tail = null;
     if (sk > H.length - 28) { tail = H.slice(sk); if (tail.length < 5) return; }   // only what came after the basmala is followed
     const p0 = FOL.pos;
-    if (folTrack(H, tail ? Math.min(fresh, tail.length) : fresh, tail)) { FOL.bad = 0; FOL.walked = (FOL.walked || 0) + fresh; if (FOL.pos < p0 - 2 && FOL.take) { FOL.take.back = true; FOL.take.low = Math.min(FOL.take.low == null ? Infinity : FOL.take.low, FOL.pos); } folSkipped(p0); folReveal(); return; }
+    if (folTrack(H, tail ? Math.min(fresh, tail.length) : fresh, tail)) {
+      if (folCross(p0, FOL.heardFrom)) { const other = FOL.pos; FOL.pos = p0; FOL.bad = 0; folHold(H, other); return; }
+      // a step back (to the ayah left unfinished, or to repeat): what is read from there is shown again as it is read
+      if (FOL.pos < p0 && FOL.heardFrom < FOL.from) FOL.from = FOL.heardFrom;
+      FOL.bad = 0; FOL.walked = (FOL.walked || 0) + fresh; if (FOL.pos < p0 - 2 && FOL.take) { FOL.take.back = true; FOL.take.low = Math.min(FOL.take.low == null ? Infinity : FOL.take.low, FOL.pos); } folSkipped(p0); folReveal(); return; }
   }
   if ((FOL.bad += 1) >= 4) {
     if ((FOL.walked || 0) < 24) { FOL.pos = null; FOL.cut = Math.max(0, H.length - 14); return; }   // hardly begun: find the place afresh
@@ -4589,15 +4618,17 @@ function folHeard(d) {   // one chunk of the take: the settled units so far
 }
 // The prompt: when the reader stops or goes astray with the ayat hidden, the next word is shown for a moment and hidden
 // again, as a teacher would say it, so that the reading can go on.
-function folHint() {
+// The first prompt at a place shows one word; asked again there, or when the reading is held (folHold), two (Ahmad).
+function folHint(two) {
   if (!tsHint || !tsHide || !FOL.on || FOL.pos == null || FOL.pos >= FOL.n) return;
-  const now = performance.now(); if (FOL.hintAt && now - FOL.hintAt < 3500) return;
-  const g = FOL.ug[FOL.pos], key = `${FOL.rows[g][0]}:${FOL.rows[g][1]}:${FOL.uw[FOL.pos] + 1}`, el = spread.querySelector(`.art svg g.word[data-word-key="${key}"]`);
-  if (!el) return;
+  const now = performance.now(); if (!two && FOL.hintAt && now - FOL.hintAt < 3500) return;
+  const g = FOL.ug[FOL.pos], w = FOL.uw[FOL.pos] + 1, many = two || FOL.hintPos === FOL.pos; FOL.hintPos = FOL.pos;
+  const els = [w, w + 1].slice(0, many ? 2 : 1).filter((x) => x <= FOL.rows[g][3].length).map((x) => spread.querySelector(`.art svg g.word[data-word-key="${FOL.rows[g][0]}:${FOL.rows[g][1]}:${x}"]`)).filter(Boolean);
+  if (!els.length) return;
   FOL.hintAt = now; FOL.hints = (FOL.hints || 0) + 1;
-  el.classList.add("hint"); setTimeout(() => el.classList.remove("hint"), 1800);
+  els.forEach((el) => el.classList.add("hint")); setTimeout(() => els.forEach((el) => el.classList.remove("hint")), many ? 2400 : 1800);
 }
-setInterval(() => { if (FOL.on && mic && FOL.pos != null && !FOL.away && mic.loudAt && performance.now() - mic.loudAt >= 6000) folHint(); }, 500);   // (six seconds: time to think before the next word is shown, Ahmad)
+setInterval(() => { if (FOL.on && mic && FOL.pos != null && (!FOL.away || FOL.away.hold) && mic.loudAt && performance.now() - mic.loudAt >= 6000) folHint(); }, 500);   // (six seconds: time to think before the next word is shown, Ahmad)
 if (navigator.webdriver) window.__iqra = { FOL, folHeard: (d) => folHeard(d), folHint: () => folHint(), drive: (t) => { gToken = t; gExp = Date.now() + 3e6; }, recPut: (id, b) => recPut(id, b), recKeys: () => recKeys(), act: () => rawAct, sync: () => syncNow(true), paintDoc: (d, h) => paintDoc(d, h), open: (c, lv) => open(c, lv), shown: () => docShown(), track: (r, s) => loadTrack(r, s), audio: () => audio };   // for the automated tests only
 const folName = (g) => `${surahName(FOL.rows[g][0])}، الآية ${ar(FOL.rows[g][1])}`;
 function folAway(hit) {   // null: back on track; undefined: off the place, the other place not known yet; else the other place
@@ -5065,6 +5096,10 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 19, d: "٧ ديسمبر ٢٠٢٦", items: [
+    ["التسميع لا يتجاوز آية لم تُكملها", "إن انتقلت قراءتك إلى الآية التالية قبل أن تُكمل الحالية، يبقى التظليل على موضعك وتظهر لك الكلمتان التاليتان لحظة لتتذكر. وإن سكتَّ تظهر الكلمة التالية، ثم كلمتان إن سكتَّ مرة أخرى."],
+    ["الحساب المربوط ظاهر", "في الإعدادات ← بياناتي، تحت المزامنة عبر Google Drive، يظهر بريد الحساب الذي ربطت به."],
+  ] },
   { n: 18, d: "٧ ديسمبر ٢٠٢٦", items: [
     ["البحث بمطالع الأرباع", "اكتب في البحث أول كلمات الربع كما يحفظه الحفّاظ، مثل «سيقول السفهاء» أو «قد سمع»، فيظهر في أعلى النتائج الربع وحزبه وجزؤه وصفحته."],
   ] },
@@ -5545,6 +5580,7 @@ async function syncNow(interactive) {
     setSync("آخر مزامنة: الآن" + (got ? ` · وصل ${ar(got)} عنصرًا من أجهزتك الأخرى` : ""));
     await recSync(interactive || got > 0);
     await voiceSync().catch(() => {});
+    if (!store.get("gmail", "")) await gmailFetch(false);   // the account it is linked through, shown in «بياناتي» (Ahmad)
   } catch (e) {
     const quiet = !interactive && /popup|interaction|login|consent|access_denied|token/.test(e.message);
     setSync(quiet ? "للمزامنة اضغط «مزامنة الآن» أو علامة ⟳ في الشريط العلوي." : e.message === "gis" ? "تعذّر الاتصال بـ Google. تحقق من الاتصال." : "لم تتم المزامنة (" + e.message + ").", true);
@@ -5605,7 +5641,7 @@ async function recBkPaint() {
   if (!/جارٍ|رُفع|لم يكتمل/.test($("#rec-status").textContent)) recSay(!driveLinked() ? "اربط Google Drive أولًا لتُحفظ التسجيلات فيه." : n ? `عدد التسجيلات على هذا الجهاز: ${ar(n)}، وحجمها ${mb(size)}. تُرفع عند المزامنة.` : "لا تسجيلات على هذا الجهاز بعد. فعّل «الاحتفاظ بتسجيل صوتي» من قسم التسميع.");
 }
 function queueSync() { if (!GOOGLE_CLIENT_ID || !driveLinked()) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), 2500); }
-function driveUnlink() { store.set("drive", ""); store.set("drive-file", ""); driveFile = ""; if (gToken && window.google) { try { google.accounts.oauth2.revoke(gToken, () => {}); } catch (e) {} } gToken = ""; $("#sync-chip").hidden = true; setSync("أُلغي الربط. بياناتك باقية على هذا الجهاز، ونسختها في Drive لم تُحذف."); paintMine(); }
+function driveUnlink() { store.set("drive", ""); store.set("drive-file", ""); store.set("gmail", ""); driveFile = ""; if (gToken && window.google) { try { google.accounts.oauth2.revoke(gToken, () => {}); } catch (e) {} } gToken = ""; $("#sync-chip").hidden = true; setSync("أُلغي الربط. بياناتك باقية على هذا الجهاز، ونسختها في Drive لم تُحذف."); paintMine(); }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && driveLinked() && Date.now() - +store.get("drive-at", "0") > 3e5) syncNow(false); });
 $("#sync-chip").addEventListener("click", () => syncNow(true));
 if (GOOGLE_CLIENT_ID && driveLinked()) setTimeout(() => syncNow(false), 1500);
@@ -5615,6 +5651,8 @@ function paintMine() {
   const linked = driveLinked(), at = +store.get("drive-at", "0");
   $("#set-author").value = author; $("#dr-link").hidden = linked; $("#dr-sync").hidden = !linked; $("#dr-unlink").hidden = !linked; recBkPaint();
   $("#dr-link").disabled = !GOOGLE_CLIENT_ID;
+  // The Google account the sync goes through, by its email (Ahmad, 7 Dec 2026)
+  const who = linked ? store.get("gmail", "") : ""; $("#dr-who").hidden = !who; $("#dr-who").replaceChildren(...(who ? ["عن طريق الحساب: ", Object.assign(document.createElement("bdi"), { textContent: who })] : []));
   setSync(syncMsg && (syncing || syncBad || linked) ? syncMsg : !GOOGLE_CLIENT_ID ? "المزامنة غير مفعّلة بعد: ينقص التطبيقَ معرّفُ Google الخاص به." : linked ? (at ? "آخر مزامنة: " + fmtDate(at) : "مربوط.") : "غير مربوط. بياناتك على هذا الجهاز فقط.", syncBad);
   const list = $("#mine-list"), mk = (badge, cls, title, sub, text, onOpen, onShare, onCopy) => {
     const li = document.createElement("li"), b = document.createElement("span"), m = document.createElement("div"), t = document.createElement("strong"), d = document.createElement("small"), acts = document.createElement("span");
