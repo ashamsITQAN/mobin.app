@@ -26,6 +26,6 @@ jobs:
         run: |
           mkdir -p public/data
           # the list of ayahs comes from the last deployed site
-          curl -fsSL https://ashamsitqan.github.io/iqra-quran-app/data/search.json -o public/data/search.json
+          curl -fsSL https://ashamsitqan.github.io/mobin.app/data/search.json -o public/data/search.json
           python3 scripts/surah_site.py crawl surah-site public 55
           du -sh surah-site

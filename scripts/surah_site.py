@@ -38,7 +38,7 @@ if mode == "crawl":
         url = f"{API}/word/{slug}/{s}/{a}/1/300" if kind == "word" else f"{API}/aya/{slug}/{s}/{a}"
         for attempt in range(2):
             try:
-                req = urllib.request.Request(url, headers={"User-Agent": "iqra-quran-app build (github.com/ashamsITQAN/iqra-quran-app)"})
+                req = urllib.request.Request(url, headers={"User-Agent": "iqra-quran-app build (github.com/ashamsITQAN/mobin.app)"})
                 with urllib.request.urlopen(req, timeout=15) as r: j = json.load(r)
                 if kind == "word": return job, {str(w["word_number"]): w["content"] for w in j if isinstance(w, dict) and w.get("content")} if isinstance(j, list) else {}
                 return job, (j.get("content") or "") if isinstance(j, dict) else ""
