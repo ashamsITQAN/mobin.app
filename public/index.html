@@ -1412,8 +1412,8 @@ async function markTopics(svg) {
   Object.entries(topics).forEach(([s, list]) => list.forEach((t) => {
     const w = svg.querySelector(`g.word[data-word-key="${s}:${t[0]}:1"]`), hit = w && w.querySelector(".hit");
     if (!hit) return;
-    const hr = hit.getBoundingClientRect(), px = (svg.getBoundingClientRect().width / svg.viewBox.baseVal.width) * 1.2;
-    const box = toLocal(w, hr.right - px, hr.top, hr.right, hr.bottom);
+    const hr = svgBox(svg, hit), px = 1.2;
+    const box = svgToLocal(svg, w, hr.right - px, hr.top, hr.right, hr.bottom);
     if (!box) return;
     const bar = document.createElementNS("http://www.w3.org/2000/svg", "rect");
     ["x", "y", "width", "height"].forEach((k) => bar.setAttribute(k, box[k]));
@@ -1513,11 +1513,23 @@ async function mutCard(key) {
 }
 function remarkGharib() { spread.querySelectorAll(".page[data-page] .art svg").forEach((svg) => markGharib(+svg.closest(".page").dataset.page, svg)); }
 
-// A rectangle given in screen pixels, expressed in the coordinates of an SVG element.
-function toLocal(el, left, top, right, bottom) {
-  const m = el.getScreenCTM();
-  if (!m) return null;
-  const inv = m.inverse(), a = new DOMPoint(left, top).matrixTransform(inv), b = new DOMPoint(right, bottom).matrixTransform(inv);
+// An element's box in the drawing's own units, taken from its bounding box and its transforms alone, with no screen
+// measurement: on an iPhone, Safari leaves a page's CSS transforms out of getBoundingClientRect while the page is being
+// drawn into place, so boxes measured on the screen came out shifted, and the highlight lay below its line (Ahmad's
+// iPhone, Dec 2026). Both ends come from getScreenCTM, so whatever it adds cancels, as in fitPage.
+function svgBox(svg, el) {
+  const s = svg.getScreenCTM(), e = el.getScreenCTM();
+  if (!s || !e) return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+  const bb = el.getBBox(), m = DOMMatrix.fromMatrix(s).inverse().multiply(DOMMatrix.fromMatrix(e));
+  const ps = [[bb.x, bb.y], [bb.x + bb.width, bb.y], [bb.x, bb.y + bb.height], [bb.x + bb.width, bb.y + bb.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(m));
+  const xs = ps.map((q) => q.x), ys = ps.map((q) => q.y), left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
+  return { left, top, right, bottom, width: right - left, height: bottom - top };
+}
+// A rectangle given in the drawing's own units (svgBox), expressed in the coordinates of an element inside it.
+function svgToLocal(svg, el, left, top, right, bottom) {
+  const s = svg.getScreenCTM(), e = el.getScreenCTM();
+  if (!s || !e) return null;
+  const m = DOMMatrix.fromMatrix(e).inverse().multiply(DOMMatrix.fromMatrix(s)), a = new DOMPoint(left, top).matrixTransform(m), b = new DOMPoint(right, bottom).matrixTransform(m);
   const box = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) };
   return isFinite(box.x + box.y + box.width + box.height) ? box : null;
 }
@@ -1549,11 +1561,11 @@ function decorate(svg) {
   // Word targets double as the highlight. Printed lines sit at an even pitch, so a straight line is fitted
   // through the lines' ink centres and every word gets a band of one pitch around its line's fitted centre,
   // reaching halfway to its neighbours: colour then moves along one even channel per line, however tall or
-  // low a word's own letters are. Everything is measured on screen and then mapped into each word's own
-  // coordinates, because some pages place every word with a transform of its own.
-  const unit = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;   // screen px per drawing unit
+  // low a word's own letters are. Everything is measured in the drawing's own units (svgBox) and then mapped into
+  // each word's own coordinates, because some pages place every word with a transform of its own.
+  const unit = svg.viewBox.baseVal.width > 0 ? 1 : 0;   // drawing units per drawing unit: the caps below are in these
   const inked = (svg.flowRows || [...svg.querySelectorAll("g.line")].map((line) => ({ ws: [...line.querySelectorAll("g.word")], n: +line.dataset.line }))).map((row) => {
-    const ws = [...row.ws], rs = ws.map((g) => g.getBoundingClientRect());
+    const ws = [...row.ws], rs = ws.map((g) => svgBox(svg, g));
     return { ws, rs, n: row.n, top: Math.min(...rs.map((r) => r.top)), bottom: Math.max(...rs.map((r) => r.bottom)) };
   }).filter((L) => L.ws.length && unit > 0);
   if (inked.length > 2) {
@@ -1564,7 +1576,7 @@ function decorate(svg) {
   }
   // Ayah numbers take part in their line's channel like words do, so colour runs through them without a step or an overlap.
   if (markers) markers.querySelectorAll("g.ayah-mark").forEach((g) => {
-    const r = g.getBoundingClientRect(), cy = (r.top + r.bottom) / 2, L = inked.find((x) => cy >= x.top && cy <= x.bottom);
+    const r = svgBox(svg, g), cy = (r.top + r.bottom) / 2, L = inked.find((x) => cy >= x.top && cy <= x.bottom);
     if (L && r.width) { L.ws.push(g); L.rs.push(r); }
   });
   inked.forEach((L) => {
@@ -1574,7 +1586,7 @@ function decorate(svg) {
       // meet the neighbour halfway; where two words' ink overlaps, pull back so the bands do not double up
       const padL = left ? Math.max(-cap, Math.min(cap, (r.left - left.right) / 2)) : unit;
       const padR = right ? Math.max(-cap, Math.min(cap, (right.left - r.right) / 2)) : unit;
-      const box = toLocal(L.ws[wi], r.left - padL, L.top, r.right + padR, L.bottom);
+      const box = svgToLocal(svg, L.ws[wi], r.left - padL, L.top, r.right + padR, L.bottom);
       if (box) L.ws[wi].insertBefore(rect(box, 0, 0, "hit"), L.ws[wi].firstChild);
     });
   });
