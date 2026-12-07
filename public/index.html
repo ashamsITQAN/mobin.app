@@ -1197,6 +1197,9 @@ const ar = (v) => String(v).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
 const pad = (n) => String(n).padStart(3, "0");
 const LEVELS = { word: "الكلمة", ayah: "الآية", surah: "السورة", page: "الصفحة" };
 
+// Files the reader saves or shares (pictures, videos, PDFs, recordings, backups) are named after the app's address (Ahmad, Dec 2026).
+// What is kept on the device and in Drive keeps its old "iqra-" names, or what was saved there would be lost.
+const FILE_PRE = "mobin.app-";
 const store = { get(k, d) { try { const v = localStorage.getItem("iqra-" + k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("iqra-" + k, v); } catch (e) {} } };
 let tsHint = store.get("tshint", "1") === "1";   // prompt the next word when the reader stops or goes astray
 let tsFb = store.get("tsfb", "1") === "1", tsRec = store.get("tsrec", "0") === "1";   // recitation: places to look at again after each ayah; keep a recording
@@ -3605,8 +3608,8 @@ function svgImage(svg, f, mark) {
 /* What is being shared: a title, where it comes from, the ayah as printed (when the window shows one), the text, a footer. */
 function docOf(k) {   // one of my bookmarks or notes; its place must be open in the window
   const isMark = KINDS.some((x) => x[0] === k), v = isMark ? marks[k] : notes[k], a = k.split(":");
-  if (isMark) return { name: "iqra-mark-" + k, title: `${surahName(v.key.split(":")[0])} · الآية ${ar(v.key.split(":")[1])}`, source: "", body: "علامة " + KINDS.find((x) => x[0] === k)[2], foot: "وُضعت " + fmtDate(v.t), page: v.page, ayah: v.key };
-  return { name: "iqra-" + k.replace(/:/g, "-"), title: noteWhere(k), source: v.title ? "تعليقي: " + v.title : "تعليقي", body: v.t || v.title || "تعليق صوتي", foot: signed(v), page: v.page, ayah: a[0] === "ayah" || a[0] === "word" ? a[1] + ":" + a[2] : "", voice: v.voice || null };
+  if (isMark) return { name: FILE_PRE + "mark-" + k, title: `${surahName(v.key.split(":")[0])} · الآية ${ar(v.key.split(":")[1])}`, source: "", body: "علامة " + KINDS.find((x) => x[0] === k)[2], foot: "وُضعت " + fmtDate(v.t), page: v.page, ayah: v.key };
+  return { name: FILE_PRE + k.replace(/:/g, "-"), title: noteWhere(k), source: v.title ? "تعليقي: " + v.title : "تعليقي", body: v.t || v.title || "تعليق صوتي", foot: signed(v), page: v.page, ayah: a[0] === "ayah" || a[0] === "word" ? a[1] + ":" + a[2] : "", voice: v.voice || null };
 }
 function docShown() {   // the content the window is showing now
   if (!ctx || !shown) return null;
@@ -3622,7 +3625,7 @@ function docShown() {   // the content the window is showing now
     const t = rows.length ? rows.map((r) => `${(r.querySelector(".ww") || {}).innerText || ""}: ${(r.querySelector(".wt") || {}).innerText || ""}`.replace(/\s*\n\s*/g, " ")).join("\n") : c.innerText.trim(); if (!t) return; if (/^المصدر:/.test(t)) credit = t; else parts.push(t); });
   kept.forEach(([n, t]) => { n.textContent = t; });
   const title = level === "page" ? "الصفحة " + ar(ctx.page) : level === "surah" ? surahName(ctx.surah) : `${surahName(ctx.surah)} · الآية ${ar(ctx.ayah.split(":")[1])}` + (level === "word" ? " · «" + ctx.text + "»" : "");
-  return { name: `iqra-${shown.id}-${String(key).replace(/:/g, "-")}`, title, source: shown.name, body: parts.join("\n"), foot: credit, page: ctx.page, ayah: level === "ayah" || level === "word" ? ctx.ayah : "",
+  return { name: `${FILE_PRE}${shown.id}-${String(key).replace(/:/g, "-")}`, title, source: shown.name, body: parts.join("\n"), foot: credit, page: ctx.page, ayah: level === "ayah" || level === "word" ? ctx.ayah : "",
     mark: level === "word" ? "sel" : level === "ayah" && shown.id === "mutashabihat" ? "mt" : "" };
 }
 const plainMarks = (t) => String(t || "").replace(/\u0001([^\u0002]*)\u0002/g, "[$1]").replace(/\u0003\(?([^\u0004)]*)\)?\u0004/g, "($1)");
@@ -4137,7 +4140,7 @@ async function docRange(su, from, to) {
   stageBox.replaceChildren();
   const r = await rangeBlock(su, from, to), holder = document.createElement("div"); holder.style.width = "500px"; holder.append(r.box); stageBox.append(holder);
   const span = to > from ? `الآيات ${ar(from)}–${ar(to)}` : `الآية ${ar(from)}`, pg = r.pages.length > 1 ? `الصفحات ${ar(r.pages[0])}–${ar(r.pages[r.pages.length - 1])}` : `الصفحة ${ar(r.pages[0])}`;
-  return { name: `iqra-ayat-${su}-${from}-${to}`, title: `${surahName(su)} · ${span}`, source: "", foot: "", bare: true,
+  return { name: `${FILE_PRE}ayat-${su}-${from}-${to}`, title: `${surahName(su)} · ${span}`, source: "", foot: "", bare: true,
     range: { block: r.box, lines: r.lines, su, from, to, caption: `${span} · ${pg}` } };
 }
 function plainEntry(entry) {   // the text of an entry with its footnotes numbered and listed beneath
@@ -4162,7 +4165,7 @@ async function docMulti(n, bare) {   // bare: the ayahs alone, with no content (
     sections.push({ key, page, block: ink, ...(bare ? { body: "", rabt: "" } : entry ? plainEntry(entry) : { body: "لا يوجد محتوى لهذه الآية.", rabt: "" }) });
   }
   const to = +sections[sections.length - 1].key.split(":")[1], credit = ($("#sh-body .proj p.note") || {}).innerText || "";
-  return { name: `iqra-${bare ? "ayah" : p.id}-${su}-${first}-${to}`, title: `${surahName(su)} · ` + (to > first ? `الآيات ${ar(first)}–${ar(to)}` : `الآية ${ar(first)}`), source: bare ? "" : p.name, sections, foot: !bare && /^المصدر:/.test(credit) ? credit : "", bare: !!bare };
+  return { name: `${FILE_PRE}${bare ? "ayah" : p.id}-${su}-${first}-${to}`, title: `${surahName(su)} · ` + (to > first ? `الآيات ${ar(first)}–${ar(to)}` : `الآية ${ar(first)}`), source: bare ? "" : p.name, sections, foot: !bare && /^المصدر:/.test(credit) ? credit : "", bare: !!bare };
 }
 const canMulti = () => !!(ctx && shown && level === "ayah" && shown.level === "ayah" && shown.file && shown.file.includes("{page}") && !shown.notes);
 const canBare = () => !!(ctx && ((ctx.ayah && (level === "ayah" || level === "word")) || (level === "surah" && ctx.surah)));   // ayahs can be shared alone, as printed
@@ -4222,7 +4225,7 @@ function openShare(d, offerBare) {   // offerBare: the ayah of the open window m
   show(shareBox, true);
   if (shareBare) return setShareCount(1);
   shareDoc = d; $("#shr-what").textContent = [d.source, d.title].filter(Boolean).join(" · "); $("#shr-msg").textContent = ""; $("#shr-png").disabled = false; $("#shr-video").hidden = !d.voice;
-  $("#shr-count-row").hidden = !(canMulti() && !KINDS.some((x) => d.name === "iqra-mark-" + x[0]));
+  $("#shr-count-row").hidden = !(canMulti() && !KINDS.some((x) => d.name === FILE_PRE + "mark-" + x[0]));
   document.querySelectorAll("#shr-count button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === "1"));
   document.querySelectorAll("#shr-kind button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === "with"));
   updatePreview();
@@ -5168,7 +5171,7 @@ function actCard(lv) {
       if (recs.includes(String(x.t))) {
         const play = acEl("button", "btn", "تشغيل التسجيل"), dl = acEl("button", "btn", "تنزيل"); play.type = dl.type = "button";
         play.addEventListener("click", async () => { const bl = await recGet(String(x.t)); if (!bl) return; const au = acEl("audio"); au.controls = true; au.src = URL.createObjectURL(bl); li.append(au); play.remove(); au.play().catch(() => {}); });
-        dl.addEventListener("click", async () => { const bl = await recGet(String(x.t)); if (!bl) return; const l = document.createElement("a"); l.href = URL.createObjectURL(bl); l.download = `iqra-recitation-${new Date(x.t).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.${/ogg/.test(bl.type) ? "ogg" : /mp4/.test(bl.type) ? "m4a" : "webm"}`; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 3000); });
+        dl.addEventListener("click", async () => { const bl = await recGet(String(x.t)); if (!bl) return; const l = document.createElement("a"); l.href = URL.createObjectURL(bl); l.download = `${FILE_PRE}recitation-${new Date(x.t).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.${/ogg/.test(bl.type) ? "ogg" : /mp4/.test(bl.type) ? "m4a" : "webm"}`; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 3000); });
         acts.append(play, dl); li.append(acts);
       }
       ul.append(li);
@@ -5239,7 +5242,7 @@ async function paintActivity() {
       }
       if (recs.includes(String(x.t))) { const play = acEl("button", "btn", "تشغيل التسجيل"), dl = acEl("button", "btn", "تنزيل"); play.type = dl.type = "button";
         play.addEventListener("click", async () => { const b = await recGet(String(x.t)); if (!b) return; const au = acEl("audio"); au.controls = true; au.src = URL.createObjectURL(b); li.append(au); play.remove(); au.play().catch(() => {}); });
-        dl.addEventListener("click", async () => { const b = await recGet(String(x.t)); if (!b) return; const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `iqra-recitation-${new Date(x.t).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.${/ogg/.test(b.type) ? "ogg" : /mp4/.test(b.type) ? "m4a" : "webm"}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); });
+        dl.addEventListener("click", async () => { const b = await recGet(String(x.t)); if (!b) return; const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${FILE_PRE}recitation-${new Date(x.t).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.${/ogg/.test(b.type) ? "ogg" : /mp4/.test(b.type) ? "m4a" : "webm"}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); });
         acts.append(play, dl); }
       ul.append(li);
     });
@@ -5286,7 +5289,7 @@ $("#ac-close").addEventListener("click", close);
 $("#ts-jump").addEventListener("click", () => { const hit = FOL.away && FOL.away.hit; if (!hit) return; FOL.pos = hit.pos; FOL.from = hit.from; FOL.walked = 24; folAway(null); folReveal(); });
 
 /* Backup file */
-function backupSave(note) { download("iqra-backup-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify(exportObj(), null, 1), "application/json"); note.textContent = "نُزّلت النسخة الاحتياطية."; }
+function backupSave(note) { download(FILE_PRE + "backup-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify(exportObj(), null, 1), "application/json"); note.textContent = "نُزّلت النسخة الاحتياطية."; }
 async function backupLoad(file, note) {
   try {
     const d = JSON.parse(await file.text());
@@ -5457,7 +5460,7 @@ $("#ql-share-go").addEventListener("click", async () => {
 $("#mine-save").addEventListener("click", () => backupSave($("#mine-note")));
 $("#mine-load").addEventListener("click", () => $("#mine-file").click());
 $("#mine-file").addEventListener("change", async (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) { await backupLoad(f, $("#mine-note")); paintMine(); } });
-$("#mine-text").addEventListener("click", async () => { download("iqra-notes-" + new Date().toISOString().slice(0, 10) + ".txt", await allText(), "text/plain;charset=utf-8"); $("#mine-note").textContent = "نُزّل الملف النصي."; });
+$("#mine-text").addEventListener("click", async () => { download(FILE_PRE + "notes-" + new Date().toISOString().slice(0, 10) + ".txt", await allText(), "text/plain;charset=utf-8"); $("#mine-note").textContent = "نُزّل الملف النصي."; });
 $("#mine-copy").addEventListener("click", async () => copyText(await allText()));
 
 /* ---------- settings ---------- */
