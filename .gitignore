@@ -27,3 +27,5 @@ public/data/surah-site.json
 public/content/surah-*/
 public/tikrar/
 __pycache__/
+# سطر شاشة الافتتاح يُستخرج من الصفحة ١١٠ وقت البناء
+public/splash-line.svg

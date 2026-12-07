@@ -29,6 +29,10 @@ jobs:
           pipx install itqan-cli
           itqan install
           python3 scripts/fanar.py fanar-assets public
+      # The opening screen's line: line 7 of page 110, copied from the vector page just installed (scripts/splash_line.py)
+      - name: Opening screen line
+        continue-on-error: true
+        run: python3 scripts/splash_line.py public
       # «المفصل في تجويد كلام الله المنزل», prepared by Ahmad Shams, from its public API on every (daily) build: its terms
       # ask apps to take it from the API and keep it updated, not to hold a frozen copy. If the API is down, the rest deploys.
       - name: Al-Mufassal tajweed (almufassal.com API)
