@@ -384,6 +384,9 @@ body:not(.by-ayah) .art svg g.word:hover .hit,.art svg g.word:is(.sel,.prs) .hit
 .pl-pick{flex-wrap:nowrap}.pl-pick .opt:first-child{flex:1 1 0}.pl-pick .opt:last-child{flex:none}#card-speed{padding-inline:6px}.pl-pick .opt:first-child select{flex:1;min-width:0}
 .pl-pick label{white-space:nowrap;font-size:13px;color:var(--muted)}
 .proj p.warn{color:var(--gharib);border:1px solid var(--gharib);border-radius:8px;padding:8px 10px;font-size:13px}
+.movecard{position:fixed;z-index:40;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 24px));background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 8px 28px rgba(0,0,0,.25);font-family:var(--ui)}
+.movecard p{margin:6px 0 12px;font-size:14px;line-height:1.7;color:var(--muted)}.movecard .row{display:flex;gap:8px;flex-wrap:wrap}
+.movecard button{font:inherit;font-size:14px;border:1px solid var(--line);background:none;color:inherit;border-radius:999px;padding:6px 14px;cursor:pointer}.movecard button.go{background:var(--accent);border-color:var(--accent);color:var(--paper);font-weight:600}
 #toast{position:fixed;z-index:9;bottom:150px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 16px;border-radius:999px;font-size:14px;max-width:calc(100% - 32px);text-align:center}
 /* Recitation layers, weakest to strongest: the passage, the ayah, the breath group, the word. */
 .art svg g.ayah-fragment.seg g.word .hit,.art svg g.ayah-fragment g.word.segw .hit{fill:var(--tint-soft)}
@@ -1201,6 +1204,10 @@ const LEVELS = { word: "الكلمة", ayah: "الآية", surah: "السورة"
 // What is kept on the device and in Drive keeps its old "iqra-" names, or what was saved there would be lost.
 const FILE_PRE = "mobin.app-";
 const store = { get(k, d) { try { const v = localStorage.getItem("iqra-" + k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("iqra-" + k, v); } catch (e) {} } };
+// Coming back from the old address with what this reader had saved there (see moveIn): taken off the address at once,
+// so the page links (#p49) and the version reload never see it.
+const MOVE_IN = /^#move=/.test(location.hash) ? location.hash.slice(6) : null;
+if (MOVE_IN !== null) try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
 let tsHint = store.get("tshint", "1") === "1";   // prompt the next word when the reader stops or goes astray
 let tsFb = store.get("tsfb", "1") === "1", tsRec = store.get("tsrec", "0") === "1";   // recitation: places to look at again after each ayah; keep a recording
 let tsHide = store.get("tshide", "1") === "1", tsNoMark = store.get("tsmark", "0") === "1";   // recitation: hide the words until read, and the ayah numbers too
@@ -5299,6 +5306,45 @@ async function backupLoad(file, note) {
     if (mergeMine.prefs) { note.textContent += " استُرجعت الإعدادات، ويُعاد فتح التطبيق الآن لتظهر."; setTimeout(() => location.reload(), 1800); }
   } catch (err) { note.textContent = "تعذّرت قراءة الملف. اختر ملف نسخة احتياطية من هذا التطبيق."; }
 }
+
+/* The move to mobin.app (Dec 2026). A browser keeps what a site saved under that site's address, so what readers saved
+   on ashamsitqan.github.io (marks, notes, activity, settings) is not seen at mobin.app. A one-time card offers to bring
+   it: the reader is sent to a page on the old address (move.html, in the repository ashamsITQAN/iqra-quran-app), which
+   reads it there on the reader's own device and comes back with it in the #fragment, never sent to a server. Notes,
+   marks and activity are joined like a backup file (the newer item wins); other settings are taken where this address
+   has none. Voice notes and recordings are sound files, too big for an address: they are only counted, and come back
+   through Drive for whoever linked it. */
+const MOVE_FROM = location.hostname === "localhost" ? "http://localhost:8769" : "https://ashamsitqan.github.io";
+const MOVE_SKIP = /^(marks|notes|activity|hzsets|moved|drive.*|gcid|fanar-token|api|surah-api|reciters\d*|recbk-sig|sized)$/;
+function moveCard(title, text, buttons) {
+  const c = document.createElement("div"), h = document.createElement("strong"), p = document.createElement("p"), row = document.createElement("div");
+  c.className = "movecard"; c.setAttribute("role", "dialog"); c.setAttribute("aria-label", title);
+  h.textContent = title; p.textContent = text; row.className = "row";
+  buttons.forEach(([label, act], i) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; if (!i) b.className = "go"; b.addEventListener("click", () => { c.remove(); act(); }); row.append(b); });
+  c.append(h, p, row); document.body.append(c); row.firstChild.focus();
+}
+function moveOffer() {
+  if (store.get("moved", "") || sessionStorage.getItem("iqra-movelater") || location.origin === MOVE_FROM || location.hostname.endsWith("github.io")) return;
+  if (location.hostname === "localhost" && !location.search.includes("movetest")) return;
+  moveCard("هل كنت تستعمل «مبين» من قبل؟", "انتقل «مبين» إلى عنوانه الجديد mobin.app. إن كانت لك علامات أو تعليقات أو نشاط على العنوان القديم ashamsitqan.github.io فهي باقية في جهازك هذا، ويمكن نقلها الآن.", [
+    ["انقل بياناتي", () => { location.href = MOVE_FROM + "/iqra-quran-app/move.html#to=" + encodeURIComponent(location.href.split("#")[0]); }],
+    ["ليس الآن", () => { try { sessionStorage.setItem("iqra-movelater", "1"); } catch (e) {} }],
+    ["لم أستعمله من قبل", () => store.set("moved", "1")]]);
+}
+async function moveIn(raw) {
+  store.set("moved", "1");
+  if (raw === "none") { moveCard("لم نجد بيانات", "لا توجد على العنوان القديم بيانات لك في هذا المتصفح. إن كنت تستعمل «مبين» في متصفح آخر أو جهاز آخر فافتح mobin.app فيه وانقلها منه.", [["حسنًا", () => {}]]); return; }
+  let p;
+  try {
+    if (raw[0] === "z") { const b = atob(raw.slice(1).replace(/-/g, "+").replace(/_/g, "/")), u = Uint8Array.from(b, (ch) => ch.charCodeAt(0)); p = JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text()); }
+    else p = JSON.parse(decodeURIComponent(raw.slice(1)));
+  } catch (e) { moveCard("تعذّر النقل", "لم تُقرأ البيانات المنقولة. ما زالت محفوظة على العنوان القديم، ويمكن المحاولة مرة أخرى من الإعدادات بنسخة احتياطية.", [["حسنًا", () => {}]]); return; }
+  const ls = (p && p.ls) || {}, J = (k) => { try { return JSON.parse(ls["iqra-" + k] || "{}") || {}; } catch (e) { return {}; } };
+  try { mergeMine({ marks: J("marks"), notes: J("notes"), activity: J("activity"), prefs: { hzsets: ls["iqra-hzsets"] || "[]" } }, false); saveMine(); } catch (e) {}
+  Object.entries(ls).forEach(([k, v]) => { const kk = k.slice(5); if (k.startsWith("iqra-") && !MOVE_SKIP.test(kk) && typeof v === "string" && store.get(kk, null) == null) store.set(kk, v); });
+  const snd = (+p.voice || 0) + (+p.rec || 0);
+  moveCard("نُقلت بياناتك", "نُقلت علاماتك وتعليقاتك ونشاطك وإعداداتك من العنوان القديم." + (snd ? ` أما التسجيلات والتعليقات الصوتية (${ar(snd)}) فهي ملفات صوت لا تنتقل بهذه الطريقة: إن كنت ربطت Google Drive من قبل فاربطه هنا من الإعدادات تعد.` : ""), [["تم", () => location.reload()]]);
+}
 $("#bk-save").addEventListener("click", () => backupSave($("#bk-note")));
 $("#bk-load").addEventListener("click", () => $("#bk-file").click());
 $("#bk-file").addEventListener("change", async (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) { await backupLoad(f, $("#bk-note")); paintIndex(); } });
@@ -5816,6 +5862,7 @@ window.addEventListener("hashchange", () => { const n = +location.hash.replace("
   const h = +location.hash.replace("#p", ""), was = +store.get("page", "0");
   if (h) cur = h; else if (was) cur = was;   // a link to a page wins; else the page read last
   render();
+  if (MOVE_IN !== null) moveIn(MOVE_IN); else setTimeout(moveOffer, 1500);
 })();
 })();
 
