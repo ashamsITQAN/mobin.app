@@ -215,7 +215,8 @@ body:not(.by-ayah) .art svg g.word:hover .hit,.art svg g.word:is(.sel,.prs) .hit
    the results under them; then the slider with the page and surah over its knob, and a large index button. No previous /
    next on a phone: the pages turn by touch. While results are shown the slider and the index step aside. */
 @media (max-width:700px){
-  #find{top:auto;bottom:var(--kb,0px);max-height:calc(100% - 40px);border-radius:18px 18px 0 0;border-bottom:0;border-top:1px solid var(--line);box-shadow:0 -10px 24px rgba(0,0,0,.2);
+  #find{top:auto;bottom:var(--kb,0px);max-height:calc(var(--vvh,100%) - 40px);   /* never taller than what the keyboard leaves, or its top, the box with it, goes off screen (Ahmad's video, Dec 2026) */
+    border-radius:18px 18px 0 0;border-bottom:0;border-top:1px solid var(--line);box-shadow:0 -10px 24px rgba(0,0,0,.2);
     padding:6px max(14px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));
     display:grid;grid-template-columns:1fr 1.3fr 1fr;grid-template-areas:". grab close" "q q q" "rec rec rec" "info info info" "res res res" "sl sl sl" "idx idx idx";gap:10px 8px;align-content:end;background:var(--panel)}
   #find[hidden]{display:none}
@@ -5618,7 +5619,7 @@ function searchPlaces(query) {
     ["hizb", "juz"].forEach((t) => { const d = (!kind || kind === (t === "juz" ? "جز" : "حزب")) && meta[t].find((x) => x.n === n); if (d) out.push([(t === "juz" ? "الجزء " : "الحزب ") + ar(n), `الصفحة ${ar(d.page)}`, () => jump(d.page, d.ayah)]); });
   } else {
     const name = q.replace(/^(سوره|السوره)\s+/, ""), bare = (t) => fold(t).replace(/^ال/, "");
-    if (name.length >= 2) Object.keys(meta.surahs).filter((k) => fold(meta.surahs[k].name).includes(name) || bare(meta.surahs[k].name).includes(name.replace(/^ال/, ""))).slice(0, 8).forEach(sur);
+    if (name.length >= 2) Object.keys(meta.surahs).filter((k) => fold(meta.surahs[k].name).includes(name) || (name.replace(/^ال/, "").length >= 2 && bare(meta.surahs[k].name).includes(name.replace(/^ال/, "")))).slice(0, 8).forEach(sur);   // «الم» is not «م»: a bare letter would match half the surahs (Ahmad's video, Dec 2026)
     // a quarter (and so a hizb or juz) by its opening words, as huffaz know them: «سيقول السفهاء» (Dec 2026). From the start
     // of its first ayah, the next one joined when the first is under four words («حم»); spaces and alifs aside, since
     // «يا أيها» is «ياأيها» in the text. The same rule as the fihris component (ashamsITQAN/fihris).
@@ -5702,7 +5703,7 @@ $("#fi-page").addEventListener("submit", (e) => { e.preventDefault(); const n = 
   const end = (e) => { if (y0 == null) return; const dy = e.clientY - y0; y0 = null; findBox.style.transition = ""; findBox.style.transform = ""; if (dy > 50 || Math.abs(dy) < 6) findBox.hidden = true; };
   g.addEventListener("pointerup", end); g.addEventListener("pointercancel", () => { y0 = null; findBox.style.transform = ""; }); }
 // On an iPhone the keyboard covers the foot of the screen without shrinking it: lift the panel above the keyboard.
-if (window.visualViewport) { const lift = () => { const v = visualViewport, kb = Math.max(0, innerHeight - v.height - v.offsetTop); findBox.style.setProperty("--kb", kb > 60 ? kb + "px" : "0px"); }; visualViewport.addEventListener("resize", lift); visualViewport.addEventListener("scroll", lift); }
+if (window.visualViewport) { const lift = () => { const v = visualViewport, kb = Math.max(0, innerHeight - v.height - v.offsetTop); findBox.style.setProperty("--kb", kb > 60 ? kb + "px" : "0px"); findBox.style.setProperty("--vvh", v.height + "px"); }; lift(); visualViewport.addEventListener("resize", lift); visualViewport.addEventListener("scroll", lift); }
 $("#find-close").addEventListener("click", () => { findBox.hidden = true; });
 // a touch anywhere outside the panel closes it, so it never stands in the way of the page
 document.addEventListener("pointerdown", (e) => { if (!findBox.hidden && !e.target.closest("#find,#find-open")) findBox.hidden = true; }, true);
