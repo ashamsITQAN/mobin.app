@@ -914,6 +914,7 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
         <button type="button" data-v="ayah">بالآية</button><button type="button" data-v="word">بالكلمة</button>
       </div></div>
     <p class="note" id="touch-hint"></p>
+    <div class="opt"><h3><label for="set-stats">إرسال أعداد مجمّعة عن الاستعمال</label><p>عدد الصفحات المقروءة ودقائق القراءة وجلسات التسميع والحروف المقروءة، تُجمع لكل يوم مع أعداد الآخرين، بلا اسم ولا معرّف لك أو لجهازك ولا صوت. تفاصيلها في <a href="privacy.html" target="_blank" rel="noopener">صفحة الخصوصية</a>.</p></h3><input id="set-stats" type="checkbox" class="sw"></div>
     <div class="opt"><h3><label for="set-awake">إبقاء الشاشة مفتوحة أثناء القراءة</label></h3><input id="set-awake" type="checkbox" class="sw"></div>
     <p class="note" id="awake-note" style="margin:-4px 0 10px"></p>
     <div class="opt"><h3>التلميحات</h3>
@@ -1307,6 +1308,7 @@ async function render() {
   const start = firstOfSpread(cur);
   const want = cols === 2 ? [start, start + 1] : [cur];
   spread.replaceChildren(...want.map((n) => pageShell(n, m.artH, m.artW)));
+  statSee(want);
   // When a bar at the foot comes or goes the pages take their new size at once, and are drawn from the old size to it
   // (Ahmad: the screen jolted when the player or the recitation bar opened or closed)
   if (render.flipFrom) {
@@ -3390,7 +3392,7 @@ function mergeMine(d, fromFile) {
   return n;
 }
 // The settings go into the copy too (not sign-ins, keys, caches or what belongs to one device's link with Drive).
-const PREF_SKIP = /^(marks|notes|activity|api|drive.*|fanar-token|gcid|qlkey|reciters2|reciters3|recbk-sig|recentq|surah-api|page|apptour|tstour|ghtip|mttip|qrtip|notetour|news|welcome|swipefull|settour-.*|hzguide|presshint|author-asked)$/;
+const PREF_SKIP = /^(marks|notes|activity|api|drive.*|fanar-token|gcid|qlkey|reciters2|reciters3|recbk-sig|recentq|surah-api|page|apptour|tstour|ghtip|mttip|qrtip|notetour|news|welcome|swipefull|settour-.*|hzguide|presshint|author-asked|statq|moved)$/;
 function prefsOut() { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith("iqra-") && !PREF_SKIP.test(k.slice(5))) o[k.slice(5)] = localStorage.getItem(k); } } catch (e) {} return o; }
 const exportObj = () => ({ app: "iqra-quran-app", version: 1, exported: new Date().toISOString(), marks: rawMarks, notes: rawNotes, activity: rawAct, prefs: prefsOut() });
 function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
@@ -5157,6 +5159,7 @@ function actSave() {   // called when a take ends: one session, if at least one 
   kh.last = r[r.length - 1][1]; kh.t = Date.now();
   if (all.size >= FOL.rows.length) { kh.n = (kh.n || 0) + 1; kh.done = []; } else kh.done = ranges(all);
   FOL.gs = new Set(); saveMine();
+  statSession(rawAct.s[id]);
 }
 // My recitation of the place in the content window: the sittings that passed over this word, ayah, page or surah.
 function actCard(lv) {
@@ -5307,6 +5310,57 @@ async function backupLoad(file, note) {
   } catch (err) { note.textContent = "تعذّرت قراءة الملف. اختر ملف نسخة احتياطية من هذا التطبيق."; }
 }
 
+/* Usage, counted together (Dec 2026, Ahmad: "how can I see the readers' activity, in aggregate"). Each day this device sends
+   plain sums to a counter of the project's own on Cloudflare (tools/stats-worker): app opens, pages read (a page shown for
+   ten seconds while the app is in view, each page once a day), seconds in view, recitation sessions, their seconds and the
+   letters of the ayat recited (data/letters.json). The counter adds them to the day's row; nothing names the reader or the
+   device, and no page, ayah or sound is sent. Sent from mobin.app only, in the background when the app is hidden; off
+   from the settings, and off from the start where the browser asks sites not to share (Global Privacy Control). */
+const STATS_URL = "https://mobin-stats.a-shams.workers.dev";
+let statOn = store.get("stats", navigator.globalPrivacyControl ? "0" : "1") === "1";
+const statDay = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
+const STAT_KEYS = ["o", "p", "s", "rs", "rm", "l"];
+function statQ() { let q; try { q = JSON.parse(store.get("statq", "{}")) || {}; } catch (e) { q = {}; } return q; }
+function statSend(q) {
+  if (!statOn || location.hostname !== "mobin.app" || !q.d) return;
+  if (!q.first && !STAT_KEYS.some((k) => q[k])) return;
+  const body = { d: q.d, n: q.first ? 1 : 0 }; STAT_KEYS.forEach((k) => { body[k] = Math.round(q[k] || 0); });
+  try { if (!navigator.sendBeacon(STATS_URL + "/hit", new Blob([JSON.stringify(body)], { type: "text/plain" }))) return; } catch (e) { return; }
+  q.first = false; STAT_KEYS.forEach((k) => { q[k] = 0; });
+}
+function statAdd(add) {
+  if (!statOn) return;
+  let q = statQ();
+  if (q.d !== statDay()) { statSend(q); q = { d: statDay(), first: true, seen: [] }; }
+  Object.entries(add).forEach(([k, v]) => { q[k] = (q[k] || 0) + v; });
+  store.set("statq", JSON.stringify(q)); return q;
+}
+function statFlush() { if (!statOn) return; const q = statAdd({}); if (q) { statSend(q); store.set("statq", JSON.stringify(q)); } }
+var statSeenT = 0;
+function statSee(pages) {
+  clearTimeout(statSeenT);
+  statSeenT = setTimeout(() => {
+    if (!statOn || document.visibilityState !== "visible") return;
+    const q = statAdd({}); if (!q) return; q.seen = q.seen || [];
+    const fresh = pages.filter((n) => !q.seen.includes(n)); if (!fresh.length) return;
+    q.seen.push(...fresh); q.p = (q.p || 0) + fresh.length; store.set("statq", JSON.stringify(q));
+  }, 10000);
+}
+async function statSession(x) {
+  if (!statOn || !x || !x.r) return;
+  let l = 0;
+  try { const L = await getJSON("data/letters.json"); x.r.forEach(([a, b]) => { for (let g = a; g <= b; g++) l += L[g] || 0; }); } catch (e) {}
+  statAdd({ rs: 1, rm: x.d || 0, l });
+}
+let statShown = document.visibilityState === "visible" ? Date.now() : 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") { statShown = Date.now(); return; }
+  if (statShown) statAdd({ s: Math.min(3 * 3600, Math.round((Date.now() - statShown) / 1000)) });
+  statShown = 0; statFlush();
+});
+$("#set-stats").addEventListener("change", (e) => { statOn = e.target.checked; store.set("stats", statOn ? "1" : "0"); if (!statOn) store.set("statq", "{}"); });
+statAdd({ o: 1 }); setTimeout(statFlush, 4000);
+
 /* The move to mobin.app (Dec 2026). A browser keeps what a site saved under that site's address, so what readers saved
    on ashamsitqan.github.io (marks, notes, activity, settings) is not seen at mobin.app. A one-time card offers to bring
    it: the reader is sent to a page on the old address (move.html, in the repository ashamsITQAN/iqra-quran-app), which
@@ -5315,7 +5369,7 @@ async function backupLoad(file, note) {
    has none. Voice notes and recordings are sound files, too big for an address: they are only counted, and come back
    through Drive for whoever linked it. */
 const MOVE_FROM = location.hostname === "localhost" ? "http://localhost:8769" : "https://ashamsitqan.github.io";
-const MOVE_SKIP = /^(marks|notes|activity|hzsets|moved|drive.*|gcid|fanar-token|api|surah-api|reciters\d*|recbk-sig|sized)$/;
+const MOVE_SKIP = /^(marks|notes|activity|hzsets|moved|drive.*|gcid|fanar-token|api|surah-api|reciters\d*|recbk-sig|sized|statq)$/;
 function moveCard(title, text, buttons) {
   const c = document.createElement("div"), h = document.createElement("strong"), p = document.createElement("p"), row = document.createElement("div");
   c.className = "movecard"; c.setAttribute("role", "dialog"); c.setAttribute("aria-label", title);
@@ -5530,7 +5584,7 @@ function paintSettings() {
   press("seg-mode", mode); press("seg-theme", theme); press("seg-touch", touch); press("seg-dock", sheetDock); press("seg-tpi", tpi);
   $("#touch-hint").textContent = touch === "word" ? "لمس الكلمة يفتح ما يخصها، ولمس رأس الآية يفتح ما يخص الآية." : "لمس أي موضع في الآية يفتح ما يخصها كلها، ومعاني كلماتها تظهر مجتمعة في تبويب داخل نافذة الآية.";
   $("#set-tsfb").checked = tsFb; $("#set-tsrec").checked = tsRec; $("#set-tshint").checked = tsHint;
-  $("#set-nhl").checked = noteHl;
+  $("#set-nhl").checked = noteHl; $("#set-stats").checked = statOn;
   $("#set-tshide").checked = tsHide; $("#set-tsmark").checked = tsNoMark; $("#set-ruku").checked = showRuku;
   { const ok = "wakeLock" in navigator; $("#set-awake").checked = awake && ok; $("#set-awake").disabled = !ok; $("#awake-note").textContent = ok ? "لا تنطفئ الشاشة ما دام التطبيق ظاهرًا أمامك. قد يزيد استهلاك البطارية." : "متصفحك لا يدعم هذه الخاصية."; }
   $("#set-topics").checked = showTopics; $("#set-ayat").checked = showAyat; press("seg-wmark", wmark);

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>الاستعمال مجمّعًا · مبين – القرآن الكريم</title>
+<style>
+:root{--bg:#fbfcf8;--ink:#1b2421;--muted:#5d6b67;--line:#cfd9d5;--accent:#0d6858;--panel:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#171f1d;--ink:#e7ece8;--muted:#9aa9a4;--line:#2b3835;--accent:#62cdb6;--panel:#1c2624}}
+body{font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--ink);margin:0;line-height:1.7}
+main{max-width:980px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 10px}
+.note{color:var(--muted);font-size:14px;margin:0}
+.seg{display:flex;gap:6px;margin:16px 0 0;flex-wrap:wrap}.seg button{font:inherit;font-size:14px;border:1px solid var(--line);background:none;color:inherit;border-radius:999px;padding:4px 14px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-top:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card b{display:block;font-size:26px;font-variant-numeric:tabular-nums}.card span{color:var(--muted);font-size:14px}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}th{color:var(--muted);font-weight:600}
+td.bar{min-width:120px}.bar i{display:inline-block;height:10px;background:var(--accent);border-radius:3px;vertical-align:middle;margin-inline-start:6px}
+</style>
+</head>
+<body>
+<main>
+<h1>استعمال «مبين» مجمّعًا</h1>
+<p class="note">أعداد يرسلها كل جهاز مرة بعد مرة فتُجمع لكل يوم، بلا اسم ولا معرّف لأحد. «الأجهزة» عدد الأجهزة التي فتحت التطبيق في اليوم، فمن فتحه من جهازين يُعدّ مرتين، ومن أوقف الإرسال من الإعدادات لا يُعدّ. الأعداد تقريبية.</p>
+<div class="seg" role="group" aria-label="المدة"><button type="button" data-n="7">آخر ٧ أيام</button><button type="button" data-n="30" aria-pressed="true">آخر ٣٠ يومًا</button><button type="button" data-n="90">آخر ٩٠ يومًا</button></div>
+<div class="cards" id="cards"><p class="note">جارٍ التحميل…</p></div>
+<h2>كل يوم</h2>
+<div class="wrap"><table><thead><tr><th>اليوم</th><th>الأجهزة</th><th>مرات الفتح</th><th>صفحات مقروءة</th><th>دقائق القراءة</th><th>جلسات التسميع</th><th>دقائق التسميع</th><th>حروف مقروءة</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note" style="margin-top:20px"><a href="./">العودة إلى المصحف</a> · <a href="privacy.html">الخصوصية</a></p>
+</main>
+<script>
+const STATS_URL = "https://mobin-stats.a-shams.workers.dev";
+const fmt = (n) => Math.round(n).toLocaleString("ar-EG");
+let all = [], span = 30;
+function paint() {
+  const days = all.slice(0, span), sum = (k) => days.reduce((t, d) => t + (d[k] || 0), 0);
+  const cards = [[sum("devices"), "زيارة (جهاز في يوم)"], [sum("opens"), "مرة فتح للتطبيق"], [sum("pages"), "صفحة مقروءة"], [sum("view_s") / 60, "دقيقة قراءة"], [sum("sessions"), "جلسة تسميع"], [sum("recite_s") / 60, "دقيقة تسميع"], [sum("letters"), "حرف مقروء في التسميع"]];
+  document.getElementById("cards").replaceChildren(...cards.map(([n, t]) => { const c = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span"); c.className = "card"; b.textContent = fmt(n); s.textContent = t; c.append(b, s); return c; }));
+  const top = Math.max(1, ...days.map((d) => d.pages || 0));
+  document.getElementById("rows").replaceChildren(...days.map((d) => {
+    const tr = document.createElement("tr");
+    const cells = [d.d, fmt(d.devices || 0), fmt(d.opens || 0), null, fmt((d.view_s || 0) / 60), fmt(d.sessions || 0), fmt((d.recite_s || 0) / 60), fmt(d.letters || 0)];
+    cells.forEach((v, i) => { const td = document.createElement("td"); if (i === 3) { td.className = "bar"; td.textContent = fmt(d.pages || 0); const bar = document.createElement("i"); bar.style.width = Math.round(80 * (d.pages || 0) / top) + "px"; td.append(bar); } else td.textContent = v; tr.append(td); });
+    return tr;
+  }));
+}
+document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => { span = +b.dataset.n; document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false")); paint(); }));
+fetch(STATS_URL + "/stats?days=90").then((r) => r.json()).then((j) => { all = j.days || []; if (!all.length) { document.getElementById("cards").innerHTML = '<p class="note">لا أعداد بعد.</p>'; return; } paint(); })
+  .catch(() => { document.getElementById("cards").innerHTML = '<p class="note">تعذّر جلب الأعداد. أعد المحاولة بعد قليل.</p>'; });
+</script>
+</body>
+</html>
