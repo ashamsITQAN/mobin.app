@@ -18,7 +18,10 @@ self.addEventListener("fetch", (e) => {
   if (u.origin !== location.origin) return;
   if (u.searchParams.has("h")) return;   // a file being fetched for keeping: always from the network
   if (r.mode === "navigate" || u.pathname.endsWith("version.json") || u.pathname.endsWith("data/offline.json")) {
-    e.respondWith(fetch(r).then((res) => { if (res.ok && r.mode === "navigate") caches.open(CACHE).then((c) => c.put("./", res.clone())); return res; }).catch(() => caches.match(r.mode === "navigate" ? "./" : r, { ignoreSearch: r.mode !== "navigate" })));
+    // only the app itself is kept as "./": the site's other pages (privacy, statistics, a reader's message) are kept as themselves
+    const app = r.mode === "navigate" && /\/(index\.html)?$/.test(u.pathname);
+    e.respondWith(fetch(r).then((res) => { if (res.ok && r.mode === "navigate") caches.open(CACHE).then((c) => c.put(app ? "./" : r, res.clone())); return res; })
+      .catch(async () => (r.mode !== "navigate" ? caches.match(r, { ignoreSearch: true }) : (!app && (await caches.match(r, { ignoreSearch: true }))) || caches.match("./"))));
     return;
   }
   if (u.pathname.includes("/data/") && u.pathname.endsWith(".json")) {   // the app's small lists (reciters, timings, index): from the network first, so a new build never meets an older kept copy; kept or cached copies when offline

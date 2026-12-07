@@ -634,6 +634,10 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .bmk[aria-pressed="true"]{border-color:var(--accent);background:var(--tint-strong);font-weight:600}
 .mynote textarea{width:100%;min-height:150px;resize:vertical;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-family:var(--naskh);font-size:17px;line-height:1.9;color:var(--ink)}
 .mine{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0;display:flex;flex-direction:column;gap:8px;min-width:0}
+.ct-l{font-size:13px;font-weight:600;margin-bottom:-4px}
+.ct-in{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit;min-width:0;width:100%;box-sizing:border-box}
+textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;align-items:center}.ct-row .ct-in{flex:1}.ct-chk{font-size:13px;display:flex;gap:6px;align-items:center}
+.ct-form{position:relative}
 .mine legend{font-size:13px;font-weight:600;padding:0 6px}
 .acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 #dr-status.bad{color:#b3261e}
@@ -870,7 +874,7 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
     <button class="sh-close" id="set-close" type="button" aria-label="إغلاق الإعدادات">×</button>
   </div>
   <div class="tabs" id="set-tabs" role="tablist">
-    <button type="button" role="tab" data-v="mushaf">عرض المصحف</button><button type="button" role="tab" data-v="look">المظهر والتلوين</button><button type="button" role="tab" data-v="recite">التسميع والتلاوة</button><button type="button" role="tab" data-v="content">المحتوى</button><button type="button" role="tab" data-v="mine">بياناتي</button>
+    <button type="button" role="tab" data-v="mushaf">عرض المصحف</button><button type="button" role="tab" data-v="look">المظهر والتلوين</button><button type="button" role="tab" data-v="recite">التسميع والتلاوة</button><button type="button" role="tab" data-v="content">المحتوى</button><button type="button" role="tab" data-v="mine">بياناتي</button><button type="button" role="tab" data-v="contact">تواصل معنا</button>
   </div>
   <div class="sh-body" id="set-mine" hidden>
     <div class="opt"><h3><label for="set-author">اسمي في التعليقات التي أنشرها</label></h3><input id="set-author" type="text" dir="auto" maxlength="60" autocomplete="name" placeholder="اكتب اسمك" style="flex:0 1 220px;min-width:0;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit"></div>
@@ -967,6 +971,24 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
       <ul class="ac-list" id="off-list"></ul>
       <p class="note">ما لا يُنزَّل بعد: التلاوات الصوتية. والتسميع يحتاج اتصالًا في أول تشغيل لتنزيل النموذج. مشاريع موقع سورة (الإعراب، الصرف، القراءات) تُجلب من مصدرها على مراحل، وما لم يكتمل منها يُقرأ مباشرة عند الاتصال.</p>
     </div>
+  </div>
+  <div class="sh-body" id="set-contact" hidden>
+    <form class="mine ct-form" id="ct-form" novalidate>
+      <p class="note" style="margin:0">اكتب لنا طلبك أو ما لاحظته. لكل رسالة صفحة خاصة بك تتابع فيها الرد وتكمل الحديث.</p>
+      <div class="opt"><h3>نوع الرسالة</h3><div class="seg" id="ct-type" role="group" aria-label="نوع الرسالة"><button type="button" data-v="dev" aria-pressed="true">طلب تطوير</button><button type="button" data-v="edit" aria-pressed="false">طلب تعديل</button><button type="button" data-v="bug" aria-pressed="false">مشكلة في التطبيق</button></div></div>
+      <p class="note" id="ct-type-help" style="margin:0"></p>
+      <label class="ct-l" for="ct-title">العنوان</label><input class="ct-in" id="ct-title" type="text" dir="auto" maxlength="150" required>
+      <label class="ct-l" for="ct-body">التفاصيل</label><textarea class="ct-in" id="ct-body" dir="auto" rows="6" maxlength="8000" required></textarea>
+      <label class="ct-l" for="ct-email">بريدك الإلكتروني (للرد عليك)</label>
+      <div class="ct-row"><input class="ct-in" id="ct-email" type="email" dir="ltr" maxlength="200" autocomplete="email" required><button type="button" class="btn" id="ct-gmail" hidden>بريد حسابي في Google</button></div>
+      <label class="ct-l" for="ct-name">اسمك (اختياري)</label><input class="ct-in" id="ct-name" type="text" dir="auto" maxlength="80" autocomplete="name">
+      <label class="ct-chk" id="ct-env-row"><input type="checkbox" id="ct-env" checked> أرفق نوع الجهاز والمتصفح ورقم الصفحة المفتوحة، ليسهل تتبّع المشكلة</label>
+      <input type="text" id="ct-hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none">
+      <div class="acts"><button type="submit" class="btn main" id="ct-send">إرسال</button></div>
+      <p class="note" id="ct-msg" role="status" style="margin:0"></p>
+      <p class="note" style="margin:0">يُحفظ بريدك ورسالتك عند القائمين على التطبيق ليردّوا عليك، ولا يُنشر. التفاصيل في <a href="privacy.html" target="_blank" rel="noopener">صفحة الخصوصية</a>.</p>
+    </form>
+    <fieldset class="mine" id="ct-mine-box" hidden><legend>رسائلي</legend><ul class="ac-list" id="ct-mine"></ul></fieldset>
   </div>
 </section>
 
@@ -3393,7 +3415,7 @@ function mergeMine(d, fromFile) {
   return n;
 }
 // The settings go into the copy too (not sign-ins, keys, caches or what belongs to one device's link with Drive).
-const PREF_SKIP = /^(marks|notes|activity|api|drive.*|fanar-token|gcid|qlkey|reciters2|reciters3|recbk-sig|recentq|surah-api|page|apptour|tstour|ghtip|mttip|qrtip|notetour|news|welcome|swipefull|settour-.*|hzguide|presshint|author-asked|statq|moved)$/;
+const PREF_SKIP = /^(marks|notes|activity|api|drive.*|fanar-token|gcid|qlkey|reciters2|reciters3|recbk-sig|recentq|surah-api|page|apptour|tstour|ghtip|mttip|qrtip|notetour|news|welcome|swipefull|settour-.*|hzguide|presshint|author-asked|statq|moved|gmail)$/;
 function prefsOut() { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith("iqra-") && !PREF_SKIP.test(k.slice(5))) o[k.slice(5)] = localStorage.getItem(k); } } catch (e) {} return o; }
 const exportObj = () => ({ app: "iqra-quran-app", version: 1, exported: new Date().toISOString(), marks: rawMarks, notes: rawNotes, activity: rawAct, prefs: prefsOut() });
 function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
@@ -5387,6 +5409,53 @@ document.addEventListener("visibilitychange", () => {
 $("#set-stats").addEventListener("change", (e) => { statOn = e.target.checked; store.set("stats", statOn ? "1" : "0"); if (!statOn) store.set("statq", "{}"); });
 statAdd({ o: 1 }); setTimeout(statFlush, 4000);
 
+/* Contact (Dec 2026, Ahmad): a development request, a change, or a problem, sent to the project's own counter on Cloudflare
+   (tools/stats-worker, /req). Each message gets a page of its own, request.html#<id>.<key>, where the sender reads the
+   reply and writes again; the key is known only to the sender's device and the link. The reply is written in admin.html.
+   No email is sent (an address at mobin.app waits for Ahmad's decision, see HANDOFF): the sender's address is kept so the
+   project can write to them. It is filled from the Google account linked for Drive, when there is one: Drive's own
+   «about» answers it with the permission the app already has (drive.appdata), so nothing more is asked of the reader. */
+const CT_HELP = { dev: "ميزة جديدة تودّ أن تراها في التطبيق.", edit: "تغيير في شيء موجود: في طريقة عمله أو شكله أو نصوصه.", bug: "شيء لا يعمل كما ينبغي. اذكر ما فعلته، وما توقّعته، وما حدث." };
+const CT_TYPES = { dev: "طلب تطوير", edit: "طلب تعديل", bug: "مشكلة" };
+let ctType = "dev";
+const ctMine = () => { try { return JSON.parse(store.get("myreqs", "[]")) || []; } catch (e) { return []; } };
+async function gmailFetch(interactive) {
+  if (!GOOGLE_CLIENT_ID || (!interactive && !gToken)) return store.get("gmail", "");
+  try { await driveToken(interactive); const a = await driveCall("GET", `${GAPI}/drive/v3/about?fields=user(emailAddress)`); const m = a && a.user && a.user.emailAddress; if (m) store.set("gmail", m); return m || ""; }
+  catch (e) { return ""; }
+}
+function paintContact() {
+  document.querySelectorAll("#ct-type button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === ctType));
+  $("#ct-type-help").textContent = CT_HELP[ctType]; $("#ct-env-row").hidden = ctType !== "bug";
+  if (!$("#ct-email").value) $("#ct-email").value = store.get("gmail", "");
+  if (!$("#ct-name").value) $("#ct-name").value = author || "";
+  if (driveLinked() && gToken && !store.get("gmail", "")) gmailFetch(false).then((m) => { if (m && !$("#ct-email").value) $("#ct-email").value = m; });
+  $("#ct-gmail").hidden = !driveLinked() || $("#ct-email").value === store.get("gmail", "-");
+  const mine = ctMine(); $("#ct-mine-box").hidden = !mine.length;
+  $("#ct-mine").replaceChildren(...mine.map((x) => { const li = document.createElement("li"), a = document.createElement("a"); a.href = `request.html#${x.id}.${x.key}`; a.target = "_blank"; a.rel = "noopener"; a.textContent = `${CT_TYPES[x.type] || ""}: ${x.title}`; const d = document.createElement("small"); d.textContent = " · " + fmtDate(x.t); li.append(a, d); return li; }));
+}
+$("#ct-type").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; ctType = b.dataset.v; paintContact(); });
+$("#ct-gmail").addEventListener("click", async () => { const m = await gmailFetch(true); if (m) { $("#ct-email").value = m; paintContact(); } else toast("تعذّر جلب البريد من حسابك في Google. اكتبه بنفسك."); });
+$("#ct-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("#ct-msg"), title = $("#ct-title").value.trim(), body = $("#ct-body").value.trim(), email = $("#ct-email").value.trim(), name = $("#ct-name").value.trim();
+  if (!title) { msg.textContent = "اكتب عنوانًا للرسالة."; $("#ct-title").focus(); return; }
+  if (!body) { msg.textContent = "اكتب التفاصيل."; $("#ct-body").focus(); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = "اكتب بريدًا إلكترونيًّا صحيحًا ليصلك الرد."; $("#ct-email").focus(); return; }
+  const env = ctType === "bug" && $("#ct-env").checked ? `${navigator.userAgent} · ${innerWidth}×${innerHeight} · الصفحة ${cur}` : "";
+  const send = $("#ct-send"); send.disabled = true; msg.textContent = "جارٍ الإرسال…";
+  try {
+    const r = await fetch(STATS_URL + "/req", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ type: ctType, title, body, email, name, env, hp: $("#ct-hp").value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.id) throw new Error(j.why || "send");
+    const mine = ctMine(); mine.unshift({ id: j.id, key: j.key, type: ctType, title, t: Date.now() }); store.set("myreqs", JSON.stringify(mine.slice(0, 50)));
+    $("#ct-title").value = ""; $("#ct-body").value = "";
+    msg.replaceChildren("وصلت رسالتك، جزاك الله خيرًا. تابع الرد من ", Object.assign(document.createElement("a"), { href: `request.html#${j.id}.${j.key}`, target: "_blank", rel: "noopener", textContent: "صفحة رسالتك" }), "، وتجدها أيضًا في «رسائلي» هنا.");
+    paintContact();
+  } catch (err) { msg.textContent = err.message === "busy" ? "وصلنا اليوم رسائل كثيرة. أعد المحاولة غدًا." : "تعذّر الإرسال. تحقق من الاتصال ثم أعد المحاولة."; }
+  finally { send.disabled = false; }
+});
+
 /* The move to mobin.app (Dec 2026). A browser keeps what a site saved under that site's address, so what readers saved
    on ashamsitqan.github.io (marks, notes, activity, settings) is not seen at mobin.app. A one-time card offers to bring
    it: the reader is sent to a page on the old address (move.html, in the repository ashamsITQAN/iqra-quran-app), which
@@ -5617,9 +5686,10 @@ function paintSettings() {
   $("#wmark-help").textContent = { "": "لا تُميَّز كلمات.", gharib: "كلمات الغريب بالأحمر.", mut: "العبارات المتشابهة بالأزرق؛ ولمسها يعرض مواضعها الأخرى.", qir: "كلمات الخلاف بين القراءات بالبنفسجي؛ ولمسها يعرض أوجه الخلاف." }[wmark];
   document.querySelectorAll("#set-tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === setSec));
   { const t = $("#set-tabs"), b = t.querySelector(`button[data-v="${setSec}"]`); if (b && t.scrollWidth > t.clientWidth) { const tr = t.getBoundingClientRect(), br = b.getBoundingClientRect(); if (br.left < tr.left || br.right > tr.right) t.scrollLeft += br.left < tr.left ? br.left - tr.left - 12 : br.right - tr.right + 12; } }   // on a phone the tab bar scrolls: keep the chosen tab in view
-  ["mushaf", "look", "recite", "content", "mine"].forEach((k) => { $("#set-" + k).hidden = setSec !== k; });
+  ["mushaf", "look", "recite", "content", "mine", "contact"].forEach((k) => { $("#set-" + k).hidden = setSec !== k; });
   setTimeout(() => setTour(setSec), 300);   // (the panel may still be opening: setTour looks again then)
   if (setSec === "mine") { paintMine(); return; }
+  if (setSec === "contact") { paintContact(); return; }
   const box = $("#set-projects"); box.replaceChildren();
   if (setSec !== "content") return;
   // "Offline" sits inside the content section as its last kind, in place of a tab of its own.

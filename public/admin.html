@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>رسائل القرّاء · مبين</title>
+<style>
+:root{--bg:#fbfcf8;--ink:#1b2421;--muted:#5d6b67;--line:#cfd9d5;--accent:#0d6858;--panel:#fff;--me:#eef6f3}
+@media (prefers-color-scheme:dark){:root{--bg:#171f1d;--ink:#e7ece8;--muted:#9aa9a4;--line:#2b3835;--accent:#62cdb6;--panel:#1c2624;--me:#1f2f2b}}
+body{font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--ink);margin:0;line-height:1.8}
+main{max-width:1000px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:22px;margin:0 0 8px}h2{font-size:18px;margin:8px 0}.note{color:var(--muted);font-size:14px;margin:0}
+input,select,textarea{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+textarea{width:100%;box-sizing:border-box;resize:vertical}
+button{font:inherit;background:var(--accent);color:var(--bg);border:0;border-radius:8px;padding:6px 16px;cursor:pointer;font-weight:600}button.plain{background:none;color:var(--accent);border:1px solid var(--line)}button:disabled{opacity:.6}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}th{color:var(--muted);font-weight:600}
+tr.row{cursor:pointer}tr.row:hover{background:var(--me)}.new{font-weight:700}
+.msg{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}.msg.us{background:var(--me)}
+.msg b{display:block;font-size:13px;color:var(--muted);font-weight:600;margin-bottom:4px;white-space:normal}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:14px;margin:8px 0}dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h1>رسائل القرّاء</h1>
+<div id="box"></div>
+</main>
+<script>
+// The project's own page for the readers' messages (tools/stats-worker, /admin/*). Its password is the secret ADMIN_KEY,
+// set in the Cloudflare dashboard only; this page keeps it on this device when asked to, and sends it in a header.
+const API = "https://mobin-stats.a-shams.workers.dev";
+const TYPES = { dev: "طلب تطوير", edit: "طلب تعديل", bug: "مشكلة" };
+const STATES = { new: "○ جديدة", work: "◐ قيد العمل", done: "✓ تمّت", closed: "■ مغلقة" };
+const box = document.getElementById("box");
+let pass = localStorage.getItem("mobin-admin") || sessionStorage.getItem("mobin-admin") || "", all = [], fs = "open", ft = "";
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const when = (t) => new Intl.DateTimeFormat("ar", { dateStyle: "medium", timeStyle: "short" }).format(t);
+async function call(path, body) {
+  const r = await fetch(API + path, { method: body ? "POST" : "GET", headers: { Authorization: "Bearer " + pass, ...(body ? { "Content-Type": "text/plain" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { forget(); throw new Error("auth"); }
+  if (r.status === 503) throw new Error("nokey");
+  if (!r.ok) throw new Error("http");
+  return j;
+}
+function forget() { pass = ""; localStorage.removeItem("mobin-admin"); sessionStorage.removeItem("mobin-admin"); }
+function login(why) {
+  const f = el("form", "bar"), inp = el("input"), keep = el("input"), kl = el("label", "note"), go = el("button", "", "دخول");
+  inp.type = "password"; inp.placeholder = "كلمة مرور الإدارة"; inp.setAttribute("aria-label", "كلمة مرور الإدارة"); inp.autocomplete = "current-password"; keep.type = "checkbox"; keep.checked = true; kl.append(keep, " تذكّرني على هذا الجهاز"); go.type = "submit";
+  f.append(inp, kl, go);
+  f.addEventListener("submit", (e) => { e.preventDefault(); pass = inp.value.trim(); if (!pass) return; (keep.checked ? localStorage : sessionStorage).setItem("mobin-admin", pass); list(); });
+  box.replaceChildren(...(why ? [el("p", "note", why)] : []), f); inp.focus();
+}
+const fail = (e) => e.message === "auth" ? login("كلمة المرور غير صحيحة.") : e.message === "nokey" ? box.replaceChildren(el("p", "note", "لم تُضبط كلمة مرور الإدارة بعد: أضف السرّ ADMIN_KEY في إعدادات العامل mobin-stats على Cloudflare.")) : box.replaceChildren(el("p", "note", "تعذّر الاتصال. أعد فتح الصفحة."));
+async function list() {
+  if (!pass) return login();
+  box.replaceChildren(el("p", "note", "جارٍ التحميل…"));
+  try { all = (await call("/admin/reqs")).reqs || []; } catch (e) { return fail(e); }
+  paintList();
+}
+function paintList() {
+  const bar = el("div", "bar"), s1 = el("select"), s2 = el("select"), out = el("button", "plain", "خروج"), again = el("button", "plain", "تحديث");
+  s1.setAttribute("aria-label", "الحالة"); s2.setAttribute("aria-label", "النوع");
+  [["open", "المفتوحة (جديدة وقيد العمل)"], ["", "كل الحالات"], ...Object.entries(STATES)].forEach(([v, t]) => s1.append(new Option(t, v, false, v === fs)));
+  [["", "كل الأنواع"], ...Object.entries(TYPES)].forEach(([v, t]) => s2.append(new Option(t, v, false, v === ft)));
+  s1.onchange = () => { fs = s1.value; paintList(); }; s2.onchange = () => { ft = s2.value; paintList(); };
+  out.onclick = () => { forget(); login(); }; again.onclick = list;
+  bar.append(s1, s2, again, out);
+  const rows = all.filter((x) => (fs === "open" ? x.status === "new" || x.status === "work" : !fs || x.status === fs) && (!ft || x.type === ft));
+  const unread = all.filter((x) => x.na).length;
+  const t = el("table"), head = el("tr"); ["", "النوع", "العنوان", "المرسل", "آخر تغيير", "الحالة"].forEach((h) => head.append(el("th", "", h))); t.append(head);
+  rows.forEach((x) => { const tr = el("tr", "row" + (x.na ? " new" : "")); [x.na ? "● جديد" : "", TYPES[x.type] || x.type, x.title, x.name ? `${x.name} · ${x.email}` : x.email, when(x.u), STATES[x.status] || x.status].forEach((v) => tr.append(el("td", "", v))); tr.tabIndex = 0; tr.onclick = () => open(x.id); tr.onkeydown = (e) => { if (e.key === "Enter") open(x.id); }; t.append(tr); });
+  box.replaceChildren(bar, el("p", "note", `${all.length} رسالة، منها ${unread} فيها جديد لم تقرأه.`), rows.length ? t : el("p", "note", "لا رسائل هنا."));
+}
+async function open(id) {
+  let j; try { j = await call("/admin/req?id=" + encodeURIComponent(id)); } catch (e) { return fail(e); }
+  const q = j.req, back = el("button", "plain", "→ كل الرسائل"); back.onclick = list;
+  const dl = el("dl"), row = (k, v) => { dl.append(el("dt", "", k)); const dd = el("dd"); if (v instanceof Node) dd.append(v); else dd.textContent = v; dl.append(dd); };
+  const mail = el("a", "", q.email); mail.href = "mailto:" + q.email + "?subject=" + encodeURIComponent("مبين: " + q.title);
+  row("النوع", TYPES[q.type] || q.type); row("المرسل", q.name || "—"); row("البريد", mail); row("أُرسلت", when(q.t)); if (q.env) row("الجهاز", q.env);
+  const msgs = el("div"); j.msgs.forEach((m) => { const d = el("div", "msg" + (m.who === "a" ? " us" : "")); d.append(el("b", "", (m.who === "a" ? "ردّك" : "المرسل") + " · " + when(m.t)), document.createTextNode(m.body)); msgs.append(d); });
+  const f = el("form"), ta = el("textarea"), sel = el("select"), send = el("button", "", "إرسال الرد"), only = el("button", "plain", "حفظ الحالة فقط"), st = el("p", "note"), bar = el("div", "bar");
+  ta.rows = 5; ta.dir = "auto"; ta.maxLength = 8000; ta.setAttribute("aria-label", "الرد"); ta.placeholder = "اكتب ردّك. يقرؤه المرسل في صفحة رسالته."; sel.setAttribute("aria-label", "الحالة"); st.setAttribute("role", "status");
+  Object.entries(STATES).forEach(([v, t]) => sel.append(new Option(t, v, false, v === (q.status === "new" ? "work" : q.status)))); send.type = "submit"; only.type = "button";
+  bar.append(el("span", "note", "الحالة:"), sel, send, only); f.append(ta, bar, st);
+  f.onsubmit = async (e) => { e.preventDefault(); const body = ta.value.trim(); if (!body) { ta.focus(); return; } send.disabled = true; try { await call("/admin/reply", { id, body, status: sel.value }); open(id); } catch (err) { st.textContent = "تعذّر الإرسال."; send.disabled = false; } };
+  only.onclick = async () => { try { await call("/admin/status", { id, status: sel.value }); st.textContent = "حُفظت الحالة."; } catch (err) { st.textContent = "تعذّر الحفظ."; } };
+  box.replaceChildren(back, el("h2", "", q.title), dl, msgs, f, el("p", "note", "لا يُرسل بريد إلى المرسل: يرى ردّك حين يفتح صفحة رسالته. ولمراسلته مباشرة اضغط بريده أعلاه."));
+}
+list();
+</script>
+</body>
+</html>
