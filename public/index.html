@@ -914,7 +914,7 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
         <button type="button" data-v="ayah">بالآية</button><button type="button" data-v="word">بالكلمة</button>
       </div></div>
     <p class="note" id="touch-hint"></p>
-    <div class="opt"><h3><label for="set-stats">إرسال أعداد مجمّعة عن الاستعمال</label><p>عدد الصفحات المقروءة ودقائق القراءة وجلسات التسميع والحروف المقروءة، تُجمع لكل يوم مع أعداد الآخرين، بلا اسم ولا معرّف لك أو لجهازك ولا صوت. تفاصيلها في <a href="privacy.html" target="_blank" rel="noopener">صفحة الخصوصية</a>.</p></h3><input id="set-stats" type="checkbox" class="sw"></div>
+    <div class="opt"><h3><label for="set-stats">إرسال أعداد مجمّعة عن الاستعمال</label><p>أعداد مثل الصفحات المقروءة والآيات المسموعة وجلسات التسميع ومرات المشاركة والتعليقات والمحتوى الأكثر استعراضًا، تُجمع لكل يوم مع أعداد الآخرين، بلا اسم ولا معرّف لك أو لجهازك، ولا صوت ولا نص تعليق ولا آية بعينها. تفاصيلها في <a href="privacy.html" target="_blank" rel="noopener">صفحة الخصوصية</a>.</p></h3><input id="set-stats" type="checkbox" class="sw"></div>
     <div class="opt"><h3><label for="set-awake">إبقاء الشاشة مفتوحة أثناء القراءة</label></h3><input id="set-awake" type="checkbox" class="sw"></div>
     <p class="note" id="awake-note" style="margin:-4px 0 10px"></p>
     <div class="opt"><h3>التلميحات</h3>
@@ -2169,7 +2169,7 @@ async function paintSheet() {
   if (paintSheet.token !== token) return;
   el.classList.add("solo");
   body.replaceChildren(...(quote ? [quote, el] : [el]));
-  body.scrollTop = 0;
+  body.scrollTop = 0; statView(active);
   const hot = quote && quote.querySelector("g.word.sel");
   if (hot) hot.scrollIntoView({ block: "nearest" });
 }
@@ -2876,6 +2876,7 @@ async function startSession(c) {
   else { const U = hzUnits(c, t, fine); tk = new T.Session(U.tk, tkOpts(c)); steps = tk.steps.map(U.step); }
   if (!steps.length) { toast("لا توجد خطوات في هذه الجلسة."); return; }
   S = { c, t, fine, steps, T, tk, ph: [], wd: "", i: 0, rep: 0, phase: "play", paused: false, gapLeft: 0, gapAll: 0, last: 0, now: 0 };
+  if (!c.listen) statEv("rp");
   playerBar.hidden = false; refit();
   try { wake = await navigator.wakeLock.request("screen"); } catch (e) {}
   act(S.tk.start());
@@ -2887,7 +2888,7 @@ function act(a) {
   if (!S || !a) return;
   S.i = S.tk.step; S.rep = S.tk.rep;
   if (a.type === "play") { playSeg(); return; }
-  if (a.type === "done") { const listen = !!S.c.listen; stopSession(); toast(listen ? "انتهت التلاوة." : "تمّت الجلسة. بارك الله في حفظك."); return; }
+  if (a.type === "done") { const listen = !!S.c.listen; if (!S.t.at) statEv("ah", S.steps[0].b - S.steps[0].a + 1); stopSession(); toast(listen ? "انتهت التلاوة." : "تمّت الجلسة. بارك الله في حفظك."); return; }
   const lastOne = S.i === S.steps.length - 1 && S.rep === S.steps[S.i].reps - 1;   // the plan's very last hearing
   if (a.type === "await" && lastOne) { S.phase = "wait"; S.final = true; clearInterval(ticker); }   // the learner recites; «تم» ends it
   else if (a.type === "await") { S.phase = "wait"; clearInterval(ticker); }   // the learner recites, then presses "next"
@@ -2935,7 +2936,7 @@ function tick() {
     }
     let now = s.a;
     for (let a = s.a; a <= s.b; a++) if (ms >= S.t.at[a][0]) now = a;
-    if (now !== S.now) { S.now = now; followAyah(now); }
+    if (now !== S.now) { S.now = now; statHeard(S, now); followAyah(now); }
     if (S.fine) {
       // Three layers while listening: the ayah, the breath group inside it, and the word being recited.
       const g = S.fine.groups.find((x) => ms >= x[0] && ms < x[1]), gk = g ? g[0] + "" : "";
@@ -3483,13 +3484,14 @@ function notesCard(lv, key) {
   meta2.className = "nmeta"; tagBox.className = "ntags"; tg.type = "text"; tg.maxLength = 30; tg.placeholder = "وسم جديد"; tg.setAttribute("aria-label", "وسم جديد"); dl.id = "ntag-list"; tg.setAttribute("list", dl.id); allTags().forEach(([t]) => dl.append(new Option(t)));
   tgAdd.type = "button"; tgAdd.className = "btn"; tgAdd.textContent = "إضافة وسم";
   const paintTags = () => tagBox.replaceChildren(...tags.map((t) => { const ch = document.createElement("span"), x = document.createElement("button"); ch.className = "ntag"; ch.textContent = "#" + t + " "; if (tagCols()[t]) ch.style.setProperty("--nhl", tagCols()[t]); x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", "إزالة الوسم " + t); x.addEventListener("click", () => { tags.splice(tags.indexOf(t), 1); paintTags(); flush(); }); ch.append(x); return ch; }));
-  const addTag = () => { const t = tg.value.replace(/^#+/, "").trim().replace(/\s+/g, " "); if (!t) { tg.focus(); return; } if (!tags.includes(t)) tags.push(t); tg.value = ""; paintTags(); flush(); if (!ta.value.trim() && !ti.value.trim()) toast("يُحفظ الوسم مع التعليق عند كتابة نصه أو عنوانه."); };
+  const addTag = () => { const t = tg.value.replace(/^#+/, "").trim().replace(/\s+/g, " "); if (!t) { tg.focus(); return; } if (!tags.includes(t)) { tags.push(t); statEv("tg"); } tg.value = ""; paintTags(); flush(); if (!ta.value.trim() && !ti.value.trim()) toast("يُحفظ الوسم مع التعليق عند كتابة نصه أو عنوانه."); };
   tgAdd.addEventListener("click", addTag); tg.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addTag(); } });
   const lab = (t) => { const x = document.createElement("small"); x.textContent = t; return x; };
   meta2.append(lab("لون التمييز:"), cp.el, lab("الوسوم:"), tagBox, tg, tgAdd, dl);
   const save = () => {
     const t = ta.value.trim(), title = ti.value.trim(), old = notes[id];
     if (t || title || voice) {
+      if ((t || title) && !(old && (old.t || old.title))) statEv("nt");
       if (!old || JSON.stringify(old.voice || null) !== JSON.stringify(voice) || old.t !== t || (old.title || "") !== title || (old.col || "") !== cp.sel.value || JSON.stringify(old.tags || []) !== JSON.stringify(tags))
         setNote(id, { t, ...(voice ? { voice } : {}), ...(title ? { title } : {}), ...(tags.length ? { tags: [...tags] } : {}), ...(cp.sel.value ? { col: cp.sel.value } : {}), page: c.page, surah: c.surah, ...(lv === "word" ? { text: c.text } : {}) });
     } else if (old) setNote(id, null);
@@ -3525,7 +3527,7 @@ function notesCard(lv, key) {
     rec.onstop = async () => {
       clearInterval(tick); stream.getTracks().forEach((x) => x.stop());
       const ms = Math.min(VOICE_MAX, Date.now() - t0), blob = new Blob(parts, { type: rec.mimeType || ty.split(";")[0] }); vr = null;
-      if (blob.size && ms > 700) { const nid = "vn" + Date.now(); await vnPut(nid, blob); if (voice) vnDel(voice.id); voice = { id: nid, ms, type: blob.type }; flush(); }
+      if (blob.size && ms > 700) { const nid = "vn" + Date.now(); await vnPut(nid, blob); if (voice) vnDel(voice.id); voice = { id: nid, ms, type: blob.type }; statEv("nv"); flush(); }
       vpaint();
     };
     rec.start(1000); vpaint();
@@ -4262,11 +4264,11 @@ function busy(title) {
 }
 async function shareAs(kind) {
   const d = shareDoc, msg = $("#shr-msg"); if (!d) return;
-  const done = (r, what) => { msg.textContent = r === "saved+copied" ? `نُزّلت ${what} في مجلد التنزيلات، ونُسخت أيضًا: الصقها مباشرة (Ctrl+V) في واتساب أو فيسبوك.` : r === "saved" ? `نُزّل ${what} في مجلد التنزيلات؛ أرفقه من هناك في واتساب أو فيسبوك أو البريد.` : r === "shared" ? "تمت المشاركة." : ""; };
+  const done = (r, what) => { if (r) statShare(d, kind); msg.textContent = r === "saved+copied" ? `نُزّلت ${what} في مجلد التنزيلات، ونُسخت أيضًا: الصقها مباشرة (Ctrl+V) في واتساب أو فيسبوك.` : r === "saved" ? `نُزّل ${what} في مجلد التنزيلات؛ أرفقه من هناك في واتساب أو فيسبوك أو البريد.` : r === "shared" ? "تمت المشاركة." : ""; };
   try {
-    if (kind === "copy") { await navigator.clipboard.writeText(await docText(d)); msg.textContent = "نُسخ النص."; return; }
+    if (kind === "copy") { await navigator.clipboard.writeText(await docText(d)); statShare(d, kind); msg.textContent = "نُسخ النص."; return; }
     if (kind === "txt") return done(await deliver(new Blob([await docText(d)], { type: "text/plain;charset=utf-8" }), d.name + ".txt", "text/plain"), "الملف النصي");
-    if (kind === "print") { msg.textContent = "في نافذة الطباعة اختر الوجهة «حفظ بتنسيق PDF» ثم اضغط «حفظ»."; await printDoc(d); return; }
+    if (kind === "print") { msg.textContent = "في نافذة الطباعة اختر الوجهة «حفظ بتنسيق PDF» ثم اضغط «حفظ»."; await printDoc(d); statShare(d, kind); return; }
     msg.textContent = "جارٍ التجهيز…";
     if (kind === "rv") {   // made in real time too: the recitation plays once, silently, into the recorder
       const rc = $("#shr-rv-reciter").value; store.set("rvreciter", rc);
@@ -5310,48 +5312,72 @@ async function backupLoad(file, note) {
   } catch (err) { note.textContent = "تعذّرت قراءة الملف. اختر ملف نسخة احتياطية من هذا التطبيق."; }
 }
 
-/* Usage, counted together (Dec 2026, Ahmad: "how can I see the readers' activity, in aggregate"). Each day this device sends
-   plain sums to a counter of the project's own on Cloudflare (tools/stats-worker): app opens, pages read (a page shown for
-   ten seconds while the app is in view, each page once a day), seconds in view, recitation sessions, their seconds and the
-   letters of the ayat recited (data/letters.json). The counter adds them to the day's row; nothing names the reader or the
-   device, and no page, ayah or sound is sent. Sent from mobin.app only, in the background when the app is hidden; off
-   from the settings, and off from the start where the browser asks sites not to share (Global Privacy Control). */
+/* Usage, counted together (Dec 2026, Ahmad: "how can I see the readers' activity, in aggregate", then his list of what to count).
+   Each day this device sends plain sums to a counter of the project's own on Cloudflare (tools/stats-worker). The counter
+   adds them to the day's totals; nothing names the reader or the device, and no ayah, note, tag or sound is sent.
+   The day's fixed sums: app opens, pages read, seconds in view, recitation sessions, their seconds and letters.
+   A page is read when it has been on the screen for a full minute, added up while nothing covers it: a content window or
+   any other window stops its clock and closing it lets the clock go on, and the clock keeps a page's time when the reader
+   turns away and comes back the same day (Ahmad). Two pages side by side share the minute's time, so each needs a minute
+   of its own. Each page counts once a day, with the letters of the ayat that begin on it (data/letters.json).
+   The other counts (STAT_EV), each a plain number for the day:
+     ah ayat heard from a reciter (each ayah once a session)   ls seconds of a reciter heard   pl letters of the pages read
+     cv contents viewed, and c.<project id> the views of each content (the name of the content, never the place)
+     sha an ayah shared alone   shr ayat shared with a reciter's voice   shc shared with a content or a note
+     nt comments written   nv voice comments recorded   tg tags added   rp memorisation sessions with repetition
+   Sent from mobin.app only, in the background when the app is hidden; off from the settings, and off from the start where
+   the browser asks sites not to share (Global Privacy Control). */
 const STATS_URL = "https://mobin-stats.a-shams.workers.dev";
 let statOn = store.get("stats", navigator.globalPrivacyControl ? "0" : "1") === "1";
 const statDay = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
-const STAT_KEYS = ["o", "p", "s", "rs", "rm", "l"];
+const STAT_KEYS = ["o", "p", "s", "rs", "rm", "l"], STAT_EV = /^(ah|ls|pl|cv|sha|shr|shc|nt|nv|tg|rp)$|^c\.[A-Za-z0-9_-]{1,60}$/;
 function statQ() { let q; try { q = JSON.parse(store.get("statq", "{}")) || {}; } catch (e) { q = {}; } return q; }
 function statSend(q) {
   if (!statOn || location.hostname !== "mobin.app" || !q.d) return;
-  if (!q.first && !STAT_KEYS.some((k) => q[k])) return;
-  const body = { d: q.d, n: q.first ? 1 : 0 }; STAT_KEYS.forEach((k) => { body[k] = Math.round(q[k] || 0); });
-  try { if (!navigator.sendBeacon(STATS_URL + "/hit", new Blob([JSON.stringify(body)], { type: "text/plain" }))) return; } catch (e) { return; }
-  q.first = false; STAT_KEYS.forEach((k) => { q[k] = 0; });
+  const e = {}; Object.entries(q.e || {}).forEach(([k, v]) => { if (STAT_EV.test(k) && v > 0) e[k] = Math.round(v); });
+  if (!q.first && !STAT_KEYS.some((k) => q[k]) && !Object.keys(e).length) return;
+  const body = { d: q.d, n: q.first ? 1 : 0, e }; STAT_KEYS.forEach((k) => { body[k] = Math.round(q[k] || 0); });
+  try { if (!navigator.sendBeacon(STATS_URL + "/hit", new Blob([JSON.stringify(body)], { type: "text/plain" }))) return; } catch (err) { return; }
+  q.first = false; STAT_KEYS.forEach((k) => { q[k] = 0; }); q.e = {};
 }
-function statAdd(add) {
+function statAdd(add, ev) {
   if (!statOn) return;
   let q = statQ();
-  if (q.d !== statDay()) { statSend(q); q = { d: statDay(), first: true, seen: [] }; }
+  if (q.d !== statDay()) { statSend(q); q = { d: statDay(), first: true, seen: [], e: {} }; }
   Object.entries(add).forEach(([k, v]) => { q[k] = (q[k] || 0) + v; });
+  if (ev) { q.e = q.e || {}; Object.entries(ev).forEach(([k, v]) => { if (STAT_EV.test(k)) q.e[k] = (q.e[k] || 0) + v; }); }
   store.set("statq", JSON.stringify(q)); return q;
 }
-function statFlush() { if (!statOn) return; const q = statAdd({}); if (q) { statSend(q); store.set("statq", JSON.stringify(q)); } }
-var statSeenT = 0;
-function statSee(pages) {
-  clearTimeout(statSeenT);
-  statSeenT = setTimeout(() => {
-    if (!statOn || document.visibilityState !== "visible") return;
-    const q = statAdd({}); if (!q) return; q.seen = q.seen || [];
-    const fresh = pages.filter((n) => !q.seen.includes(n)); if (!fresh.length) return;
-    q.seen.push(...fresh); q.p = (q.p || 0) + fresh.length; store.set("statq", JSON.stringify(q));
-  }, 10000);
-}
+const statEv = (k, n = 1) => { if (n > 0) statAdd({}, { [k]: n }); };
+function statFlush() { if (!statOn) return; statPlayCut(); const q = statAdd({}); if (q) { statSend(q); store.set("statq", JSON.stringify(q)); } }
+// pages read: a clock for each page shown, that runs only while nothing covers the page
+var statPages = [], statMs = { d: "" };
+function statSee(pages) { statPages = pages.slice(); }
+setInterval(async () => {
+  if (!statOn || document.visibilityState !== "visible" || !statPages.length || sheet.classList.contains("open") || document.querySelector(".modal.open")) return;
+  if (statMs.d !== statDay()) statMs = { d: statDay() };
+  const share = 1000 / statPages.length, ready = [];
+  statPages.forEach((n) => { statMs[n] = (statMs[n] || 0) + share; if (statMs[n] >= 60000 && statMs[n] - share < 60000) ready.push(n); });
+  if (!ready.length) return;
+  const q = statAdd({}); if (!q) return; q.seen = q.seen || [];
+  const fresh = ready.filter((n) => !q.seen.includes(n)); if (!fresh.length) return;
+  q.seen.push(...fresh); q.p = (q.p || 0) + fresh.length; store.set("statq", JSON.stringify(q));
+  try { const [rows, L] = await Promise.all([getJSON("data/search.json"), getJSON("data/letters.json")]); let l = 0; rows.forEach((r, g) => { if (fresh.includes(r[2])) l += L[g] || 0; }); statEv("pl", l); } catch (e) {}
+}, 1000);
 async function statSession(x) {
   if (!statOn || !x || !x.r) return;
   let l = 0;
   try { const L = await getJSON("data/letters.json"); x.r.forEach(([a, b]) => { for (let g = a; g <= b; g++) l += L[g] || 0; }); } catch (e) {}
   statAdd({ rs: 1, rm: x.d || 0, l });
 }
+// a reciter heard: the time the player's sound actually plays, and each ayah once a session
+var statPlayT = 0;
+function statPlayCut() { if (statPlayT) statEv("ls", Math.min(3 * 3600, Math.round((Date.now() - statPlayT) / 1000))); statPlayT = audio.paused ? 0 : Date.now(); }
+audio.addEventListener("playing", () => { statPlayCut(); statPlayT = Date.now(); });
+audio.addEventListener("pause", statPlayCut); audio.addEventListener("ended", statPlayCut);
+function statHeard(se, a) { if (!statOn || !se) return; se.heard = se.heard || new Set(); if (se.heard.has(a)) return; se.heard.add(a); statEv("ah"); }
+function statShare(d, kind) { statEv(kind === "rv" ? "shr" : d && d.bare ? "sha" : "shc"); }
+function statView(p) { if (!p || p.notes || p.act || p.player || !p.id) return; statAdd({}, { cv: 1, ["c." + p.id]: 1 }); }
 let statShown = document.visibilityState === "visible" ? Date.now() : 0;
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") { statShown = Date.now(); return; }

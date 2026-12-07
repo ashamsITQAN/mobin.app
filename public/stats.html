@@ -20,15 +20,21 @@ h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 10px}
 .wrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}th{color:var(--muted);font-weight:600}
+ol.top{padding:0;margin:8px 0 0;list-style:none;counter-reset:t}ol.top li{display:grid;grid-template-columns:2em minmax(8em,16em) 1fr;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}
+ol.top li::before{counter-increment:t;content:counter(t);color:var(--muted);font-variant-numeric:tabular-nums}ol.top .n{font-variant-numeric:tabular-nums}
 td.bar{min-width:120px}.bar i{display:inline-block;height:10px;background:var(--accent);border-radius:3px;vertical-align:middle;margin-inline-start:6px}
 </style>
 </head>
 <body>
 <main>
 <h1>استعمال «مبين» مجمّعًا</h1>
-<p class="note">أعداد يرسلها كل جهاز مرة بعد مرة فتُجمع لكل يوم، بلا اسم ولا معرّف لأحد. «الأجهزة» عدد الأجهزة التي فتحت التطبيق في اليوم، فمن فتحه من جهازين يُعدّ مرتين، ومن أوقف الإرسال من الإعدادات لا يُعدّ. الأعداد تقريبية.</p>
+<p class="note">أعداد يرسلها كل جهاز مرة بعد مرة فتُجمع لكل يوم، بلا اسم ولا معرّف لأحد. «الأجهزة» عدد الأجهزة التي فتحت التطبيق في اليوم، فمن فتحه من جهازين يُعدّ مرتين، ومن أوقف الإرسال من الإعدادات لا يُعدّ. «الصفحة المقروءة» صفحة بقيت على الشاشة دقيقة كاملة لا تغطيها نافذة (منذ ٧ ديسمبر ٢٠٢٦؛ قبله عشر ثوانٍ)، وتُعدّ مرة في اليوم لكل جهاز. الأعداد تقريبية.</p>
 <div class="seg" role="group" aria-label="المدة"><button type="button" data-n="7">آخر ٧ أيام</button><button type="button" data-n="30" aria-pressed="true">آخر ٣٠ يومًا</button><button type="button" data-n="90">آخر ٩٠ يومًا</button></div>
 <div class="cards" id="cards"><p class="note">جارٍ التحميل…</p></div>
+<h2>تفاصيل المدة</h2>
+<div class="cards" id="more"></div>
+<h2>أكثر المحتوى استعراضًا</h2>
+<ol class="top" id="top"></ol>
 <h2>كل يوم</h2>
 <div class="wrap"><table><thead><tr><th>اليوم</th><th>الأجهزة</th><th>مرات الفتح</th><th>صفحات مقروءة</th><th>دقائق القراءة</th><th>جلسات التسميع</th><th>دقائق التسميع</th><th>حروف مقروءة</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p class="note" style="margin-top:20px"><a href="./">العودة إلى المصحف</a> · <a href="privacy.html">الخصوصية</a></p>
@@ -36,11 +42,19 @@ td.bar{min-width:120px}.bar i{display:inline-block;height:10px;background:var(--
 <script>
 const STATS_URL = "https://mobin-stats.a-shams.workers.dev";
 const fmt = (n) => Math.round(n).toLocaleString("ar-EG");
-let all = [], span = 30;
+let all = [], ev = [], names = {}, span = 30;
+const MORE = [["ah", "آية مسموعة من قارئ"], ["ls", "دقيقة استماع إلى قارئ", 60], ["pl", "حرف في الصفحات المقروءة"], ["cv", "مرة استعراض للمحتوى"], ["sha", "مشاركة آية فقط"], ["shr", "مشاركة آية مع صوت قارئها"], ["shc", "مشاركة آية مع محتوى أو تعليق"], ["nt", "تعليق مكتوب جديد"], ["nv", "تعليق صوتي مسجّل"], ["tg", "وسم أضافه القرّاء"], ["rp", "جلسة حفظ بالتكرار"]];
 function paint() {
   const days = all.slice(0, span), sum = (k) => days.reduce((t, d) => t + (d[k] || 0), 0);
   const cards = [[sum("devices"), "زيارة (جهاز في يوم)"], [sum("opens"), "مرة فتح للتطبيق"], [sum("pages"), "صفحة مقروءة"], [sum("view_s") / 60, "دقيقة قراءة"], [sum("sessions"), "جلسة تسميع"], [sum("recite_s") / 60, "دقيقة تسميع"], [sum("letters"), "حرف مقروء في التسميع"]];
   document.getElementById("cards").replaceChildren(...cards.map(([n, t]) => { const c = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span"); c.className = "card"; b.textContent = fmt(n); s.textContent = t; c.append(b, s); return c; }));
+  const inSpan = new Set(days.map((d) => d.d)), tot = {};
+  ev.forEach((x) => { if (inSpan.has(x.d)) tot[x.k] = (tot[x.k] || 0) + x.n; });
+  document.getElementById("more").replaceChildren(...MORE.map(([k, t, div]) => { const c = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span"); c.className = "card"; b.textContent = fmt((tot[k] || 0) / (div || 1)); s.textContent = t; c.append(b, s); return c; }));
+  const views = Object.keys(tot).filter((k) => k.startsWith("c.")).map((k) => [k.slice(2), tot[k]]).sort((a, b) => b[1] - a[1]), vtop = Math.max(1, ...views.map((v) => v[1]));
+  const ol = document.getElementById("top");
+  if (!views.length) { const li = document.createElement("p"); li.className = "note"; li.textContent = "لا استعراض للمحتوى في هذه المدة."; ol.replaceChildren(li); }
+  else ol.replaceChildren(...views.slice(0, 15).map(([id, n]) => { const li = document.createElement("li"), nm = document.createElement("span"), v = document.createElement("span"), bar = document.createElement("i"); nm.textContent = names[id] || id; v.className = "n bar"; v.textContent = fmt(n); bar.style.width = Math.round(160 * n / vtop) + "px"; v.append(bar); li.append(nm, v); return li; }));
   const top = Math.max(1, ...days.map((d) => d.pages || 0));
   document.getElementById("rows").replaceChildren(...days.map((d) => {
     const tr = document.createElement("tr");
@@ -50,7 +64,8 @@ function paint() {
   }));
 }
 document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => { span = +b.dataset.n; document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false")); paint(); }));
-fetch(STATS_URL + "/stats?days=90").then((r) => r.json()).then((j) => { all = j.days || []; if (!all.length) { document.getElementById("cards").innerHTML = '<p class="note">لا أعداد بعد.</p>'; return; } paint(); })
+fetch("data/projects.json").then((r) => r.json()).then((ps) => { ps.forEach((p) => { names[p.id] = p.name; }); if (all.length) paint(); }).catch(() => {});
+fetch(STATS_URL + "/stats?days=90").then((r) => r.json()).then((j) => { all = j.days || []; ev = j.ev || []; if (!all.length) { document.getElementById("cards").innerHTML = '<p class="note">لا أعداد بعد.</p>'; return; } paint(); })
   .catch(() => { document.getElementById("cards").innerHTML = '<p class="note">تعذّر جلب الأعداد. أعد المحاولة بعد قليل.</p>'; });
 </script>
 </body>
