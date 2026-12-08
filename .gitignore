@@ -29,3 +29,7 @@ public/tikrar/
 __pycache__/
 # سطر شاشة الافتتاح يُستخرج من الصفحة ١١٠ وقت البناء
 public/splash-line.svg
+# مصحف ١٤٠٥ يُبنى وقت النشر
+public/pages-1405/
+public/data/meta-1405.json
+mushaf-1405-cache/

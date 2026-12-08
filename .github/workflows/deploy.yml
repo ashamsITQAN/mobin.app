@@ -21,6 +21,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ./scripts/fetch-pages.sh
+      # The 1405 print as an optional view (scripts/mushaf1405.py): its page fonts and words are kept between builds, so a
+      # build downloads them once; the pages are drawn from them and from the current pages' titles and basmala.
+      - uses: actions/cache@v4
+        with:
+          path: mushaf-1405-cache
+          key: mushaf-1405-v1
+      - name: Mushaf 1405
+        continue-on-error: true
+        run: |
+          pip install --quiet fonttools brotli
+          python3 scripts/mushaf1405.py fetch mushaf-1405-cache
+          python3 scripts/mushaf1405.py build mushaf-1405-cache public
       - name: Install Fanar assets with itqan-cli
         env:
           ITQAN_API_KEY: ${{ secrets.ITQAN_API_KEY }}

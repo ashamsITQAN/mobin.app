@@ -990,6 +990,10 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     </fieldset>
   </div>
   <div class="sh-body" id="set-mushaf">
+    <div class="opt"><h3>المصحف<p>كلاهما مصحف المدينة من مجمع الملك فهد. طبعة ١٤٠٥ القديمة تختلف عن الحالية في رسم الحروف، وفي بداية ٣٦ صفحة من ٦٠٤.</p></h3>
+      <div class="seg" id="seg-ed" role="group" aria-label="المصحف">
+        <button type="button" data-v="1439">طبعة ١٤٣٩</button><button type="button" data-v="1405">طبعة ١٤٠٥</button>
+      </div></div>
     <div class="opt"><h3>طريقة عرض المصحف</h3>
       <div class="seg" id="seg-view" role="group" aria-label="طريقة عرض المصحف">
         <button type="button" data-v="print">مطابق للمطبوع</button><button type="button" data-v="flow">تكبير وتصغير النص</button><button type="button" data-v="tafsir">آية وتفسير</button>
@@ -1380,11 +1384,32 @@ if (VQ) fetch("version.json", { cache: "no-store" }).then((r) => r.json()).then(
   if (j.v && j.v !== BUILD && !location.search.includes(j.v)) location.replace(location.pathname + "?v=" + j.v + location.hash);
 }).catch(() => {});
 const getJSON = (url) => {
-  if (!jsonCache.has(url)) jsonCache.set(url, fetch(url + VQ).then((r) => { if (!r.ok) throw new Error(url); return r.json(); }));
+  if (!jsonCache.has(url)) jsonCache.set(url, fetch(url + VQ).then((r) => { if (!r.ok) throw new Error(url); return r.json(); }).then((j) => {
+    if (url === "data/search.json" && ED === "1405" && meta && meta.edition === "1405") { let i = 0; j.forEach((r) => { while (i < meta.pages.length - 1 && gOf(r[0] + ":" + r[1]) > gOf(meta.pages[i].last)) i++; r[2] = meta.pages[i].page; }); }
+    return j;
+  }));
   return jsonCache.get(url);
 };
+/* Two mushafs (Ahmad, 8 Dec 2026): the current one (1439, the default) and the 1405 print as an optional view, chosen in the
+   settings. Its pages (pages-1405/, scripts/mushaf1405.py) have the current pages' structure, so every feature works on
+   them; 36 of its 604 pages hold other ayat, so it has its own meta (data/meta-1405.json) and search rows carry its page.
+   What is filed by page (the content of every project, ayah-text) stays filed by the current mushaf's pages: cp(key)
+   finds the file of an ayah whichever mushaf is shown. */
+const ED = store.get("mushaf", "1439") === "1405" ? "1405" : "1439", PAGES_DIR = ED === "1405" ? "pages-1405" : "pages";
+let meta1439 = null, cFirstG = null;
+function cp(key, page) {   // the page whose content files hold this ayah
+  if (ED !== "1405" || !meta1439 || !key) return page;
+  if (!cFirstG) cFirstG = meta1439.pages.map((pg) => gOf(pg.first));
+  const g = gOf(String(key).split(":").slice(0, 2).join(":")); let lo = 0, hi = cFirstG.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (cFirstG[m] <= g) lo = m; else hi = m - 1; }
+  return meta1439.pages[lo].page;
+}
+function cpRange(n) {   // the content pages a page of the shown mushaf spans
+  const pm = meta.pages.find((x) => x.page === n); if (ED !== "1405" || !pm) return [n];
+  const a = cp(pm.first, n), b = cp(pm.last, n), out = []; for (let i = a; i <= b; i++) out.push(i); return out;
+}
 const getSVG = (n) => {
-  if (!svgCache.has(n)) svgCache.set(n, fetch(`pages/${pad(n)}.svg${VQ}`).then((r) => { if (!r.ok) throw new Error("page " + n); return r.text(); }));
+  if (!svgCache.has(n)) svgCache.set(n, fetch(`${PAGES_DIR}/${pad(n)}.svg${VQ}`).then((r) => { if (!r.ok) throw new Error("page " + n); return r.text(); }));
   return svgCache.get(n);
 };
 const pageMeta = (n) => meta.pages.find((p) => p.page === n);
@@ -1557,7 +1582,7 @@ async function markGharib(n, svg) {
   svg.querySelectorAll("g.word.gh").forEach((g) => g.classList.remove("gh"));
   if (!gp || !showGharib || hidden.has(gp.id)) return;
   let data;
-  try { data = await getJSON(gp.file.replace("{page}", pad(n))); } catch (e) { return; }
+  try { data = Object.assign({}, ...(await Promise.all(cpRange(n).map((c) => getJSON(gp.file.replace("{page}", pad(c))).catch(() => ({})))))); } catch (e) { return; }
   if (!svg.isConnected) return;
   for (const [ayah, entry] of Object.entries(data)) {
     String(entry["الكلمات"] || "").split(/\n+/).forEach((line) => {
@@ -2495,7 +2520,7 @@ let surahSite = null;   // which ayahs of the Surah site's projects the app hold
 const ayahIndex = (s, a) => { let g = 0; for (let k = 1; k < s; k++) g += meta.surahs[k].ayahs; return g + a - 1; };   // an ayah's place in mushaf order
 function entriesOf(p) {
   if (p.field) return getJSON(p.file).then((j) => p.view || (p.view = Object.fromEntries(Object.entries(j).filter(([, v]) => v[p.field]).map(([k, v]) => [k, { "النص": v[p.field] }]))));   // one file, a section of it per project (the surah introductions)
-  if (!p.surah) return getJSON(p.file.replace("{page}", pad(ctx.page)));
+  if (!p.surah) return getJSON(p.file.replace("{page}", pad(cp(ctx.ayah || ctx.word, ctx.page))));
   const [s, a] = ctx.ayah.split(":"), pre = `${s}:${a}`, word = p.level === "word";
   const shape = (raw) => ({ "النص": word ? (p.qiraat ? String(raw).replace(/\r\n?/g, "\n").trim() : surahText(raw).replace(/^\{[^{}]*\}:\s*/, "")) : surahText(raw) });
   const live = () => {
@@ -2512,7 +2537,7 @@ function entriesOf(p) {
   const have = surahSite && surahSite.have && surahSite.have[p.surah];
   if (!have || !ctx.page || have[ayahIndex(+s, +a)] !== "1") return live();
   const key = `own:${p.surah}:${ctx.page}:${pre}`;
-  if (!surahCache.has(key)) surahCache.set(key, getJSON(`content/surah-${p.surah}/${pad(ctx.page)}.json`).then((j) => {
+  if (!surahCache.has(key)) surahCache.set(key, getJSON(`content/surah-${p.surah}/${pad(cp(pre, ctx.page))}.json`).then((j) => {
     const out = {}; Object.keys(j).forEach((k) => { if (word ? k.startsWith(pre + ":") : k === pre) out[k] = shape(j[k]); }); return out;
   }).catch(() => { surahCache.delete(key); return live(); }));
   return surahCache.get(key);
@@ -3915,7 +3940,7 @@ async function openNote(k) {
 async function openMark(k) { const m = marks[k], a = m.key.split(":"); await jump(m.page); open({ page: m.page, surah: +a[0], ayah: m.key }, "ayah"); await new Promise((r) => setTimeout(r, 350)); }
 
 /* Sharing: plain text (the ayah, the place, the note, its date), or a picture with the ayah as the mushaf prints it. */
-async function ayahPlain(page, ayahKey) { try { return (await getJSON(`content/ayah-text/${pad(page)}.json`))[ayahKey]["النص"]; } catch (e) { return ""; } }
+async function ayahPlain(page, ayahKey) { try { return (await getJSON(`content/ayah-text/${pad(cp(ayahKey, page))}.json`))[ayahKey]["النص"]; } catch (e) { return ""; } }
 async function itemText(k) {
   if (KINDS.some((x) => x[0] === k)) { const m = marks[k], a = m.key.split(":"), t = await ayahPlain(m.page, m.key); return `علامة ${KINDS.find((x) => x[0] === k)[2]}: ${surahName(a[0])} · الآية ${a[1]} · الصفحة ${m.page}` + (t ? `\n﴿${t}﴾` : "") + `\nوُضعت ${fmtDate(m.t)}`; }
   const v = notes[k], a = k.split(":"), lv = a[0], t = lv === "ayah" || lv === "word" ? await ayahPlain(v.page, a[1] + ":" + a[2]) : "";
@@ -4503,10 +4528,11 @@ async function docMulti(n, bare) {   // bare: the ayahs alone, with no content (
   for (let a = first; a <= last; a++) {
     const key = su + ":" + a;
     let onPage = null;
-    for (const pg of [page, page + 1]) { if (pg > meta.last) break; try { if ((await getJSON(`content/ayah-text/${pad(pg)}.json`))[key]) { onPage = pg; break; } } catch (e) {} }
+    if (ED === "1405") { const pm = meta.pages.find((x) => gOf(x.first) <= gOf(key) && gOf(key) <= gOf(x.last)); onPage = pm ? pm.page : null; }
+    else for (const pg of [page, page + 1]) { if (pg > meta.last) break; try { if ((await getJSON(`content/ayah-text/${pad(pg)}.json`))[key]) { onPage = pg; break; } } catch (e) {} }
     if (!onPage) break;
     page = onPage;
-    let entry = null; if (p) try { entry = (await getJSON(p.file.replace("{page}", pad(page))))[key]; } catch (e) {}
+    let entry = null; if (p) try { entry = (await getJSON(p.file.replace("{page}", pad(cp(key, page)))))[key]; } catch (e) {}
     const holder = document.createElement("div"), ink = ayahBlock(key, null, await rootOfPage(page));
     if (ink) { holder.append(ink); stageBox.append(holder); }
     sections.push({ key, page, block: ink, ...(bare ? { body: "", rabt: "" } : entry ? plainEntry(entry) : { body: "لا يوجد محتوى لهذه الآية.", rabt: "" }) });
@@ -5284,7 +5310,7 @@ const offFetchList = () => fetch("data/offline.json?t=" + Date.now(), { cache: "
 const offState = async (c, id) => { const r = await c.match("__state/" + id); return r ? r.json() : null; };
 const offSave = (c, id, files) => c.put("__state/" + id, new Response(JSON.stringify({ files }), { headers: { "Content-Type": "application/json" } }));
 function offUnits(list) {   // what the reader sees: the mushaf with its indexes, then each content project that has files
-  const out = [{ id: "mushaf", name: "المصحف: صفحاته وفهارسه والبحث", packs: ["mushaf", "core"].filter((k) => list.packs[k]) }], seen = new Set();
+  const out = [{ id: "mushaf", name: "المصحف: صفحاته وفهارسه والبحث", packs: [ED === "1405" ? "mushaf-1405" : "mushaf", "core"].filter((k) => list.packs[k]) }], seen = new Set();   // the pages of the mushaf chosen
   projects.forEach((p) => {
     const m = /^content\/([^/]+)\/\{page\}\.json$/.exec(p.file || ""), dir = m ? m[1] : p.surah ? "surah-" + p.surah : null; if (!dir || seen.has(dir) || !list.packs[dir]) return; seen.add(dir);
     const have = p.surah && surahSite && surahSite.have[p.surah], part = have ? Math.floor((have.split("1").length - 1) / have.length * 100) : 100;   // a Surah-site project is read from its source a part at a time
@@ -5416,6 +5442,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 25, d: "٨ ديسمبر ٢٠٢٦", items: [
+    ["مصحف ١٤٠٥", "تستطيع الآن القراءة في طبعة مصحف المدينة القديمة (١٤٠٥) بدل الحالية: من الإعدادات ← عرض المصحف ← «المصحف». صفحاته متجهية واضحة عند أي تكبير، وتعمل عليها كل المزايا."],
+  ] },
   { n: 24, d: "٨ ديسمبر ٢٠٢٦", items: [
     ["شعار «مبين»", "للتطبيق شعار جديد: «مبين» بخط عربي، حروفه خضراء ونقاطه ذهبية. تراه في شاشة الافتتاح وأيقونة التطبيق. على آيفون: احذف الأيقونة القديمة من الشاشة الرئيسية وأضف «مبين» من جديد لتظهر الجديدة."],
   ] },
@@ -6064,7 +6093,7 @@ function paintSettings() {
   const press = (id, v) => document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
   press("seg-view", view); press("set-sub", setTab); $("#zoom-row").hidden = view !== "flow"; $("#mode-row").hidden = view !== "print"; $("#tv-row").hidden = view !== "tafsir"; if (view === "tafsir") tvPaintSet(); $("#zoom").value = zoom; $("#zoom-val").textContent = ar(Math.round(zoom * 100)) + "٪";
   $("#view-help").textContent = view === "tafsir" ? "صفحة طولية: كل آية برسم المصحف وتحتها ما تختاره من التفاسير المختصرة ومعاني الكلمات. لمس الآية يفتح نافذتها الكاملة." : view === "flow" ? "تُعرض كلمات الصفحة نفسها برسم المصحف في أسطر أكبر، صفحةً صفحة، وتُمرَّر الصفحة إلى أسفل. أرقام الصفحات كما في المطبوع." : "كل صفحة كما هي في المصحف المطبوع، سطرًا بسطر.";
-  press("seg-mode", mode); press("seg-theme", theme); press("seg-touch", touch); press("seg-dock", sheetDock); press("seg-tpi", tpi);
+  press("seg-ed", ED); press("seg-mode", mode); press("seg-theme", theme); press("seg-touch", touch); press("seg-dock", sheetDock); press("seg-tpi", tpi);
   $("#touch-hint").textContent = touch === "word" ? "لمس الكلمة يفتح ما يخصها، ولمس رأس الآية يفتح ما يخص الآية." : "لمس أي موضع في الآية يفتح ما يخصها كلها، ومعاني كلماتها تظهر مجتمعة في تبويب داخل نافذة الآية.";
   $("#set-tsfb").checked = tsFb; $("#set-tsrec").checked = tsRec; $("#set-tshint").checked = tsHint;
   $("#set-nhl").checked = noteHl; $("#set-stats").checked = statOn;
@@ -6119,6 +6148,8 @@ const setZoom = (z) => { zoom = Math.max(1.2, Math.min(3, Math.round(z * 5) / 5)
 $("#zoom").addEventListener("change", (e) => setZoom(+e.target.value));
 $("#zoom-out").addEventListener("click", () => setZoom(zoom - 0.2)); $("#zoom-in").addEventListener("click", () => setZoom(zoom + 0.2));
 $("#seg-dock").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; sheetDock = b.dataset.v; store.set("dock", sheetDock); paintSettings(); dockSheet(); });
+// the other mushaf opens at the ayah at the top of the page shown now (the app loads again: pages, meta and search are its own)
+$("#seg-ed").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b || b.dataset.v === ED) return; const pm = pageMeta(cur); store.set("mushaf", b.dataset.v); if (pm) store.set("mushaf-at", pm.first); location.replace(location.pathname + location.search); });
 $("#seg-mode").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; mode = b.dataset.v; store.set("mode", mode); paintSettings(); render(); });
 $("#theme-go").addEventListener("click", () => { theme = isDark() ? "light" : "dark"; store.set("theme", theme); applyTheme(); if (settings.classList.contains("open")) paintSettings(); });
 $("#seg-theme").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; theme = b.dataset.v; store.set("theme", theme); applyTheme(); paintSettings(); });
@@ -6387,6 +6418,8 @@ window.addEventListener("hashchange", () => { const n = +location.hash.replace("
 
 (async function init() {
   try { [meta, projects] = await Promise.all([getJSON("data/meta.json"), getJSON("data/projects.json")]);
+    meta1439 = meta;
+    if (ED === "1405") try { meta = await getJSON("data/meta-1405.json"); } catch (e) { store.set("mushaf", "1439"); location.reload(); return; }
     // The app is in Arabic: of the projects published in several languages only the Arabic one is offered, so no list of
     // languages shows that could be taken for the language of the app itself.
     projects = projects.filter((p) => !p.lang || p.lang === "ar"); store.set("lang", "ar");
@@ -6399,6 +6432,7 @@ window.addEventListener("hashchange", () => { const n = +location.hash.replace("
   $("#idx-num").max = meta.last;
   const h = +location.hash.replace("#p", ""), was = +store.get("page", "0");
   if (h) cur = h; else if (was) cur = was;   // a link to a page wins; else the page read last
+  { const at = store.get("mushaf-at", ""); if (at) { store.set("mushaf-at", ""); gIdx(); cur = gPage(gOf(at)); history.replaceState(null, "", "#p" + cur); } }
   render();
   // The move from the old address is off (Ahmad, 8 Dec 2026): its card met the app's round on a first visit, and on an
   // iPhone the app opened from the home screen never sees what Safari kept. moveOffer and moveIn stay, unused.

@@ -21,6 +21,11 @@ def add(pack, rel):
 for name in sorted(os.listdir(os.path.join(root, "pages"))):
     if name.endswith(".svg"):
         add("mushaf", os.path.join("pages", name))
+p1405 = os.path.join(root, "pages-1405")   # the 1405 print, for a reader who chose it (scripts/mushaf1405.py)
+if os.path.isdir(p1405):
+    for name in sorted(os.listdir(p1405)):
+        if name.endswith(".svg"):
+            add("mushaf-1405", os.path.join("pages-1405", name))
 skip = {"offline.json"}
 for name in sorted(os.listdir(os.path.join(root, "data"))):
     if name.endswith(".json") and name not in skip:
