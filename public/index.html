@@ -563,7 +563,7 @@ body.ts-on .art svg g.word.fb .hit{fill:color-mix(in srgb,var(--gharib) 34%,tran
 .plan-cal summary{cursor:pointer;font-size:14px;color:var(--accent);padding:4px 0}.plan-cal ol{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
 .plan-cal li{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .plan-cal li.now{border-color:var(--accent)}.plan-cal li.done{opacity:.75}.plan-cal li div{display:flex;flex-direction:column;gap:2px;min-width:0}.plan-cal li small{color:var(--muted)}
-.plan-form{display:flex;flex-direction:column;gap:8px}.plan-row{display:flex;align-items:center;gap:10px}.plan-row label{min-width:70px;color:var(--muted);font-size:14px}.plan-row select,.plan-row input{flex:1}
+.plan-form{display:flex;flex-direction:column;gap:8px}.plan-open{display:flex;flex-direction:column;gap:10px}.plan-open>.btn{align-self:flex-start}.plan-open>.btn[hidden]{display:none !important}.plan-open-t{font-size:16px}.plan-row{display:flex;align-items:center;gap:10px}.plan-row label{min-width:70px;color:var(--muted);font-size:14px}.plan-row select,.plan-row input{flex:1}
 .plan-tpls{display:flex;flex-direction:column;gap:6px}.plan-tpl{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer}
 .plan-tpl:has(input:checked){border-color:var(--accent);background:var(--tint-soft)}.plan-tpl span{display:flex;flex-direction:column}.plan-tpl small{color:var(--muted)}
 #wird-ask{position:fixed;z-index:9;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(440px,calc(100% - 24px));background:var(--panel);border:1px solid var(--accent);border-radius:14px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
@@ -3635,6 +3635,16 @@ function planForm() {
   f.append(r1, acEl("small", "", "القالب:"), tpls, days, r2, hl, go);
   return f;
 }
+// Once there is a plan, the form for another waits behind one button and opens under it (Ahmad, 8 Dec 2026)
+function planOpen() {
+  const w = acEl("div", "plan-open"), b = acEl("button", "btn main", "+ أنشئ خطة جديدة");
+  b.type = "button"; b.setAttribute("aria-expanded", "false");
+  b.addEventListener("click", () => { const f = planForm(), x = acEl("button", "btn", "إلغاء"); x.type = "button";
+    x.addEventListener("click", () => { f.remove(); x.remove(); b.hidden = false; b.setAttribute("aria-expanded", "false"); b.focus(); });
+    b.hidden = true; b.setAttribute("aria-expanded", "true"); f.append(x); w.append(acEl("strong", "plan-open-t", "خطة جديدة"), f); f.querySelector("select").focus(); });
+  w.append(b);
+  return w;
+}
 // The wird on the pages: a very light shade until the reader says it is done; at its end, the question.
 const wirdAsked = new Set();
 function wirdPaint() {
@@ -3712,7 +3722,7 @@ function spaceRows(tab) {
     const chips = acEl("div", "chips");
     [["ورد يومي: ٢٠ آية تلاوة", { kind: "read", n: 20, per: "day" }], ["حفظ ٥ آيات كل يوم", { kind: "hifz", n: 5, per: "day" }], ["مراجعة ١٠٠ آية كل أسبوع", { kind: "hifz", n: 100, per: "week" }], ["ضبط المتشابه (مهمة يومية)", { kind: "task", title: "ضبط المتشابه", per: "day" }]].forEach(([t, gl]) => { const b = acEl("button", "btn", "+ " + t); b.type = "button"; b.addEventListener("click", () => addGoal(gl)); chips.append(b); });
     out.push(card("هدف جديد", acEl("small", "", "أهداف جاهزة بضغطة:"), chips, form));
-    out.splice(0, 0, card("الخطط: ختمات مجدولة على التقويم، لكل يوم وردها", ...plansOf().map(planView), ...(plansOf().length ? [] : [acEl("small", "", "لا خطط بعد. اختر ختمة وقالبها، فيُقسَّم المصحف على الأيام ويظهر لك كل يوم موضع بداية الورد ونهايته.")])), card("خطة جديدة", planForm()));
+    out.splice(0, 0, card("الخطط: ختمات مجدولة على التقويم، لكل يوم وردها", ...plansOf().map(planView), ...(plansOf().length ? [] : [acEl("small", "", "لا خطط بعد. اختر ختمة وقالبها، فيُقسَّم المصحف على الأيام ويظهر لك كل يوم موضع بداية الورد ونهايته.")])), plansOf().length ? card("", planOpen()) : card("خطة جديدة", planForm()));
     out.push(card("", acEl("small", "", "تقدّم أهداف التلاوة والتسميع يُحسب من جلساتك مع اللاقط (زر التسميع): «تلاوة بالنظر» والآيات ظاهرة، و«تسميع من الحفظ» والآيات مخفية. والمهمة التي تكتبها تؤشّر عليها بنفسك. يبدأ الأسبوع يوم السبت.")));
   }
   return out;
