@@ -563,7 +563,7 @@ body.ts-on .art svg g.word.fb .hit{fill:color-mix(in srgb,var(--gharib) 34%,tran
 .plan-cal summary{cursor:pointer;font-size:14px;color:var(--accent);padding:4px 0}.plan-cal ol{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
 .plan-cal li{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .plan-cal li.now{border-color:var(--accent)}.plan-cal li.done{opacity:.75}.plan-cal li div{display:flex;flex-direction:column;gap:2px;min-width:0}.plan-cal li small{color:var(--muted)}
-.plan-form{display:flex;flex-direction:column;gap:8px}.plan-open{display:flex;flex-direction:column;gap:10px}.plan-open>.btn{align-self:flex-start}.plan-open>.btn[hidden]{display:none !important}.plan-open-t{font-size:16px}.plan-row{display:flex;align-items:center;gap:10px}.plan-row label{min-width:70px;color:var(--muted);font-size:14px}.plan-row select,.plan-row input{flex:1}
+.plan-form{display:flex;flex-direction:column;gap:8px}.plan-open{display:flex;flex-direction:column;gap:10px}.plan-open>.btn{align-self:flex-start}.plan-open>.btn[hidden],.plan-form [hidden]{display:none !important}.plan-open-t{font-size:16px}.plan-row{display:flex;align-items:center;gap:10px}.plan-row label{min-width:70px;color:var(--muted);font-size:14px}.plan-row select,.plan-row input{flex:1}
 .plan-tpls{display:flex;flex-direction:column;gap:6px}.plan-tpl{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer}
 .plan-tpl:has(input:checked){border-color:var(--accent);background:var(--tint-soft)}.plan-tpl span{display:flex;flex-direction:column}.plan-tpl small{color:var(--muted)}
 #wird-ask{position:fixed;z-index:9;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(440px,calc(100% - 24px));background:var(--panel);border:1px solid var(--accent);border-radius:14px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
@@ -3150,6 +3150,12 @@ function act(a) {
     const listen = !!S.c.listen, c = S.c, whole = S.steps[0].b >= meta.surahs[c.surah].ayahs; if (!S.t.at) statEv("ah", S.steps[0].b - S.steps[0].a + 1);
     if (listen && (c.run || 1) < (c.times || 1)) { S.c = { ...c, run: c.run + 1 }; S.tk = listenSession(S.T, S.c, S.steps[0]); act(S.tk.start()); return; }   // heard again from its start, the same file
     stopSession();
+    if (listen && c.wird) {   // a wird of the listening plan: on to its next surah, or done
+      const pl = plansOf().find((x) => x.id === c.wird.id), next = gOf(c.surah + ":" + c.to) + 1;
+      if (pl && next <= c.wird.end) { listenWird(pl, c.wird.i, next); return; }
+      if (pl && !pl.done[c.wird.i]) { toast("تمّ ورد السماع ✓"); planMark(pl, c.wird.i, true); } else toast("انتهت التلاوة.");
+      return;
+    }
     if (listen && whole && meta.surahs[c.surah + 1] && store.get("lnext", "0") === "1") { toast(`التالية: ${surahName(c.surah + 1)}`); startSession({ ...c, surah: c.surah + 1, from: 1, to: meta.surahs[c.surah + 1].ayahs, run: 1 }); return; }
     toast(listen ? "انتهت التلاوة." : "تمّت الجلسة. بارك الله في حفظك."); return;
   }
@@ -3509,8 +3515,15 @@ function goalState(gl) {   // how far a goal has come in its day or week
    days, a month at a juz a day) or a number of days of the reader's own; each day's wird from where to where; a very
    light shade over the wird on the pages, gone once the reader says it is done, and the question «هل أنهيت وردك؟» at
    its end. The other tracks follow (HANDOFF). */
-const PLAN_KINDS = [["read", "ختمة تلاوة", 1], ["listen", "ختمة سماع"], ["hifz", "ختمة تسميع"], ["rev", "ختمة مراجعة"], ["voice", "ختمة صوتية مسجّلة"], ["mem", "ختمة حفظ"]];
+// Listening (Ahmad, 8 Dec 2026) takes reading's divisions, and its wird is played from start to end, marked done when heard
+// to its end; reciting from memory goes a set amount (a page, a quarter, two, a hizb or a juz) every day, two days or week.
+const PLAN_KINDS = [["read", "ختمة تلاوة", 1], ["listen", "ختمة سماع", 1], ["hifz", "ختمة تسميع", 1], ["rev", "ختمة مراجعة"], ["voice", "ختمة صوتية مسجّلة"], ["mem", "ختمة حفظ"]];
 const PLAN_TPL = [["week", "كل أسبوع", "تحزيب السلف «فمي بشوق»: سبعة أوراد بالسور"], ["ten", "كل عشرة أيام", "ثلاثة أجزاء كل يوم"], ["month", "كل شهر", "جزء كل يوم"], ["custom", "مخصّصة", "تختار عدد الأيام، ويُقسَّم المصحف عليها بالصفحات"]];
+const PLAN_UNITS = [["page", "صفحة"], ["rub", "ربع حزب"], ["rub2", "ربعان"], ["hizb", "حزب"], ["juz", "جزء"]];
+const PLAN_EVERY = [[1, "كل يوم"], [2, "كل يومين"], [7, "كل أسبوع"]];
+const planEvery = (pl) => pl.every || 1;   // days between one wird and the next
+const planName = (pl) => pl.tpl === "unit" ? `${(PLAN_UNITS.find((x) => x[0] === pl.unit) || PLAN_UNITS[0])[1]} ${(PLAN_EVERY.find((x) => x[0] === planEvery(pl)) || PLAN_EVERY[0])[1]}`
+  : (PLAN_TPL.find((x) => x[0] === pl.tpl) || PLAN_TPL[0])[1] + (pl.tpl === "custom" ? ` (${ar(pl.segs.length)} ${pl.segs.length >= 3 && pl.segs.length <= 10 ? "أيام" : "يومًا"})` : "");
 const DAY = 864e5, dayOf = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const plansOf = () => (Array.isArray(rawAct.plans) ? rawAct.plans : (rawAct.plans = []));
 const planOf = (kind) => plansOf().find((x) => x.kind === kind) || null;
@@ -3528,7 +3541,7 @@ function pushRems() {
   return plansOf().filter((pl) => pl.rem && pl.rem.on).map((pl) => {
     const i = Math.max(0, planCur(pl)), k = PLAN_KINDS.find((x) => x[0] === pl.kind)[1];
     // not before the day the current wird is due: a wird done ahead of time is not asked for again that day
-    return { id: pl.id, at: pl.rem.at || "06:00", every: 1, start: ymd(pl.start), from: ymd(Math.max(dayOf(Date.now()), pl.start + i * DAY)),
+    return { id: pl.id, at: pl.rem.at || "06:00", every: planEvery(pl), start: ymd(pl.start), from: ymd(Math.max(dayOf(Date.now()), pl.start + i * planEvery(pl) * DAY)),
       title: `وردك من ${k}`, body: `الورد ${ar(i + 1)} من ${ar(pl.segs.length)}: ${segText(pl.segs[i])}`, url: "./#p" + gPage(pl.segs[i][0]) };
   });
 }
@@ -3547,9 +3560,10 @@ function pushSync(now) {
   }, now ? 0 : 1500); });
 }
 setTimeout(() => { if (plansOf().some((pl) => pl.rem && pl.rem.on)) pushSync(true); }, 6000);   // the reminders told the current wird (here, where the plans are in reach)
-function planSegs(tpl, days) {
+function planSegs(tpl, days, unit) {
   gIdx();
-  const starts = tpl === "week" ? [1, 5, 10, 17, 26, 37, 50].map((n) => surahFirst[n])
+  const starts = tpl === "unit" ? (unit === "page" ? [...new Set(pageFirstG)] : (unit === "juz" ? meta.juz : unit === "hizb" ? meta.hizb : meta.rub.filter((r, i) => unit === "rub" || i % 2 === 0)).map((x) => gOf(x.ayah))).sort((x, y) => x - y)
+    : tpl === "week" ? [1, 5, 10, 17, 26, 37, 50].map((n) => surahFirst[n])
     : tpl === "ten" ? meta.juz.filter((j) => (j.n - 1) % 3 === 0).map((j) => gOf(j.ayah))
     : tpl === "month" ? meta.juz.map((j) => gOf(j.ayah))
     : [...new Set(Array.from({ length: days }, (_, k) => pageFirstG[Math.floor((k * meta.pages.length) / days)]))];
@@ -3566,16 +3580,20 @@ function planMark(pl, i, done) {
   planTouch();
 }
 function planView(pl) {
-  const box = acEl("div", "plan"), k = PLAN_KINDS.find((x) => x[0] === pl.kind), tp = PLAN_TPL.find((x) => x[0] === pl.tpl), n = pl.segs.length, cur = planCur(pl);
-  const ti = Math.floor((dayOf(Date.now()) - pl.start) / DAY), done = Object.keys(pl.done).length;
-  const head = acEl("div", "plan-h"); head.append(acEl("strong", "", `${k[1]}: ${tp[1]}${pl.tpl === "custom" ? ` (${ar(n)} ${n >= 3 && n <= 10 ? "أيام" : "يومًا"})` : ""}`), acEl("small", "", pl.n ? `ختمات تمّت: ${ar(pl.n)}` : ""));
-  const status = ti < 0 ? `تبدأ ${fmtDate(pl.start)}` : ti > cur ? `متأخر ${ar(ti - cur)} ${ti - cur === 1 ? "وردًا" : ti - cur === 2 ? "وردين" : "أوراد"} عن الجدول` : ti === cur ? "ورد اليوم" : "متقدّم على الجدول";
+  const box = acEl("div", "plan"), k = PLAN_KINDS.find((x) => x[0] === pl.kind), n = pl.segs.length, cur = planCur(pl), ev = planEvery(pl);
+  const ti = Math.floor((dayOf(Date.now()) - pl.start) / (DAY * ev)), done = Object.keys(pl.done).length;
+  const head = acEl("div", "plan-h"); head.append(acEl("strong", "", `${k[1]}: ${planName(pl)}`), acEl("small", "", pl.n ? `ختمات تمّت: ${ar(pl.n)}` : ""));
+  const status = ti < 0 ? `تبدأ ${fmtDate(pl.start)}` : ti > cur ? `متأخر ${ar(ti - cur)} ${ti - cur === 1 ? "وردًا" : ti - cur === 2 ? "وردين" : "أوراد"} عن الجدول` : ti === cur ? (ev > 1 && (dayOf(Date.now()) - pl.start) % (DAY * ev) ? "الورد الحالي" : "ورد اليوم") : "متقدّم على الجدول";
   const bar = acEl("div", "ac-bar"), fill = acEl("i"); fill.style.width = (done / n) * 100 + "%"; bar.append(fill);
   box.append(head, acEl("small", "", `بدأت ${fmtDate(pl.start)} · تمّ ${ar(done)} من ${ar(n)}`), bar,
     acEl("p", "plan-now", `الورد ${ar(cur + 1)} من ${ar(n)} · ${status}`), acEl("p", "plan-r", segText(pl.segs[cur])));
-  const row = acEl("div", "plan-btns"), go = acEl("button", "btn main", "اذهب إلى بداية الورد"), ok = acEl("button", "btn", "أنهيت الورد ✓"), del = acEl("button", "btn", "حذف الخطة");
+  const row = acEl("div", "plan-btns"), go = acEl("button", "btn main", pl.kind === "listen" ? "استمع إلى الورد" : pl.kind === "hifz" ? "سمّع الورد من حفظك" : "اذهب إلى بداية الورد"), ok = acEl("button", "btn", "أنهيت الورد ✓"), del = acEl("button", "btn", "حذف الخطة");
   [go, ok, del].forEach((b) => (b.type = "button"));
-  go.addEventListener("click", () => { const g = pl.segs[cur][0], [su, a] = gKey(g); jump(gPage(g), su + ":" + a); });
+  go.addEventListener("click", async () => { const g = pl.segs[cur][0], [su, a] = gKey(g);
+    if (pl.kind === "listen") return listenWird(pl, cur);
+    await jump(gPage(g), su + ":" + a);
+    if (pl.kind === "hifz") { tsHide = true; tsClasses(); if (!FOL.on) folStart(); }   // the words hidden, the recitation followed, as «أكمل التسميع»
+  });
   ok.addEventListener("click", () => planMark(pl, cur, true));
   del.addEventListener("click", () => { if (!confirm(`حذف «${k[1]}» وجدولها؟`)) return; rawAct.plans = plansOf().filter((x) => x !== pl); planTouch(); });
   row.append(go, ok, del);
@@ -3583,7 +3601,7 @@ function planView(pl) {
   const cal = acEl("details", "plan-cal"), ol = acEl("ol");
   cal.append(acEl("summary", "", "جدول الختمة بالتاريخ الهجري (أم القرى) والميلادي"));
   pl.segs.forEach((sg, i) => {
-    const li = acEl("li", pl.done[i] ? "done" : i === cur ? "now" : ""), t = acEl("button", "btn"), when = pl.start + i * DAY;
+    const li = acEl("li", pl.done[i] ? "done" : i === cur ? "now" : ""), t = acEl("button", "btn"), when = pl.start + i * ev * DAY;
     t.type = "button"; t.textContent = pl.done[i] ? "✓ تمّ" : "○ لم يتمّ"; t.setAttribute("aria-label", `الورد ${i + 1}: ${pl.done[i] ? "تمّ، اضغط لإلغاء ذلك" : "لم يتمّ، اضغط إذا أنهيته"}`);
     t.addEventListener("click", () => planMark(pl, i, !pl.done[i]));
     const tx = acEl("div"); tx.append(acEl("strong", "", `الورد ${ar(i + 1)}${i === cur ? " (الحالي)" : ""}`), acEl("small", "", fmtDate(when)), acEl("small", "", segText(sg)));
@@ -3594,7 +3612,7 @@ function planView(pl) {
   // the reminder: asked for from the tap itself (browsers allow the question only then)
   const rm = acEl("div", "plan-rem"), rl = acEl("label", "plan-opt"), rcb = acEl("input"), at = acEl("input");
   rcb.type = "checkbox"; rcb.checked = !!(pl.rem && pl.rem.on); at.type = "time"; at.value = (pl.rem && pl.rem.at) || "06:00"; at.setAttribute("aria-label", "وقت التذكير");
-  rl.append(rcb, " ذكّرني بالورد كل يوم الساعة"); rm.append(rl, at);
+  rl.append(rcb, ev > 1 ? " ذكّرني يوم الورد الساعة" : " ذكّرني بالورد كل يوم الساعة"); rm.append(rl, at);
   rcb.addEventListener("change", async () => {
     if (rcb.checked) {
       if (iosTab()) { rcb.checked = false; toast("على آيفون: أضف «مبين» إلى الشاشة الرئيسية أولًا (زر المشاركة ← إضافة إلى الشاشة الرئيسية)، ثم افتحه من هناك وفعّل التذكير."); return; }
@@ -3603,18 +3621,27 @@ function planView(pl) {
       if (perm !== "granted") { rcb.checked = false; toast("لم يُسمح بالإشعارات. فعّلها لهذا الموقع من إعدادات المتصفح."); return; }
     }
     pl.rem = { on: rcb.checked, at: at.value || "06:00" }; planTouch();
-    if (rcb.checked) toast((await pushSync(true)) ? `سيصلك التذكير كل يوم الساعة ${at.value || "06:00"} على هذا الجهاز.` : "تعذّر تسجيل التذكير الآن. سيُعاد حين تفتح التطبيق.");
+    if (rcb.checked) toast((await pushSync(true)) ? `سيصلك التذكير ${ev > 1 ? "يوم الورد" : "كل يوم"} الساعة ${at.value || "06:00"} على هذا الجهاز.` : "تعذّر تسجيل التذكير الآن. سيُعاد حين تفتح التطبيق.");
   });
   at.addEventListener("change", () => { if (!pl.rem) return; pl.rem.at = at.value || "06:00"; planTouch(); });
   if (pl.rem && pl.rem.on && pushOk() && Notification.permission !== "granted") rm.append(acEl("small", "", "التذكير مفعّل، لكن الإشعارات غير مسموحة على هذا الجهاز. أعد تفعيله هنا لتصلك."));
-  box.append(row, hl, rm, cal);
+  box.append(row, ...(pl.kind === "read" ? [hl] : []), rm, cal);
   return box;
 }
 function planForm() {
   const f = acEl("div", "plan-form"), kind = acEl("select"), tpls = acEl("div", "plan-tpls"), days = acEl("input"), start = acEl("input"), hl = acEl("label", "plan-opt"), hcb = acEl("input"), go = acEl("button", "btn main", "ابدأ الخطة");
   kind.setAttribute("aria-label", "نوع الختمة");
   PLAN_KINDS.forEach(([v, t, ready]) => { const o = new Option(ready ? t : t + " (قريبًا)", v); o.disabled = !ready; kind.append(o); });
-  let tpl = "week";
+  let tpl = "week", unit = "page", every = 1;
+  // reciting from memory: an amount and how often, in place of the divisions
+  const units = acEl("div", "plan-tpls"), evSel = acEl("select"), r3 = acEl("div", "plan-row"), uLab = acEl("small", "", "المقدار في كل ورد:"), tLab = acEl("small", "", "القالب:");
+  PLAN_UNITS.forEach(([v, tx0]) => { const lb = acEl("label", "plan-tpl"), r = acEl("input"); r.type = "radio"; r.name = "plan-unit"; r.value = v; r.checked = v === unit;
+    r.addEventListener("change", () => { unit = v; }); lb.append(r, acEl("strong", "", tx0)); units.append(lb); });
+  PLAN_EVERY.forEach(([v, tx0]) => evSel.append(new Option(tx0, v))); evSel.setAttribute("aria-label", "كل كم يوم ورد");
+  evSel.addEventListener("change", () => { every = +evSel.value; });
+  r3.append(acEl("label", "", "الورد"), evSel);
+  const kindShow = () => { const m = kind.value === "hifz"; tpls.hidden = tLab.hidden = m; days.hidden = m || tpl !== "custom"; units.hidden = uLab.hidden = r3.hidden = !m; hl.hidden = kind.value !== "read"; };
+  kind.addEventListener("change", kindShow);
   PLAN_TPL.forEach(([v, t, d]) => { const lb = acEl("label", "plan-tpl"), r = acEl("input"), tx = acEl("span"); r.type = "radio"; r.name = "plan-tpl"; r.value = v; r.checked = v === tpl;
     r.addEventListener("change", () => { tpl = v; days.hidden = v !== "custom"; }); tx.append(acEl("strong", "", t), acEl("small", "", d)); lb.append(r, tx); tpls.append(lb); });
   days.type = "text"; days.inputMode = "numeric"; days.dir = "ltr"; days.className = "num"; days.value = "15"; days.hidden = true; days.setAttribute("aria-label", "عدد أيام الختمة");
@@ -3622,18 +3649,23 @@ function planForm() {
   hcb.type = "checkbox"; hcb.checked = true; hl.append(hcb, " ظلّل الورد في المصحف حتى تنهيه");
   go.type = "button";
   go.addEventListener("click", () => {
-    const d = tpl === "custom" ? Math.round(num(days.value)) : 0;
-    if (tpl === "custom" && !(d >= 1 && d <= meta.pages.length)) { toast(`اكتب عدد الأيام من ١ إلى ${ar(meta.pages.length)}.`); days.focus(); return; }
+    const mem = kind.value === "hifz", tp = mem ? "unit" : tpl, d = tp === "custom" ? Math.round(num(days.value)) : 0;
+    if (tp === "custom" && !(d >= 1 && d <= meta.pages.length)) { toast(`اكتب عدد الأيام من ١ إلى ${ar(meta.pages.length)}.`); days.focus(); return; }
     const old = planOf(kind.value); if (old && !confirm("لديك ختمة من هذا النوع. تحلّ هذه محلها؟")) return;
     const [y, m, dd] = start.value.split("-").map(Number), st = start.value ? new Date(y, m - 1, dd).getTime() : dayOf(Date.now());
     rawAct.plans = plansOf().filter((x) => x.kind !== kind.value);
-    rawAct.plans.push({ id: "p" + Date.now().toString(36), kind: kind.value, tpl, days: d, start: st, segs: planSegs(tpl, d), done: {}, hl: hcb.checked, n: 0 });
+    rawAct.plans.push({ id: "p" + Date.now().toString(36), kind: kind.value, tpl: tp, days: d, start: st, segs: planSegs(tp, d, unit), done: {}, hl: kind.value === "read" && hcb.checked, n: 0, ...(mem ? { unit, every } : {}) });
     planTouch(); toast("بدأت الخطة. تجد ورد اليوم هنا وفي «نظرة عامة».");
   });
   const r1 = acEl("div", "plan-row"); r1.append(acEl("label", "", "الختمة"), kind);
   const r2 = acEl("div", "plan-row"); r2.append(acEl("label", "", "تبدأ يوم"), start);
-  f.append(r1, acEl("small", "", "القالب:"), tpls, days, r2, hl, go);
+  f.append(r1, tLab, tpls, days, uLab, units, r3, r2, hl, go); kindShow();
   return f;
+}
+// A listening wird: played from its start, surah after surah, to its end, and then marked done.
+function listenWird(pl, i, from) {
+  const [a, b] = pl.segs[i], [su, x] = gKey(from == null ? a : from), [sb, y] = gKey(b);
+  close(); startSession({ ...hz, surah: su, from: x, to: su === sb ? y : meta.surahs[su].ayahs, mode: "listen", hide: false, listen: true, wird: { id: pl.id, i, end: b } });
 }
 // Once there is a plan, the form for another waits behind one button and opens under it (Ahmad, 8 Dec 2026)
 function planOpen() {
@@ -5580,6 +5612,10 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 29, d: "٨ ديسمبر ٢٠٢٦", items: [
+    ["ختمة السماع", "في «مساحتي» ← «الخطط والأهداف» ← «أنشئ خطة جديدة» اختر «ختمة سماع» وقالبها كما في التلاوة. «استمع إلى الورد» يشغّله من أوله إلى آخره سورةً بعد سورة، ويُسجَّل الورد تامًّا حين ينتهي."],
+    ["ختمة التسميع", "اختر «ختمة تسميع» ومقدار الورد: صفحة أو ربع حزب أو ربعين أو حزب أو جزء، كل يوم أو كل يومين أو كل أسبوع. «سمّع الورد من حفظك» يفتح بدايته والآيات مخفية، ثم تؤشّر «أنهيت الورد»."],
+  ] },
   { n: 28, d: "٨ ديسمبر ٢٠٢٦", items: [
     ["تكرار السماع", "اكتب في نافذة «استماع» عدد مرات السماع، فتُعاد الآية أو الصفحة أو السورة بعدد ما كتبت، ويظهر في المشغّل رقم المرة."],
   ] },
