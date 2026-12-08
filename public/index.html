@@ -1552,9 +1552,9 @@ async function fillPage(n) {
    read twice, under both bands of the one tone, come out darker in it (Ahmad). The reader reads the guide himself; the app
    does not follow or judge his stops, and in tasmee' the word his voice reached is lit above the shading.
    A guide taken from their readings, not a ruling. */
-// Ahmad (8 Dec 2026): «احجب مشروع مرشد الوقف»; true hides the setting, the ayah tab, the news entry and the tour step, and turns
-// the shading off. false brings it all back.
-const WAQF_HIDDEN = true;
+// true hides the setting, the ayah tab, the news entry and the tour step, and turns the shading off (Ahmad hid it on 8 Dec 2026
+// and showed it to everyone the same night, on the new timings: «بسم الله»)
+const WAQF_HIDDEN = false;
 // while it is hidden, a link with ?waqf=two opens the guide for Ahmad to look at (kept for the tab, so the reload to a new
 // build keeps it)
 const WQ_PREVIEW = (() => { const on = /[?&]waqf=two\b/.test(location.search); try { if (on) sessionStorage.setItem("iqra-wq-preview", "1"); return sessionStorage.getItem("iqra-wq-preview") === "1"; } catch (e) { return on; } })();
