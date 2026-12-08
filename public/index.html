@@ -1553,13 +1553,47 @@ async function fillPage(n) {
    app does not follow or judge his stops, and in tasmee' the word his voice reached is lit above the shading.
    A guide taken from their readings, not a ruling. */
 let showWaqf = store.get("waqf", "0") === "1", waqfP = null;
+// data/waqf.json holds every stop inside an ayah, with a bit for each reciter who stopped there and where any of them went
+// back to (scripts/waqf/waqf_app.py). The shading takes the stops of two thirds of the reciters who have that surah, or of
+// two or more who went back to the same word; the ayah window's tab lists every stop and who made it.
+const WQ_SHORT = { husary_muallim: "الحصري في المصحف المعلّم", husary_idhaa: "الحصري في المرتّل", minshawi: "المنشاوي في المرتّل", abdulbasit: "عبد الباسط في المرتّل", mustafa: "مصطفى إسماعيل في المرتّل", banna: "البنا في المرتّل" };
 const loadWaqf = () => waqfP || (waqfP = Promise.all([getJSON("data/waqf.json"), getJSON("data/search.json")]).then(([j, rows]) => {
-  const by = {}, len = {};   // ayah -> [[stop word, word read again from or 0], ...] in order; ayah -> its words
-  rows.forEach((r) => { len[r[0] + ":" + r[1]] = r[3].length; });
-  Object.entries(j.s || {}).forEach(([k, v]) => { const i = k.lastIndexOf(":"), a = k.slice(0, i); (by[a] = by[a] || []).push([+k.slice(i + 1), v && v.startsWith(a + ":") ? +v.slice(a.length + 1) : 0]); });
-  Object.values(by).forEach((l) => l.sort((x, y) => x[0] - y[0]));
-  return { by, len };
-}).catch(() => ({ by: {}, len: {} })));
+  const by = {}, all = {}, len = {}, words = {}, R = j.reciters || [], miss = j.missing || {};
+  rows.forEach((r) => { len[r[0] + ":" + r[1]] = r[3].length; words[r[0] + ":" + r[1]] = r[3]; });
+  const of = (sura) => R.filter((_, i) => !(miss[i] || []).includes(sura)).length;
+  Object.entries(j.s || {}).forEach(([k, v]) => {
+    const i = k.lastIndexOf(":"), a = k.slice(0, i), w = +k.slice(i + 1), bits = v[0], back = v[1] || {};
+    const who = R.map((_, ri) => ri).filter((ri) => bits & (1 << ri)), tally = {};
+    Object.values(back).forEach((b) => { tally[b] = (tally[b] || 0) + 1; });
+    const top = Object.entries(tally).sort((x, y) => y[1] - x[1])[0], again = top && top[1] >= 2 && top[0].startsWith(a + ":") ? +top[0].slice(a.length + 1) : 0;
+    (all[a] = all[a] || []).push({ w, who, back });
+    if (who.length * 3 >= of(+a.split(":")[0]) * 2 || again) (by[a] = by[a] || []).push([w, again]);
+  });
+  Object.values(by).forEach((l) => l.sort((x, y) => x[0] - y[0])); Object.values(all).forEach((l) => l.sort((x, y) => x.w - y.w));
+  return { by, all, len, words, R, of };
+}).catch(() => ({ by: {}, all: {}, len: {}, words: {}, R: [], of: () => 0 })));
+/* The ayah window's tab «الوقف والابتداء»: each stop inside the ayah, the words leading to it, the reciters who stopped
+   there by name and mushaf, and who went back to which word before reading on. */
+let waqfView = null;
+function waqfEntries() {
+  return waqfView || (waqfView = loadWaqf().then((W) => {
+    const out = {}, name = (ri) => WQ_SHORT[(W.R[ri] || {}).id] || (W.R[ri] || {}).name || "";
+    Object.entries(W.all).forEach(([a, stops]) => {
+      const ws = W.words[a] || [], n = W.of(+a.split(":")[0]), lines = [];
+      lines.push(`وقف القراء داخل هذه الآية في ${ar(stops.length)} ${stops.length === 1 ? "موضع" : stops.length === 2 ? "موضعين" : "مواضع"}، غير رأس الآية. وهذا ما فعلوه في تلاواتهم، لا حكم بما يجوز الوقف عليه.`);
+      stops.forEach((x, si) => {
+        const from = Math.max(1, x.w - 3), lead = ws.slice(from - 1, x.w).join(" ");
+        lines.push("", `${ar(si + 1)}. ${from > 1 ? "… " : ""}${lead}`);
+        lines.push(x.who.length === n ? `وقف هنا القراء ${n === 6 ? "الستة" : ar(n)} كلهم.` : `وقف هنا ${ar(x.who.length)} من ${ar(n)}: ${x.who.map(name).join("، ")}.`);
+        const groups = {}; Object.entries(x.back).forEach(([ri, k]) => { (groups[k] = groups[k] || []).push(+ri); });
+        Object.entries(groups).forEach(([k, ris]) => { const wi = +k.slice(k.lastIndexOf(":") + 1), wa = k.slice(0, k.lastIndexOf(":")), wt = (W.words[wa] || [])[wi - 1] || "";
+          lines.push(`ثم أعاد من «${wt}»: ${ris.map(name).join("، ")}.`); });
+      });
+      out[a] = { "النص": lines.join(String.fromCharCode(10)) };
+    });
+    return out;
+  }));
+}
 async function markWaqf(svg) {
   const content = svg.querySelector("#content"); if (!content) return;
   const host = content.parentNode; let layer = host.querySelector(":scope > g.wq-bands");
@@ -2599,6 +2633,7 @@ const surahText = (t) => String(t || "").replace(/\r\n?/g, "\n").replace(/\*([^*
 let surahSite = null;   // which ayahs of the Surah site's projects the app holds as its own files (data/surah-site.json)
 const ayahIndex = (s, a) => { let g = 0; for (let k = 1; k < s; k++) g += meta.surahs[k].ayahs; return g + a - 1; };   // an ayah's place in mushaf order
 function entriesOf(p) {
+  if (p.waqf) return waqfEntries();
   if (p.field) return getJSON(p.file).then((j) => p.view || (p.view = Object.fromEntries(Object.entries(j).filter(([, v]) => v[p.field]).map(([k, v]) => [k, { "النص": v[p.field] }]))));   // one file, a section of it per project (the surah introductions)
   if (!p.surah) return getJSON(p.file.replace("{page}", pad(cp(ctx.ayah || ctx.word, ctx.page))));
   const [s, a] = ctx.ayah.split(":"), pre = `${s}:${a}`, word = p.level === "word";
