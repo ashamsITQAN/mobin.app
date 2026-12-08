@@ -104,7 +104,7 @@ db = {
     'ayah_ends_read_on': [{'key': app_key(s, W[s][i][0], W[s][i][1]), 'by': [r for r in IDS if r in by]} for (s, i), by in sorted(wasl.items())],
 }
 json.dump(db, open(f'{OUT}/waqf-ibtida.json', 'w', encoding='utf8'), ensure_ascii=False, indent=0)
-names = {r[0]: r[1] + (' (' + r[2] + ')' if r[2] else '') for r in REC}
+names = {r[0]: r[1] + (' – ' + r[2] if r[2] else '') for r in REC}
 with open(f'{OUT}/waqf.csv', 'w', encoding='utf-8-sig', newline='') as f:
     c = csv.writer(f); c.writerow(['السورة', 'الآية', 'الكلمة', 'نص الكلمة', 'التي بعدها', 'العلامة المطبوعة', 'كلمات الآية', 'عدد الواقفين', 'من', 'الحالة'] + [names[r] for r in IDS])
     for x in rows:
