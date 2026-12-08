@@ -1557,7 +1557,10 @@ async function fillPage(n) {
 // Ahmad (8 Dec 2026): «احجب مشروع مرشد الوقف» until he decides on the alignment faults found; true hides the setting, the ayah
 // tab, the news entry and the tour step, and turns the shading off. false brings it all back as it was.
 const WAQF_HIDDEN = true;
-let showWaqf = !WAQF_HIDDEN && store.get("waqf", "0") === "1", waqfSrc = store.get("waqf-src", "murattal") === "muallim" ? "muallim" : "murattal", waqfP = null;
+// Ahmad (8 Dec 2026): a guide from al-Minshawi and Mustafa Ismail alone, to look at before anyone else sees it: opened only by
+// a link with ?waqf=two (kept for the tab, so the reload to a new build keeps it), with nothing in the settings.
+const WQ_PREVIEW = (() => { const on = /[?&]waqf=two\b/.test(location.search); try { if (on) sessionStorage.setItem("iqra-wq-preview", "1"); return sessionStorage.getItem("iqra-wq-preview") === "1"; } catch (e) { return on; } })();
+let showWaqf = WQ_PREVIEW || (!WAQF_HIDDEN && store.get("waqf", "0") === "1"), waqfSrc = WQ_PREVIEW ? "two" : store.get("waqf-src", "murattal") === "muallim" ? "muallim" : "murattal", waqfP = null;
 // data/waqf.json holds every stop inside an ayah, with a bit for each reciter who stopped there and where any of them went
 // back to, and the printed marks (scripts/waqf/waqf_app.py). The shading takes every stop where two or more of the six
 // stopped, and every printed صلى، قلى، ج، م (Ahmad); after a stop where two or more went back to the same word, the next
@@ -1566,11 +1569,15 @@ const WQ_SHORT = { husary_muallim: "الحصري في المصحف المعلّ�
 const loadWaqf = () => waqfP || (waqfP = Promise.all([getJSON("data/waqf.json"), getJSON("data/search.json")]).then(([j, rows]) => {
   // two guides to choose from in the settings (Ahmad): the murattal mushafs (a stop where two or more of the five stopped) and
   // al-Husary's mu'allim (his every stop); each with the printed صلى، قلى، ج، م, and the restart to start the next sentence from
-  const by = { murattal: {}, muallim: {} }, all = {}, len = {}, words = {}, R = j.reciters || [], miss = j.missing || {};
+  const by = { murattal: {}, muallim: {}, two: {} }, all = {}, len = {}, words = {}, R = j.reciters || [], miss = j.missing || {};
   rows.forEach((r) => { len[r[0] + ":" + r[1]] = r[3].length; words[r[0] + ":" + r[1]] = r[3]; });
   const of = (sura) => R.filter((_, i) => !(miss[i] || []).includes(sura)).length;
   const T = R.findIndex((r) => r.id === "husary_muallim"), add = (o, a, w, again) => (o[a] = o[a] || []).push([w, again]);
   const inAyah = (a, k) => (k && k.startsWith(a + ":") ? +k.slice(a.length + 1) : 0);
+  // the third guide (Ahmad): every stop of al-Minshawi or Mustafa Ismail; a stop one or two words from a printed mark is
+  // taken at the mark ("اعتمد علامة وقف المصحف"), and a restart of either starts the next sentence
+  const TWO = R.map((r, i) => (r.id === "minshawi" || r.id === "mustafa" ? i : -1)).filter((i) => i >= 0), marksAt = {};
+  Object.values(j.m || {}).flat().forEach((k) => { const i = k.lastIndexOf(":"), a = k.slice(0, i), w = +k.slice(i + 1); if (w < (len[a] || 0)) (marksAt[a] = marksAt[a] || []).push(w); });
   Object.entries(j.s || {}).forEach(([k, v]) => {
     const i = k.lastIndexOf(":"), a = k.slice(0, i), w = +k.slice(i + 1), bits = v[0], back = v[1] || {};
     const who = R.map((_, ri) => ri).filter((ri) => bits & (1 << ri)), m = who.filter((ri) => ri !== T), tally = {};
@@ -1579,12 +1586,19 @@ const loadWaqf = () => waqfP || (waqfP = Promise.all([getJSON("data/waqf.json"),
     (all[a] = all[a] || []).push({ w, who, back });
     if (m.length >= 2) add(by.murattal, a, w, top && top[1] >= 2 ? inAyah(a, top[0]) : 0);   // one reciter alone is not shaded (Ahmad)
     if (who.includes(T)) add(by.muallim, a, w, inAyah(a, back[T]));
+    const t = who.filter((ri) => TWO.includes(ri));
+    if (t.length) {
+      const ms = marksAt[a] || [], near = ms.includes(w) ? w : ms.filter((x) => Math.abs(x - w) <= 2).sort((x, y) => Math.abs(x - w) - Math.abs(y - w) || y - x)[0], at = near || w;
+      const bk = t.map((ri) => inAyah(a, back[ri])).filter((b) => b && b <= at), again = bk.length ? Math.max(...bk) : 0;
+      const had = (by.two[a] || []).find((x) => x[0] === at);
+      if (had) had[1] = had[1] || again; else add(by.two, a, at, again);
+    }
   });
   Object.values(j.m || {}).flat().forEach((k) => { const i = k.lastIndexOf(":"), a = k.slice(0, i), w = +k.slice(i + 1);
     if (w < (len[a] || 0)) Object.values(by).forEach((o) => { if (!(o[a] || []).some((x) => x[0] === w)) add(o, a, w, 0); }); });
   Object.values(by).forEach((o) => Object.values(o).forEach((l) => l.sort((x, y) => x[0] - y[0]))); Object.values(all).forEach((l) => l.sort((x, y) => x.w - y.w));
   return { by, all, len, words, R, of };
-}).catch(() => ({ by: { murattal: {}, muallim: {} }, all: {}, len: {}, words: {}, R: [], of: () => 0 })));
+}).catch(() => ({ by: { murattal: {}, muallim: {}, two: {} }, all: {}, len: {}, words: {}, R: [], of: () => 0 })));
 /* The ayah window's tab «الوقف والابتداء»: each stop inside the ayah, the words leading to it, the reciters who stopped
    there by name and mushaf, and who went back to which word before reading on. */
 let waqfView = null;
@@ -1618,10 +1632,12 @@ async function markWaqf(svg) {
   svg.querySelectorAll("g.word").forEach((g) => { const k = g.dataset.wordKey, i = k.lastIndexOf(":"), a = k.slice(0, i); if (W.by[waqfSrc][a]) { if (!ayat.has(a)) ayat.set(a, new Map()); ayat.get(a).set(+k.slice(i + 1), g); } });
   ayat.forEach((words, a) => {
     const stops = W.by[waqfSrc][a], n = W.len[a] || Math.max(...words.keys()), sents = [];
-    let from = 1;
-    stops.forEach(([w, back]) => { sents.push([from, w]); from = back && back <= w ? back : w + 1; });
-    if (from <= n) sents.push([from, n]);
-    sents.forEach(([f, t], si) => {
+    // in the two-reciter guide (Ahmad) the tone does not change at a stop they went back from: the sentence read again keeps
+    // the tone, and the words read twice, under both bands of the one tone, come out darker in it; elsewhere tones alternate
+    let from = 1, tone = 0;
+    stops.forEach(([w, back]) => { const again = back && back <= w; sents.push([from, w, tone]); if (!(again && waqfSrc === "two")) tone ^= 1; from = again ? back : w + 1; });
+    if (from <= n) sents.push([from, n, tone]);
+    sents.forEach(([f, t, si]) => {
       const rows = [];   // one band for each line the sentence runs over, from its first word to its last there
       for (let w = f; w <= t; w++) {
         const g = words.get(w), h = g && g.querySelector(":scope > .hit"); if (!h) continue;
