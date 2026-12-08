@@ -1016,7 +1016,6 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
         <button type="button" data-v="ayah">بالآية</button><button type="button" data-v="word">بالكلمة</button>
       </div></div>
     <p class="note" id="touch-hint"></p>
-    <div class="opt"><h3><label for="set-stats">إرسال أعداد مجمّعة عن الاستعمال</label><p>أعداد مثل الصفحات المقروءة والآيات المسموعة وجلسات التسميع ومرات المشاركة والتعليقات والمحتوى الأكثر استعراضًا، تُجمع لكل يوم مع أعداد الآخرين، بلا اسم ولا معرّف لك أو لجهازك، ولا صوت ولا نص تعليق ولا آية بعينها. تفاصيلها في <a href="privacy.html" target="_blank" rel="noopener">صفحة الخصوصية</a>.</p></h3><input id="set-stats" type="checkbox" class="sw"></div>
     <div class="opt"><h3><label for="set-awake">إبقاء الشاشة مفتوحة أثناء القراءة</label></h3><input id="set-awake" type="checkbox" class="sw"></div>
     <p class="note" id="awake-note" style="margin:-4px 0 10px"></p>
     <div class="opt"><h3>التلميحات</h3>
@@ -5761,10 +5760,10 @@ async function backupLoad(file, note) {
      cv contents viewed, and c.<project id> the views of each content (the name of the content, never the place)
      sha an ayah shared alone   shr ayat shared with a reciter's voice   shc shared with a content or a note
      nt comments written   nv voice comments recorded   tg tags added   rp memorisation sessions with repetition
-   Sent from mobin.app only, in the background when the app is hidden; off from the settings, and off from the start where
-   the browser asks sites not to share (Global Privacy Control). */
+   Sent from mobin.app only, in the background when the app is hidden. No switch and no exception (Ahmad, 8 Dec 2026). */
 const STATS_URL = "https://mobin-stats.a-shams.workers.dev";
-let statOn = store.get("stats", navigator.globalPrivacyControl ? "0" : "1") === "1";
+const statOn = true;   // always on, no switch (Ahmad, 8 Dec 2026: plain counts like a site's visit counter; a switch only worries the reader)
+store.set("stats", "");
 const statDay = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
 const STAT_KEYS = ["o", "p", "s", "rs", "rm", "l"], STAT_EV = /^(ah|ls|pl|cv|sha|shr|shc|nt|nv|tg|rp)$|^c\.[A-Za-z0-9_-]{1,60}$/;
 function statQ() { let q; try { q = JSON.parse(store.get("statq", "{}")) || {}; } catch (e) { q = {}; } return q; }
@@ -5820,7 +5819,6 @@ document.addEventListener("visibilitychange", () => {
   if (statShown) statAdd({ s: Math.min(3 * 3600, Math.round((Date.now() - statShown) / 1000)) });
   statShown = 0; statFlush();
 });
-$("#set-stats").addEventListener("change", (e) => { statOn = e.target.checked; store.set("stats", statOn ? "1" : "0"); if (!statOn) store.set("statq", "{}"); });
 statAdd({ o: 1 }); setTimeout(statFlush, 4000);
 
 /* Contact (Dec 2026, Ahmad): a development request, a change, or a problem, sent to the project's own counter on Cloudflare
@@ -6096,7 +6094,7 @@ function paintSettings() {
   press("seg-ed", ED); press("seg-mode", mode); press("seg-theme", theme); press("seg-touch", touch); press("seg-dock", sheetDock); press("seg-tpi", tpi);
   $("#touch-hint").textContent = touch === "word" ? "لمس الكلمة يفتح ما يخصها، ولمس رأس الآية يفتح ما يخص الآية." : "لمس أي موضع في الآية يفتح ما يخصها كلها، ومعاني كلماتها تظهر مجتمعة في تبويب داخل نافذة الآية.";
   $("#set-tsfb").checked = tsFb; $("#set-tsrec").checked = tsRec; $("#set-tshint").checked = tsHint;
-  $("#set-nhl").checked = noteHl; $("#set-stats").checked = statOn;
+  $("#set-nhl").checked = noteHl;
   $("#set-tshide").checked = tsHide; $("#set-tsmark").checked = tsNoMark; $("#set-ruku").checked = showRuku;
   { const ok = "wakeLock" in navigator; $("#set-awake").checked = awake && ok; $("#set-awake").disabled = !ok; $("#awake-note").textContent = ok ? "لا تنطفئ الشاشة ما دام التطبيق ظاهرًا أمامك. قد يزيد استهلاك البطارية." : "متصفحك لا يدعم هذه الخاصية."; }
   $("#set-topics").checked = showTopics; $("#set-ayat").checked = showAyat; press("seg-wmark", wmark);
