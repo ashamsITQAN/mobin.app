@@ -551,7 +551,8 @@ body.ts-on .art svg g.word.fb .hit{fill:color-mix(in srgb,var(--gharib) 34%,tran
 .plan{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;flex-direction:column;gap:6px}
 .plan-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.plan-h strong{font-size:15px}
 .plan-now{margin:4px 0 0;font-weight:600;color:var(--accent)}.plan-r{margin:0;font-size:15px}
-.plan-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.plan-btns .btn.btn{width:auto;flex:none;padding:8px 14px}.plan-opt{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}
+.plan-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.idx-list li.card .plan-btns .btn.btn{width:auto;flex:none;padding:8px 14px;margin:0}.plan-opt{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}
+.plan-rem{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.plan-rem input[type=time]{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:inherit}.plan-rem small{flex-basis:100%;color:var(--muted)}
 .plan-cal summary{cursor:pointer;font-size:14px;color:var(--accent);padding:4px 0}.plan-cal ol{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
 .plan-cal li{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .plan-cal li.now{border-color:var(--accent)}.plan-cal li.done{opacity:.75}.plan-cal li div{display:flex;flex-direction:column;gap:2px;min-width:0}.plan-cal li small{color:var(--muted)}
@@ -3370,7 +3371,37 @@ const DAY = 864e5, dayOf = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0,
 const plansOf = () => (Array.isArray(rawAct.plans) ? rawAct.plans : (rawAct.plans = []));
 const planOf = (kind) => plansOf().find((x) => x.kind === kind) || null;
 const planCur = (pl) => pl.segs.findIndex((x, i) => !pl.done[i]);
-const planTouch = () => { rawAct.pt = Date.now(); saveMine(); mePaint(); wirdPaint(); };
+const planTouch = () => { rawAct.pt = Date.now(); saveMine(); mePaint(); wirdPaint(); pushSync(); };
+/* Reminders on this device (Ahmad chose real notifications, with the app closed): Web Push sent by the worker on a
+   schedule (tools/stats-worker/worker.js). Each plan with a reminder sends its time and the current wird's place; the
+   worker keeps them for this device only, with its time zone, and sends at that time each day. It is sent again
+   whenever the plans change and when the app opens, so the place told is the wird the reader is on. */
+const pushOk = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && location.protocol === "https:";
+const iosTab = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches;
+const ymd = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const unb64 = (x) => Uint8Array.from(atob(x.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (x.length % 4)) % 4)), (c) => c.charCodeAt(0));
+function pushRems() {
+  return plansOf().filter((pl) => pl.rem && pl.rem.on).map((pl) => {
+    const i = Math.max(0, planCur(pl)), k = PLAN_KINDS.find((x) => x[0] === pl.kind)[1];
+    // not before the day the current wird is due: a wird done ahead of time is not asked for again that day
+    return { id: pl.id, at: pl.rem.at || "06:00", every: 1, start: ymd(pl.start), from: ymd(Math.max(dayOf(Date.now()), pl.start + i * DAY)),
+      title: `وردك من ${k}`, body: `الورد ${ar(i + 1)} من ${ar(pl.segs.length)}: ${segText(pl.segs[i])}`, url: "./#p" + gPage(pl.segs[i][0]) };
+  });
+}
+let pushT = 0;
+function pushSync(now) {
+  clearTimeout(pushT);
+  return new Promise((res) => { pushT = setTimeout(async () => {
+    try {
+      if (!pushOk() || Notification.permission !== "granted") return res(false);
+      const rem = pushRems(), reg = await navigator.serviceWorker.ready; let sub = await reg.pushManager.getSubscription();
+      const post = (path, body) => fetch(STATS_URL + path, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(body) });
+      if (!rem.length) { if (sub) { await post("/push/unsub", { endpoint: sub.endpoint }); await sub.unsubscribe(); } return res(true); }
+      if (!sub) { const { key } = await (await fetch(STATS_URL + "/push/key")).json(); sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(key) }); }
+      res((await post("/push/sub", { sub: sub.toJSON(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, rem })).ok);
+    } catch (e) { res(false); }
+  }, now ? 0 : 1500); });
+}
 function planSegs(tpl, days) {
   gIdx();
   const starts = tpl === "week" ? [1, 5, 10, 17, 26, 37, 50].map((n) => surahFirst[n])
@@ -3415,7 +3446,23 @@ function planView(pl) {
   });
   cal.append(ol);
   const hl = acEl("label", "plan-opt"), hcb = acEl("input"); hcb.type = "checkbox"; hcb.checked = pl.hl !== false; hcb.addEventListener("change", () => { pl.hl = hcb.checked; planTouch(); }); hl.append(hcb, " ظلّل الورد في المصحف حتى تنهيه");
-  box.append(row, hl, cal);
+  // the reminder: asked for from the tap itself (browsers allow the question only then)
+  const rm = acEl("div", "plan-rem"), rl = acEl("label", "plan-opt"), rcb = acEl("input"), at = acEl("input");
+  rcb.type = "checkbox"; rcb.checked = !!(pl.rem && pl.rem.on); at.type = "time"; at.value = (pl.rem && pl.rem.at) || "06:00"; at.setAttribute("aria-label", "وقت التذكير");
+  rl.append(rcb, " ذكّرني بالورد كل يوم الساعة"); rm.append(rl, at);
+  rcb.addEventListener("change", async () => {
+    if (rcb.checked) {
+      if (iosTab()) { rcb.checked = false; toast("على آيفون: أضف «مبين» إلى الشاشة الرئيسية أولًا (زر المشاركة ← إضافة إلى الشاشة الرئيسية)، ثم افتحه من هناك وفعّل التذكير."); return; }
+      if (!pushOk()) { rcb.checked = false; toast("هذا المتصفح لا يدعم الإشعارات."); return; }
+      const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+      if (perm !== "granted") { rcb.checked = false; toast("لم يُسمح بالإشعارات. فعّلها لهذا الموقع من إعدادات المتصفح."); return; }
+    }
+    pl.rem = { on: rcb.checked, at: at.value || "06:00" }; planTouch();
+    if (rcb.checked) toast((await pushSync(true)) ? `سيصلك التذكير كل يوم الساعة ${at.value || "06:00"} على هذا الجهاز.` : "تعذّر تسجيل التذكير الآن. سيُعاد حين تفتح التطبيق.");
+  });
+  at.addEventListener("change", () => { if (!pl.rem) return; pl.rem.at = at.value || "06:00"; planTouch(); });
+  if (pl.rem && pl.rem.on && pushOk() && Notification.permission !== "granted") rm.append(acEl("small", "", "التذكير مفعّل، لكن الإشعارات غير مسموحة على هذا الجهاز. أعد تفعيله هنا لتصلك."));
+  box.append(row, hl, rm, cal);
   return box;
 }
 function planForm() {
@@ -6353,6 +6400,7 @@ window.addEventListener("hashchange", () => { const n = +location.hash.replace("
 /* Installed as an app (Windows, Android, iOS): works offline for what was opened before, and on a computer opens in a
    window the size of the open mushaf. */
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+setTimeout(() => { if (plansOf().some((pl) => pl.rem && pl.rem.on)) pushSync(true); }, 6000);   // the reminders told the current wird
 if (matchMedia("(display-mode: standalone)").matches && matchMedia("(pointer:fine)").matches && !sessionStorage.getItem("iqra-sized")) {
   sessionStorage.setItem("iqra-sized", "1");
   try { const h = Math.min(screen.availHeight, 940), w = Math.min(screen.availWidth, Math.round((h - 190) * RATIO * 2 + 150)); window.resizeTo(w, h); window.moveTo(Math.max(0, (screen.availWidth - w) / 2), Math.max(0, (screen.availHeight - h) / 2)); } catch (e) {}

@@ -14,6 +14,15 @@
 //   dashboard only (Settings, Variables and Secrets), never in this file:
 //   GET  /admin/reqs    every request, newest change first      GET /admin/req?id=   one, with its messages
 //   POST /admin/reply   {id, body, status}                       POST /admin/status   {id, status}
+// Reminders for the plans (Ahmad, 8 Dec 2026): Web Push sent by this worker on a schedule, a Cron Trigger every 5 minutes
+// set in the dashboard (Settings, Triggers: */5 * * * *). The VAPID key pair is made by the worker itself on first use
+// and kept in D1 (table vapid): no secret is set by hand. One row per device (its push endpoint) in table push, with the
+// device's time zone and its reminders; a row is deleted when the push service says the subscription is gone.
+//   GET  /push/key                  -> {key}: the public key (base64url) the app subscribes with
+//   POST /push/sub   {sub, tz, rem} sub: the browser's PushSubscription JSON; tz: IANA zone; rem: [{id, at:"HH:MM",
+//                                   every (days), start, from ("YYYY-MM-DD": not before), title, body, url}]
+//   POST /push/unsub {endpoint}
+// What is kept: the endpoint and its keys, the zone, and each reminder's time and text (a wird's place). No name, no email.
 // The sender's email is kept so the project can write to them; it is shown only to the admin page. No email is sent.
 // Sums are capped per report so that one bad report cannot swamp a day; they are counts, not proof.
 // Deployed by hand in the Cloudflare dashboard (worker mobin-stats, D1 database mobin-stats bound as DB, Workers logs off):
@@ -89,6 +98,100 @@ return json(req, { ok: true });
 }
 return json(req, { ok: false }, 404);
 }
+// ——— reminders (Web Push: RFC 8291 aes128gcm, with VAPID, RFC 8292)
+const PUSH_HOST = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)$/;
+const PUSH_RUN = 40;   // sends in one run at most (a Worker's subrequests are limited); the rest go in the next runs
+const te = new TextEncoder();
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (x) => Uint8Array.from(atob(x.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (x.length % 4)) % 4)), (c) => c.charCodeAt(0));
+const cat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
+async function ensurePush(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS vapid (id INTEGER PRIMARY KEY, pub TEXT NOT NULL, priv TEXT NOT NULL)").run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS push (endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, tz TEXT NOT NULL, rem TEXT NOT NULL, u INTEGER NOT NULL)").run();
+}
+async function vapid(db) {
+  let r = await db.prepare("SELECT pub, priv FROM vapid WHERE id = 1").first();
+  if (!r) {
+    const k = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    await db.prepare("INSERT OR IGNORE INTO vapid (id, pub, priv) VALUES (1, ?, ?)").bind(b64u(await crypto.subtle.exportKey("raw", k.publicKey)), JSON.stringify(await crypto.subtle.exportKey("jwk", k.privateKey))).run();
+    r = await db.prepare("SELECT pub, priv FROM vapid WHERE id = 1").first();
+  }
+  return { pub: r.pub, key: await crypto.subtle.importKey("jwk", JSON.parse(r.priv), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]) };
+}
+async function vapidAuth(v, endpoint) {
+  const enc = (o) => b64u(te.encode(JSON.stringify(o)));
+  const unsigned = enc({ typ: "JWT", alg: "ES256" }) + "." + enc({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: "https://mobin.app" });
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, v.key, te.encode(unsigned));
+  return `vapid t=${unsigned}.${b64u(sig)}, k=${v.pub}`;
+}
+async function hkdf(salt, ikm, info, len) {
+  const k = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, k, len * 8));
+}
+async function pushEncrypt(p256dh, authSecret, text) {
+  const ua = unb64u(p256dh), auth = unb64u(authSecret);
+  const as = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey("raw", as.publicKey));
+  const uaKey = await crypto.subtle.importKey("raw", ua, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, as.privateKey, 256));
+  const ikm = await hkdf(auth, shared, cat(te.encode("WebPush: info\0"), ua, asPub), 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(salt, ikm, te.encode("Content-Encoding: aes128gcm\0"), 16), nonce = await hkdf(salt, ikm, te.encode("Content-Encoding: nonce\0"), 12);
+  const key = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, key, cat(te.encode(text), new Uint8Array([2]))));
+  const head = new Uint8Array(21); head.set(salt); new DataView(head.buffer).setUint32(16, 4096); head[20] = 65;
+  return cat(head, asPub, ct);
+}
+async function pushSend(v, row, msg) {
+  const r = await fetch(row.endpoint, { method: "POST", headers: { Authorization: await vapidAuth(v, row.endpoint), TTL: "43200", Urgency: "normal", "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream" }, body: await pushEncrypt(row.p256dh, row.auth, JSON.stringify(msg)) });
+  return r.status;
+}
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const localNow = (t, tz) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(t).map((x) => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute }; };
+const okZone = (tz) => { try { new Intl.DateTimeFormat("en", { timeZone: tz }); return !!tz; } catch (e) { return false; } };
+async function pushHandle(req, env, url) {
+  const db = env.DB; await ensurePush(db);
+  if (req.method === "GET" && url.pathname === "/push/key") return json(req, { key: (await vapid(db)).pub });
+  if (!ORIGINS.includes(req.headers.get("Origin") || "") || req.method !== "POST") return json(req, { ok: false }, 403);
+  const text = await req.text(); if (text.length > 12000) return json(req, { ok: false }, 413);
+  const b = JSON.parse(text || "{}");
+  if (url.pathname === "/push/unsub") { await db.prepare("DELETE FROM push WHERE endpoint = ?").bind(str(b.endpoint, 1000)).run(); return json(req, { ok: true }); }
+  if (url.pathname !== "/push/sub") return json(req, { ok: false }, 404);
+  const sub = b.sub || {}, endpoint = str(sub.endpoint, 1000), keys = sub.keys || {}, p256dh = str(keys.p256dh, 200), auth = str(keys.auth, 100), tz = str(b.tz, 64);
+  let host = ""; try { host = new URL(endpoint).hostname; } catch (e) {}
+  if (!endpoint.startsWith("https://") || !PUSH_HOST.test(host) || !p256dh || !auth || !okZone(tz)) return json(req, { ok: false, why: "fields" }, 400);
+  const old = await db.prepare("SELECT rem FROM push WHERE endpoint = ?").bind(endpoint).first(), sent = {};
+  if (old) try { JSON.parse(old.rem).forEach((r) => { if (r.sent) sent[r.id] = r.sent; }); } catch (e) {}
+  const rem = (Array.isArray(b.rem) ? b.rem : []).slice(0, 12).map((r) => ({ id: str(r.id, 24), at: /^\d\d:\d\d$/.test(r.at) ? r.at : "", every: Math.max(1, Math.min(30, Math.floor(Number(r.every) || 1))),
+    start: DATE.test(r.start) ? r.start : "", from: DATE.test(r.from) ? r.from : "", title: str(r.title, 80), body: str(r.body, 300), url: /^(\.\/|#)/.test(r.url || "") ? str(r.url, 200) : "./" })).filter((r) => r.id && r.at && r.title);
+  rem.forEach((r) => { if (sent[r.id]) r.sent = sent[r.id]; });
+  if (!old && (await db.prepare("SELECT COUNT(*) AS c FROM push").first()).c >= 50000) return json(req, { ok: false, why: "busy" }, 429);
+  await db.prepare("INSERT INTO push (endpoint, p256dh, auth, tz, rem, u) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, tz = excluded.tz, rem = excluded.rem, u = excluded.u")
+    .bind(endpoint, p256dh, auth, tz, JSON.stringify(rem), Date.now()).run();
+  return json(req, { ok: true, n: rem.length });
+}
+// every 5 minutes: each reminder whose time came in the last 15 minutes and was not yet sent today, on that device's calendar
+async function pushRun(env) {
+  const db = env.DB; await ensurePush(db);
+  const rows = (await db.prepare("SELECT * FROM push WHERE rem != '[]'").all()).results || []; if (!rows.length) return;
+  const v = await vapid(db), now = Date.now(); let n = 0;
+  for (const row of rows) {
+    if (n >= PUSH_RUN) break;
+    let rem; try { rem = JSON.parse(row.rem); } catch (e) { continue; }
+    const loc = localNow(now, row.tz); let changed = false, gone = false;
+    for (const r of rem) {
+      if (n >= PUSH_RUN) break;
+      const [h, m] = r.at.split(":").map(Number), late = (loc.min - (h * 60 + m) + 1440) % 1440;
+      if (late >= 15 || r.sent === loc.date || (r.from && loc.date < r.from) || (r.start && loc.date < r.start)) continue;
+      if (r.start && r.every > 1 && Math.round((Date.parse(loc.date) - Date.parse(r.start)) / 864e5) % r.every) continue;
+      n += 1; const st = await pushSend(v, row, { title: r.title, body: r.body, url: r.url, tag: r.id });
+      if (st === 404 || st === 410) { gone = true; break; }
+      if (st < 300) { r.sent = loc.date; changed = true; }
+    }
+    if (gone) await db.prepare("DELETE FROM push WHERE endpoint = ?").bind(row.endpoint).run();
+    else if (changed) await db.prepare("UPDATE push SET rem = ? WHERE endpoint = ?").bind(JSON.stringify(rem), row.endpoint).run();
+  }
+}
 async function ensure(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS ev (d TEXT NOT NULL, k TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (d, k))").run();
   await db.prepare("CREATE TABLE IF NOT EXISTS days (d TEXT PRIMARY KEY, devices INTEGER NOT NULL DEFAULT 0, opens INTEGER NOT NULL DEFAULT 0, pages INTEGER NOT NULL DEFAULT 0, view_s INTEGER NOT NULL DEFAULT 0, sessions INTEGER NOT NULL DEFAULT 0, recite_s INTEGER NOT NULL DEFAULT 0, letters INTEGER NOT NULL DEFAULT 0)").run();
@@ -100,6 +203,7 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
     try {
       if (url.pathname === "/req" || url.pathname.startsWith("/req/") || url.pathname.startsWith("/admin/")) return await reqHandle(req, env, url);
+      if (url.pathname.startsWith("/push/")) return await pushHandle(req, env, url);
       if (req.method === "POST" && url.pathname === "/hit") {
         if (!ORIGINS.includes(req.headers.get("Origin") || "")) return json(req, { ok: false }, 403);
         const text = await req.text();
@@ -133,4 +237,5 @@ export default {
       return json(req, { ok: false }, 400);
     }
   },
+  async scheduled(event, env, ctx) { ctx.waitUntil(pushRun(env)); },
 };

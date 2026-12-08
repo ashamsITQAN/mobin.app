@@ -38,3 +38,18 @@ self.addEventListener("fetch", (e) => {
     return fetch(r).then((res) => { if (res.ok) c.put(r, res.clone()); return res; });
   })));
 });
+
+// The plans' reminders: a push from the worker (tools/stats-worker/worker.js) carries the title, the wird and the page
+self.addEventListener("push", (e) => {
+  let m = {}; try { m = e.data ? e.data.json() : {}; } catch (x) {}
+  e.waitUntil(self.registration.showNotification(m.title || "مبين – القرآن الكريم", { body: m.body || "حان وقت وردك.", icon: "mobin-icon2-192.png", badge: "mobin-icon2-192.png", tag: m.tag || "wird", lang: "ar", dir: "rtl", data: { url: m.url || "./" } }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || "./", self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((ws) => {
+    const w = ws.find((x) => x.url.startsWith(self.registration.scope));
+    if (w) return w.focus().then((f) => (f && f.navigate ? f.navigate(url) : f));
+    return self.clients.openWindow(url);
+  }));
+});
