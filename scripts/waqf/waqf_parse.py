@@ -39,7 +39,7 @@ for r in REC:
             (sc, _), p = best
             e = min(N - 1, p + len(W) - 1); ok = sc / len(W)
             tot += 1; low += ok < 0.8
-            groups.append({'s': p, 'e': e, 't0': W[0]['start'], 't1': W[-1]['end'], 'ld': round(W[-1]['end'] - W[-1]['start'], 3), 'ok': round(ok, 2)})
+            groups.append({'s': p, 'e': e, 't0': W[0]['start'], 't1': W[-1]['end'], 'ld': round(W[-1]['end'] - W[-1]['start'], 3), 'fd': round(W[0]['end'] - W[0]['start'], 3), 'ok': round(ok, 2)})
             exp = e + 1
         out[r][s] = groups
     stats[r] = (tot, low)
