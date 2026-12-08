@@ -398,6 +398,7 @@ body:not(.by-ayah) .art svg g.word:hover .hit,.art svg g.word:is(.sel,.prs) .hit
 #card-reciter,#card-speed{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 10px;max-width:100%}
 .pl-pick{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center}
 .pl-cont{display:flex;align-items:center;gap:14px;margin:18px 0 6px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--tint-soft);cursor:pointer}
+.pl-times{margin-bottom:0;cursor:default}.pl-times label{display:block;font-size:15px;font-weight:700;margin-bottom:2px}#card-times{width:56px;height:40px;text-align:center;font:inherit;font-size:18px;border:1.5px solid var(--accent);border-radius:10px;background:var(--panel);color:var(--ink)}
 .pl-cont .tx{flex:1;min-width:0}.pl-cont b{display:block;font-size:15px;margin-bottom:2px}.pl-cont small{display:block;font-size:13px;color:var(--muted);line-height:1.5}
 .pl-pick .opt{flex-wrap:nowrap;justify-content:flex-start;gap:8px;min-width:0;padding:2px 0}
 .pl-pick{flex-wrap:nowrap}.pl-pick .opt:first-child{flex:1 1 0}.pl-pick .opt:last-child{flex:none}#card-speed{padding-inline:6px}.pl-pick .opt:first-child select{flex:1;min-width:0}
@@ -3135,6 +3136,9 @@ async function startSession(c) {
   try { wake = await navigator.wakeLock.request("screen"); } catch (e) {}
   act(S.tk.start());
 }
+// The listening repeat (Ahmad, 8 Dec 2026): 1 to 99 times, typed in Arabic or Latin digits.
+const timesOf = (v) => { const n = parseInt(String(v).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)), 10); return n >= 1 ? Math.min(n, 99) : 1; };
+const listenTimes = () => timesOf(store.get("lrep", "1"));
 // Listening (no memorising): one run from start to end, heard once, with no pause after it.
 function listenSession(T, c, s) { return new T.Session([{ start: s.st, end: s.en }], { talqin: 1, wasl: 0, sard: 0, mode: "listen", speed: +c.speed }); }
 // Do what the component says comes next.
@@ -3143,8 +3147,10 @@ function act(a) {
   S.i = S.tk.step; S.rep = S.tk.rep;
   if (a.type === "play") { playSeg(); return; }
   if (a.type === "done") {
-    const listen = !!S.c.listen, c = S.c, whole = S.steps[0].b >= meta.surahs[c.surah].ayahs; if (!S.t.at) statEv("ah", S.steps[0].b - S.steps[0].a + 1); stopSession();
-    if (listen && whole && meta.surahs[c.surah + 1] && store.get("lnext", "0") === "1") { toast(`التالية: ${surahName(c.surah + 1)}`); startSession({ ...c, surah: c.surah + 1, from: 1, to: meta.surahs[c.surah + 1].ayahs }); return; }
+    const listen = !!S.c.listen, c = S.c, whole = S.steps[0].b >= meta.surahs[c.surah].ayahs; if (!S.t.at) statEv("ah", S.steps[0].b - S.steps[0].a + 1);
+    if (listen && (c.run || 1) < (c.times || 1)) { S.c = { ...c, run: c.run + 1 }; S.tk = listenSession(S.T, S.c, S.steps[0]); act(S.tk.start()); return; }   // heard again from its start, the same file
+    stopSession();
+    if (listen && whole && meta.surahs[c.surah + 1] && store.get("lnext", "0") === "1") { toast(`التالية: ${surahName(c.surah + 1)}`); startSession({ ...c, surah: c.surah + 1, from: 1, to: meta.surahs[c.surah + 1].ayahs, run: 1 }); return; }
     toast(listen ? "انتهت التلاوة." : "تمّت الجلسة. بارك الله في حفظك."); return;
   }
   const lastOne = S.i === S.steps.length - 1 && S.rep === S.steps[S.i].reps - 1;   // the plan's very last hearing
@@ -3288,7 +3294,7 @@ function paintPlayer() {
   if (!S) return;
   const s = S.steps[S.i], reciting = S.phase !== "play";
   $("#pl-step").textContent = `${KIND[s.kind]} · ${s.label}`;
-  $("#pl-rep").textContent = s.reps > 1 ? `المرة ${ar(S.rep + 1)} من ${ar(s.reps)}` : "";
+  $("#pl-rep").textContent = S.c.listen && S.c.times > 1 ? `المرة ${ar(S.c.run)} من ${ar(S.c.times)}` : s.reps > 1 ? `المرة ${ar(S.rep + 1)} من ${ar(s.reps)}` : "";
   $("#pl-phase").textContent = S.paused ? "متوقف مؤقتًا" : S.phase === "play" ? "استمع" : S.phase === "gap" ? (S.final ? "ردّد الآن، وهي الأخيرة" : "ردّد الآن") : S.final ? "ردّد ثم اضغط «تم»" : "ردّد ثم اضغط «التالي»";
   $("#pl-phase").classList.toggle("say", reciting && !S.paused);
   $("#pl-left").textContent = !S.t.at ? "تلاوة غير مزمّنة" : S.c.listen ? `الباقي ${clock(planMs(S.T, S.c, S.steps, S.i, S.rep))}` : `الخطوة ${ar(S.i + 1)} من ${ar(S.steps.length)} · الباقي ${clock(planMs(S.T, S.c, S.steps, S.i, S.rep))}`;
@@ -3438,9 +3444,17 @@ async function recitationCard(p) {
   nx.className = "pl-cont"; ntx.className = "tx"; ncb.type = "checkbox"; ncb.className = "sw"; ncb.checked = store.get("lnext", "0") === "1";
   nb.textContent = "استمرار التلاوة"; ns.textContent = "عند نهاية السورة تبدأ السورة التالية تلقائيًّا، حتى آخر المصحف."; ntx.append(nb, ns);
   ncb.addEventListener("change", () => store.set("lnext", ncb.checked ? "1" : "0")); nx.append(ntx, ncb);
+  // how many times to hear what is chosen, the ayah, the page or the surah, one after the other (Ahmad, 8 Dec 2026)
+  const rx = document.createElement("div"), rtx = document.createElement("span"), rb = document.createElement("label"), rs = document.createElement("small"), rin = document.createElement("input");
+  rx.className = "pl-cont pl-times"; rtx.className = "tx"; rin.id = "card-times"; rb.htmlFor = rin.id; rb.textContent = "تكرار السماع";
+  rs.textContent = "عدد مرات سماع ما تختاره: الآية أو الصفحة أو السورة."; rtx.append(rb, rs);
+  rin.type = "text"; rin.inputMode = "numeric"; rin.maxLength = 2; rin.autocomplete = "off"; rin.value = ar(listenTimes()); rin.setAttribute("aria-label", "عدد مرات التكرار");
+  rin.addEventListener("focus", () => rin.select());
+  rin.addEventListener("change", () => { store.set("lrep", String(timesOf(rin.value))); rin.value = ar(listenTimes()); });
+  rx.append(rtx, rin);
   const btn = (label, fn, main, off, why) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn" + (main ? " main" : ""); b.textContent = label; b.disabled = !!off; if (why) b.title = why; b.addEventListener("click", fn); row.append(b); };
   const s = ctx.surah, n = meta.surahs[s].ayahs, off = !recTimed(rec, s);   // timed or not, surah by surah
-  const listenIn = (su, from, to) => { close(); startSession({ ...hz, surah: su, from, to, mode: "listen", hide: false, listen: true }); };
+  const listenIn = (su, from, to) => { store.set("lrep", String(timesOf(rin.value))); close(); startSession({ ...hz, surah: su, from, to, mode: "listen", hide: false, listen: true, times: listenTimes(), run: 1 }); };
   const listen = (from, to) => listenIn(s, from, to);
   // The page: its ayat, surah by surah (a page may hold the end of one surah and the start of the next)
   const pieces = new Map();
@@ -3454,7 +3468,7 @@ async function recitationCard(p) {
       btn("استمع إلى السورة كاملة", () => listenIn(su, 1, m), offS);
     } else all.forEach(([su, [a, b]], i) => { const offS = !recTimed(rec, su); btn(a === 1 && b >= meta.surahs[su].ayahs ? `استمع إلى ${surahName(su)}` : `استمع إلى ما في الصفحة من ${surahName(su)}`, () => listenIn(su, a, b), i === 0 && !offS, offS); });
     const top = document.createElement("div"); top.className = "pl-pick"; top.append(pick, pace);
-    el.append(top, row, nx);
+    el.append(top, row, rx, nx);
     if (untimed) { const w = para(UNTIMED); w.className = "warn"; el.append(w); }
     return el;
   }
@@ -3471,7 +3485,7 @@ async function recitationCard(p) {
     btn("احفظ من هذه السورة", () => openHifz({ surah: s, from: 1, to: Math.min(n, 5) }), false, off);
   }
   const top = document.createElement("div"); top.className = "pl-pick"; top.append(pick, pace);
-  el.append(top, row, nx);
+  el.append(top, row, rx, nx);
   if (off) { const w = para(UNTIMED); w.className = "warn"; el.append(w); }
   return el;
 }
@@ -5556,6 +5570,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 28, d: "٨ ديسمبر ٢٠٢٦", items: [
+    ["تكرار السماع", "اكتب في نافذة «استماع» عدد مرات السماع، فتُعاد الآية أو الصفحة أو السورة بعدد ما كتبت، ويظهر في المشغّل رقم المرة."],
+  ] },
   ...(WAQF_HIDDEN ? [] : [{ n: 27, d: "٨ ديسمبر ٢٠٢٦", items: [
     ["مرشد الوقف والابتداء", "إرشاد بالألوان إلى مواضع الوقف والابتداء والإعادة، مقتبَس من وقوف الشيخ مصطفى إسماعيل والشيخ محمد صديق المنشاوي، كلٌّ في مصحفه المرتّل، ومعها علامات الوقف في المصحف: صلى وقلى وج وم. تأخذ كل جملة لونًا، وحيث يغمق اللون فذلك موضع إعادة: تقف على آخر الكلمات الغامقة، ثم تبتدئ من أولها. إرشاد من تلاوتيهما، لا حكم. شغّله من الإعدادات: «المظهر والتلوين». مواضع الوقف من تزمين الكلمات في «Qur'anic Universal Audio» من QUD Technologies ‏(audio.qud.dev)، جزاهم الله خيرًا."],
   ] }]),
