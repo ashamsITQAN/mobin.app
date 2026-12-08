@@ -1558,8 +1558,6 @@ const WAQF_HIDDEN = false;
 // while it is hidden, a link with ?waqf=two opens the guide for Ahmad to look at (kept for the tab, so the reload to a new
 // build keeps it)
 const WQ_PREVIEW = (() => { const on = /[?&]waqf=two\b/.test(location.search); try { if (on) sessionStorage.setItem("iqra-wq-preview", "1"); return sessionStorage.getItem("iqra-wq-preview") === "1"; } catch (e) { return on; } })();
-// the source named once a tab, when the guide first shades a page (QUD Technologies' license; Ahmad: «اذكر… من حقهم»)
-let wqCredit = true; try { wqCredit = !sessionStorage.getItem("iqra-wq-credit"); } catch (e) {}
 let showWaqf = WQ_PREVIEW || (!WAQF_HIDDEN && store.get("waqf", "0") === "1"), waqfP = null;
 // data/waqf.json (scripts/waqf/waqf_qua.py) holds every stop inside an ayah of five reciters of the murattal, from the word
 // timings of Qur'anic Universal Audio (QUD Technologies; Ahmad: «اعتمد على التزمين الجديد وانس القديم»), with a bit for each
@@ -1645,8 +1643,6 @@ async function markWaqf(svg) {
   if (!out.length) return;
   if (!layer) { layer = document.createElementNS(NS, "g"); layer.setAttribute("class", "wq-bands"); host.insertBefore(layer, host.querySelector(":scope > g.bands") || content); }
   layer.replaceChildren(...out);
-  if (wqCredit) { wqCredit = false; try { sessionStorage.setItem("iqra-wq-credit", "1"); } catch (e) {}
-    const say = () => ($("#splash") && !$("#splash").classList.contains("out") ? setTimeout(say, 800) : toast("مرشد الوقف والابتداء: وقوف المنشاوي ومصطفى إسماعيل من تزمين Qur'anic Universal Audio من QUD Technologies.")); setTimeout(say, 600); }
 }
 function remarkWaqf() { spread.querySelectorAll(".page[data-page] .art svg").forEach(markWaqf); }
 
