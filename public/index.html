@@ -3303,7 +3303,6 @@ async function recitationCard(p) {
     const top = document.createElement("div"); top.className = "pl-pick"; top.append(pick, pace);
     el.append(top, row, nx);
     if (untimed) { const w = para(UNTIMED); w.className = "warn"; el.append(w); }
-    else el.append(para("التلاوات من فنار برواية حفص عن عاصم."));
     return el;
   }
   if (p.level === "ayah") {
@@ -3321,7 +3320,6 @@ async function recitationCard(p) {
   const top = document.createElement("div"); top.className = "pl-pick"; top.append(pick, pace);
   el.append(top, row, nx);
   if (off) { const w = para(UNTIMED); w.className = "warn"; el.append(w); }
-  else el.append(para("التلاوات من فنار برواية حفص عن عاصم."));
   return el;
 }
 
