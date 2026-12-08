@@ -1037,7 +1037,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <div class="opt"><h3>تمييز الكلمات في صفحة المصحف<p id="wmark-help"></p></h3>
       <div class="seg" id="seg-wmark" role="group" aria-label="نوع الكلمات المميزة في صفحة المصحف"><button type="button" data-v="">بلا</button><button type="button" data-v="gharib">الغريب</button><button type="button" data-v="mut">المتشابهات</button><button type="button" data-v="qir">القراءات</button></div></div>
     <div class="opt" id="opt-ruku" hidden><h3><label for="set-ruku">مواضع الركوع: حرف «ع» فوق الآية التي ينتهي عندها الركوع</label></h3><input id="set-ruku" type="checkbox" class="sw"></div>
-    <div class="opt"><h3><label for="set-waqf">مرشد الوقف والابتداء</label><p>تُظلَّل الجمل بين مواضع الوقف داخل الآيات، بلونين بالتناوب، فتعرف أين تقف: إما وقوف المصاحف المرتّلة (حيث وقف اثنان فأكثر من الحصري والمنشاوي وعبد الباسط ومصطفى إسماعيل والبنا)، وإما وقوف الحصري في المصحف المعلّم، ومعهما علامات صلى وقلى وج وم. وإن أعادوا من كلمات قبل الوقف بدأت الجملة التالية منها، فتجتمع على الكلمات المعادة الدرجتان. وفي التسميع تبقى كلمتك تُظلَّل فوقهما بصوتك. إرشاد مأخوذ من تلاواتهم، لا حكم.</p></h3><input id="set-waqf" type="checkbox" class="sw"></div>
+    <div class="opt" id="opt-waqf" hidden><h3><label for="set-waqf">مرشد الوقف والابتداء</label><p>تُظلَّل الجمل بين مواضع الوقف داخل الآيات، بلونين بالتناوب، فتعرف أين تقف: إما وقوف المصاحف المرتّلة (حيث وقف اثنان فأكثر من الحصري والمنشاوي وعبد الباسط ومصطفى إسماعيل والبنا)، وإما وقوف الحصري في المصحف المعلّم، ومعهما علامات صلى وقلى وج وم. وإن أعادوا من كلمات قبل الوقف بدأت الجملة التالية منها، فتجتمع على الكلمات المعادة الدرجتان. وفي التسميع تبقى كلمتك تُظلَّل فوقهما بصوتك. إرشاد مأخوذ من تلاواتهم، لا حكم.</p></h3><input id="set-waqf" type="checkbox" class="sw"></div>
     <div class="opt" id="opt-waqfsrc" hidden><h3>وقوف من؟<p>المصحف المعلّم مقاطع أقصر، وُضع ليردّد المتعلم خلف الشيخ.</p></h3>
       <div class="seg" id="seg-waqfsrc" role="group" aria-label="مصدر وقوف الإرشاد"><button type="button" data-v="murattal">المصاحف المرتّلة</button><button type="button" data-v="muallim">المصحف المعلّم</button></div></div>
     <div class="opt"><h3><label for="set-topics">التفصيل الموضوعي: تظليل الآيات التي تتناول موضوعًا واحدًا</label></h3><input id="set-topics" type="checkbox" class="sw"></div>
@@ -1554,7 +1554,10 @@ async function fillPage(n) {
    the stop overlaps the one before it, so the words read again carry both shades. The reader reads the guide himself; the
    app does not follow or judge his stops, and in tasmee' the word his voice reached is lit above the shading.
    A guide taken from their readings, not a ruling. */
-let showWaqf = store.get("waqf", "0") === "1", waqfSrc = store.get("waqf-src", "murattal") === "muallim" ? "muallim" : "murattal", waqfP = null;
+// Ahmad (8 Dec 2026): «احجب مشروع مرشد الوقف» until he decides on the alignment faults found; true hides the setting, the ayah
+// tab, the news entry and the tour step, and turns the shading off. false brings it all back as it was.
+const WAQF_HIDDEN = true;
+let showWaqf = !WAQF_HIDDEN && store.get("waqf", "0") === "1", waqfSrc = store.get("waqf-src", "murattal") === "muallim" ? "muallim" : "murattal", waqfP = null;
 // data/waqf.json holds every stop inside an ayah, with a bit for each reciter who stopped there and where any of them went
 // back to, and the printed marks (scripts/waqf/waqf_app.py). The shading takes every stop where two or more of the six
 // stopped, and every printed صلى، قلى، ج، م (Ahmad); after a stop where two or more went back to the same word, the next
@@ -5339,7 +5342,7 @@ const SET_TOURS = {
   content: [["#set-sub", "اختر نوع المحتوى: المختصر، أو ما يظهر عند لمس الكلمة أو الآية أو رقم الصفحة أو ترويسة السورة، أو «دون اتصال» لتنزيل المحتوى."], ["#set-projects", "فعّل أو أوقف كل مشروع؛ ما توقفه لا يظهر في النافذة."]],
   mine: [["#set-author", "اسمك الذي يظهر توقيعًا على تعليقاتك حين تشاركها."], ["#dr-link", "اربط حسابك في Google Drive لتُحفظ علاماتك وتعليقاتك ونشاطك، وتتزامن بين أجهزتك."], ["#mine-save", "أو احفظ نسخة احتياطية في ملف على جهازك، واسترجعها متى شئت."]],
 };
-function setTour(sec) { if (SET_TOURS[sec] && settings.classList.contains("open")) tour("settour-" + sec, SET_TOURS[sec]); }
+function setTour(sec) { if (SET_TOURS[sec] && settings.classList.contains("open")) tour("settour-" + sec, SET_TOURS[sec].filter((x) => !(WAQF_HIDDEN && String(x[0]).includes("set-waqf")))); }
 // The first comment: a round of the whole service, once.
 // A phone's keyboard has its own dictation, live and good at Arabic: there the comment points to it; a computer gets the app's own.
 const KEY_DICT = matchMedia("(pointer:coarse)").matches && !matchMedia("(any-pointer:fine)").matches;
@@ -5390,7 +5393,7 @@ const AC_HELP = {
   notes: "تعليقاتي: كل تعليقاتك وتدبراتك، مرتبة ومصنفة بالوسوم.",
 };
 $("#sh-help").addEventListener("click", sheetHelp);
-$("#set-help").addEventListener("click", () => SET_TOURS[setSec] ? tour("settour-" + setSec, SET_TOURS[setSec], true) : toast("لا تلميحات لهذا القسم بعد."));
+$("#set-help").addEventListener("click", () => SET_TOURS[setSec] ? tour("settour-" + setSec, SET_TOURS[setSec].filter((x) => !(WAQF_HIDDEN && String(x[0]).includes("set-waqf"))), true) : toast("لا تلميحات لهذا القسم بعد."));
 $("#ac-help").addEventListener("click", () => tour("actour", [["#ac-tabs", "مساحتي: نشاطك وما تحفظه لنفسك. لكل تبويب هنا عمله."], ["#ac-body", AC_HELP[acTab] || "هنا تفاصيل هذا التبويب."]], true));
 // the record button: "wait" while the model is made ready (shown, but not yet to be pressed), "go", or "" for hidden
 function tsBegin(st) { const b = $("#ts-begin"); b.hidden = !st; b.disabled = st === "wait"; $("#ts-begin-t").textContent = st === "wait" ? "انتظر التجهيز…" : "ابدأ التلاوة"; if (st) $("#ts-bar").classList.remove("live"); }
@@ -5568,10 +5571,10 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
-  { n: 26, d: "٨ ديسمبر ٢٠٢٦", items: [
+  ...(WAQF_HIDDEN ? [] : [{ n: 26, d: "٨ ديسمبر ٢٠٢٦", items: [
     ["مرشد الوقف والابتداء", "تُظلَّل الجمل بين مواضع الوقف داخل الآيات، بلونين بالتناوب، فترى أين تقف. وتختار: وقوف المصاحف المرتّلة (حيث وقف اثنان فأكثر من الحصري والمنشاوي وعبد الباسط ومصطفى إسماعيل والبنا)، أو وقوف الحصري في المصحف المعلّم، ومعهما علامات صلى وقلى وج وم. وإن أعادوا من كلمات قبل الوقف بدأت الجملة التالية منها، فتجتمع الدرجتان على ما يُعاد. بلا علامات على الصفحة. وفي التسميع تبقى كلمتك تُظلَّل فوقهما بصوتك. تشغّله من الإعدادات ← المظهر والتلوين ← «مرشد الوقف والابتداء». إرشاد مأخوذ من تلاواتهم، لا حكم."],
     ["تبويب «الوقف والابتداء» في خدمات الآية", "اضغط على آية وافتح تبويب «الوقف والابتداء»: يذكر كل موضع وقف داخلها، ومن وقف عنده من القراء الستة بالاسم والمصحف، ومن أعاد ومن أي كلمة ابتدأ. والقاعدة مفتوحة للمطورين: github.com/ashamsITQAN/waqf-ibtida"],
-  ] },
+  ] }]),
   { n: 25, d: "٨ ديسمبر ٢٠٢٦", items: [
     ["مصحف ١٤٠٥", "تستطيع الآن القراءة في طبعة مصحف المدينة القديمة (١٤٠٥) بدل الحالية: من الإعدادات ← عرض المصحف ← «المصحف». صفحاته متجهية واضحة عند أي تكبير، وتعمل عليها كل المزايا."],
   ] },
@@ -6230,7 +6233,7 @@ function paintSettings() {
   $("#set-nhl").checked = noteHl;
   $("#set-tshide").checked = tsHide; $("#set-tsmark").checked = tsNoMark; $("#set-ruku").checked = showRuku;
   { const ok = "wakeLock" in navigator; $("#set-awake").checked = awake && ok; $("#set-awake").disabled = !ok; $("#awake-note").textContent = ok ? "لا تنطفئ الشاشة ما دام التطبيق ظاهرًا أمامك. قد يزيد استهلاك البطارية." : "متصفحك لا يدعم هذه الخاصية."; }
-  $("#set-waqf").checked = showWaqf; $("#opt-waqfsrc").hidden = !showWaqf; press("seg-waqfsrc", waqfSrc); $("#set-topics").checked = showTopics; $("#set-ayat").checked = showAyat; press("seg-wmark", wmark);
+  $("#set-waqf").checked = showWaqf; $("#opt-waqf").hidden = WAQF_HIDDEN; $("#opt-waqfsrc").hidden = !showWaqf || WAQF_HIDDEN; press("seg-waqfsrc", waqfSrc); $("#set-topics").checked = showTopics; $("#set-ayat").checked = showAyat; press("seg-wmark", wmark);
   $("#wmark-help").textContent = { "": "لا تُميَّز كلمات.", gharib: "كلمات الغريب بالأحمر.", mut: "العبارات المتشابهة بالأزرق؛ ولمسها يعرض مواضعها الأخرى.", qir: "كلمات الخلاف بين القراءات بالبنفسجي؛ ولمسها يعرض أوجه الخلاف." }[wmark];
   document.querySelectorAll("#set-tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === setSec));
   { const t = $("#set-tabs"), b = t.querySelector(`button[data-v="${setSec}"]`); if (b && t.scrollWidth > t.clientWidth) { const tr = t.getBoundingClientRect(), br = b.getBoundingClientRect(); if (br.left < tr.left || br.right > tr.right) t.scrollLeft += br.left < tr.left ? br.left - tr.left - 12 : br.right - tr.right + 12; } }   // on a phone the tab bar scrolls: keep the chosen tab in view
@@ -6558,7 +6561,7 @@ window.addEventListener("hashchange", () => { const n = +location.hash.replace("
     if (ED === "1405") try { meta = await getJSON("data/meta-1405.json"); } catch (e) { store.set("mushaf", "1439"); location.reload(); return; }
     // The app is in Arabic: of the projects published in several languages only the Arabic one is offered, so no list of
     // languages shows that could be taken for the language of the app itself.
-    projects = projects.filter((p) => !p.lang || p.lang === "ar"); store.set("lang", "ar");
+    projects = projects.filter((p) => (!p.lang || p.lang === "ar") && !(WAQF_HIDDEN && p.waqf)); store.set("lang", "ar");
     // (my activity is no longer a tab of the content window: it lives in «مساحتي» and behind the recitation bar)
     Object.keys(LEVELS).forEach((l) => projects.push({ id: "my-notes-" + l, level: l, name: "تعليقاتي وتدبراتي", groupName: "تعليقاتي", kind: "شخصي", source: "خاص بك", notes: true, file: null }));
     getJSON("data/surah-site.json").then((j) => { surahSite = j; }).catch(() => {}); }
