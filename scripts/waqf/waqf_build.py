@@ -96,11 +96,12 @@ db = {
     'missing': {r: sorted(set(range(1, 115)) - have[r]) for r in IDS if len(have[r]) < 114},
     'fields': {'key': 'الكلمة التي وُقف عليها', 'word': 'نصها', 'next': 'الكلمة بعدها', 'mark': 'علامة الوقف المطبوعة بعدها إن وُجدت',
                'ayah_words': 'عدد كلمات الآية', 'by': 'القراء الذين وقفوا هنا', 'n': 'عددهم', 'of': 'عدد القراء الذين في تزمينهم هذه السورة',
-               'resume': 'من أعاد بعد الوقف: الكلمة التي ابتدأ منها (ومن لم يُذكر ابتدأ بالكلمة التالية)'},
+               'marks': 'كل علامة وقف مطبوعة داخل الآيات: الكلمة التي بعدها العلامة، ونوعها', 'resume': 'من أعاد بعد الوقف: الكلمة التي ابتدأ منها (ومن لم يُذكر ابتدأ بالكلمة التالية)'},
     'waqf': rows,
     'ibtida_with_repeat': ib,
     'left_out': {'husary_muallim': 'سور الأعراف والأنفال والشعراء: مجموعات النَّفَس في تزمينها تجمع عدة آيات مع أن القارئ يقف على كل آية', 'suspect': 'مواضع حدّ بلا سكوت أو كلمة أخيرة أقصر من ربع ثانية: الأغلب أن التزمين ألحق كلمة بما قبل الوقفة'},
     'suspect': suspect,
+    'marks': [{'key': app_key(s, a, w), 'mark': m} for (s, a, w), m in sorted(mark.items())],   # every printed waqf mark inside an ayah
     'ayah_ends_read_on': [{'key': app_key(s, W[s][i][0], W[s][i][1]), 'by': [r for r in IDS if r in by]} for (s, i), by in sorted(wasl.items())],
 }
 json.dump(db, open(f'{OUT}/waqf-ibtida.json', 'w', encoding='utf8'), ensure_ascii=False, indent=0)
