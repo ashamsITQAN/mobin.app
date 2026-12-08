@@ -397,7 +397,8 @@ body:not(.by-ayah) .art svg g.word:hover .hit,.art svg g.word:is(.sel,.prs) .hit
 .pl-entry{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 8px}
 #card-reciter,#card-speed{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 10px;max-width:100%}
 .pl-pick{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center}
-.pl-next{display:flex;align-items:center;gap:8px;font-size:14px;margin:4px 0 2px;cursor:pointer}.pl-next input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.pl-cont{display:flex;align-items:center;gap:14px;margin:18px 0 6px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--tint-soft);cursor:pointer}
+.pl-cont .tx{flex:1;min-width:0}.pl-cont b{display:block;font-size:15px;margin-bottom:2px}.pl-cont small{display:block;font-size:13px;color:var(--muted);line-height:1.5}
 .pl-pick .opt{flex-wrap:nowrap;justify-content:flex-start;gap:8px;min-width:0;padding:2px 0}
 .pl-pick{flex-wrap:nowrap}.pl-pick .opt:first-child{flex:1 1 0}.pl-pick .opt:last-child{flex:none}#card-speed{padding-inline:6px}.pl-pick .opt:first-child select{flex:1;min-width:0}
 .pl-pick label{white-space:nowrap;font-size:13px;color:var(--muted)}
@@ -3280,8 +3281,10 @@ async function recitationCard(p) {
   psel.addEventListener("change", () => store.set("lspeed", psel.value));
   pace.append(plab, psel);
   // on to the next surah when one ends, to the end of the mushaf if left playing (Ahmad, 8 Dec 2026)
-  const nx = document.createElement("label"), ncb = document.createElement("input"); nx.className = "pl-next"; ncb.type = "checkbox"; ncb.checked = store.get("lnext", "0") === "1";
-  ncb.addEventListener("change", () => store.set("lnext", ncb.checked ? "1" : "0")); nx.append(ncb, " عند نهاية السورة انتقل إلى السورة التالية تلقائيًّا");
+  const nx = document.createElement("label"), ncb = document.createElement("input"), ntx = document.createElement("span"), nb = document.createElement("b"), ns = document.createElement("small");
+  nx.className = "pl-cont"; ntx.className = "tx"; ncb.type = "checkbox"; ncb.className = "sw"; ncb.checked = store.get("lnext", "0") === "1";
+  nb.textContent = "استمرار التلاوة"; ns.textContent = "عند نهاية السورة تبدأ السورة التالية تلقائيًّا، حتى آخر المصحف."; ntx.append(nb, ns);
+  ncb.addEventListener("change", () => store.set("lnext", ncb.checked ? "1" : "0")); nx.append(ntx, ncb);
   const btn = (label, fn, main, off, why) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn" + (main ? " main" : ""); b.textContent = label; b.disabled = !!off; if (why) b.title = why; b.addEventListener("click", fn); row.append(b); };
   const s = ctx.surah, n = meta.surahs[s].ayahs, off = !recTimed(rec, s);   // timed or not, surah by surah
   const listenIn = (su, from, to) => { close(); startSession({ ...hz, surah: su, from, to, mode: "listen", hide: false, listen: true }); };
@@ -3298,7 +3301,7 @@ async function recitationCard(p) {
       btn("استمع إلى السورة كاملة", () => listenIn(su, 1, m), offS);
     } else all.forEach(([su, [a, b]], i) => { const offS = !recTimed(rec, su); btn(a === 1 && b >= meta.surahs[su].ayahs ? `استمع إلى ${surahName(su)}` : `استمع إلى ما في الصفحة من ${surahName(su)}`, () => listenIn(su, a, b), i === 0 && !offS, offS); });
     const top = document.createElement("div"); top.className = "pl-pick"; top.append(pick, pace);
-    el.append(top, nx, row);
+    el.append(top, row, nx);
     if (untimed) { const w = para(UNTIMED); w.className = "warn"; el.append(w); }
     else el.append(para("التلاوات من فنار برواية حفص عن عاصم."));
     return el;
@@ -3316,7 +3319,7 @@ async function recitationCard(p) {
     btn("احفظ من هذه السورة", () => openHifz({ surah: s, from: 1, to: Math.min(n, 5) }), false, off);
   }
   const top = document.createElement("div"); top.className = "pl-pick"; top.append(pick, pace);
-  el.append(top, nx, row);
+  el.append(top, row, nx);
   if (off) { const w = para(UNTIMED); w.className = "warn"; el.append(w); }
   else el.append(para("التلاوات من فنار برواية حفص عن عاصم."));
   return el;
@@ -5239,7 +5242,7 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
   { n: 21, d: "٨ ديسمبر ٢٠٢٦", items: [
-    ["الاستماع إلى آخر المصحف", "في نافذة «استماع» خيار جديد: عند نهاية السورة انتقل إلى السورة التالية تلقائيًّا، فتستمر التلاوة سورةً بعد سورة."],
+    ["الاستماع إلى آخر المصحف", "في نافذة «استماع» خيار «استمرار التلاوة»: عند نهاية السورة تبدأ السورة التالية تلقائيًّا، حتى آخر المصحف."],
     ["أكمل من حيث توقفت", "في مساحتي ← نظرة عامة زر لكل ختمة: أكمل التلاوة، أكمل السماع، أكمل التسميع. وفي صفحة الختمة يُكمل الزر الختمة التي تعرضها."],
   ] },
   { n: 20, d: "٨ ديسمبر ٢٠٢٦", items: [
