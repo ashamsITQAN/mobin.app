@@ -488,6 +488,7 @@ body.fit:not(.ts-on):not(:has(#player:not([hidden]))) #dock{bottom:calc(46px + e
 .wl-ic svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #welcome h2{margin:4px 0 0;font-size:20px;color:var(--accent)}
 #welcome .sh-body p{margin:0;font-size:15.5px;line-height:1.85}
+#syncintro .sh-body ul{margin:4px 0 10px;padding:0 20px 0 0;line-height:1.8}#syncintro .sh-body h4{margin:12px 0 2px;font-size:15px}
 #welcome .sh-body ul{margin:0;padding:0 20px 0 0;font-size:15px;line-height:1.85}
 .wl-dots{display:flex;gap:5px;justify-content:center;padding:6px 0 2px}
 .wl-dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
@@ -1170,6 +1171,30 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <input id="who-name" type="text" dir="auto" maxlength="60" autocomplete="name" placeholder="مثال: أحمد شمس" aria-label="اسمي في التعليقات" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit;font-size:16px">
   </div>
   <div class="sh-nav"><button type="button" class="btn" id="who-later">ليس الآن</button><button type="button" class="btn main" id="who-ok">حفظ الاسم</button></div>
+</section>
+
+<section id="syncintro" class="modal" role="dialog" aria-label="ما الذي يُزامَن" aria-hidden="true">
+  <div class="sh-top">
+    <div class="sh-title"><p class="big plain">تمّت أول مزامنة</p><p class="sub">هذا ما يُحفظ في Google Drive ويصل إلى أجهزتك الأخرى</p></div>
+    <button class="sh-close" id="si-close" type="button" aria-label="إغلاق">×</button>
+  </div>
+  <div class="sh-body">
+    <h4>✓ يُزامَن</h4>
+    <ul>
+      <li>علاماتك على الآيات والكلمات.</li>
+      <li>تعليقاتك المكتوبة ووسومها، وتعليقاتك الصوتية.</li>
+      <li>نشاطك: جلسات القراءة والتسميع والحفظ، والختمات (تلاوة وسماع)، وخططك وأهدافك.</li>
+      <li>إعدادات الحفظ بالتكرار التي حفظتها بأسمائها.</li>
+      <li id="si-rec">تسجيلات تلاوتك، إن فعّلت حفظها من الإعدادات ← «بياناتي».</li>
+    </ul>
+    <h4>✗ لا يُزامَن</h4>
+    <ul>
+      <li>إعدادات العرض في كل جهاز (المصحف، والخط، والوضع الليلي وغيرها).</li>
+      <li>ما نُزّل للقراءة بلا إنترنت.</li>
+    </ul>
+    <p class="note">تُحفظ في مجلد خاص بالتطبيق داخل حسابك لا يظهر في ملفاتك، ولا يطّلع التطبيق على بقية ملفاتك. وتتم المزامنة وحدها كلما فتحت التطبيق أو غيّرت شيئًا، ومن الإعدادات ← «بياناتي» تزامن يدويًّا أو تلغي الربط.</p>
+  </div>
+  <div class="sh-nav"><button type="button" class="btn main" id="si-ok">حسنًا</button></div>
 </section>
 
 <section id="hzguide" class="modal" role="dialog" aria-label="كيف أستفيد من التكرار المتقاطع" aria-hidden="true">
@@ -3770,6 +3795,7 @@ function whoDone(save) {
   if (save) { const n = $("#who-name").value.trim(); if (!n) { $("#who-name").focus(); return; } author = n; store.set("author", n); toast("حُفظ اسمك: " + n); const el = $("#set-author"); if (el) el.value = n; }
   show($("#whoami"), false); const t = askName.then; askName.then = null; if (t) t();
 }
+["#si-ok", "#si-close"].forEach((x) => $(x).addEventListener("click", () => show($("#syncintro"), false)));
 $("#who-ok").addEventListener("click", () => whoDone(true)); ["#who-later", "#who-close"].forEach((x) => $(x).addEventListener("click", () => whoDone(false)));
 $("#who-name").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); whoDone(true); } });
 // A note is highlighted in its own colour; else in the colour of the first of its tags that has one; else in yellow.
@@ -5954,6 +5980,8 @@ async function syncNow(interactive) {
       }
     }
     store.set("drive", "1"); store.set("drive-file", driveFile); store.set("drive-at", String(Date.now()));
+    // the first sync on this device: a panel that says what is synced and what is not (Ahmad, 8 Dec 2026)
+    if (!store.get("sync-intro", "")) { store.set("sync-intro", "1"); $("#si-rec").textContent = recBk ? "تسجيلات تلاوتك، لأنك فعّلت حفظها." : "تسجيلات تلاوتك، إن فعّلت حفظها من الإعدادات ← «بياناتي» (موقوف الآن)."; show($("#syncintro"), true); }
     setSync("آخر مزامنة: الآن" + (got ? ` · وصل ${ar(got)} عنصرًا من أجهزتك الأخرى` : ""));
     await recSync(interactive || got > 0);
     await voiceSync().catch(() => {});
