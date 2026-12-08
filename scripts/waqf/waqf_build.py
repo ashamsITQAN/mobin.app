@@ -41,6 +41,10 @@ BROKEN = {'husary_muallim': {7, 8, 26}}
 # a restart the alignment invented: the words "read again" are squeezed into the silence before the next phrase (al-Baqarah
 # 74: «مِنْهُ» 0.08 s, the same in all six) though the ayah text has them once. The stop is kept, the restart left out.
 FAKE_RESTART = {'2:74:25'}
+# a stop the alignment put one word early: the group ends at «كَلَـٰمَ» (1.56 s, three times its 0.56 s when read again just
+# after) with «ٱللَّهِ» missing, at al-Baqarah 75 for Mustafa Ismail and al-Banna; Ahmad: no one stops on «كَلَـٰمَ» there.
+# Left out (with its restart) until the alignment is fixed: the stop most likely came after «ٱللَّهِ», which was not guessed.
+FAKE_STOP = {'2:75:10'}
 suspect = []                   # a boundary with no silence, or a last word too short to be read before a pause
 waqf = defaultdict(dict)       # (s, i) -> {reciter: resume index}  stops inside an ayah
 wasl = defaultdict(list)       # (s, i) ayah end read on without a pause
@@ -61,6 +65,8 @@ for r in IDS:
                 suspect.append({'reciter': r, 'key': app_key(s, a, w), 'word': txt, 'next_word': W[s][h['s']][2],
                                 'silence_s': round(sil, 2), 'last_word_s': g['ld'], 'at_s': g['t1']})
                 st['suspect'] += 1; stops_here.add(i - 1); continue   # the pause was most likely just before this word
+            if app_key(s, *W[s][i][:2]) in FAKE_STOP:
+                stops_here.add(i); continue
             fake = app_key(s, *W[s][i][:2]) in FAKE_RESTART
             if h['s'] <= i and not fake: st['restart'] += 1
             if is_end(s, i): st['end'] += 1; continue
