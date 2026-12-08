@@ -1,5 +1,5 @@
 """The stops inside ayat of five reciters of the murattal (the guide takes al-Minshawi and Mustafa Ismail), from the word timings of Qur'anic Universal Audio (QUD Technologies,
-https://github.com/QUD-Technologies/quranic-universal-audio, release v5.1.0, QUA Dataset License 1.0), for the waqf guide and the ayah tab «الوقف والابتداء» (Ahmad, 8 Dec 2026: «اعتمد على التزمين الجديد وانس القديم»).
+https://github.com/QUD-Technologies/quranic-universal-audio, release v5.1.0, QUA Dataset License 1.0), for the waqf guide (Ahmad, 8 Dec 2026: «اعتمد على التزمين الجديد وانس القديم»).
 A silence between two words of one reading of an ayah is a stop; a word read again after it is where the reciter went back to.
 Only the places are written (no timings). The printed marks صلى، قلى، ج، م (`m`, from the mushaf text) are kept from the file
 being replaced. Usage: python -I scripts/waqf/waqf_qua.py <folder with the release zips> public/data/waqf.json"""

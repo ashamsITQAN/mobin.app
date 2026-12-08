@@ -1559,7 +1559,7 @@ async function fillPage(n) {
    read twice, under both bands of the one tone, come out darker in it (Ahmad). The reader reads the guide himself; the app
    does not follow or judge his stops, and in tasmee' the word his voice reached is lit above the shading.
    A guide taken from their readings, not a ruling. */
-// true hides the setting, the ayah tab, the news entry and the tour step, and turns the shading off (Ahmad hid it on 8 Dec 2026
+// true hides the setting, the news entry and the tour step, and turns the shading off (Ahmad hid it on 8 Dec 2026
 // and showed it to everyone the same night, on the new timings: «بسم الله»)
 const WAQF_HIDDEN = false;
 // while it is hidden, a link with ?waqf=two opens the guide for Ahmad to look at (kept for the tab, so the reload to a new
@@ -1570,12 +1570,10 @@ let showWaqf = WQ_PREVIEW || (!WAQF_HIDDEN && store.get("waqf", "0") === "1"), w
 // timings of Qur'anic Universal Audio (QUD Technologies; Ahmad: «اعتمد على التزمين الجديد وانس القديم»), with a bit for each
 // reciter who stopped there and the word any of them went back to, and the printed marks. The guide takes every stop of
 // al-Minshawi or Mustafa Ismail (Ahmad); a stop one or two words from a printed mark is taken at the mark ("اعتمد علامة وقف
-// المصحف"), and a restart of either starts the next sentence. The ayah window's tab lists every stop of the five and who made it.
-const WQ_SHORT = { minshawi: "المنشاوي", mustafa: "مصطفى إسماعيل", abdulbasit: "عبد الباسط", banna: "البنا", husary: "الحصري (الإذاعة)" };
+// المصحف"), and a restart of either starts the next sentence. (Ahmad, 8 Dec 2026: the ayah tab «الوقف والابتداء» is kept for content he gathers from the books, not these readings.)
 const loadWaqf = () => waqfP || (waqfP = Promise.all([getJSON("data/waqf.json"), getJSON("data/search.json")]).then(([j, rows]) => {
-  const guide = {}, all = {}, len = {}, words = {}, R = j.reciters || [], miss = j.missing || {}, marksAt = {};
-  rows.forEach((r) => { len[r[0] + ":" + r[1]] = r[3].length; words[r[0] + ":" + r[1]] = r[3]; });
-  const of = (sura) => R.filter((_, i) => !(miss[i] || []).includes(sura)).length;
+  const guide = {}, len = {}, R = j.reciters || [], marksAt = {};
+  rows.forEach((r) => { len[r[0] + ":" + r[1]] = r[3].length; });
   const add = (a, w, again) => (guide[a] = guide[a] || []).push([w, again]);
   const inAyah = (a, k) => (k && k.startsWith(a + ":") ? +k.slice(a.length + 1) : 0);
   const TWO = R.map((r, i) => (r.id === "minshawi" || r.id === "mustafa" ? i : -1)).filter((i) => i >= 0);
@@ -1583,7 +1581,6 @@ const loadWaqf = () => waqfP || (waqfP = Promise.all([getJSON("data/waqf.json"),
   Object.entries(j.s || {}).forEach(([k, v]) => {
     const i = k.lastIndexOf(":"), a = k.slice(0, i), w = +k.slice(i + 1), bits = v[0], back = v[1] || {};
     const who = R.map((_, ri) => ri).filter((ri) => bits & (1 << ri)), t = who.filter((ri) => TWO.includes(ri));
-    (all[a] = all[a] || []).push({ w, who, back });
     if (!t.length) return;
     const ms = marksAt[a] || [], near = ms.includes(w) ? w : ms.filter((x) => Math.abs(x - w) <= 2).sort((x, y) => Math.abs(x - w) - Math.abs(y - w) || y - x)[0], at = near || w;
     const bk = t.map((ri) => inAyah(a, back[ri])).filter((b) => b && b <= at), again = bk.length ? Math.max(...bk) : 0;
@@ -1591,31 +1588,9 @@ const loadWaqf = () => waqfP || (waqfP = Promise.all([getJSON("data/waqf.json"),
     if (had) had[1] = had[1] || again; else add(a, at, again);
   });
   Object.entries(marksAt).forEach(([a, ms]) => ms.forEach((w) => { if (!(guide[a] || []).some((x) => x[0] === w)) add(a, w, 0); }));
-  Object.values(guide).forEach((l) => l.sort((x, y) => x[0] - y[0])); Object.values(all).forEach((l) => l.sort((x, y) => x.w - y.w));
-  return { guide, all, len, words, R, of };
-}).catch(() => ({ guide: {}, all: {}, len: {}, words: {}, R: [], of: () => 0 })));
-/* The ayah window's tab «الوقف والابتداء»: each stop inside the ayah, the words leading to it, the reciters who stopped
-   there by name and mushaf, and who went back to which word before reading on. */
-let waqfView = null;
-function waqfEntries() {
-  return waqfView || (waqfView = loadWaqf().then((W) => {
-    const out = {}, name = (ri) => WQ_SHORT[(W.R[ri] || {}).id] || (W.R[ri] || {}).name || "";
-    Object.entries(W.all).forEach(([a, stops]) => {
-      const ws = W.words[a] || [], n = W.of(+a.split(":")[0]), lines = [];
-      lines.push(`وقف القراء داخل هذه الآية في ${ar(stops.length)} ${stops.length === 1 ? "موضع" : stops.length === 2 ? "موضعين" : "مواضع"}، غير رأس الآية. وهذا ما فعلوه في تلاواتهم، لا حكم بما يجوز الوقف عليه.`);
-      stops.forEach((x, si) => {
-        const from = Math.max(1, x.w - 3), lead = ws.slice(from - 1, x.w).join(" ");
-        lines.push("", `${ar(si + 1)}. ${from > 1 ? "… " : ""}${lead}`);
-        lines.push(x.who.length === n ? `وقف هنا القراء ${n === 5 ? "الخمسة" : ar(n)} كلهم.` : `وقف هنا ${ar(x.who.length)} من ${ar(n)}: ${x.who.map(name).join("، ")}.`);
-        const groups = {}; Object.entries(x.back).forEach(([ri, k]) => { (groups[k] = groups[k] || []).push(+ri); });
-        Object.entries(groups).forEach(([k, ris]) => { const wi = +k.slice(k.lastIndexOf(":") + 1), wa = k.slice(0, k.lastIndexOf(":")), wt = (W.words[wa] || [])[wi - 1] || "";
-          lines.push(`ثم أعاد من «${wt}»: ${ris.map(name).join("، ")}.`); });
-      });
-      out[a] = { "النص": lines.join(String.fromCharCode(10)) };
-    });
-    return out;
-  }));
-}
+  Object.values(guide).forEach((l) => l.sort((x, y) => x[0] - y[0]));
+  return { guide, len };
+}).catch(() => ({ guide: {}, len: {} })));
 async function markWaqf(svg) {
   const content = svg.querySelector("#content"); if (!content) return;
   const host = content.parentNode; let layer = host.querySelector(":scope > g.wq-bands");
@@ -2657,7 +2632,6 @@ const surahText = (t) => String(t || "").replace(/\r\n?/g, "\n").replace(/\*([^*
 let surahSite = null;   // which ayahs of the Surah site's projects the app holds as its own files (data/surah-site.json)
 const ayahIndex = (s, a) => { let g = 0; for (let k = 1; k < s; k++) g += meta.surahs[k].ayahs; return g + a - 1; };   // an ayah's place in mushaf order
 function entriesOf(p) {
-  if (p.waqf) return waqfEntries();
   if (p.field) return getJSON(p.file).then((j) => p.view || (p.view = Object.fromEntries(Object.entries(j).filter(([, v]) => v[p.field]).map(([k, v]) => [k, { "النص": v[p.field] }]))));   // one file, a section of it per project (the surah introductions)
   if (!p.surah) return getJSON(p.file.replace("{page}", pad(cp(ctx.ayah || ctx.word, ctx.page))));
   const [s, a] = ctx.ayah.split(":"), pre = `${s}:${a}`, word = p.level === "word";
@@ -5584,9 +5558,6 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
 const NEWS = [
   ...(WAQF_HIDDEN ? [] : [{ n: 27, d: "٨ ديسمبر ٢٠٢٦", items: [
     ["مرشد الوقف والابتداء", "إرشاد بالألوان إلى مواضع الوقف والابتداء والإعادة، مقتبَس من وقوف الشيخ مصطفى إسماعيل والشيخ محمد صديق المنشاوي، كلٌّ في مصحفه المرتّل، ومعها علامات الوقف في المصحف: صلى وقلى وج وم. تأخذ كل جملة لونًا، وحيث يغمق اللون فذلك موضع إعادة: تقف على آخر الكلمات الغامقة، ثم تبتدئ من أولها. إرشاد من تلاوتيهما، لا حكم. شغّله من الإعدادات: «المظهر والتلوين». مواضع الوقف من تزمين الكلمات في «Qur'anic Universal Audio» من QUD Technologies ‏(audio.qud.dev)، جزاهم الله خيرًا."],
-
-    ["تبويب «الوقف والابتداء» في خدمات الآية", "اضغط على آية وافتح تبويب «الوقف والابتداء»: يذكر كل موضع وقف داخلها، ومن وقف عنده من خمسة قراء في المصحف المرتّل (المنشاوي ومصطفى إسماعيل وعبد الباسط والبنا والحصري)، ومن أعاد ومن أي كلمة ابتدأ."],
-
   ] }]),
   { n: 25, d: "٨ ديسمبر ٢٠٢٦", items: [
     ["مصحف ١٤٠٥", "تستطيع الآن القراءة في طبعة مصحف المدينة القديمة (١٤٠٥) بدل الحالية: من الإعدادات ← عرض المصحف ← «المصحف». صفحاته متجهية واضحة عند أي تكبير، وتعمل عليها كل المزايا."],
@@ -6582,7 +6553,7 @@ window.addEventListener("hashchange", () => { const n = +location.hash.replace("
     if (ED === "1405") try { meta = await getJSON("data/meta-1405.json"); } catch (e) { store.set("mushaf", "1439"); location.reload(); return; }
     // The app is in Arabic: of the projects published in several languages only the Arabic one is offered, so no list of
     // languages shows that could be taken for the language of the app itself.
-    projects = projects.filter((p) => (!p.lang || p.lang === "ar") && !(WAQF_HIDDEN && p.waqf)); store.set("lang", "ar");
+    projects = projects.filter((p) => !p.lang || p.lang === "ar"); store.set("lang", "ar");
     // (my activity is no longer a tab of the content window: it lives in «مساحتي» and behind the recitation bar)
     Object.keys(LEVELS).forEach((l) => projects.push({ id: "my-notes-" + l, level: l, name: "تعليقاتي وتدبراتي", groupName: "تعليقاتي", kind: "شخصي", source: "خاص بك", notes: true, file: null }));
     getJSON("data/surah-site.json").then((j) => { surahSite = j; }).catch(() => {}); }
