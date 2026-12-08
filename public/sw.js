@@ -3,7 +3,7 @@
 // keep for use without a connection lives in a cache of its own that outlives builds: the page keeps it in step with the
 // sources by the hashes in data/offline.json, and it is read here whenever this build's cache has no copy.
 const CACHE = "iqra-__BUILD__", KEPT = "iqra-offline";
-self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "manifest.webmanifest", "mobin-icon2-192.png"]).catch(() => {}))); });
+self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "manifest.webmanifest", "mobin-icon3-192.png"]).catch(() => {}))); });
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== KEPT).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 // a kept copy as the page stored it: some are stored compressed to spare the device
 const unkept = (kept) => (!kept || kept.headers.get("x-iqra-enc") !== "gzip" ? kept : new Response(kept.body.pipeThrough(new DecompressionStream("gzip")), { headers: { "Content-Type": kept.headers.get("Content-Type") || "application/octet-stream" } }));
@@ -42,7 +42,7 @@ self.addEventListener("fetch", (e) => {
 // The plans' reminders: a push from the worker (tools/stats-worker/worker.js) carries the title, the wird and the page
 self.addEventListener("push", (e) => {
   let m = {}; try { m = e.data ? e.data.json() : {}; } catch (x) {}
-  e.waitUntil(self.registration.showNotification(m.title || "مبين – القرآن الكريم", { body: m.body || "حان وقت وردك.", icon: "mobin-icon2-192.png", badge: "mobin-icon2-192.png", tag: m.tag || "wird", lang: "ar", dir: "rtl", data: { url: m.url || "./" } }));
+  e.waitUntil(self.registration.showNotification(m.title || "مبين – القرآن الكريم", { body: m.body || "حان وقت وردك.", icon: "mobin-icon3-192.png", badge: "mobin-icon3-192.png", tag: m.tag || "wird", lang: "ar", dir: "rtl", data: { url: m.url || "./" } }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

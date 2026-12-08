@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f6e56">
-<link rel="icon" type="image/png" sizes="192x192" href="mobin-icon2-192.png">
-<link rel="apple-touch-icon" sizes="180x180" href="mobin-icon2-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="mobin-icon3-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="mobin-icon3-180.png">
 <title>مبين – القرآن الكريم</title>
 <!-- the site's slogan (Ahmad, 7 Dec 2026): 5:15, the line its opening screen shows -->
 <meta name="description" content="«قد جاءكم من الله نور وكتاب مبين». تطبيق قرآن عصري وذكي بمزايا فريدة: خط مصحف بجودة فائقة، وتسميع بلا إنترنت، وتلقين للحفظ بطريقة مبتكرة، والكثير غيرها.">
@@ -839,17 +839,14 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 }
 /* On a wide screen the bars' controls keep to the width of the open pages, so they sit close to the mushaf. */
 @media (min-height:521px){.bar{padding-inline:max(16px,calc((100% - var(--frame,100%)) / 2))}}
-/* The opening screen (#splash): Ahmad's chosen drawing (Vecteezy, 24608931), still, its light, and line 7 of page 110, each time the app opens (Ahmad, 7 Dec 2026). */
+/* The opening screen (#splash): the app's logo «مبين» (Ahmad's lettering, chosen 8 Dec 2026) in a soft light, and line 7 of page 110, each time the app opens. */
 #splash{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(4px,1.2vh,12px);background:radial-gradient(120% 85% at 50% 38%,#fff6e6 0%,#f6e3c4 55%,#e9cfa6 100%);cursor:pointer;transition:opacity .6s ease,visibility .6s;-webkit-tap-highlight-color:transparent;overflow:hidden}
 #splash.out{opacity:0;visibility:hidden}
-#splash .sp-logo{width:min(80vw,46vh,400px);aspect-ratio:3400/3450}
+#splash .sp-logo{width:min(78vw,40vh,380px);aspect-ratio:784/636}
 #splash .sp-logo svg{width:100%;height:100%;display:block;overflow:visible}
 #splash .art{opacity:0;animation:sp-fade .6s ease-out forwards}
 #splash .glow{opacity:0;animation:sp-glow 1.4s ease-out .4s forwards,sp-breathe 3s ease-in-out 1.8s infinite alternate}
 #splash .glow2{opacity:0;mix-blend-mode:screen;animation:sp-glow 1.4s ease-out .6s forwards,sp-breathe 3s ease-in-out 2s infinite alternate}
-#splash .beams{opacity:0;animation:sp-glow 1.6s ease-out .5s forwards}
-#splash .beams .b1{animation:sp-ray 3.2s ease-in-out 2s infinite alternate}
-#splash .beams .b2{opacity:.55;animation:sp-ray2 3.2s ease-in-out 2s infinite alternate}
 #splash .sp-line{position:relative;width:min(92vw,76vh,560px);aspect-ratio:7/1;color:#014a39;opacity:0;animation:sp-fade .9s ease-out 1s forwards}
 #splash .sp-line svg{width:100%;height:100%;display:block;overflow:visible}
 #splash .sp-shine{position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,rgba(255,240,190,0) 38%,#fff3c4 47%,#ffd36b 50%,#fff3c4 53%,rgba(255,240,190,0) 62%) no-repeat;background-size:260% 100%;background-position:130% 0;-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
@@ -858,8 +855,6 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 @keyframes sp-fade{to{opacity:1}}
 @keyframes sp-glow{to{opacity:1}}
 @keyframes sp-breathe{from{opacity:1}to{opacity:.7}}
-@keyframes sp-ray{from{opacity:1}to{opacity:.6}}
-@keyframes sp-ray2{from{opacity:.55}to{opacity:.95}}
 @keyframes sp-shine{0%{background-position:130% 0}70%,100%{background-position:-30% 0}}
 @media (prefers-reduced-motion:reduce){#splash *{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}#splash .sp-shine{display:none}}
 </style>
@@ -867,15 +862,10 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 <body>
 <div id="splash" role="img" aria-label="مبين – القرآن الكريم: قد جاءكم من الله نور وكتاب مبين">
   <div class="sp-logo">
-    <svg viewBox="300 -250 3400 3450" aria-hidden="true">
-      <defs>
-        <radialGradient id="sp-glowg"><stop offset="0" stop-color="#fffef6" stop-opacity="1"/><stop offset=".35" stop-color="#fff0c2" stop-opacity=".85"/><stop offset=".7" stop-color="#ffe09a" stop-opacity=".3"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
-        <radialGradient id="sp-beamfade" cx="2000" cy="1420" r="2100" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff7d6" stop-opacity="1"/><stop offset=".55" stop-color="#ffe7a3" stop-opacity=".55"/><stop offset="1" stop-color="#ffe7a3" stop-opacity="0"/></radialGradient>
-      </defs>
-      <g class="beams" fill="url(#sp-beamfade)"><path class="b1" d="M2000 1420 L-84 1164 L-8 806 Z"/><path class="b2" d="M2000 1420 L50 640 L149 428 Z"/><path class="b1" d="M2000 1420 L239 276 L464 -12 Z"/><path class="b2" d="M2000 1420 L589 -136 L772 -283 Z"/><path class="b1" d="M2000 1420 L918 -380 L1247 -541 Z"/><path class="b2" d="M2000 1420 L1414 -597 L1643 -649 Z"/><path class="b1" d="M2000 1420 L1817 -672 L2183 -672 Z"/><path class="b2" d="M2000 1420 L2357 -649 L2586 -597 Z"/><path class="b1" d="M2000 1420 L2753 -541 L3082 -380 Z"/><path class="b2" d="M2000 1420 L3228 -283 L3411 -136 Z"/><path class="b1" d="M2000 1420 L3536 -12 L3761 276 Z"/><path class="b2" d="M2000 1420 L3851 428 L3950 640 Z"/><path class="b1" d="M2000 1420 L4008 806 L4084 1164 Z"/></g>
-      <ellipse class="glow" cx="2000" cy="1250" rx="1350" ry="900" fill="url(#sp-glowg)"/>
-      <g class="art"><path d="M749.497 3101.62L814.915 3126.11L1953.79 2541.56L1830.79 2498.19L924.268 2891.74L749.497 3101.62Z" fill="#965900"/><path d="M1041.05 2142.88L937.291 2213.75L749.497 3101.62L1861.77 2510.59L1041.05 2142.88Z" fill="#bd750e"/><path d="M3250.5 3101.62L3185.08 3126.11L2046.21 2541.56L2169.21 2498.19L3075.73 2891.74L3250.5 3101.62Z" fill="#965900"/><path d="M2958.95 2142.88L3062.71 2213.75L3250.5 3101.62L2138.22 2510.59L2958.95 2142.88Z" fill="#bd750e"/><path d="M2934.73 873.893L3056.34 915.653L3088.29 911.437L3485.48 1925.81C3485.48 1925.81 3325.76 2005.2 2781.67 2236.06C2593.09 2316.09 2148.09 2522.65 2114.82 2538.49C2062.57 2563.37 2000.55 2562.42 2000.1 2562.37C2000.1 2562.37 1937.63 2563.5 1885.17 2538.52C1851.91 2522.68 1406.9 2316.1 1218.32 2236.09C674.236 2005.22 514.516 1925.84 514.516 1925.84L911.705 911.46L943.657 915.675L1065.26 873.916C1065.26 873.916 1236.98 937.825 1485.65 1044.44C1709.37 1140.35 1822.23 1172.36 2000 1305.78L2000 1305.76C2177.76 1172.34 2290.63 1140.32 2514.34 1044.41C2763.02 937.802 2934.73 873.893 2934.73 873.893Z" fill="#353535"/><path d="M578.703 1906.84L943.654 915.673L1065.26 873.913C1065.26 873.913 1236.97 937.821 1485.65 1044.43C1709.36 1140.34 1822.22 1172.36 1999.99 1305.78L1999.99 1305.76C2177.76 1172.33 2290.62 1140.32 2514.34 1044.41C2763.01 937.799 2934.73 873.891 2934.73 873.891L3056.33 915.65L3421.28 1906.82L3417.92 1908.32C3417.92 1908.32 2484.26 2324.47 2348.08 2387.73C2207.32 2453.13 2127.1 2491.79 2096.86 2500.97L2047.9 2450.49C2035.33 2437.53 2018.05 2430.21 1999.99 2430.21C1981.93 2430.21 1964.65 2437.53 1952.08 2450.49L1903.09 2500.98C1872.84 2491.79 1792.63 2453.13 1651.9 2387.76C1515.73 2324.49 582.069 1908.34 582.069 1908.34L578.703 1906.84Z" fill="#dec8ac"/><path d="M3421.28 1906.82L3417.92 1908.32C3417.92 1908.32 2484.26 2324.47 2348.08 2387.73C2207.32 2453.13 2127.1 2491.79 2096.86 2500.97C2096.86 2500.97 2072.3 2475.64 2047.9 2450.49C2035.33 2437.53 2018.05 2430.21 1999.99 2430.21C1981.93 2430.21 1964.65 2437.53 1952.08 2450.49C1927.67 2475.64 1903.09 2500.98 1903.09 2500.98C1872.84 2491.79 1792.63 2453.13 1651.9 2387.76C1515.73 2324.49 582.069 1908.34 582.069 1908.34L578.703 1906.84L748.384 1819.79L2072.21 2179.29L3161.66 1757.92L3251.6 1819.78L3421.28 1906.82Z" fill="#c2b099"/><path d="M1065.26 873.916C1065.26 873.916 1236.98 937.825 1485.65 1044.44C1709.37 1140.35 1822.23 1172.36 2000 1305.78L2000 1305.76C2177.76 1172.34 2290.63 1140.32 2514.34 1044.41C2763.02 937.802 2934.73 873.893 2934.73 873.893C2938.59 886.712 3250.43 1816.3 3250.43 1816.3L3251.61 1819.78L3248.24 1821.21C3248.24 1821.21 2708.44 2050.69 2475.46 2145.18C2241.44 2240.08 1999.99 2393.35 1999.99 2393.35C1999.99 2393.35 1758.75 2240.18 1524.53 2145.2C1291.55 2050.71 751.757 1821.23 751.757 1821.23L748.388 1819.81L749.558 1816.33L1065.26 873.916Z" fill="#fdf3e7"/><path d="M2007.9 2388.38C2002.72 2391.6 1999.98 2393.35 1999.98 2393.35C1999.98 2393.35 1997.25 2391.61 1992.09 2388.4L1994.86 1301.94C1996.57 1303.22 1998.28 1304.5 2000 1305.78L2000 1305.76C2001.81 1304.4 2003.61 1303.05 2005.42 1301.71L2007.9 2388.38Z" fill="#f5e5d2"/><path d="M989.999 1777.26C1075.08 1817.17 1202.34 1872.86 1458.48 1977.45C1690.31 2072.09 1867.16 2177.44 1920.94 2210.75L1935.39 1363.75C1906.45 1345.95 1764.28 1260.27 1617.45 1203.96C1456.1 1142.08 1264.82 1066.88 1217.05 1048.08L989.999 1777.26ZM1202.82 1018.38L1214.05 1022.81C1214.05 1022.81 1439.64 1111.76 1625.48 1183.03C1792.05 1246.91 1952.68 1348.11 1952.68 1348.11L1958.02 1351.47L1942.67 2251.25L1925.7 2240.22C1925.7 2240.22 1727.56 2111.51 1450.01 1998.19C1184.25 1889.69 1056.92 1833.68 971.613 1793.38L962.804 1789.21L1202.82 1018.38Z" fill="#e1cbb1"/><path d="M3010.14 1777.26L2783.08 1048.08C2735.32 1066.88 2544.03 1142.08 2382.68 1203.96C2235.85 1260.27 2093.68 1345.95 2064.74 1363.75L2079.2 2210.75C2132.97 2177.44 2309.83 2072.09 2541.65 1977.45C2797.8 1872.86 2925.06 1817.17 3010.14 1777.26ZM3028.52 1793.38C2943.22 1833.68 2815.88 1889.69 2550.12 1998.19C2272.58 2111.51 2074.44 2240.22 2074.44 2240.22L2057.47 2251.25L2042.11 1351.47L2047.45 1348.11C2047.45 1348.11 2208.09 1246.91 2374.65 1183.03C2560.49 1111.76 2786.09 1022.81 2786.09 1022.81L2797.31 1018.38L3037.33 1789.21L3028.52 1793.38Z" fill="#e1cbb1"/></g>
-      <ellipse class="glow2" cx="2000" cy="1300" rx="780" ry="380" fill="url(#sp-glowg)"/>
+    <svg viewBox="-60 40 784 636" aria-hidden="true">
+      <defs><radialGradient id="sp-glowg"><stop offset="0" stop-color="#fffef6" stop-opacity="1"/><stop offset=".35" stop-color="#fff0c2" stop-opacity=".85"/><stop offset=".7" stop-color="#ffe09a" stop-opacity=".3"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient></defs>
+      <ellipse class="glow" cx="336" cy="358" rx="390" ry="300" fill="url(#sp-glowg)"/>
+      <g class="art"><path d="M105.4 261.2 C120.2 261.2 132.8 248 141.2 232.2 L145.8 234.2 L160 219.6 L160 218.2 L148.6 213.4 C150.6 206.6 151.6 199.8 151.6 194.2 C151.6 184.6 148.2 171 136.4 171 C123.2 171 108.4 187.2 108.4 201.4 C108.4 214 120.8 222.2 134 228.8 C130 230.6 124.8 231.6 118 231.6 C105.6 231.6 91.2 226.6 85.8 211.8 C83.8 206.4 81.8 197.6 77 197.6 C69.2 197.6 63.4 210.6 63.4 225.4 L64.8 226.8 L83.8 223.2 C83.8 246.4 90 261.2 105.4 261.2 Z M113.2 191 C113.2 189.6 116.4 189.2 118.4 189.2 C129.8 189.2 142 198 144.6 211.6 C128 203.8 113.2 194.6 113.2 191 Z M113.8 546.8 C185 546.8 231.8 499.4 231.8 427.4 C231.8 408 230.2 383.8 226.4 354.8 L235.6 355.2 C255.2 355.2 278.6 349.6 293.8 328.8 C294.8 396.4 314.8 426.8 362.2 426.8 L372.4 421.8 L383.6 365 L375.2 356.8 C334 357.2 325.6 346.2 322.2 314.6 L313.2 230.6 L311 230.6 L309 235.2 C296.6 266.6 274.6 288.6 233.6 288.6 C227.8 288.6 221.2 287.8 214.2 286.6 L212.6 286.6 L188.8 359.6 C208.2 386.6 227.2 417.8 227.2 428.4 C227.2 446.4 187.4 477 122 477 C62.6 477 30.2 447.6 30.2 400.8 C30.2 382.6 34.2 362.8 42.6 337.8 L39.2 336 C21.8 369.8 12.2 407.4 12.2 441.2 C12.2 508.6 49.4 546.8 113.8 546.8 Z M375.2 356.8 L362.2 426.8 C386.4 426.6 407.6 414.2 419.2 392.6 C428.6 409.8 451.4 425 481 424.6 L491.2 419.6 L502.4 362.8 L494 354.6 C470 355.2 446.8 350.6 439.4 345.4 L445 281.4 L440.6 281.4 L425.4 335.6 C422 347.6 405 356.8 375.2 356.8 Z M579 207.2 C600.6 202.4 615.6 190 625.2 176.4 L631.8 179.6 L646 165 L646 163.6 L634.4 158.8 C636.6 152.4 637.6 146.6 637.6 141.6 C637.6 130 634 116.4 622.6 116.4 C609.4 116.4 594.4 132.4 594.4 147.2 C594.4 159 606.6 167.2 619 173.4 C617.2 173.6 614.6 173.8 611.8 173.8 C596.6 173.8 581.6 171.6 570.8 168 L569.4 169.4 Z M599.2 136.6 C599.2 135 602 134.6 604 134.6 C615.6 134.6 627.8 143.4 630.2 156.8 C613.8 149 599.2 139.6 599.2 136.6 Z M494 354.6 L481 424.6 C505.4 424.2 521.6 415.6 532.6 386.6 C564.2 405.4 595.2 416.6 611.8 416.6 C635.2 416.6 658.8 375.8 658.8 334.8 C658.8 283.4 634.2 242.2 606 242.2 C576.8 242.2 554.8 289.6 540.6 320.8 C528.8 346.2 521.4 354.2 494 354.6 Z M545.2 322 C554.4 310 567.2 304.4 583.6 304.4 C621.8 304.4 653 336.4 653 350.6 C653 355 649.6 356.4 644 356.4 C623.6 356.4 576.2 338.4 545.2 322 Z" fill="#0d6858"/><path d="M320.4 512.6 L321.2 512.6 L349.4 483.8 L349.4 483 L321.2 454.2 L320.4 454.2 L293.8 481.4 L267 454.2 L266.2 454.2 L238 483 L238 483.8 L266.2 512.6 L267 512.6 L293.8 485.4 Z M120.6 360.2 L121.4 360.2 L155 325.8 L155 325.2 L121.4 291 L120.6 291 L87 325.2 L87 325.8 Z M377.8 599.8 L452.2 571.2 L458.4 551.8 L457.6 550.6 L382.8 579.2 L377.2 598.8 Z M422 518.4 L422.8 518.4 L456.4 484 L456.4 483.4 L422.8 449 L422 449 L388.4 483.4 L388.4 484 Z" fill="#a17a22"/></g>
     </svg>
   </div>
   <div class="sp-line" aria-hidden="true"><div class="sp-shine"></div></div>
@@ -883,8 +873,8 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 </div>
 <script>
 (() => {
-  // The opening screen (Ahmad, 7 Dec 2026): his chosen drawing of a mushaf on its stand, still, with light shining from
-  // it (Ahmad: no motion, only the light), and line 7 of page 110 beneath, a gleam of light running over it. Each time
+  // The opening screen (Ahmad, 7 Dec 2026; the logo in place of the mushaf drawing since 8 Dec 2026): still, a soft light
+  // behind it (Ahmad: no motion, only the light), and line 7 of page 110 beneath, a gleam of light running over it. Each time
   // the app opens; a tap, or about 4.5 s, ends it.
   const sp = document.getElementById("splash"); if (!sp) return;
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -3109,7 +3099,7 @@ async function playSeg() {
   if (S !== me) return;
   ticker = setInterval(tick, 40);
   if ("mediaSession" in navigator) { try {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: surahName(S.c.surah), artist: s.label || "", album: "مبين – القرآن الكريم", artwork: [{ src: "mobin-icon2-512.png", sizes: "512x512", type: "image/png" }] });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: surahName(S.c.surah), artist: s.label || "", album: "مبين – القرآن الكريم", artwork: [{ src: "mobin-icon3-512.png", sizes: "512x512", type: "image/png" }] });
     navigator.mediaSession.setActionHandler("play", () => { if (S && S.paused) togglePlay(); });
     navigator.mediaSession.setActionHandler("pause", () => { if (S && !S.paused) togglePlay(); });
   } catch (e) {} }
@@ -3404,6 +3394,7 @@ function pushSync(now) {
     } catch (e) { res(false); }
   }, now ? 0 : 1500); });
 }
+setTimeout(() => { if (plansOf().some((pl) => pl.rem && pl.rem.on)) pushSync(true); }, 6000);   // the reminders told the current wird (here, where the plans are in reach)
 function planSegs(tpl, days) {
   gIdx();
   const starts = tpl === "week" ? [1, 5, 10, 17, 26, 37, 50].map((n) => surahFirst[n])
@@ -5425,6 +5416,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 24, d: "٨ ديسمبر ٢٠٢٦", items: [
+    ["شعار «مبين»", "للتطبيق شعار جديد: «مبين» بخط عربي، حروفه خضراء ونقاطه ذهبية. تراه في شاشة الافتتاح وأيقونة التطبيق. على آيفون: احذف الأيقونة القديمة من الشاشة الرئيسية وأضف «مبين» من جديد لتظهر الجديدة."],
+  ] },
   { n: 23, d: "٨ ديسمبر ٢٠٢٦", items: [
     ["تذكير بوردك", "في خطة الختمة فعّل «ذكّرني بالورد كل يوم» واختر الوقت، فيصلك إشعار بموضع وردك ولو كان التطبيق مغلقًا. على آيفون: أضف «مبين» إلى الشاشة الرئيسية وافتحه من هناك أولًا."],
   ] },
@@ -6414,7 +6408,6 @@ window.addEventListener("hashchange", () => { const n = +location.hash.replace("
 /* Installed as an app (Windows, Android, iOS): works offline for what was opened before, and on a computer opens in a
    window the size of the open mushaf. */
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
-setTimeout(() => { if (plansOf().some((pl) => pl.rem && pl.rem.on)) pushSync(true); }, 6000);   // the reminders told the current wird
 if (matchMedia("(display-mode: standalone)").matches && matchMedia("(pointer:fine)").matches && !sessionStorage.getItem("iqra-sized")) {
   sessionStorage.setItem("iqra-sized", "1");
   try { const h = Math.min(screen.availHeight, 940), w = Math.min(screen.availWidth, Math.round((h - 190) * RATIO * 2 + 150)); window.resizeTo(w, h); window.moveTo(Math.max(0, (screen.availWidth - w) / 2), Math.max(0, (screen.availHeight - h) / 2)); } catch (e) {}
