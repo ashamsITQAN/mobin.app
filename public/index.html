@@ -2960,7 +2960,7 @@ F("listen").addEventListener("click", () => { readForm(); show(hifzBox, false); 
 let S = null, ticker = null, wake = null, ayahPage = null;
 async function startSession(c) {
   stopSession();
-  if (c.listen) c = { ...c, speed: store.get("lspeed", "1") };   // listening keeps its own speed, apart from memorising
+  if (c.listen) { c = { ...c, speed: store.get("lspeed", "1") }; audio.dataset.url = ""; }   // listening keeps its own speed, apart from memorising
   let t, fine, steps, T;
   try { [t, fine, T] = await Promise.all([loadTrack(c.reciter, c.surah), loadFine(c.reciter, c.surah), tikrar()]); if (!ayahPage) { ayahPage = {}; (await loadCorpus()).forEach((r) => { ayahPage[r.s + ":" + r.a] = r.page; }); } }
   catch (e) { toast("تعذّر بدء التلاوة. تحقق من الاتصال."); return; }
@@ -2999,7 +2999,30 @@ function act(a) {
   else { S.phase = "gap"; S.final = lastOne; S.gapAll = S.gapLeft = a.ms; S.last = performance.now(); }   // the pause in which the learner recites
   S.now = 0; S.ph = []; S.wd = ""; S.phKey = ""; paintPlayer(); paintNow();
 }
+// The listening khatma (Ahmad, 8 Dec 2026): an ayah counts as heard when it played in «استماع» to (nearly) its end. It is
+// read from audio.played, the parts of the file the browser really played: they are kept while a locked screen holds the
+// page's timers back, so the count is right whenever it is read (on each new ayah, on leaving the page, and on stopping).
+const lkOf = () => rawAct.lk || (rawAct.lk = { n: 0, done: [], last: -1, t: 0 });
+let ayahTotal = 0, surahFirst = null;
+function lkFlush() {
+  if (!S || !S.c.listen || !audio.played || !audio.played.length) return;
+  if (!surahFirst) { surahFirst = {}; let g = 0; Object.keys(meta.surahs).map(Number).sort((x, y) => x - y).forEach((n) => { surahFirst[n] = g; g += meta.surahs[n].ayahs; }); ayahTotal = g; }
+  const pl = audio.played, cover = (a, b) => { let c = 0; for (let i = 0; i < pl.length; i++) c += Math.max(0, Math.min(b, pl.end(i) * 1000) - Math.max(a, pl.start(i) * 1000)); return c; };
+  const st = S.steps[0], heard = [];
+  if (S.t.at) { for (let a = st.a; a <= st.b; a++) { const at = S.t.at[a]; if (at && at[1] > at[0] && cover(at[0], at[1]) >= 0.9 * (at[1] - at[0])) heard.push(a); } }
+  else if (st.en && cover(0, st.en) >= 0.95 * st.en) for (let a = st.a; a <= st.b; a++) heard.push(a);
+  S.lkSeen = S.lkSeen || new Set(); const fresh = heard.filter((a) => !S.lkSeen.has(a)); if (!fresh.length) return;
+  fresh.forEach((a) => S.lkSeen.add(a));
+  const lk = lkOf(), have = new Set(), g0 = surahFirst[S.c.surah];
+  (lk.done || []).forEach(([a, b]) => { for (let g = a; g <= b; g++) have.add(g); });
+  fresh.forEach((a) => have.add(g0 + a - 1));
+  lk.last = g0 + fresh[fresh.length - 1] - 1; lk.t = Date.now();
+  if (have.size >= ayahTotal) { lk.n = (lk.n || 0) + 1; lk.done = []; } else lk.done = ranges(have);
+  saveMine(); mePaint();
+}
+document.addEventListener("visibilitychange", lkFlush); addEventListener("pagehide", lkFlush);
 function stopSession() {
+  lkFlush();
   clearInterval(ticker); ticker = null;
   audio.pause();
   if (wake) { try { wake.release(); } catch (e) {} wake = null; }
@@ -3027,6 +3050,11 @@ async function playSeg() {
   }
   if (S !== me) return;
   ticker = setInterval(tick, 40);
+  if ("mediaSession" in navigator) { try {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: surahName(S.c.surah), artist: s.label || "", album: "مبين – القرآن الكريم", artwork: [{ src: "mobin-icon2-512.png", sizes: "512x512", type: "image/png" }] });
+    navigator.mediaSession.setActionHandler("play", () => { if (S && S.paused) togglePlay(); });
+    navigator.mediaSession.setActionHandler("pause", () => { if (S && !S.paused) togglePlay(); });
+  } catch (e) {} }
 }
 function tick() {
   if (!S || S.paused) return;
@@ -3040,7 +3068,7 @@ function tick() {
     }
     let now = s.a;
     for (let a = s.a; a <= s.b; a++) if (ms >= S.t.at[a][0]) now = a;
-    if (now !== S.now) { S.now = now; statHeard(S, now); followAyah(now); }
+    if (now !== S.now) { S.now = now; statHeard(S, now); followAyah(now); if (S.c.listen) lkFlush(); }
     if (S.fine) {
       // Three layers while listening: the ayah, the breath group inside it, and the word being recited.
       const g = S.fine.groups.find((x) => ms >= x[0] && ms < x[1]), gk = g ? g[0] + "" : "";
@@ -3491,6 +3519,7 @@ function mergeMine(d, fromFile) {
   if (a && typeof a === "object") {
     Object.entries(a.s || {}).forEach(([k, v]) => { const mine = rawAct.s[k]; if (v && (!mine || (v.del && !mine.del))) { rawAct.s[k] = v; n += 1; } });
     if (a.kh && (a.kh.t || 0) > (rawAct.kh.t || 0)) { rawAct.kh = a.kh; n += 1; }
+    if (a.lk && (a.lk.t || 0) > ((rawAct.lk && rawAct.lk.t) || 0)) { rawAct.lk = a.lk; n += 1; }   // the listening khatma
     if ((a.tgt || 0) > (rawAct.tgt || 0)) { rawAct.tagc = a.tagc || {}; rawAct.tgt = a.tgt; n += 1; }   // the colours of the tags: the set touched last
     if ((a.gt || 0) > (rawAct.gt || 0)) { rawAct.goals = a.goals || []; rawAct.gd = a.gd || {}; rawAct.gt = a.gt; n += 1; }   // goals: the set touched last
   }
@@ -5177,6 +5206,10 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 20, d: "٨ ديسمبر ٢٠٢٦", items: [
+    ["ختمة السماع", "في مساحتي ← الختمة صار لك ثلاث ختمات: تلاوة وسماع وتسميع. تُحسب الآية مسموعة حين تشغّلها بأحد أزرار «استمع» وتُسمع إلى آخرها، ولو أقفلت الشاشة والتلاوة تعمل."],
+    ["إحصاءات جديدة", "في مساحتي ← الإحصائيات: عدد الآيات التي تكررت قراءتها وأكثرها تكرارًا، وأطول جلسة قراءة وأطول جلسة تسميع."],
+  ] },
   { n: 19, d: "٧ ديسمبر ٢٠٢٦", items: [
     ["التسميع لا يتجاوز آية لم تُكملها", "إن انتقلت قراءتك إلى الآية التالية قبل أن تُكمل الحالية، يبقى التظليل على موضعك وتظهر لك الكلمتان التاليتان لحظة لتتذكر. وإن سكتَّ تظهر الكلمة التالية، ثم كلمتان إن سكتَّ مرة أخرى."],
     ["الحساب المربوط ظاهر", "في الإعدادات ← بياناتي، تحت المزامنة عبر Google Drive، يظهر بريد الحساب الذي ربطت به."],
@@ -5331,7 +5364,7 @@ function actCard(lv) {
   })();
   return el;
 }
-let acTab = "home", acPeriod = "week", acKind = "all", acShow = { done: true, part: true, none: false };
+let acKh = "read", acTab = "home", acPeriod = "week", acKind = "all", acShow = { done: true, part: true, none: false };
 const acEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const acDur = (sec) => { const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60); return h ? `${ar(h)} س ${ar(m)} د` : m ? `${ar(m)} د` : `${ar(sec)} ث`; };
 const acDay = (ms) => { const d = new Date(ms); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
@@ -5363,18 +5396,29 @@ async function paintActivity() {
     const letters = await getJSON("data/letters.json").catch(() => null);
     if (letters) { const n = inP.reduce((t, x) => t + x.r.reduce((m, [a, b]) => { for (let g = a; g <= b; g++) m += letters[g] || 0; return m; }, 0), 0); card(ar(n.toLocaleString("en").replace(/,/g, "٬")), "حروف مقروءة"); }
     card(ar(inP.length), "عدد الجلسات");
-    card(ar(inP.filter((x) => x.k === "h").length), "جلسات تسميع (مع الإخفاء)"); card(ar(streak), "أيام متتالية"); card(ar(rawAct.kh.n || 0), "ختمات مكتملة");
+    card(ar(inP.filter((x) => x.k === "h").length), "جلسات تسميع (مع الإخفاء)"); card(ar(streak), "أيام متتالية"); card(ar(rawAct.kh.n || 0), "ختمات التلاوة"); card(ar(lkOf().n || 0), "ختمات السماع");
+    // repeated ayat and the longest sessions in the period (Ahmad, 8 Dec 2026): from the same voice-read sessions as above
+    const rep = new Map(); inP.forEach((x) => x.r.forEach(([p, q]) => { for (let g = p; g <= q && g < rows.length; g++) rep.set(g, (rep.get(g) || 0) + 1); }));
+    const most = [...rep].filter(([, n]) => n > 1).sort((x, y) => y[1] - x[1] || x[0] - y[0]);
+    card(ar(most.length), "آيات تكررت قراءتها");
+    const long = (k) => inP.filter((x) => x.k === k).reduce((m, x) => (!m || x.d > m.d ? x : m), null);
+    [["r", "أطول جلسة قراءة"], ["h", "أطول جلسة تسميع"]].forEach(([k, t]) => { const x = long(k); card(x ? acDur(x.d) : "—", t); });
     const week = acEl("div", "ac-week"), mins = []; for (let i = 6; i >= 0; i--) { const day = acDay(now - i * 864e5); mins.push([now - i * 864e5, Math.round(all.filter((x) => acDay(x.t) === day).reduce((t, x) => t + x.d, 0) / 60)]); }
     const top = Math.max(1, ...mins.map((x) => x[1]));
     mins.forEach(([t, m]) => { const col = acEl("div"), bar = acEl("i"); bar.style.height = Math.round((m / top) * 78) + "%"; col.append(acEl("span", "", m ? ar(m) + " د" : "—"), bar, acEl("span", "", new Intl.DateTimeFormat("ar", { weekday: "short" }).format(t))); week.append(col); });
     const how = acEl("p", "note", "الآيات والحروف المحسوبة هنا هي ما تعرّف التطبيق على صوتك وأنت تقرؤه: في التسميع، أو في القراءة مع متابعة صوتك. ولا تُحسب القراءة بالنظر دون صوت، ولا الاستماع إلى قارئ.");
     how.style.margin = "8px 0 0";
-    body.append(seg, acEl("h3", "", "في هذه المدة"), cards, how, acEl("h3", "", "دقائق التلاوة في آخر سبعة أيام"), week);
+    const top5 = acEl("ul", "ac-list");
+    most.slice(0, 5).forEach(([g, n]) => { const li = acEl("li"), top = acEl("div", "top"), go = acEl("button", "btn", "افتح الموضع"); go.type = "button"; go.addEventListener("click", () => jump(rows[g][2], rows[g][0] + ":" + rows[g][1]));
+      top.append(acEl("strong", "", name(g)), acEl("small", "", n === 2 ? "مرتان" : `${ar(n)} ${n <= 10 ? "مرات" : "مرة"}`)); li.append(top, go); top5.append(li); });
+    if (!most.length) top5.append(acEl("li", "", "لم تتكرر قراءة آية في هذه المدة."));
+    body.append(seg, acEl("h3", "", "في هذه المدة"), cards, how, acEl("h3", "", "أكثر الآيات تكرارًا"), top5, acEl("h3", "", "دقائق التلاوة في آخر سبعة أيام"), week);
     return;
   }
   if (acTab === "log") {
     const seg = acEl("div", "seg"); [["all", "الكل"], ["h", "تسميع"], ["r", "قراءة"]].forEach(([v, t]) => { const b = acEl("button", "", t); b.type = "button"; b.setAttribute("aria-pressed", v === acKind); b.addEventListener("click", () => { acKind = v; paintActivity(); }); seg.append(b); });
     const ul = acEl("ul", "ac-list"), recs = (await recKeys()).map(String); ul.style.marginTop = "10px";
+    if (!all.some((x) => acKind === "all" || x.k === acKind)) ul.append(acEl("li", "", acKind === "r" ? "لا جلسات قراءة بعد. تُسجَّل جلسة القراءة حين تقرأ بصوتك وزر «تسميع» على القراءة دون إخفاء." : acKind === "h" ? "لا جلسات تسميع بعد." : "لا جلسات بعد."));
     all.filter((x) => acKind === "all" || x.k === acKind).slice(0, 300).forEach((x) => {
       const li = acEl("li"), top = acEl("div", "top"), acts = acEl("div", "acts"), open = acEl("button", "btn", "افتح الموضع"), del = acEl("button", "btn", "حذف"), n = spanCount(x.r);
       const when = fmtDateTime(x.t);
@@ -5399,19 +5443,29 @@ async function paintActivity() {
     body.append(seg, ul); return;
   }
   // per ayah: read in this khatma, and how many times recited with the words hidden
-  const inKh = new Uint8Array(rows.length), times = new Uint16Array(rows.length);
-  (rawAct.kh.done || []).forEach(([a, b]) => { for (let g = a; g <= b && g < rows.length; g++) inKh[g] = 1; });
-  if (acTab === "hifz") all.forEach((x) => { if (x.k === "h") x.r.forEach(([a, b]) => { for (let g = a; g <= b && g < rows.length; g++) times[g] += 1; }); });
+  // The khatma page gathers every way of going through the whole Quran (Ahmad, 8 Dec 2026): reading, listening and
+  // reciting from memory; revision comes with the plans. The reciting khatma is the hidden-words recitations themselves:
+  // as many khatmas as the ayah recited fewest times, and the current one is the ayat recited once more than that.
+  const inKh = new Uint8Array(rows.length), times = new Uint16Array(rows.length), KK = acTab === "khatma" ? acKh : "";
+  const KH = KK === "listen" ? lkOf() : rawAct.kh; let khN = KH.n || 0;
+  if (KK !== "hifz") (KH.done || []).forEach(([a, b]) => { for (let g = a; g <= b && g < rows.length; g++) inKh[g] = 1; });
+  if (acTab === "hifz" || KK === "hifz") all.forEach((x) => { if (x.k === "h") x.r.forEach(([a, b]) => { for (let g = a; g <= b && g < rows.length; g++) times[g] += 1; }); });
+  if (KK === "hifz") { khN = times.reduce((m, v) => Math.min(m, v), Infinity); times.forEach((v, g) => { inKh[g] = v > khN ? 1 : 0; }); }
   const firstOf = {}; rows.forEach((r, g) => { if (firstOf[r[0]] == null) firstOf[r[0]] = g; });
   if (acTab === "khatma") {
+    body.append(acEl("p", "note", "هنا تُجمع ختماتك للقرآن كله: تلاوةً وسماعًا وتسميعًا، وتُضاف المراجعة حين تُبنى الخطط. اختر نوع الختمة لترى ما قطعت منها وما بقي."));
+    const ks = acEl("div", "seg"); [["read", "تلاوة"], ["listen", "سماع"], ["hifz", "تسميع"]].forEach(([v, t]) => { const b = acEl("button", "", t); b.type = "button"; b.setAttribute("aria-pressed", v === acKh); b.addEventListener("click", () => { acKh = v; paintActivity(); }); ks.append(b); });
+    const how = { read: "تُحسب الآية متلوّة حين تقرؤها بصوتك والتطبيق يتابعك (زر «تسميع» على القراءة دون إخفاء).", listen: "تُحسب الآية مسموعة حين تشغّلها بأحد أزرار «استمع» وتُسمع إلى آخرها، ولو أقفلت الشاشة والتلاوة تعمل.", hifz: "تُحسب الآية مسمَّعة حين تسمّعها من حفظك مع إخفاء الكلمات." }[acKh];
+    ks.style.marginBottom = "6px"; body.append(ks, acEl("p", "note", how));
     const read = inKh.reduce((t, v) => t + v, 0), pct = Math.round((read / rows.length) * 100), perPage = {}, donePage = {};
     rows.forEach((r, g) => { perPage[r[2]] = (perPage[r[2]] || 0) + 1; if (inKh[g]) donePage[r[2]] = (donePage[r[2]] || 0) + 1; });
     const left = Object.keys(perPage).reduce((t, p) => t + 1 - (donePage[p] || 0) / perPage[p], 0), ring = acEl("div", "ac-ring"), C = 2 * Math.PI * 50;
     ring.innerHTML = `<svg viewBox="0 0 120 120" role="img" aria-label="نسبة الختمة ${pct}٪"><circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="10"/><circle cx="60" cy="60" r="50" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(C * read) / rows.length} ${C}" transform="rotate(-90 60 60)"/><text x="60" y="67" text-anchor="middle" font-size="24" font-weight="600" fill="currentColor">${ar(pct)}٪</text></svg>`;
-    const dl = acEl("dl"); [["إجمالي الصفحات", ar(meta.last)], ["الصفحات المتبقية", ar(Math.round(left * 10) / 10)], ["الآيات المقروءة", `${ar(read)} من ${ar(rows.length)}`], ["الختمات المكتملة", ar(rawAct.kh.n || 0)]].forEach(([t, v]) => dl.append(acEl("dt", "", t), acEl("dd", "", v)));
+    const dl = acEl("dl"); [["إجمالي الصفحات", ar(meta.last)], ["الصفحات المتبقية", ar(Math.round(left * 10) / 10)], [{ read: "الآيات المتلوّة", listen: "الآيات المسموعة", hifz: "الآيات المسمَّعة" }[acKh], `${ar(read)} من ${ar(rows.length)}`], ["الختمات المكتملة", ar(khN)]].forEach(([t, v]) => dl.append(acEl("dt", "", t), acEl("dd", "", v)));
     ring.append(dl); body.append(ring);
-    const next = rawAct.kh.last >= 0 ? Math.min(rows.length - 1, rawAct.kh.last + 1) : -1;
-    if (next >= 0) { const go = acEl("button", "btn main", `تابع القراءة: ${name(next)} · ص ${ar(rows[next][2])}`); go.type = "button"; go.style.cssText = "margin-top:10px;width:100%;padding:10px"; go.addEventListener("click", () => jump(rows[next][2], rows[next][0] + ":" + rows[next][1])); body.append(go); }
+    const next = acKh === "hifz" ? inKh.indexOf(0) : KH.last >= 0 ? Math.min(rows.length - 1, KH.last + 1) : -1;
+    if (next >= 0) { const go = acEl("button", "btn main", `${{ read: "تابع التلاوة", listen: "تابع الاستماع", hifz: "أول آية لم تُسمَّع" }[acKh]}: ${name(next)} · ص ${ar(rows[next][2])}`); go.type = "button"; go.style.cssText = "margin-top:10px;width:100%;padding:10px";
+      go.addEventListener("click", () => { const [su, a] = rows[next]; if (acKh === "listen") { close(); startSession({ ...hz, surah: su, from: a, to: meta.surahs[su].ayahs, mode: "listen", hide: false, listen: true }); } else jump(rows[next][2], su + ":" + a); }); body.append(go); }
     const fl = acEl("div", "ac-filter"); [["done", "مكتمل"], ["part", "بدأت"], ["none", "لم تبدأ"]].forEach(([k, t]) => { const lb = acEl("label"), cb = acEl("input"); cb.type = "checkbox"; cb.checked = acShow[k]; cb.addEventListener("change", () => { acShow[k] = cb.checked; paintActivity(); }); lb.append(cb, " " + t); fl.append(lb); });
     body.append(acEl("h3", "", "الختمة بحسب السورة"), fl);
   } else body.append(acEl("p", "note", "كل آية خانة في الشريط: الفارغة لم تُسمَّع، وتزداد قتامة الخانة كلما تكرر تسميعها مع إخفاء الكلمات (مرة، مرتان إلى ثلاث، أربع فأكثر)."));
