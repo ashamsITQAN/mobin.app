@@ -406,6 +406,7 @@ body:not(.by-ayah) .art svg g.word:hover .hit,.art svg g.word:is(.sel,.prs) .hit
 .movecard{position:fixed;z-index:40;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 24px));background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 8px 28px rgba(0,0,0,.25);font-family:var(--ui)}
 .movecard p{margin:6px 0 12px;font-size:14px;line-height:1.7;color:var(--muted)}.movecard .row{display:flex;gap:8px;flex-wrap:wrap}
 .movecard button{font:inherit;font-size:14px;border:1px solid var(--line);background:none;color:inherit;border-radius:999px;padding:6px 14px;cursor:pointer}.movecard button.go{background:var(--accent);border-color:var(--accent);color:var(--paper);font-weight:600}
+#toast.hi{bottom:auto;top:calc(70px + env(safe-area-inset-top,0px))}
 #toast{position:fixed;z-index:9;bottom:150px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 16px;border-radius:999px;font-size:14px;max-width:calc(100% - 32px);text-align:center}
 /* Recitation layers, weakest to strongest: the passage, the ayah, the breath group, the word. */
 .art svg g.ayah-fragment.seg g.word .hit,.art svg g.ayah-fragment g.word.segw .hit{fill:var(--tint-soft)}
@@ -2074,7 +2075,7 @@ document.addEventListener("focusout", () => setTimeout(vvSync, 350));
 window.addEventListener("scroll", fixView, { passive: true });
 document.body.addEventListener("scroll", fixView, { passive: true });
 if (window.visualViewport) visualViewport.addEventListener("scroll", () => { if (visualViewport.scale <= 1.01) fixView(); });
-function show(el, on) { requestAnimationFrame(fixView); setTimeout(fixView, 350); el.classList.toggle("open", on); el.setAttribute("aria-hidden", String(!on)); if (el === sheet) dockSheet(); veil.hidden = !document.querySelector(".modal.open:not(.docked)"); }
+function show(el, on) { if (on && $("#wird-ask")) $("#wird-ask").hidden = true; requestAnimationFrame(fixView); setTimeout(fixView, 350); el.classList.toggle("open", on); el.setAttribute("aria-hidden", String(!on)); if (el === sheet) dockSheet(); veil.hidden = !document.querySelector(".modal.open:not(.docked)"); }
 // Two pages on a computer or a tablet: the ayah window stands where the facing page is, so the page being read stays in sight.
 // Turning away from the page it speaks of closes it; with one page shown it is the usual window over the page.
 function dockSheet() {
@@ -3202,7 +3203,7 @@ $("#pl-again").addEventListener("click", () => jumpStep(0));
 $("#pl-stop").addEventListener("click", stopSession);
 audio.addEventListener("error", () => { if (S && S.phase === "play") { toast("انقطع تحميل التلاوة."); stopSession(); } });
 let toastTimer;
-function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4200); }
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.toggle("hi", alertOpen()); t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4200); }
 
 // Entry points from the content window: listen once, or start memorising from here.
 /* ---------- reporting a mistake in Fanar content: goes to Fanar's issue reports with the asset and the place ---------- */
@@ -3506,6 +3507,7 @@ function wirdAsk(q) {
   if (!q) { if (el) el.hidden = true; return; }
   // after a few seconds on the page where the wird ends, so a page turned past it does not ask
   wirdTimer = setTimeout(() => {
+    if (alertOpen() || document.querySelector(".modal.open")) { wirdAsk(q); return; }
     if (!el) { el = document.createElement("div"); el.id = "wird-ask"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "نهاية الورد"); document.body.append(el); }
     el.replaceChildren(); const p = acEl("p", "", `وصلت إلى نهاية وردك (الورد ${ar(q.i + 1)} من ${ar(q.pl.segs.length)}). هل أنهيت وردك؟`), y = acEl("button", "btn main", "نعم"), no = acEl("button", "btn", "لا");
     y.type = no.type = "button"; y.addEventListener("click", () => { wirdAsked.add(q.key); el.hidden = true; planMark(q.pl, q.i, true); }); no.addEventListener("click", () => { wirdAsked.add(q.key); el.hidden = true; });
@@ -5151,10 +5153,17 @@ async function folTake() {   // one sitting: the microphone until the reader end
 // each round: a new reader sees the whole round, and one who saw it before sees only what came after, marked «جديد».
 // When a service gains something, add its step with the next number; never renumber old steps.
 // again: the reader asked for it with «؟», so the whole round is shown whatever was seen.
+/* One alert at a time, in any state (Ahmad, 8 Dec 2026): the app's own notices (a round of tips, «جديد», the welcome,
+   «هل أنهيت وردك؟») never stand over one another. One that comes while another is up waits until it is gone. A tip
+   that points into a window the reader opened is part of that window, not a second alert. */
+const alertOpen = () => !$("#tour").hidden || $("#news").classList.contains("open") || $("#welcome").classList.contains("open") || !!document.querySelector(".movecard") || ($("#wird-ask") ? !$("#wird-ask").hidden : false);
+function whenFree(fn, tries = 0) { if (!alertOpen()) return fn(); if (tries < 450) setTimeout(() => whenFree(fn, tries + 1), 800); }
 function tour(key, steps, again) {
   const forced = /[?&]tour\b/.test(location.search);
   const seen = +store.get(key, "0") || 0, top = Math.max(...steps.map((x) => x[2] || 1));
   if (!$("#tour").hidden) return;
+  if (again && $("#wird-ask")) $("#wird-ask").hidden = true;   // asked for by the reader: the question about the wird comes back later
+  if (alertOpen()) return whenFree(() => tour(key, steps, again));
   if (!again && (seen >= top || (navigator.webdriver && !forced))) return;
   if (seen && !again) steps = steps.filter((x) => (x[2] || 1) > seen).map(([sel, text]) => [sel, "جديد: " + text]);
   steps = steps.filter(([s]) => { const el = $(s); return el && el.getClientRects().length; });
@@ -5518,7 +5527,7 @@ function newsDue(tries) {
   if (firstVisit) { store.set("news", String(NEWS[0].n)); return; }
   if ((+store.get("news", "0") || 0) >= NEWS[0].n || navigator.webdriver && !/[?&]tour\b/.test(location.search)) return;
   if (!spread.querySelector(".art svg g.word") || document.querySelector(".modal.open") || !$("#tour").hidden) { if (tries < 40) setTimeout(() => newsDue(tries + 1), 600); return; }
-  newsShow(false);
+  whenFree(() => { if (!document.querySelector(".modal.open")) newsShow(false); else newsDue(0); });
 }
 setTimeout(() => newsDue(0), 1200);
 $("#news-close").addEventListener("click", () => show($("#news"), false));
@@ -6396,7 +6405,8 @@ window.addEventListener("hashchange", () => { const n = +location.hash.replace("
   const h = +location.hash.replace("#p", ""), was = +store.get("page", "0");
   if (h) cur = h; else if (was) cur = was;   // a link to a page wins; else the page read last
   render();
-  if (MOVE_IN !== null) moveIn(MOVE_IN); else setTimeout(moveOffer, 1500);
+  // The move from the old address is off (Ahmad, 8 Dec 2026): its card met the app's round on a first visit, and on an
+  // iPhone the app opened from the home screen never sees what Safari kept. moveOffer and moveIn stay, unused.
 })();
 })();
 
