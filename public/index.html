@@ -500,6 +500,9 @@ body.fit:not(.ts-on):not(:has(#player:not([hidden]))) #dock{bottom:calc(46px + e
 #news .sh-body{min-height:190px}
 .news-one{border:1px solid var(--line);border-radius:14px;background:var(--paper);padding:14px 16px;display:flex;flex-direction:column;gap:4px}
 .news-one small{color:var(--muted);font-size:12.5px}
+/* the news section of the settings (Ahmad): every addition, grouped by its date, newest first */
+.nw-day{margin:0 0 16px}.nw-day h4{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:600}
+.nw-day .news-one{margin-bottom:8px}.nw-day .news-one p{margin:0}
 .news-one b{font-size:18px;color:var(--accent)}
 .news-one p{margin:0;font-size:15.5px;line-height:1.85}
 #news .sh-nav{align-items:center}#news-prev[hidden]{visibility:hidden;display:inline-block}
@@ -972,7 +975,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <button class="sh-close" id="set-close" type="button" aria-label="إغلاق الإعدادات">×</button>
   </div>
   <div class="tabs" id="set-tabs" role="tablist">
-    <button type="button" role="tab" data-v="mushaf">عرض المصحف</button><button type="button" role="tab" data-v="look">المظهر والتلوين</button><button type="button" role="tab" data-v="recite">التسميع والتلاوة</button><button type="button" role="tab" data-v="content">المحتوى</button><button type="button" role="tab" data-v="mine">بياناتي</button><button type="button" role="tab" data-v="contact">تواصل معنا</button>
+    <button type="button" role="tab" data-v="mushaf">عرض المصحف</button><button type="button" role="tab" data-v="look">المظهر والتلوين</button><button type="button" role="tab" data-v="recite">التسميع والتلاوة</button><button type="button" role="tab" data-v="content">المحتوى</button><button type="button" role="tab" data-v="mine">بياناتي</button><button type="button" role="tab" data-v="news">جديد التطبيق</button><button type="button" role="tab" data-v="contact">تواصل معنا</button>
   </div>
   <div class="sh-body" id="set-mine" hidden>
     <div class="opt"><h3><label for="set-author">اسمي في التعليقات التي أنشرها</label></h3><input id="set-author" type="text" dir="auto" maxlength="60" autocomplete="name" placeholder="اكتب اسمك" style="flex:0 1 220px;min-width:0;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit"></div>
@@ -1074,6 +1077,10 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
       <ul class="ac-list" id="off-list"></ul>
       <p class="note">ما لا يُنزَّل بعد: التلاوات الصوتية. والتسميع يحتاج اتصالًا في أول تشغيل لتنزيل النموذج. مشاريع موقع سورة (الإعراب، الصرف، القراءات) تُجلب من مصدرها على مراحل، وما لم يكتمل منها يُقرأ مباشرة عند الاتصال.</p>
     </div>
+  </div>
+  <div class="sh-body" id="set-news" hidden>
+    <p class="note" style="margin:0 0 10px">ما أُضيف إلى التطبيق، الأحدث أولًا.</p>
+    <div id="news-all"></div>
   </div>
   <div class="sh-body" id="set-contact" hidden>
     <form class="mine ct-form" id="ct-form" novalidate>
@@ -5696,7 +5703,18 @@ setTimeout(() => newsDue(0), 1200);
 $("#news-close").addEventListener("click", () => show($("#news"), false));
 $("#news-ok").addEventListener("click", () => { if (newsAt < newsList.length - 1) { newsAt += 1; newsPaint(); } else show($("#news"), false); });
 $("#news-prev").addEventListener("click", () => { if (newsAt > 0) { newsAt -= 1; newsPaint(); } });
-$("#news-open").addEventListener("click", () => { close(); newsShow(true); });
+$("#news-open").addEventListener("click", () => { setSec = "news"; paintSettings(); });
+// the settings' section «جديد التطبيق» (Ahmad: «قسم لأخبار التطبيق توضع فيه الإضافات تاريخيًّا»): every item of NEWS under its date
+function paintNewsAll() {
+  store.set("news", String(NEWS[0].n));
+  const days = [];
+  NEWS.forEach((x) => { let g = days.find((d) => d.d === x.d); if (!g) days.push((g = { d: x.d, items: [] })); g.items.push(...x.items); });
+  $("#news-all").replaceChildren(...days.map((g) => {
+    const box = document.createElement("section"), h = document.createElement("h4"); box.className = "nw-day"; h.textContent = g.d; box.append(h);
+    g.items.forEach(([tt, dd]) => { const c = document.createElement("div"), b = document.createElement("b"), q = document.createElement("p"); c.className = "news-one"; b.textContent = tt; q.textContent = dd; c.append(b, q); box.append(c); });
+    return box;
+  }));
+}
 if (matchMedia("(pointer:coarse)").matches && phoneTools.matches) setDock(true);   // the tools show themselves once at the start, so a reader knows where they are
 $("#tour-app").addEventListener("click", () => { ["apptour", "ghtip", "mttip", "qrtip", "notetour", ...Object.keys(SET_TOURS).map((k) => "settour-" + k)].forEach((k) => store.set(k, "0")); close(); appTour(0); });
 $("#tour-ts").addEventListener("click", () => { store.set("tstour", "0"); close(); if (FOL.on) folStop(); folStart(); });
@@ -6243,10 +6261,11 @@ function paintSettings() {
   $("#wmark-help").textContent = { "": "لا تُميَّز كلمات.", gharib: "كلمات الغريب بالأحمر.", mut: "العبارات المتشابهة بالأزرق؛ ولمسها يعرض مواضعها الأخرى.", qir: "كلمات الخلاف بين القراءات بالبنفسجي؛ ولمسها يعرض أوجه الخلاف." }[wmark];
   document.querySelectorAll("#set-tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === setSec));
   { const t = $("#set-tabs"), b = t.querySelector(`button[data-v="${setSec}"]`); if (b && t.scrollWidth > t.clientWidth) { const tr = t.getBoundingClientRect(), br = b.getBoundingClientRect(); if (br.left < tr.left || br.right > tr.right) t.scrollLeft += br.left < tr.left ? br.left - tr.left - 12 : br.right - tr.right + 12; } }   // on a phone the tab bar scrolls: keep the chosen tab in view
-  ["mushaf", "look", "recite", "content", "mine", "contact"].forEach((k) => { $("#set-" + k).hidden = setSec !== k; });
+  ["mushaf", "look", "recite", "content", "mine", "news", "contact"].forEach((k) => { $("#set-" + k).hidden = setSec !== k; });
   setTimeout(() => setTour(setSec), 300);   // (the panel may still be opening: setTour looks again then)
   if (setSec === "mine") { paintMine(); return; }
   if (setSec === "contact") { paintContact(); return; }
+  if (setSec === "news") { paintNewsAll(); return; }
   const box = $("#set-projects"); box.replaceChildren();
   if (setSec !== "content") return;
   // "Offline" sits inside the content section as its last kind, in place of a tab of its own.
