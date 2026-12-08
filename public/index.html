@@ -1566,7 +1566,7 @@ let showWaqf = WQ_PREVIEW || (!WAQF_HIDDEN && store.get("waqf", "0") === "1"), w
 // stopped, and every printed صلى، قلى، ج، م (Ahmad); after a stop where two or more went back to the same word, the next
 // sentence starts there. The ayah window's tab lists every stop and who made it.
 const WQ_SHORT = { husary_muallim: "الحصري في المصحف المعلّم", husary_idhaa: "الحصري في المرتّل", minshawi: "المنشاوي في المرتّل", abdulbasit: "عبد الباسط في المرتّل", mustafa: "مصطفى إسماعيل في المرتّل", banna: "البنا في المرتّل" };
-const loadWaqf = () => waqfP || (waqfP = Promise.all([getJSON("data/waqf.json"), getJSON("data/search.json")]).then(([j, rows]) => {
+const loadWaqf = () => waqfP || (waqfP = Promise.all([getJSON("data/waqf.json"), getJSON("data/search.json"), WQ_PREVIEW ? getJSON("data/waqf-qua.json").catch(() => null) : null]).then(([j, rows, q]) => {
   // two guides to choose from in the settings (Ahmad): the murattal mushafs (a stop where two or more of the five stopped) and
   // al-Husary's mu'allim (his every stop); each with the printed صلى، قلى، ج، م, and the restart to start the next sentence from
   const by = { murattal: {}, muallim: {}, two: {} }, all = {}, len = {}, words = {}, R = j.reciters || [], miss = j.missing || {};
@@ -1575,8 +1575,16 @@ const loadWaqf = () => waqfP || (waqfP = Promise.all([getJSON("data/waqf.json"),
   const T = R.findIndex((r) => r.id === "husary_muallim"), add = (o, a, w, again) => (o[a] = o[a] || []).push([w, again]);
   const inAyah = (a, k) => (k && k.startsWith(a + ":") ? +k.slice(a.length + 1) : 0);
   // the third guide (Ahmad): every stop of al-Minshawi or Mustafa Ismail; a stop one or two words from a printed mark is
-  // taken at the mark ("اعتمد علامة وقف المصحف"), and a restart of either starts the next sentence
+  // taken at the mark ("اعتمد علامة وقف المصحف"), and a restart of either starts the next sentence. Their stops come from the
+  // word timings of Qur'anic Universal Audio (data/waqf-qua.json, scripts/waqf/waqf_qua.py; Ahmad: more accurate than the
+  // breath groups), and from waqf.json only if that file is missing
   const TWO = R.map((r, i) => (r.id === "minshawi" || r.id === "mustafa" ? i : -1)).filter((i) => i >= 0), marksAt = {};
+  const two = (a, w, t, back) => {
+    const ms = marksAt[a] || [], near = ms.includes(w) ? w : ms.filter((x) => Math.abs(x - w) <= 2).sort((x, y) => Math.abs(x - w) - Math.abs(y - w) || y - x)[0], at = near || w;
+    const bk = t.map((ri) => inAyah(a, back[ri])).filter((b) => b && b <= at), again = bk.length ? Math.max(...bk) : 0;
+    const had = (by.two[a] || []).find((x) => x[0] === at);
+    if (had) had[1] = had[1] || again; else add(by.two, a, at, again);
+  };
   Object.values(j.m || {}).flat().forEach((k) => { const i = k.lastIndexOf(":"), a = k.slice(0, i), w = +k.slice(i + 1); if (w < (len[a] || 0)) (marksAt[a] = marksAt[a] || []).push(w); });
   Object.entries(j.s || {}).forEach(([k, v]) => {
     const i = k.lastIndexOf(":"), a = k.slice(0, i), w = +k.slice(i + 1), bits = v[0], back = v[1] || {};
@@ -1587,13 +1595,10 @@ const loadWaqf = () => waqfP || (waqfP = Promise.all([getJSON("data/waqf.json"),
     if (m.length >= 2) add(by.murattal, a, w, top && top[1] >= 2 ? inAyah(a, top[0]) : 0);   // one reciter alone is not shaded (Ahmad)
     if (who.includes(T)) add(by.muallim, a, w, inAyah(a, back[T]));
     const t = who.filter((ri) => TWO.includes(ri));
-    if (t.length) {
-      const ms = marksAt[a] || [], near = ms.includes(w) ? w : ms.filter((x) => Math.abs(x - w) <= 2).sort((x, y) => Math.abs(x - w) - Math.abs(y - w) || y - x)[0], at = near || w;
-      const bk = t.map((ri) => inAyah(a, back[ri])).filter((b) => b && b <= at), again = bk.length ? Math.max(...bk) : 0;
-      const had = (by.two[a] || []).find((x) => x[0] === at);
-      if (had) had[1] = had[1] || again; else add(by.two, a, at, again);
-    }
+    if (t.length && !q) two(a, w, t, back);
   });
+  if (q) Object.entries(q.s || {}).forEach(([k, v]) => { const i = k.lastIndexOf(":"), a = k.slice(0, i), w = +k.slice(i + 1);
+    two(a, w, [0, 1].filter((ri) => v[0] & (1 << ri)), v[1] || {}); });
   Object.values(j.m || {}).flat().forEach((k) => { const i = k.lastIndexOf(":"), a = k.slice(0, i), w = +k.slice(i + 1);
     if (w < (len[a] || 0)) Object.values(by).forEach((o) => { if (!(o[a] || []).some((x) => x[0] === w)) add(o, a, w, 0); }); });
   Object.values(by).forEach((o) => Object.values(o).forEach((l) => l.sort((x, y) => x[0] - y[0]))); Object.values(all).forEach((l) => l.sort((x, y) => x.w - y.w));
