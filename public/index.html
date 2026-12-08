@@ -964,7 +964,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 <div id="ts-bar" hidden><button type="button" id="ts-begin" class="btn" hidden aria-label="ابدأ التلاوة" title="ابدأ التلاوة"><i class="dot" aria-hidden="true"></i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg><span id="ts-begin-t">ابدأ التلاوة</span></button><button type="button" id="ts-end" class="btn tsi" aria-label="إيقاف التسميع" title="إيقاف التسميع"><i class="sq" aria-hidden="true"></i></button><span id="ts-status" role="status"></span><button type="button" id="ts-fb" class="btn" hidden></button><button type="button" id="ts-jump" class="btn" hidden>انتقل إليه</button><button type="button" id="ts-eye" class="btn tsi"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="e-open"><path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></g><g class="e-shut"><path d="M3 10c2 3.200 5.200 5 9 5s7-1.800 9-5M12 15v3.500M7.500 14.200 6 17.200M16.500 14.200l1.500 3M4.300 11.800 2.500 14M19.700 11.800l1.800 2.200"/></g></svg></button><button type="button" id="ts-act" class="btn tsi" aria-label="نشاطي" title="نشاطي: جلساتي وختمتي وإحصاءاتي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/></svg></button><button type="button" id="ts-help" class="btn tsi" aria-label="كيف أستعمل التسميع؟ والخصوصية" title="كيف أستعمل التسميع؟ والخصوصية">؟</button><progress id="ts-prog" max="1" value="0" hidden></progress></div>
 <div id="tour" hidden><div id="tour-ring"></div><div id="tour-box" role="dialog" aria-live="polite"><p id="tour-text"></p><div class="tour-nav"><span id="tour-n"></span><button type="button" id="tour-skip" class="btn">تخطٍّ</button><button type="button" id="tour-next" class="btn main">التالي</button></div></div></div>
 <div id="dock" aria-label="أدوات القراءة">
-  <button type="button" id="me-open" class="dockb" aria-label="مساحتي: أهدافي ونشاطي وعلاماتي وتعليقاتي" title="مساحتي"><svg viewBox="0.99 1.19 22.02 22.02" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.500 20a7.500 7.500 0 0 1 15 0"/></svg><span>مساحتي</span></button>
+  <button type="button" id="me-open" class="dockb" aria-label="مساحتي: خططي وأهدافي ونشاطي وعلاماتي وتعليقاتي" title="مساحتي"><svg viewBox="0.99 1.19 22.02 22.02" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.500 20a7.500 7.500 0 0 1 15 0"/></svg><span>مساحتي</span></button>
   <button type="button" id="hifz-open" class="dockb" aria-label="الحفظ" title="الحفظ: التلقين والترديد"><svg viewBox="-1.55 -2.66 27.11 27.11" aria-hidden="true"><path d="M12 5.500a3 3 0 0 0-5.600-1.500A3.200 3.200 0 0 0 4 8.500a3.500 3.500 0 0 0-.500 5.500A3.400 3.400 0 0 0 7 18.500a3 3 0 0 0 5-1.500z"/><path d="M12 5.500a3 3 0 0 1 5.600-1.500A3.200 3.200 0 0 1 20 8.500a3.500 3.500 0 0 1 .500 5.500 3.400 3.400 0 0 1-3.500 4.500 3 3 0 0 1-5-1.500z"/><path d="M8.500 9.500a2.500 2.500 0 0 0 3.500 2M15.500 9.500a2.500 2.500 0 0 1-3.500 2M7.500 14.500a2.500 2.500 0 0 1 2-1.500M16.500 14.500a2.500 2.500 0 0 0-2-1.500"/></svg><span>تلقين</span></button>
   <button type="button" id="ts-go" class="dockb" aria-pressed="false" aria-label="تسميع" title="التسميع: اقرأ والتطبيق يتابعك ويُظهر ما قرأت"><svg viewBox="-0.71 -0.71 25.41 25.41" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.500 6.500 0 0 0 13 0M12 17.500V21M8.500 21h7"/></svg><span>تسميع</span></button>
 </div>
@@ -1241,7 +1241,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <button class="sh-close sh-help" id="ac-help" type="button" aria-label="تلميحات هذا القسم" title="تلميحات هذا القسم">؟</button>
     <button class="sh-close" id="ac-close" type="button" aria-label="إغلاق">×</button>
   </div>
-  <div class="tabs" id="ac-tabs" role="tablist"><button type="button" role="tab" data-v="home">نظرة عامة</button><button type="button" role="tab" data-v="goals">أهدافي</button><button type="button" role="tab" data-v="log">الجلسات</button><button type="button" role="tab" data-v="khatma">الختمة</button><button type="button" role="tab" data-v="hifz">الحفظ</button><button type="button" role="tab" data-v="stats">الإحصائيات</button><button type="button" role="tab" data-v="marks">علاماتي</button><button type="button" role="tab" data-v="notes">تعليقاتي</button></div>
+  <div class="tabs" id="ac-tabs" role="tablist"><button type="button" role="tab" data-v="home">نظرة عامة</button><button type="button" role="tab" data-v="goals">الخطط والأهداف</button><button type="button" role="tab" data-v="log">الجلسات</button><button type="button" role="tab" data-v="khatma">الختمة</button><button type="button" role="tab" data-v="hifz">الحفظ</button><button type="button" role="tab" data-v="stats">الإحصائيات</button><button type="button" role="tab" data-v="marks">علاماتي</button><button type="button" role="tab" data-v="notes">تعليقاتي</button></div>
   <div class="sh-body" id="ac-body"></div>
 </section>
 
@@ -3468,7 +3468,7 @@ function planView(pl) {
   return box;
 }
 function planForm() {
-  const f = acEl("div", "plan-form"), kind = acEl("select"), tpls = acEl("div", "plan-tpls"), days = acEl("input"), start = acEl("input"), hl = acEl("label", "plan-opt"), hcb = acEl("input"), go = acEl("button", "btn main", "ابدأ الختمة");
+  const f = acEl("div", "plan-form"), kind = acEl("select"), tpls = acEl("div", "plan-tpls"), days = acEl("input"), start = acEl("input"), hl = acEl("label", "plan-opt"), hcb = acEl("input"), go = acEl("button", "btn main", "ابدأ الخطة");
   kind.setAttribute("aria-label", "نوع الختمة");
   PLAN_KINDS.forEach(([v, t, ready]) => { const o = new Option(ready ? t : t + " (قريبًا)", v); o.disabled = !ready; kind.append(o); });
   let tpl = "week";
@@ -3485,7 +3485,7 @@ function planForm() {
     const [y, m, dd] = start.value.split("-").map(Number), st = start.value ? new Date(y, m - 1, dd).getTime() : dayOf(Date.now());
     rawAct.plans = plansOf().filter((x) => x.kind !== kind.value);
     rawAct.plans.push({ id: "p" + Date.now().toString(36), kind: kind.value, tpl, days: d, start: st, segs: planSegs(tpl, d), done: {}, hl: hcb.checked, n: 0 });
-    planTouch(); toast("بدأت الختمة. تجد ورد اليوم هنا وفي «نظرة عامة».");
+    planTouch(); toast("بدأت الخطة. تجد ورد اليوم هنا وفي «نظرة عامة».");
   });
   const r1 = acEl("div", "plan-row"); r1.append(acEl("label", "", "الختمة"), kind);
   const r2 = acEl("div", "plan-row"); r2.append(acEl("label", "", "تبدأ يوم"), start);
@@ -3543,7 +3543,7 @@ function spaceRows(tab) {
     if (!gos.length && rd) { const go = acEl("button", "btn main", `أكمل من علامة القراءة: ${surahName(rd.key.split(":")[0])} ${ar(rd.key.split(":")[1])}`); go.type = "button"; go.addEventListener("click", () => jump(rd.page, rd.key)); gos.push(go); }
     if (gos.length) out.push(card("أكمل من حيث توقفت", ...gos));
     // 2) goals
-    const h = acEl("h4", "", "أهدافي"), all = acEl("button", "btn", goals.length ? "إدارة الأهداف" : "أضف هدفًا"); all.type = "button"; all.addEventListener("click", () => meGo("goals")); h.append(all);
+    const h = acEl("h4", "", "الأهداف"), all = acEl("button", "btn", goals.length ? "إدارة الأهداف" : "أضف هدفًا"); all.type = "button"; all.addEventListener("click", () => meGo("goals")); h.append(all);
     out.push(card(h, ...(goals.length ? goals.map((gl) => goalRow(gl, false)) : [acEl("small", "", "لا أهداف بعد. ضع وردًا يوميًّا أو مقدار حفظ أو مهمة تتابعها.")])));
     // 3) activity in brief
     const sum = (from) => { let n = 0, d = 0, c = 0; Object.values(rawAct.s).forEach((x) => { if (x && !x.del && x.r && x.t >= from) { c += 1; d += x.d || 0; x.r.forEach(([a, b]) => { n += b - a + 1; }); } }); return c ? `${ar(n)} آية · ${acDur(d)} · ${ar(c)} جلسة` : "لا جلسات"; };
@@ -3558,7 +3558,7 @@ function spaceRows(tab) {
     const nl = sortedNotes().slice(0, 2).map((k) => { const v = notes[k], l = acEl("div", "line"), b = acEl("button", "btn", "افتح"); b.type = "button"; b.addEventListener("click", () => openNote(k)); const t = acEl("span", "", noteWhere(k) + ": "); t.append(acEl("small", "", v.t.length > 60 ? v.t.slice(0, 60) + "…" : v.t)); l.append(t, b); return l; });
     out.push(card(hn, ...(nl.length ? nl : [acEl("small", "", "لا تعليقات بعد.")])));
   } else {   // goals
-    out.push(card("أهدافي", ...(goals.length ? goals.map((gl) => goalRow(gl, true)) : [acEl("small", "", "لا أهداف بعد.")])));
+    out.push(card("الأهداف: مقدار تبلغه كل يوم أو أسبوع، دون خطة مجدولة", ...(goals.length ? goals.map((gl) => goalRow(gl, true)) : [acEl("small", "", "لا أهداف بعد.")])));
     const kind = document.createElement("select"), nIn = document.createElement("input"), tIn = document.createElement("input"), per = document.createElement("select"), add = acEl("button", "btn", "أضف الهدف"), form = acEl("div", "gform");
     [["read", "تلاوة بالنظر (آيات)"], ["hifz", "تسميع من الحفظ (آيات)"], ["task", "مهمة أكتبها بنفسي"]].forEach(([v, t]) => kind.append(new Option(t, v)));
     [["day", "كل يوم"], ["week", "كل أسبوع"]].forEach(([v, t]) => per.append(new Option(t, v)));
@@ -3569,7 +3569,7 @@ function spaceRows(tab) {
     const chips = acEl("div", "chips");
     [["ورد يومي: ٢٠ آية تلاوة", { kind: "read", n: 20, per: "day" }], ["حفظ ٥ آيات كل يوم", { kind: "hifz", n: 5, per: "day" }], ["مراجعة ١٠٠ آية كل أسبوع", { kind: "hifz", n: 100, per: "week" }], ["ضبط المتشابه (مهمة يومية)", { kind: "task", title: "ضبط المتشابه", per: "day" }]].forEach(([t, gl]) => { const b = acEl("button", "btn", "+ " + t); b.type = "button"; b.addEventListener("click", () => addGoal(gl)); chips.append(b); });
     out.push(card("هدف جديد", acEl("small", "", "أهداف جاهزة بضغطة:"), chips, form));
-    out.splice(0, 0, card("خططي: الختمات المجدولة", ...plansOf().map(planView), ...(plansOf().length ? [] : [acEl("small", "", "لا خطط بعد. اختر ختمة وقالبها، فيُقسَّم المصحف على الأيام ويظهر لك كل يوم موضع بداية الورد ونهايته.")])), card("ختمة جديدة", planForm()));
+    out.splice(0, 0, card("الخطط: ختمات مجدولة على التقويم، لكل يوم وردها", ...plansOf().map(planView), ...(plansOf().length ? [] : [acEl("small", "", "لا خطط بعد. اختر ختمة وقالبها، فيُقسَّم المصحف على الأيام ويظهر لك كل يوم موضع بداية الورد ونهايته.")])), card("خطة جديدة", planForm()));
     out.push(card("", acEl("small", "", "تقدّم أهداف التلاوة والتسميع يُحسب من جلساتك مع اللاقط (زر التسميع): «تلاوة بالنظر» والآيات ظاهرة، و«تسميع من الحفظ» والآيات مخفية. والمهمة التي تكتبها تؤشّر عليها بنفسك. يبدأ الأسبوع يوم السبت.")));
   }
   return out;
@@ -5237,8 +5237,8 @@ function sheetHelp() {
   tour("sheettour", steps, true);
 }
 const AC_HELP = {
-  home: "نظرة عامة: أكمل من حيث توقفت، وخلاصة نشاطك وأهدافك.",
-  goals: "أهدافي: ضع لنفسك هدفًا في القراءة أو الحفظ أو المراجعة، وتابع تقدّمك فيه.",
+  home: "نظرة عامة: أكمل من حيث توقفت، وخلاصة نشاطك وخططك وأهدافك.",
+  goals: "الخطط والأهداف: الخطة ختمة مجدولة على التقويم لكل يوم وردها، والهدف مقدار تبلغه كل يوم أو أسبوع دون خطة.",
   log: "الجلسات: كل جلسة قراءة أو تسميع بتاريخها، تفتح موضعها، وتشغّل تسجيلها أو تنزّله إن احتفظت به، ومواضع المراجعة التي أشار إليها التسميع.",
   khatma: "الختمة: ما قرأته من كل سورة، وما بقي عليك لتختم.",
   hifz: "الحفظ: كل آية خانة، تزداد قتامتها كلما سمّعتها وأنت تُخفي الكلمات، فترى ما ثبت في حفظك وما لم تسمّعه بعد.",
@@ -5354,7 +5354,7 @@ function appTour(tries) {
   tour("apptour", [
     [".art", finger ? "هذا المصحف كما طُبع. اضغط مطوّلًا على آية أو كلمة لتفتح تفسيرها ومحتواها، واسحب بإصبعك لتقليب الصفحات." : "هذا المصحف كما طُبع. انقر آية أو كلمة لتفتح تفسيرها ومحتواها."],
     ["#find-open", (phoneTools.matches ? "هذا الزر يطفو هنا كلما لمست الصفحة لمسة سريعة، وينسحب وحده. " : "") + "من هنا البحث والتنقل جميعًا: اكتب كلمة أو جزءًا من آية أو اسم سورة أو رقم صفحة، ومعها شريط يمرّرك بين الصفحات، وزر الفهرس للسور والأجزاء والأحزاب."],
-    ["#me-open", "مساحتي: أكمل من حيث توقفت، وأهدافك ونشاطك وعلاماتك وتعليقاتك."],
+    ["#me-open", "مساحتي: أكمل من حيث توقفت، وخططك وأهدافك ونشاطك وعلاماتك وتعليقاتك."],
     ["#ts-go", "التسميع: اقرأ بصوتك والتطبيق يتابعك ويُظهر ما قرأت."],
     ["#hifz-open", "تلقين الحفظ بالتكرار المتقاطع: يكرّر القارئ المقطع ويصله بما قبله وأنت تردّد."],
     ["#theme-go", "الوضع الليلي والنهاري."],
@@ -5387,7 +5387,7 @@ const WELCOME = [
   { i: "brain", t: "احفظ بالتكرار", p: ["اختر المقطع والقارئ، فيُلقّنك آية آية أو جملة جملة وأنت تردّد، بأحد أربعة أنواع:"], ul: ["اعتيادي، وتراكمي", "بالوصل، وعميق"], go: () => openHifz() },
   { i: "mic", t: "سمّع بصوتك", p: ["اقرأ من حفظك والآيات مخفية، والتطبيق يتابعك ويُظهر الكلمات كلما قرأتها، ويشير بعد كل آية إلى مواضع تستحق المراجعة. والمرجع في التلاوة شيخك."], go: () => folStart() },
   { i: "pen", t: "دوّن تدبراتك", p: ["اكتب على أي آية أو كلمة أو صفحة أو سورة، أو سجّل تعليقًا بصوتك حتى ٣ دقائق، ونظّمها بالوسوم، وشاركها صورةً أو فيديو."], go: () => wlOpen("my-notes-ayah") },
-  { i: "me", t: "مساحتك", p: ["علامات الحفظ والقراءة والمراجعة، وأهدافك، وختمتك، وجلساتك. يعمل التطبيق دون اتصال بعد تنزيل ما تريد، ويحفظ بياناتك في Google Drive إن ربطته."] },
+  { i: "me", t: "مساحتك", p: ["علامات الحفظ والقراءة والمراجعة، وخططك وأهدافك، وختمتك، وجلساتك. يعمل التطبيق دون اتصال بعد تنزيل ما تريد، ويحفظ بياناتك في Google Drive إن ربطته."] },
 ];
 let wlAt = 0, wlTimed = 0;
 function wlPaint() {
@@ -5429,7 +5429,7 @@ const NEWS = [
     ["تذكير بوردك", "في خطة الختمة فعّل «ذكّرني بالورد كل يوم» واختر الوقت، فيصلك إشعار بموضع وردك ولو كان التطبيق مغلقًا. على آيفون: أضف «مبين» إلى الشاشة الرئيسية وافتحه من هناك أولًا."],
   ] },
   { n: 22, d: "٨ ديسمبر ٢٠٢٦", items: [
-    ["خطة ختمة التلاوة", "في مساحتي ← أهدافي اختر قالبًا: كل أسبوع (تحزيب السلف «فمي بشوق»)، أو كل عشرة أيام، أو جزء كل يوم، أو عددًا من الأيام تختاره. يظهر لك كل يوم موضع بداية الورد ونهايته، وجدول الختمة بالتاريخ الهجري (أم القرى) والميلادي."],
+    ["خطة ختمة التلاوة", "في مساحتي ← الخطط والأهداف اختر قالبًا: كل أسبوع (تحزيب السلف «فمي بشوق»)، أو كل عشرة أيام، أو جزء كل يوم، أو عددًا من الأيام تختاره. يظهر لك كل يوم موضع بداية الورد ونهايته، وجدول الختمة بالتاريخ الهجري (أم القرى) والميلادي."],
     ["تظليل الورد", "يُظلَّل وردك في المصحف بلون خفيف، وعند وصولك إلى نهايته يسألك التطبيق: هل أنهيت وردك؟ فإن قلت نعم ذهب التظليل وانتقلت الخطة إلى الورد التالي."],
   ] },
   { n: 21, d: "٨ ديسمبر ٢٠٢٦", items: [
@@ -5678,7 +5678,7 @@ async function paintActivity() {
   if (acTab === "khatma") {
     body.append(acEl("p", "note", "هنا تُجمع ختماتك للقرآن كله: تلاوةً، وقراءةً بصوتك يتابعها التطبيق، وسماعًا، وتسميعًا، وتُضاف المراجعة والحفظ مع خططهما. اختر نوع الختمة لترى ما قطعت منها وما بقي."));
     const ks = acEl("div", "seg"); [["read", "تلاوة"], ["voice", "صوتية"], ["listen", "سماع"], ["hifz", "تسميع"]].forEach(([v, t]) => { const b = acEl("button", "", t); b.type = "button"; b.setAttribute("aria-pressed", v === acKh); b.addEventListener("click", () => { acKh = v; paintActivity(); }); ks.append(b); });
-    const how = { read: rp ? `تتقدّم ختمة التلاوة بأورادك في خطتك: كل ورد تقول إنك أنهيته. ${planCur(rp) >= 0 ? "الورد الحالي " + segText(rp.segs[planCur(rp)]) + "." : ""}` : "تتقدّم ختمة التلاوة بأوراد خطتك. لا خطة تلاوة بعد: ضعها من «أهدافي».", voice: "الختمة الصوتية: تُحسب الآية حين تقرؤها بصوتك والتطبيق يتابعك والكلمات ظاهرة (زر «تسميع» دون إخفاء).", listen: "تُحسب الآية مسموعة حين تشغّلها بأحد أزرار «استمع» وتُسمع إلى آخرها، ولو أقفلت الشاشة والتلاوة تعمل.", hifz: "تُحسب الآية مسمَّعة حين تسمّعها من حفظك مع إخفاء الكلمات." }[acKh];
+    const how = { read: rp ? `تتقدّم ختمة التلاوة بأورادك في خطتك: كل ورد تقول إنك أنهيته. ${planCur(rp) >= 0 ? "الورد الحالي " + segText(rp.segs[planCur(rp)]) + "." : ""}` : "تتقدّم ختمة التلاوة بأوراد خطتك. لا خطة تلاوة بعد: ضعها من «الخطط والأهداف».", voice: "الختمة الصوتية: تُحسب الآية حين تقرؤها بصوتك والتطبيق يتابعك والكلمات ظاهرة (زر «تسميع» دون إخفاء).", listen: "تُحسب الآية مسموعة حين تشغّلها بأحد أزرار «استمع» وتُسمع إلى آخرها، ولو أقفلت الشاشة والتلاوة تعمل.", hifz: "تُحسب الآية مسمَّعة حين تسمّعها من حفظك مع إخفاء الكلمات." }[acKh];
     ks.style.marginBottom = "6px"; body.append(ks, acEl("p", "note", how));
     const read = inKh.reduce((t, v) => t + v, 0), pct = Math.round((read / rows.length) * 100), perPage = {}, donePage = {};
     rows.forEach((r, g) => { perPage[r[2]] = (perPage[r[2]] || 0) + 1; if (inKh[g]) donePage[r[2]] = (donePage[r[2]] || 0) + 1; });
