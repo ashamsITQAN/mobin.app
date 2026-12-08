@@ -612,17 +612,10 @@ body.ts-on .art svg :is(.mtu,.qru,.tpbar){display:none}
 body.ts-on .art svg :is(g.word.tpA,g.word.tpB,g.ayah-mark.tpA,g.ayah-mark.tpB,g.ayah-fragment.noted g.word,g.ayah-mark.noted,g.word.notedw) .hit,body.ts-on .art svg .banner.noted{fill:transparent}
 body.ts-on .art svg g.ayah-fragment.rda g.word .hit,body.ts-on .art svg g.ayah-mark.rda .hit,body.ts-on .art svg g.word.rdnow .hit{fill:transparent}
 body.ts-on .art svg g.word.rdnow .hit,body.ts-on .art svg g.ayah-fragment.rda g.word.rdnow .hit{fill:color-mix(in srgb,#f2c200 48%,transparent)}
-/* waqf guide: a stop is a red bar with a round head after its word (a ring round it when the reader nears it), what to read
-   again is underlined in blue from an arrow; while the reader's voice is followed, the underline shows only once the stop is reached */
-:root{--wq-stop:#c0392b;--wq-rep:#3b6fd8}:root[data-theme="dark"]{--wq-stop:#e8705f;--wq-rep:#86a8f2}
-.art svg .wq-stop,.art svg .wq-ul,.art svg .wq-arrow{pointer-events:none}
-.art svg .wq-stop rect,.art svg .wq-stop circle{fill:var(--wq-stop)}
-.art svg .wq-stop circle.ring{fill:none;stroke:var(--wq-stop);display:none}
-.art svg g.word.wq-soon .wq-stop circle.ring{display:inline}
-.art svg g.word.wq-past .wq-stop{opacity:.35}
-.art svg .wq-ul{fill:var(--wq-rep);opacity:.75}.art svg .wq-arrow{fill:var(--wq-rep);font-family:"Segoe UI Symbol","Segoe UI",system-ui,sans-serif;font-weight:700}
-body.ts-on .art svg g.word:not(.wq-live) .wq-ul,body.ts-on .art svg g.word:not(.wq-live) .wq-arrow{display:none}
-body.ts-on .art svg g.word.wq-live:not(.rdnow) .hit{fill:color-mix(in srgb,var(--wq-rep) 20%,transparent)}   /* the word reached: a yellow highlight that moves with the reading (Ahmad) */
+/* waqf guide: each sentence of a long ayah, from where it begins to where most reciters stopped, shaded in one of two tones in
+   turn; a sentence that begins again before the last stop overlaps it, so the words read twice carry both shades */
+:root{--wq-a:rgba(59,111,216,.13);--wq-b:rgba(46,157,106,.15)}:root[data-theme="dark"]{--wq-a:rgba(134,168,242,.16);--wq-b:rgba(104,201,150,.15)}
+.art svg .wq-bands rect{pointer-events:none}.art svg .wq-bands rect.a{fill:var(--wq-a)}.art svg .wq-bands rect.b{fill:var(--wq-b)}   /* the word reached: a yellow highlight that moves with the reading (Ahmad) */
 body.ts-on .art svg g.ayah-fragment.rda g.word.fb .hit,body.ts-on .art svg g.ayah-fragment g.word.fb .hit{fill:color-mix(in srgb,var(--gharib) 34%,transparent)}   /* (over the rules above that clear the ayah being read) */
 @media (max-width:480px){header .btn{padding-inline:8px}}
 .zoomer{display:flex;align-items:center;gap:8px;flex:1;min-width:220px;max-width:360px}
@@ -1044,7 +1037,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <div class="opt"><h3>تمييز الكلمات في صفحة المصحف<p id="wmark-help"></p></h3>
       <div class="seg" id="seg-wmark" role="group" aria-label="نوع الكلمات المميزة في صفحة المصحف"><button type="button" data-v="">بلا</button><button type="button" data-v="gharib">الغريب</button><button type="button" data-v="mut">المتشابهات</button><button type="button" data-v="qir">القراءات</button></div></div>
     <div class="opt" id="opt-ruku" hidden><h3><label for="set-ruku">مواضع الركوع: حرف «ع» فوق الآية التي ينتهي عندها الركوع</label></h3><input id="set-ruku" type="checkbox" class="sw"></div>
-    <div class="opt"><h3><label for="set-waqf">إرشاد الوقف والابتداء</label><p>علامة حمراء بعد الكلمة التي وقف عندها أغلب ستة من كبار القراء داخل الآيات، وخط أزرق تحت ما أعادوه بعد الوقف يبدأ بسهم ↶. وفي التسميع تبرز العلامة حين تقترب منها، ويظهر ما تعيده بعد أن تقف. إرشاد مأخوذ من تلاواتهم، لا حكم.</p></h3><input id="set-waqf" type="checkbox" class="sw"></div>
+    <div class="opt"><h3><label for="set-waqf">إرشاد الوقف والابتداء</label><p>في الآية التي وقف فيها أغلب ستة من كبار القراء قبل آخرها، تُظلَّل كل جملة من حيث يُبتدأ بها إلى حيث وقفوا، بلونين بالتناوب، فتعرف أين تقف. وإن أعادوا من كلمات قبل الوقف بدأت الجملة التالية منها، فتجتمع على الكلمات المعادة الدرجتان. وفي التسميع تبقى كلمتك تُظلَّل فوقهما بصوتك. إرشاد مأخوذ من تلاواتهم، لا حكم.</p></h3><input id="set-waqf" type="checkbox" class="sw"></div>
     <div class="opt"><h3><label for="set-topics">التفصيل الموضوعي: تظليل الآيات التي تتناول موضوعًا واحدًا</label></h3><input id="set-topics" type="checkbox" class="sw"></div>
     <div class="opt"><h3>وضوح ألوان التفصيل الموضوعي</h3>
       <div class="seg" id="seg-tpi" role="group" aria-label="وضوح ألوان التفصيل الموضوعي">
@@ -1553,54 +1546,54 @@ async function fillPage(n) {
 }
 
 /* Waqf and ibtida guide (Ahmad, 8 Dec 2026): where most of six great reciters stopped inside an ayah, and where they went
-   back to before reading on, from the alignments of their whole recitations (scripts/waqf, data/waqf.json). A guide taken
-   from their readings, not a ruling. Read by eye: every stop and every stretch read again is drawn. While the reader's voice
-   is followed: a stop is ringed as the reader nears it, the stretch to read again shows once the stop is reached, and stops
-   behind the reader fade. */
-let showWaqf = store.get("waqf", "0") === "1", waqfP = null, waqfS = null, wqAt = null;
-const loadWaqf = () => waqfP || (waqfP = getJSON("data/waqf.json").then((j) => (waqfS = j.s || {})).catch(() => (waqfS = {})));
-const wqPos = (k) => { const i = k.lastIndexOf(":"); return gOf(k.slice(0, i)) * 1000 + +k.slice(i + 1); };
+   back to before reading on, from the alignments of their whole recitations (scripts/waqf, data/waqf.json). Nothing is
+   drawn on the page but shading (Ahmad: no signs a reader is not used to): in an ayah that holds such a stop, each sentence,
+   from where it begins to where they stopped, is shaded in one of two tones in turn, and a sentence that begins again before
+   the stop overlaps the one before it, so the words read again carry both shades. The reader reads the guide himself; the
+   app does not follow or judge his stops, and in tasmee' the word his voice reached is lit above the shading.
+   A guide taken from their readings, not a ruling. */
+let showWaqf = store.get("waqf", "0") === "1", waqfP = null;
+const loadWaqf = () => waqfP || (waqfP = Promise.all([getJSON("data/waqf.json"), getJSON("data/search.json")]).then(([j, rows]) => {
+  const by = {}, len = {};   // ayah -> [[stop word, word read again from or 0], ...] in order; ayah -> its words
+  rows.forEach((r) => { len[r[0] + ":" + r[1]] = r[3].length; });
+  Object.entries(j.s || {}).forEach(([k, v]) => { const i = k.lastIndexOf(":"), a = k.slice(0, i); (by[a] = by[a] || []).push([+k.slice(i + 1), v && v.startsWith(a + ":") ? +v.slice(a.length + 1) : 0]); });
+  Object.values(by).forEach((l) => l.sort((x, y) => x[0] - y[0]));
+  return { by, len };
+}).catch(() => ({ by: {}, len: {} })));
 async function markWaqf(svg) {
-  svg.querySelectorAll(".wq-stop,.wq-ul,.wq-arrow").forEach((e) => e.remove());
-  svg.querySelectorAll("g.word.wq-stopw,g.word.wq-rep").forEach((g) => g.classList.remove("wq-stopw", "wq-rep", "wq-soon", "wq-live", "wq-past"));
+  const content = svg.querySelector("#content"); if (!content) return;
+  const host = content.parentNode; let layer = host.querySelector(":scope > g.wq-bands");
+  if (layer) layer.replaceChildren();
   if (!showWaqf) return;
-  const S = await loadWaqf(); if (!svg.isConnected || !showWaqf) return;
-  const NS = "http://www.w3.org/2000/svg", words = [...svg.querySelectorAll("g.word")], at = new Map(words.map((g, i) => [g.dataset.wordKey, i]));
-  const el = (tag, attrs, cls) => { const e = document.createElementNS(NS, tag); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); if (cls) e.setAttribute("class", cls); return e; };
-  const box = (g) => { const h = g.querySelector(":scope > .hit"); return h ? { x: +h.getAttribute("x"), y: +h.getAttribute("y"), w: +h.getAttribute("width"), h: +h.getAttribute("height") } : null; };
-  words.forEach((g, i) => {
-    const k = g.dataset.wordKey; if (!(k in S)) return;
-    const b = box(g); if (!b || !b.h) return;
-    const bw = b.h * 0.075, mark = el("g", {}, "wq-stop");   // after the word: at its left edge, where the next word begins
-    mark.append(el("rect", { x: b.x - bw / 2, y: b.y + b.h * 0.3, width: bw, height: b.h * 0.5, rx: bw / 2 }), el("circle", { cx: b.x, cy: b.y + b.h * 0.24, r: bw * 1.05 }),
-      el("circle", { cx: b.x, cy: b.y + b.h * 0.52, r: b.h * 0.36, "stroke-width": bw * 0.7 }, "ring"));
-    g.append(mark); g.classList.add("wq-stopw");
-    const from = S[k] ? at.get(S[k]) : undefined;
-    if (from == null || from > i) return;
-    for (let j = from; j <= i; j++) {
-      const wg = words[j], wb = box(wg); if (!wb) continue;
-      wg.classList.add("wq-rep"); wg.dataset.wqStop = k;
-      wg.append(el("rect", { x: wb.x, y: wb.y + wb.h * 0.86, width: wb.w, height: wb.h * 0.045 }, "wq-ul"));
-      if (j === from) { const t = el("text", { x: wb.x + wb.w + wb.h * 0.02, y: wb.y + wb.h * 0.62, "font-size": wb.h * 0.42, "text-anchor": "start", direction: "ltr" }, "wq-arrow"); t.textContent = "↶"; wg.append(t); }
-    }
+  const W = await loadWaqf(); if (!svg.isConnected || !showWaqf || !host.getScreenCTM()) return;
+  const NS = "http://www.w3.org/2000/svg", inv = DOMMatrix.fromMatrix(host.getScreenCTM()).inverse(), out = [];
+  const ayat = new Map();   // the ayat on this page that hold a stop, with their words here
+  svg.querySelectorAll("g.word").forEach((g) => { const k = g.dataset.wordKey, i = k.lastIndexOf(":"), a = k.slice(0, i); if (W.by[a]) { if (!ayat.has(a)) ayat.set(a, new Map()); ayat.get(a).set(+k.slice(i + 1), g); } });
+  ayat.forEach((words, a) => {
+    const stops = W.by[a], n = W.len[a] || Math.max(...words.keys()), sents = [];
+    let from = 1;
+    stops.forEach(([w, back]) => { sents.push([from, w]); from = back && back <= w ? back : w + 1; });
+    if (from <= n) sents.push([from, n]);
+    sents.forEach(([f, t], si) => {
+      const rows = [];   // one band for each line the sentence runs over, from its first word to its last there
+      for (let w = f; w <= t; w++) {
+        const g = words.get(w), h = g && g.querySelector(":scope > .hit"); if (!h) continue;
+        const bb = h.getBBox(), m = inv.multiply(DOMMatrix.fromMatrix(h.getScreenCTM()));
+        const ps = [[bb.x, bb.y], [bb.x + bb.width, bb.y + bb.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(m));
+        const x0 = Math.min(ps[0].x, ps[1].x), x1 = Math.max(ps[0].x, ps[1].x), y0 = Math.min(ps[0].y, ps[1].y), y1 = Math.max(ps[0].y, ps[1].y), mid = (y0 + y1) / 2;
+        const u = rows.find((r) => Math.abs((r.y0 + r.y1) / 2 - mid) < (y1 - y0) / 2);
+        if (u) Object.assign(u, { x0: Math.min(u.x0, x0), x1: Math.max(u.x1, x1), y0: Math.min(u.y0, y0), y1: Math.max(u.y1, y1) }); else rows.push({ x0, x1, y0, y1 });
+      }
+      rows.forEach((u) => { const r = document.createElementNS(NS, "rect"), rad = Math.min(3.5, (u.y1 - u.y0) / 6);
+        Object.entries({ x: u.x0, y: u.y0 + (u.y1 - u.y0) * 0.06, width: u.x1 - u.x0, height: (u.y1 - u.y0) * 0.88, rx: rad, ry: rad }).forEach(([k, v]) => r.setAttribute(k, +(+v).toFixed(3)));
+        r.setAttribute("class", si % 2 ? "b" : "a"); out.push(r); });
+    });
   });
-  waqfLive();
+  if (!out.length) return;
+  if (!layer) { layer = document.createElementNS(NS, "g"); layer.setAttribute("class", "wq-bands"); host.insertBefore(layer, host.querySelector(":scope > g.bands") || content); }
+  layer.replaceChildren(...out);
 }
 function remarkWaqf() { spread.querySelectorAll(".page[data-page] .art svg").forEach(markWaqf); }
-function waqfLive() {
-  const on = showWaqf && waqfS && typeof FOL !== "undefined" && FOL.on && FOL.now;
-  spread.querySelectorAll(".art svg g.word.wq-soon,.art svg g.word.wq-live,.art svg g.word.wq-past").forEach((g) => g.classList.remove("wq-soon", "wq-live", "wq-past"));
-  if (!on) { wqAt = null; return; }
-  const now = wqPos(FOL.now);
-  if (wqAt && now > wqPos(wqAt)) wqAt = null;   // read on past the stop: what was to be read again is done
-  spread.querySelectorAll(".art svg g.word.wq-stopw").forEach((g) => {
-    const k = g.dataset.wordKey, p = wqPos(k);
-    if (p === now && waqfS[k]) wqAt = k;
-    if (p > now && p - now <= 3) g.classList.add("wq-soon");
-    else if (p < now) g.classList.add("wq-past");
-  });
-  if (wqAt) spread.querySelectorAll(`.art svg g.word.wq-rep[data-wq-stop="${wqAt}"]`).forEach((g) => g.classList.add("wq-live"));
-}
 
 /* Thematic division (data/topics.json): each surah is a list of [first ayah, last ayah, title]. */
 const topicOf = (topics, s, a) => { const list = topics[s] || [], i = list.findIndex((t) => a >= t[0] && a <= t[1]); return i < 0 ? null : { i, from: list[i][0], to: list[i][1], title: list[i][2] }; };
@@ -5099,7 +5092,6 @@ function folPaint(move) {
   });
   const nowAyah = FOL.now ? FOL.now.slice(0, FOL.now.lastIndexOf(":")) : "";   // the ayah that holds the word reached
   spread.querySelectorAll(".art svg g.ayah-fragment,.art svg g.ayah-mark").forEach((f) => f.classList.toggle("rda", !!nowAyah && f.dataset.ayahKey === nowAyah));
-  waqfLive();
   if (!move || !FOL.now || FOL.turning) return;
   const el = spread.querySelector(`.art svg g.word[data-word-key="${FOL.now}"]`);
   if (el) { if (stage.scrollHeight > stage.clientHeight + 4) { const r = el.getBoundingClientRect(), sr = stage.getBoundingClientRect(); if (r.top < sr.top + 20 || r.bottom > sr.bottom - 90) el.scrollIntoView({ block: "center", behavior: "smooth" }); } return; }
@@ -5297,7 +5289,7 @@ function tour(key, steps, again) {
 // The first visit to each section of the settings: a short round of what it holds.
 const SET_TOURS = {
   mushaf: [["#seg-view", "طريقة عرض المصحف: مطابق للمطبوع صفحةً صفحة، أو نص تكبّره وتصغّره، أو آية وتحتها ما تختاره من التفاسير."], ["#seg-touch", "ما يفتحه اللمس في الصفحة: الآية كلها، أو الكلمة وحدها."], [".opt:has(#set-awake)", "إبقاء الشاشة مضاءة ما دام المصحف أمامك."], ["#tour-app", "تعيد من هنا عرض تلميحات التطبيق كلها، أو تلميحات التسميع."], ["#seg-dock", "«صفحة وصفحة»: حين تظهر صفحتان على الحاسب أو الجهاز اللوحي، يظهر محتوى الآية مكان الصفحة المقابلة، وتبقى الصفحة التي تقرأ فيها ظاهرة. واختر «نافذة منبثقة» لتعود النافذة فوق الصفحتين.", 2]],
-  look: [["#seg-theme", "المظهر: نهاري أو ليلي، أو تلقائي بحسب جهازك."], ["#seg-wmark", "تمييز الكلمات في الصفحة: الغريب أو المتشابهات أو القراءات، واحد منها في كل مرة، أو «بلا»."], [".opt:has(#set-topics)", "التفصيل الموضوعي: يظلّل الآيات التي تتناول موضوعًا واحدًا. يلغي تمييز الكلمات ما دام ظاهرًا."], [".opt:has(#set-nhl)", "تمييز ما كتبت عليه تعليقًا في صفحة المصحف."], [".opt:has(#set-waqf)", "إرشاد الوقف والابتداء: علامة حمراء حيث وقف أغلب ستة من كبار القراء داخل الآيات، وخط أزرق تحت ما أعادوه. وفي التسميع يتبع صوتك.", 2]],
+  look: [["#seg-theme", "المظهر: نهاري أو ليلي، أو تلقائي بحسب جهازك."], ["#seg-wmark", "تمييز الكلمات في الصفحة: الغريب أو المتشابهات أو القراءات، واحد منها في كل مرة، أو «بلا»."], [".opt:has(#set-topics)", "التفصيل الموضوعي: يظلّل الآيات التي تتناول موضوعًا واحدًا. يلغي تمييز الكلمات ما دام ظاهرًا."], [".opt:has(#set-nhl)", "تمييز ما كتبت عليه تعليقًا في صفحة المصحف."], [".opt:has(#set-waqf)", "إرشاد الوقف والابتداء: يظلّل جمل الآية الطويلة بلونين بالتناوب من حيث يُبتدأ إلى حيث وقف أغلب ستة من كبار القراء، ويجمع اللونين على ما أعادوه.", 2]],
   recite: [[".opt:has(#set-tshide)", "إخفاء الكلمات في التسميع حتى تقرأها، لتختبر حفظك."], [".opt:has(#set-tshint)", "إذا توقفت أو أخطأت يظهر لك أول الكلمة التالية لحظة ثم يختفي."], [".opt:has(#set-tsfb)", "بعد كل آية يبيّن المواضع التي تحتاج مراجعة."], [".opt:has(#set-tsrec)", "يحفظ تسجيلًا لجلساتك على جهازك تسمعه لاحقًا. هذا التسجيل يبقى عندك (وفي Drive إن اخترت ذلك)، ولا علاقة له بالتصدّق بالتلاوة.", 2], ["#ql-share", "التصدّق بتلاوتك: بعد أن تنهي قراءة قد تسألك مكتبة Quran Lab، ثلاث مرات على الأكثر، هل تهب تسجيل تلاوتك لتحسين نماذج التسميع المفتوحة. هي وقفٌ لا يُباع، ولا يُرسل شيء قبل موافقتك، والقرار لك وحدك، ولك أن تقول «ليس الآن». ومن هنا تغيّر اختيارك متى شئت، وترى ما شاركته، وتحذفه.", 2]],
   content: [["#set-sub", "اختر نوع المحتوى: المختصر، أو ما يظهر عند لمس الكلمة أو الآية أو رقم الصفحة أو ترويسة السورة، أو «دون اتصال» لتنزيل المحتوى."], ["#set-projects", "فعّل أو أوقف كل مشروع؛ ما توقفه لا يظهر في النافذة."]],
   mine: [["#set-author", "اسمك الذي يظهر توقيعًا على تعليقاتك حين تشاركها."], ["#dr-link", "اربط حسابك في Google Drive لتُحفظ علاماتك وتعليقاتك ونشاطك، وتتزامن بين أجهزتك."], ["#mine-save", "أو احفظ نسخة احتياطية في ملف على جهازك، واسترجعها متى شئت."]],
@@ -5379,7 +5371,7 @@ async function folStart() {
 }
 function folStop() {
   FOL.on = false; if (qlSession && FOL.take && !FOL.take.fin) { if (tsDev) qlSession.cancel().catch(() => {}); else takeEnd(true); } FOL.away = null; $("#ts-bar").classList.remove("away"); document.body.classList.remove("ts-on"); $("#ts-go").setAttribute("aria-pressed", "false"); $("#ts-bar").hidden = true; refit(); $("#ts-bar").classList.remove("live");
-  spread.querySelectorAll(".art svg g.word.rd,.art svg g.word.rdnow,.art svg g.word.fb,.art svg .pre").forEach((w) => w.classList.remove("rd", "rdnow", "fb", "pre")); spread.querySelectorAll(".rda").forEach((f) => f.classList.remove("rda")); waqfLive();
+  spread.querySelectorAll(".art svg g.word.rd,.art svg g.word.rdnow,.art svg g.word.fb,.art svg .pre").forEach((w) => w.classList.remove("rd", "rdnow", "fb", "pre")); spread.querySelectorAll(".rda").forEach((f) => f.classList.remove("rda"));
 }
 $("#ts-go").addEventListener("click", folStart);
 $("#ts-begin").addEventListener("click", () => { if (FOL.on && qlModel && !qlSession) { FOL.done = new Map(); FOL.skipW = new Set(); FOL.now = ""; FOL.g1 = FOL.g2 = null; folPaint(false); folTake(); } });   // the microphone needs a tap
@@ -5532,7 +5524,7 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
   { n: 26, d: "٨ ديسمبر ٢٠٢٦", items: [
-    ["إرشاد الوقف والابتداء", "علامة حمراء بعد الكلمة التي وقف عندها أغلب ستة من كبار القراء (الحصري في مصحفيه، والمنشاوي، وعبد الباسط، ومصطفى إسماعيل، والبنا)، وخط أزرق يبدأ بسهم تحت ما أعادوه بعد الوقف. وفي التسميع تبرز العلامة حين تقترب منها، ويظهر ما تعيده بعد أن تقف. تشغّله من الإعدادات ← المظهر والتلوين ← «إرشاد الوقف والابتداء». إرشاد مأخوذ من تلاواتهم، لا حكم."],
+    ["إرشاد الوقف والابتداء", "في الآية التي وقف فيها أغلب ستة من كبار القراء قبل آخرها (الحصري في مصحفيه، والمنشاوي، وعبد الباسط، ومصطفى إسماعيل، والبنا) تُظلَّل كل جملة من حيث يُبتدأ بها إلى حيث وقفوا، بلونين بالتناوب، فترى أين تقف. وإن أعادوا من كلمات قبل الوقف بدأت الجملة التالية منها، فتجتمع الدرجتان على ما يُعاد. بلا علامات على الصفحة. وفي التسميع تبقى كلمتك تُظلَّل فوقهما بصوتك. تشغّله من الإعدادات ← المظهر والتلوين ← «إرشاد الوقف والابتداء». إرشاد مأخوذ من تلاواتهم، لا حكم."],
   ] },
   { n: 25, d: "٨ ديسمبر ٢٠٢٦", items: [
     ["مصحف ١٤٠٥", "تستطيع الآن القراءة في طبعة مصحف المدينة القديمة (١٤٠٥) بدل الحالية: من الإعدادات ← عرض المصحف ← «المصحف». صفحاته متجهية واضحة عند أي تكبير، وتعمل عليها كل المزايا."],
