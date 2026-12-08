@@ -504,7 +504,8 @@ body.fit:not(.ts-on):not(:has(#player:not([hidden]))) #dock{bottom:calc(46px + e
 #news .sh-nav{align-items:center}#news-prev[hidden]{visibility:hidden;display:inline-block}
 #sheet.docked{transform:none;max-height:none;border-radius:10px;box-shadow:0 2px 14px rgba(0,0,0,.14);z-index:3}   /* in the place of the facing page */
 body.kb .modal{top:calc(var(--vvt,0px) + var(--vvh,100vh) / 2);max-height:calc(var(--vvh,100vh) - 10px)}
-#settings{width:min(520px,calc(100% - 24px));height:min(70%,560px)}
+#settings{height:min(84%,780px)}   /* the same size as the ayah window and «مساحتي» (Ahmad, 8 Dec 2026) */
+#settings .sh-body{flex:1 1 auto;min-height:0}
 .sh-body[hidden],.opt[hidden]{display:none}
 #set-lang{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:170px}
 /* Recitation following: the page's words are faint until they are recited */
