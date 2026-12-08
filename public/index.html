@@ -1037,7 +1037,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <div class="opt"><h3>تمييز الكلمات في صفحة المصحف<p id="wmark-help"></p></h3>
       <div class="seg" id="seg-wmark" role="group" aria-label="نوع الكلمات المميزة في صفحة المصحف"><button type="button" data-v="">بلا</button><button type="button" data-v="gharib">الغريب</button><button type="button" data-v="mut">المتشابهات</button><button type="button" data-v="qir">القراءات</button></div></div>
     <div class="opt" id="opt-ruku" hidden><h3><label for="set-ruku">مواضع الركوع: حرف «ع» فوق الآية التي ينتهي عندها الركوع</label></h3><input id="set-ruku" type="checkbox" class="sw"></div>
-    <div class="opt" id="opt-waqf" hidden><h3><label for="set-waqf">مرشد الوقف والابتداء</label><p>تُظلَّل الجمل بين مواضع الوقف داخل الآيات، بلونين بالتناوب، فتعرف أين تقف: إما وقوف المصاحف المرتّلة (حيث وقف اثنان فأكثر من الحصري والمنشاوي وعبد الباسط ومصطفى إسماعيل والبنا)، وإما وقوف الحصري في المصحف المعلّم، ومعهما علامات صلى وقلى وج وم. وإن أعادوا من كلمات قبل الوقف بدأت الجملة التالية منها، فتجتمع على الكلمات المعادة الدرجتان. وفي التسميع تبقى كلمتك تُظلَّل فوقهما بصوتك. إرشاد مأخوذ من تلاواتهم، لا حكم.</p></h3><input id="set-waqf" type="checkbox" class="sw"></div>
+    <div class="opt" id="opt-waqf" hidden><h3><label for="set-waqf">مرشد الوقف والابتداء</label><p id="wq-desc">تُظلَّل الجمل بين مواضع الوقف داخل الآيات، بلونين بالتناوب، فتعرف أين تقف: إما وقوف المصاحف المرتّلة (حيث وقف اثنان فأكثر من الحصري والمنشاوي وعبد الباسط ومصطفى إسماعيل والبنا)، وإما وقوف الحصري في المصحف المعلّم، ومعهما علامات صلى وقلى وج وم. وإن أعادوا من كلمات قبل الوقف بدأت الجملة التالية منها، فتجتمع على الكلمات المعادة الدرجتان. وفي التسميع تبقى كلمتك تُظلَّل فوقهما بصوتك. إرشاد مأخوذ من تلاواتهم، لا حكم.</p><p id="wq-src" hidden>مواضع وقوف المنشاوي ومصطفى إسماعيل من تزمين الكلمات في «Qur'anic Universal Audio» من QUD Technologies ‏(audio.qud.dev)، جزاهم الله خيرًا.</p></h3><input id="set-waqf" type="checkbox" class="sw"></div>
     <div class="opt" id="opt-waqfsrc" hidden><h3>وقوف من؟<p>المصحف المعلّم مقاطع أقصر، وُضع ليردّد المتعلم خلف الشيخ.</p></h3>
       <div class="seg" id="seg-waqfsrc" role="group" aria-label="مصدر وقوف الإرشاد"><button type="button" data-v="murattal">المصاحف المرتّلة</button><button type="button" data-v="muallim">المصحف المعلّم</button></div></div>
     <div class="opt"><h3><label for="set-topics">التفصيل الموضوعي: تظليل الآيات التي تتناول موضوعًا واحدًا</label></h3><input id="set-topics" type="checkbox" class="sw"></div>
@@ -1560,6 +1560,8 @@ const WAQF_HIDDEN = true;
 // Ahmad (8 Dec 2026): a guide from al-Minshawi and Mustafa Ismail alone, to look at before anyone else sees it: opened only by
 // a link with ?waqf=two (kept for the tab, so the reload to a new build keeps it), with nothing in the settings.
 const WQ_PREVIEW = (() => { const on = /[?&]waqf=two\b/.test(location.search); try { if (on) sessionStorage.setItem("iqra-wq-preview", "1"); return sessionStorage.getItem("iqra-wq-preview") === "1"; } catch (e) { return on; } })();
+// the source named once a tab, when the preview first shades a page (QUD Technologies' license; Ahmad: «اذكر… من حقهم»)
+let wqCredit = WQ_PREVIEW; try { wqCredit = WQ_PREVIEW && !sessionStorage.getItem("iqra-wq-credit"); } catch (e) {}
 let showWaqf = WQ_PREVIEW || (!WAQF_HIDDEN && store.get("waqf", "0") === "1"), waqfSrc = WQ_PREVIEW ? "two" : store.get("waqf-src", "murattal") === "muallim" ? "muallim" : "murattal", waqfP = null;
 // data/waqf.json holds every stop inside an ayah, with a bit for each reciter who stopped there and where any of them went
 // back to, and the printed marks (scripts/waqf/waqf_app.py). The shading takes every stop where two or more of the six
@@ -1660,6 +1662,8 @@ async function markWaqf(svg) {
   if (!out.length) return;
   if (!layer) { layer = document.createElementNS(NS, "g"); layer.setAttribute("class", "wq-bands"); host.insertBefore(layer, host.querySelector(":scope > g.bands") || content); }
   layer.replaceChildren(...out);
+  if (wqCredit && waqfSrc === "two") { wqCredit = false; try { sessionStorage.setItem("iqra-wq-credit", "1"); } catch (e) {}
+    const say = () => ($("#splash") && !$("#splash").classList.contains("out") ? setTimeout(say, 800) : toast("معاينة مرشد الوقف: وقوف المنشاوي ومصطفى إسماعيل من تزمين Qur'anic Universal Audio من QUD Technologies.")); setTimeout(say, 600); }
 }
 function remarkWaqf() { spread.querySelectorAll(".page[data-page] .art svg").forEach(markWaqf); }
 
@@ -6254,7 +6258,8 @@ function paintSettings() {
   $("#set-nhl").checked = noteHl;
   $("#set-tshide").checked = tsHide; $("#set-tsmark").checked = tsNoMark; $("#set-ruku").checked = showRuku;
   { const ok = "wakeLock" in navigator; $("#set-awake").checked = awake && ok; $("#set-awake").disabled = !ok; $("#awake-note").textContent = ok ? "لا تنطفئ الشاشة ما دام التطبيق ظاهرًا أمامك. قد يزيد استهلاك البطارية." : "متصفحك لا يدعم هذه الخاصية."; }
-  $("#set-waqf").checked = showWaqf; $("#opt-waqf").hidden = WAQF_HIDDEN; $("#opt-waqfsrc").hidden = !showWaqf || WAQF_HIDDEN; press("seg-waqfsrc", waqfSrc); $("#set-topics").checked = showTopics; $("#set-ayat").checked = showAyat; press("seg-wmark", wmark);
+  $("#set-waqf").checked = showWaqf; $("#opt-waqf").hidden = WAQF_HIDDEN && !WQ_PREVIEW; $("#opt-waqfsrc").hidden = !showWaqf || WAQF_HIDDEN; $("#wq-src").hidden = waqfSrc !== "two";
+  if (WQ_PREVIEW) $("#wq-desc").textContent = "معاينة: تُظلَّل الجمل بين مواضع الوقف داخل الآيات، من وقوف المنشاوي ومصطفى إسماعيل في المصحف المرتّل ومن علامات صلى وقلى وج وم؛ والوقف القريب من علامة بكلمة أو كلمتين يؤخذ عند العلامة. وإن أعادا من كلمات قبل الوقف بقي اللون واحدًا وغمقت الكلمات المعادة. إرشاد مأخوذ من تلاوتيهما، لا حكم."; press("seg-waqfsrc", waqfSrc); $("#set-topics").checked = showTopics; $("#set-ayat").checked = showAyat; press("seg-wmark", wmark);
   $("#wmark-help").textContent = { "": "لا تُميَّز كلمات.", gharib: "كلمات الغريب بالأحمر.", mut: "العبارات المتشابهة بالأزرق؛ ولمسها يعرض مواضعها الأخرى.", qir: "كلمات الخلاف بين القراءات بالبنفسجي؛ ولمسها يعرض أوجه الخلاف." }[wmark];
   document.querySelectorAll("#set-tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === setSec));
   { const t = $("#set-tabs"), b = t.querySelector(`button[data-v="${setSec}"]`); if (b && t.scrollWidth > t.clientWidth) { const tr = t.getBoundingClientRect(), br = b.getBoundingClientRect(); if (br.left < tr.left || br.right > tr.right) t.scrollLeft += br.left < tr.left ? br.left - tr.left - 12 : br.right - tr.right + 12; } }   // on a phone the tab bar scrolls: keep the chosen tab in view
@@ -6312,7 +6317,7 @@ $("#set-open").addEventListener("click", () => { ctx = null; show(sheet, false);
 $("#set-close").addEventListener("click", close);
 $("#seg-touch").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; touch = b.dataset.v; store.set("touch", touch); applyTouch(); paintSettings(); });
 $("#seg-tpi").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; tpi = b.dataset.v; store.set("tpi", tpi); document.body.dataset.tpi = tpi; paintSettings(); });
-$("#set-waqf").addEventListener("change", (e) => { showWaqf = e.target.checked; store.set("waqf", showWaqf ? "1" : "0"); $("#opt-waqfsrc").hidden = !showWaqf; remarkWaqf(); });
+$("#set-waqf").addEventListener("change", (e) => { showWaqf = e.target.checked; store.set("waqf", showWaqf ? "1" : "0"); $("#opt-waqfsrc").hidden = !showWaqf || WAQF_HIDDEN; remarkWaqf(); });
 $("#seg-waqfsrc").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-v]"); if (!b) return;
   waqfSrc = b.dataset.v; store.set("waqf-src", waqfSrc); remarkWaqf(); paintSettings();
