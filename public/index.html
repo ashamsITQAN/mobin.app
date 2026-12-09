@@ -1561,8 +1561,9 @@ async function fillPage(n) {
    does not follow or judge his stops, and in tasmee' the word his voice reached is lit above the shading.
    A guide taken from their readings, not a ruling. */
 // true hides the setting, the news entry and the tour step, and turns the shading off (Ahmad hid it on 8 Dec 2026
-// and showed it to everyone the same night, on the new timings: «بسم الله»)
-const WAQF_HIDDEN = false;
+// and showed it to everyone the same night, on the new timings: «بسم الله»; on 9 Dec 2026 he hid it again, «أخف الأداة كلها»,
+// when the Mu'allim timing the guide had just moved to was found to drop the words read again after a stop)
+const WAQF_HIDDEN = true;
 // while it is hidden, a link with ?waqf=two opens the guide for Ahmad to look at (kept for the tab, so the reload to a new
 // build keeps it)
 const WQ_PREVIEW = (() => { const on = /[?&]waqf=two\b/.test(location.search); try { if (on) sessionStorage.setItem("iqra-wq-preview", "1"); return sessionStorage.getItem("iqra-wq-preview") === "1"; } catch (e) { return on; } })();
