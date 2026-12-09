@@ -54,6 +54,12 @@ if (JSON.stringify(why) !== JSON.stringify(want.why) || JSON.stringify(quiet[0])
   const lv2 = Float32Array.from(lv); for (let i = 700; i < 740; i++) lv2[i] = -60;   // 7.0-7.4 s quiet; the model's gap 7.25-7.4
   const sp2 = [w(1, 1, 1, 1000, 2900), w(2, 1, 2, 3450, 7250), w(3, 1, 3, 7400, 9000)];
   const d2 = mj.build({ surah: 112, surahName: "x", spoken: sp2, levels: lv2, pauseMs: 300, durationMs: 10000 });
+  // no gap at all: the model ended one word and began the next inside the silence (an-Nisa 73-74)
+  const lv3 = Float32Array.from(lv); for (let i = 800; i < 860; i++) lv3[i] = -60;   // 8.0-8.6 s quiet, inside both words
+  const sp3 = [w(1, 1, 1, 1000, 2900), w(2, 1, 2, 3450, 8200), w(3, 2, 1, 8200, 9500)];
+  const d3 = mj.build({ surah: 112, surahName: "x", spoken: sp3, levels: lv3, pauseMs: 300, durationMs: 10000 });
+  const a3 = d3.ayahs[0], b3 = d3.ayahs[1];
+  if (d3.breath_groups.length !== 3 || a3.end !== 8 || b3.start !== 8.6 || a3.cut_end !== 8.3) fails.push("munajjam stop with no gap: " + JSON.stringify([d3.breath_groups.length, a3.end, b3.start, a3.cut_end]));
   if (d2.breath_groups.length !== 3 || d2.breath_groups[2].cut_start !== 7.2 || d2.ayahs[0].words[1].end !== 7) fails.push("munajjam silence into the word: " + d2.breath_groups.map((g) => g.cut_start).join(","));
 }
 console.log(`tazmin: ${checked} cases with the engine's spans; ${correct} correct recitations, none going back` + (fails.length ? ` — ${fails.length} failures` : ""));
