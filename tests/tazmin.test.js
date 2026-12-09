@@ -66,6 +66,12 @@ if (JSON.stringify(why) !== JSON.stringify(want.why) || JSON.stringify(quiet[0])
   const d4 = mj.build({ surah: 112, surahName: "x", spoken: sp3, levels: lv4, pauseMs: 300, durationMs: 10000 });
   const e4 = d4.ayahs[0].words[1].end, s4 = d4.ayahs[1].words[0].start, q4 = (d4.doubts || []).map((x) => x.ayah_number + ":" + x.word_index + "@" + x.quiet.join("-")).join(",");
   if (e4 !== 8.2 || s4 !== 8.2 || q4 !== "2:1@8.8-9.2") fails.push("munajjam quiet inside a word: " + JSON.stringify([e4, s4, q4]));
+  // the reviewer adds the going back there: the word's first reading ends at the silence, the word read again is added, and
+  // a sentence of the going back begins with it (a second pass keeps it)
+  const x5 = d4.ayahs[1].words[0], d5 = mj.addRepeat(d4, { ayah_number: 2, word_index: 1, start: x5.start }, [{ ayah_number: 2, word_index: 1, word: x5.word }], [[9.2, 9.5]], 8.8, mj.silences(lv4));
+  const w5 = d5.ayahs[1].words.map((w) => (w.is_repetition ? "R" : "") + w.start + "-" + w.end).join(" "), g5 = d5.breath_groups.filter((g) => g.is_repetition).map((g) => g.start_time).join(",");
+  const g6 = mj.regroup(d5, mj.silences(lv4)).breath_groups.filter((g) => g.is_repetition).map((g) => g.start_time).join(",");
+  if (w5 !== "8.2-8.8 R9.2-9.5" || g5 !== "9.2" || g6 !== "9.2" || (d5.doubts || []).length) fails.push("munajjam going back added: " + JSON.stringify([w5, g5, g6, d5.doubts]));
   if (d2.breath_groups.length !== 3 || d2.breath_groups[2].cut_start !== 7.2 || d2.ayahs[0].words[1].end !== 7) fails.push("munajjam silence into the word: " + d2.breath_groups.map((g) => g.cut_start).join(","));
 }
 console.log(`tazmin: ${checked} cases with the engine's spans; ${correct} correct recitations, none going back` + (fails.length ? ` — ${fails.length} failures` : ""));
