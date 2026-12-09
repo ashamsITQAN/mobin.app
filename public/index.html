@@ -1041,7 +1041,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <div class="opt"><h3>تمييز الكلمات في صفحة المصحف<p id="wmark-help"></p></h3>
       <div class="seg" id="seg-wmark" role="group" aria-label="نوع الكلمات المميزة في صفحة المصحف"><button type="button" data-v="">بلا</button><button type="button" data-v="gharib">الغريب</button><button type="button" data-v="mut">المتشابهات</button><button type="button" data-v="qir">القراءات</button></div></div>
     <div class="opt" id="opt-ruku" hidden><h3><label for="set-ruku">مواضع الركوع: حرف «ع» فوق الآية التي ينتهي عندها الركوع</label></h3><input id="set-ruku" type="checkbox" class="sw"></div>
-    <div class="opt" id="opt-waqf" hidden><h3><label for="set-waqf">مرشد الوقف والابتداء</label><p id="wq-desc">إرشاد بالألوان إلى مواضع الوقف والابتداء والإعادة، مقتبَس من وقوف الشيخ مصطفى إسماعيل والشيخ محمد صديق المنشاوي، كلٌّ في مصحفه المرتّل، ومعها علامات الوقف في المصحف: صلى وقلى وج وم. تأخذ كل جملة لونًا، وحيث يغمق اللون فذلك موضع إعادة: تقف على آخر الكلمات الغامقة، ثم تبتدئ من أولها. وفي التسميع تبقى كلمتك تُظلَّل فوقها بصوتك. إرشاد من تلاوتيهما، لا حكم.</p><p id="wq-src">مواضع الوقف من تزمين الكلمات في «Qur'anic Universal Audio» من QUD Technologies ‏(audio.qud.dev)، جزاهم الله خيرًا.</p></h3><input id="set-waqf" type="checkbox" class="sw"></div>
+    <div class="opt" id="opt-waqf" hidden><h3><label for="set-waqf">مرشد الوقف والابتداء</label><p id="wq-desc">إرشاد بالألوان إلى مواضع الوقف والابتداء والإعادة، مقتبَس من وقوف الشيخ محمود خليل الحصري في المصحف المعلّم، ومعها علامات الوقف في المصحف: صلى وقلى وج وم. تأخذ كل جملة لونًا، وحيث يغمق اللون فذلك موضع إعادة: تقف على آخر الكلمات الغامقة، ثم تبتدئ من أولها. وفي التسميع تبقى كلمتك تُظلَّل فوقها بصوتك. إرشاد من تلاوته، لا حكم.</p><p id="wq-src">مواضع الوقف من تزمين المصحف المعلّم. وفي ملف البيانات معها وقوف خمسة من قرّاء المصحف المرتّل من تزمين الكلمات في «Qur'anic Universal Audio» من QUD Technologies ‏(audio.qud.dev)، جزاهم الله خيرًا.</p></h3><input id="set-waqf" type="checkbox" class="sw"></div>
     <div class="opt"><h3><label for="set-topics">التفصيل الموضوعي: تظليل الآيات التي تتناول موضوعًا واحدًا</label></h3><input id="set-topics" type="checkbox" class="sw"></div>
     <div class="opt"><h3>وضوح ألوان التفصيل الموضوعي</h3>
       <div class="seg" id="seg-tpi" role="group" aria-label="وضوح ألوان التفصيل الموضوعي">
@@ -1567,17 +1567,18 @@ const WAQF_HIDDEN = false;
 // build keeps it)
 const WQ_PREVIEW = (() => { const on = /[?&]waqf=two\b/.test(location.search); try { if (on) sessionStorage.setItem("iqra-wq-preview", "1"); return sessionStorage.getItem("iqra-wq-preview") === "1"; } catch (e) { return on; } })();
 let showWaqf = WQ_PREVIEW || (!WAQF_HIDDEN && store.get("waqf", "0") === "1"), waqfP = null;
-// data/waqf.json (scripts/waqf/waqf_qua.py) holds every stop inside an ayah of five reciters of the murattal, from the word
-// timings of Qur'anic Universal Audio (QUD Technologies; Ahmad: «اعتمد على التزمين الجديد وانس القديم»), with a bit for each
-// reciter who stopped there and the word any of them went back to, and the printed marks. The guide takes every stop of
-// al-Minshawi or Mustafa Ismail (Ahmad); a stop one or two words from a printed mark is taken at the mark ("اعتمد علامة وقف
-// المصحف"), and a restart of either starts the next sentence. (Ahmad, 8 Dec 2026: the ayah tab «الوقف والابتداء» is kept for content he gathers from the books, not these readings.)
+// data/waqf.json holds every stop inside an ayah of five reciters of the murattal, from the word timings of Qur'anic
+// Universal Audio (QUD Technologies; scripts/waqf/waqf_qua.py), and of al-Husary in the Mu'allim mushaf, from Ahmad's own
+// alignment of it (scripts/waqf/waqf_muallim.py), with a bit for each reciter who stopped there and the word any of them went
+// back to, and the printed marks. The guide takes every stop of al-Husary in the Mu'allim (Ahmad, 9 Dec 2026, in place of
+// al-Minshawi and Mustafa Ismail); a stop one or two words from a printed mark is taken at the mark ("اعتمد علامة وقف
+// المصحف"), and his going back starts the next sentence. (Ahmad, 8 Dec 2026: the ayah tab «الوقف والابتداء» is kept for content he gathers from the books, not these readings.)
 const loadWaqf = () => waqfP || (waqfP = Promise.all([getJSON("data/waqf.json"), getJSON("data/search.json")]).then(([j, rows]) => {
   const guide = {}, len = {}, R = j.reciters || [], marksAt = {};
   rows.forEach((r) => { len[r[0] + ":" + r[1]] = r[3].length; });
   const add = (a, w, again) => (guide[a] = guide[a] || []).push([w, again]);
   const inAyah = (a, k) => (k && k.startsWith(a + ":") ? +k.slice(a.length + 1) : 0);
-  const TWO = R.map((r, i) => (r.id === "minshawi" || r.id === "mustafa" ? i : -1)).filter((i) => i >= 0);
+  const TWO = R.map((r, i) => (r.id === "muallim" ? i : -1)).filter((i) => i >= 0);   // the reciter(s) the guide follows
   Object.values(j.m || {}).flat().forEach((k) => { const i = k.lastIndexOf(":"), a = k.slice(0, i), w = +k.slice(i + 1); if (w < (len[a] || 0)) (marksAt[a] = marksAt[a] || []).push(w); });
   Object.entries(j.s || {}).forEach(([k, v]) => {
     const i = k.lastIndexOf(":"), a = k.slice(0, i), w = +k.slice(i + 1), bits = v[0], back = v[1] || {};
@@ -5378,7 +5379,7 @@ function tour(key, steps, again) {
 // The first visit to each section of the settings: a short round of what it holds.
 const SET_TOURS = {
   mushaf: [["#seg-view", "طريقة عرض المصحف: مطابق للمطبوع صفحةً صفحة، أو نص تكبّره وتصغّره، أو آية وتحتها ما تختاره من التفاسير."], ["#seg-touch", "ما يفتحه اللمس في الصفحة: الآية كلها، أو الكلمة وحدها."], [".opt:has(#set-awake)", "إبقاء الشاشة مضاءة ما دام المصحف أمامك."], ["#tour-app", "تعيد من هنا عرض تلميحات التطبيق كلها، أو تلميحات التسميع."], ["#seg-dock", "«صفحة وصفحة»: حين تظهر صفحتان على الحاسب أو الجهاز اللوحي، يظهر محتوى الآية مكان الصفحة المقابلة، وتبقى الصفحة التي تقرأ فيها ظاهرة. واختر «نافذة منبثقة» لتعود النافذة فوق الصفحتين.", 2]],
-  look: [["#seg-theme", "المظهر: نهاري أو ليلي، أو تلقائي بحسب جهازك."], ["#seg-wmark", "تمييز الكلمات في الصفحة: الغريب أو المتشابهات أو القراءات، واحد منها في كل مرة، أو «بلا»."], [".opt:has(#set-topics)", "التفصيل الموضوعي: يظلّل الآيات التي تتناول موضوعًا واحدًا. يلغي تمييز الكلمات ما دام ظاهرًا."], [".opt:has(#set-nhl)", "تمييز ما كتبت عليه تعليقًا في صفحة المصحف."], [".opt:has(#set-waqf)", "مرشد الوقف والابتداء: يظلّل جمل الآية بلونين بالتناوب بين مواضع الوقف: وقوف المنشاوي ومصطفى إسماعيل وعلامات صلى وقلى وج وم، والغامق موضع إعادة: تقف على آخره ثم تبتدئ من أوله.", 2]],
+  look: [["#seg-theme", "المظهر: نهاري أو ليلي، أو تلقائي بحسب جهازك."], ["#seg-wmark", "تمييز الكلمات في الصفحة: الغريب أو المتشابهات أو القراءات، واحد منها في كل مرة، أو «بلا»."], [".opt:has(#set-topics)", "التفصيل الموضوعي: يظلّل الآيات التي تتناول موضوعًا واحدًا. يلغي تمييز الكلمات ما دام ظاهرًا."], [".opt:has(#set-nhl)", "تمييز ما كتبت عليه تعليقًا في صفحة المصحف."], [".opt:has(#set-waqf)", "مرشد الوقف والابتداء: يظلّل جمل الآية بلونين بالتناوب بين مواضع الوقف: وقوف الحصري في المصحف المعلّم وعلامات صلى وقلى وج وم، والغامق موضع إعادة: تقف على آخره ثم تبتدئ من أوله.", 2]],
   recite: [[".opt:has(#set-tshide)", "إخفاء الكلمات في التسميع حتى تقرأها، لتختبر حفظك."], [".opt:has(#set-tshint)", "إذا توقفت أو أخطأت يظهر لك أول الكلمة التالية لحظة ثم يختفي."], [".opt:has(#set-tsfb)", "بعد كل آية يبيّن المواضع التي تحتاج مراجعة."], [".opt:has(#set-tsrec)", "يحفظ تسجيلًا لجلساتك على جهازك تسمعه لاحقًا. هذا التسجيل يبقى عندك (وفي Drive إن اخترت ذلك)، ولا علاقة له بالتصدّق بالتلاوة.", 2], ["#ql-share", "التصدّق بتلاوتك: بعد أن تنهي قراءة قد تسألك مكتبة Quran Lab، ثلاث مرات على الأكثر، هل تهب تسجيل تلاوتك لتحسين نماذج التسميع المفتوحة. هي وقفٌ لا يُباع، ولا يُرسل شيء قبل موافقتك، والقرار لك وحدك، ولك أن تقول «ليس الآن». ومن هنا تغيّر اختيارك متى شئت، وترى ما شاركته، وتحذفه.", 2]],
   content: [["#set-sub", "اختر نوع المحتوى: المختصر، أو ما يظهر عند لمس الكلمة أو الآية أو رقم الصفحة أو ترويسة السورة، أو «دون اتصال» لتنزيل المحتوى."], ["#set-projects", "فعّل أو أوقف كل مشروع؛ ما توقفه لا يظهر في النافذة."]],
   mine: [["#set-author", "اسمك الذي يظهر توقيعًا على تعليقاتك حين تشاركها."], ["#dr-link", "اربط حسابك في Google Drive لتُحفظ علاماتك وتعليقاتك ونشاطك، وتتزامن بين أجهزتك."], ["#mine-save", "أو احفظ نسخة احتياطية في ملف على جهازك، واسترجعها متى شئت."]],
@@ -5612,6 +5613,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  ...(WAQF_HIDDEN ? [] : [{ n: 30, d: "٩ ديسمبر ٢٠٢٦", items: [
+    ["مرشد الوقف من المصحف المعلّم", "صار مرشد الوقف والابتداء يأخذ وقوف الشيخ محمود خليل الحصري في المصحف المعلّم، بدل وقوف المنشاوي ومصطفى إسماعيل، ومعها علامات الوقف في المصحف كما كانت. شغّله من الإعدادات: «المظهر والتلوين»."],
+  ] }]),
   { n: 29, d: "٨ ديسمبر ٢٠٢٦", items: [
     ["ختمة السماع", "في «مساحتي» ← «الخطط والأهداف» ← «أنشئ خطة جديدة» اختر «ختمة سماع» وقالبها كما في التلاوة. «استمع إلى الورد» يشغّله من أوله إلى آخره سورةً بعد سورة، ويُسجَّل الورد تامًّا حين ينتهي."],
     ["ختمة التسميع", "اختر «ختمة تسميع» ومقدار الورد: صفحة أو ربع حزب أو ربعين أو حزب أو جزء، كل يوم أو كل يومين أو كل أسبوع. «سمّع الورد من حفظك» يفتح بدايته والآيات مخفية، ثم تؤشّر «أنهيت الورد»."],
