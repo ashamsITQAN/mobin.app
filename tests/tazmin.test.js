@@ -60,6 +60,12 @@ if (JSON.stringify(why) !== JSON.stringify(want.why) || JSON.stringify(quiet[0])
   const d3 = mj.build({ surah: 112, surahName: "x", spoken: sp3, levels: lv3, pauseMs: 300, durationMs: 10000 });
   const a3 = d3.ayahs[0], b3 = d3.ayahs[1];
   if (d3.breath_groups.length !== 3 || a3.end !== 8 || b3.start !== 8.6 || a3.cut_end !== 8.3) fails.push("munajjam stop with no gap: " + JSON.stringify([d3.breath_groups.length, a3.end, b3.start, a3.cut_end]));
+  // a silence inside a word, away from where it meets the word before: not a stop between them (at-Tawba 4:13, a going back
+  // the model gave to أَحَدًا), so nothing moves; the word is listed as a place to listen to
+  const lv4 = Float32Array.from(lv); for (let i = 880; i < 920; i++) lv4[i] = -60;   // 8.8-9.2 s quiet, inside word 3 only
+  const d4 = mj.build({ surah: 112, surahName: "x", spoken: sp3, levels: lv4, pauseMs: 300, durationMs: 10000 });
+  const e4 = d4.ayahs[0].words[1].end, s4 = d4.ayahs[1].words[0].start, q4 = (d4.doubts || []).map((x) => x.ayah_number + ":" + x.word_index + "@" + x.quiet.join("-")).join(",");
+  if (e4 !== 8.2 || s4 !== 8.2 || q4 !== "2:1@8.8-9.2") fails.push("munajjam quiet inside a word: " + JSON.stringify([e4, s4, q4]));
   if (d2.breath_groups.length !== 3 || d2.breath_groups[2].cut_start !== 7.2 || d2.ayahs[0].words[1].end !== 7) fails.push("munajjam silence into the word: " + d2.breath_groups.map((g) => g.cut_start).join(","));
 }
 console.log(`tazmin: ${checked} cases with the engine's spans; ${correct} correct recitations, none going back` + (fails.length ? ` — ${fails.length} failures` : ""));
