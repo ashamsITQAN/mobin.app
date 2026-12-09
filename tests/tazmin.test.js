@@ -36,6 +36,21 @@ const doc = { min_pause: 0.3, not_timed: [], ayahs: [
 const pl = rv.plan(doc), why = pl.map((x) => x.why), quiet = pl.map((x) => [...x.quiet].sort());
 const want = { why: [null, "went_back", null, null], quiet: [[], [], [2, 3, 4], []] };
 if (JSON.stringify(why) !== JSON.stringify(want.why) || JSON.stringify(quiet[0]) !== "[]" || JSON.stringify(quiet[2]) !== JSON.stringify(want.quiet[2])) fails.push("review.plan: " + JSON.stringify({ why, quiet }));
+// munajjam: a gap is a pause only where the sound goes quiet (a held ghunna or madd fills a gap of the model's times)
+{
+  const mj = require("../tools/tazmin/munajjam.js");
+  const lv = new Float32Array(1000).fill(-10); for (let i = 0; i < 100; i++) lv[i] = -60;   // 0-1 s quiet, then speech
+  for (let i = 300; i < 340; i++) lv[i] = -60;   // 3.0-3.4 s: a real stop
+  for (let i = 600; i < 650; i++) lv[i] = -12;   // 6.0-6.5 s: a gap of the model's times, the voice held through it
+  const sil = mj.silences(lv), w = (id, ayah, index, start, end) => ({ id, ayah, index, text: "w" + id, start, end, back: false });
+  const spoken = [w(1, 1, 1, 1000, 2900), w(2, 1, 2, 3450, 6000), w(3, 1, 3, 6500, 9000)];
+  const doc = mj.build({ surah: 112, surahName: "x", spoken, levels: lv, pauseMs: 300, durationMs: 10000 });
+  const gs = doc.breath_groups.map((g) => g.words.length).join(",");
+  if (!sil || sil.pause(6.0, 6.5, 0.3) || !sil.pause(2.9, 3.45, 0.3) || gs !== "1,2") fails.push("munajjam pause by sound: " + gs);
+  const old = mj.build({ surah: 112, surahName: "x", spoken, pauseMs: 300, durationMs: 10000 });
+  if (old.breath_groups.length !== 3 || old.pause_by !== "gap") fails.push("munajjam pause by gap: " + old.breath_groups.length);
+  if (doc.breath_groups[1].cut_start !== 3.2) fails.push("munajjam dry cut in the middle of the quiet: " + doc.breath_groups[1].cut_start);
+}
 console.log(`tazmin: ${checked} cases with the engine's spans; ${correct} correct recitations, none going back` + (fails.length ? ` — ${fails.length} failures` : ""));
 fails.slice(0, 20).forEach((x) => console.log("  " + x));
 if (!checked || fails.length) process.exit(1);
