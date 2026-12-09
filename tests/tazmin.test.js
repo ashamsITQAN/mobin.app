@@ -23,6 +23,19 @@ for (const f of index.files) {
     if (!c.mutation) { correct += 1; const b = align(c, src, 1e9, 12).backs; if (b) fails.push(`${c.id}: a correct recitation went back ${b} time(s)`); }
   }
 }
+// The review (tools/tazmin/review.js) looks over only an ayah read once from its start to its stop, and keeps no flag inside a
+// word read with a stop: which ayat and words it leaves, on small timing files.
+const rv = require("../tools/tazmin/review.js");
+const W = (ayah, i, word, start, end, rep) => ({ ayah_number: ayah, word_index: i, word, start, end, is_repetition: !!rep });
+const doc = { min_pause: 0.3, not_timed: [], ayahs: [
+  { ayah_number: 1, start: 0, end: 1, words: [W(1, 1, "يس", 0, 0.4), W(1, 1, "يس", 0.4, 1)] },                                            // one printed word, two in the reference
+  { ayah_number: 2, start: 2, end: 4, words: [W(2, 1, "a", 2, 2.5), W(2, 2, "b", 2.5, 3), W(2, 1, "a", 3.5, 3.8, 1), W(2, 2, "b", 3.8, 4, 1)] },   // read again
+  { ayah_number: 3, start: 5, end: 7, words: [W(3, 1, "قَالَ", 5, 5.5), W(3, 2, "ذَٰلِكَ ۖ", 5.5, 6), W(3, 3, "c", 6, 6.3), W(3, 4, "d", 6.8, 7)] },  // a stop mark, a stop on «c»
+  { ayah_number: 4, start: 7, end: 8, words: [W(4, 1, "e", 7, 8)] } ],
+  breath_groups: [{ ayah_numbers: [3, 4] }] };   // the last word of 3 joined to 4
+const pl = rv.plan(doc), why = pl.map((x) => x.why), quiet = pl.map((x) => [...x.quiet].sort());
+const want = { why: [null, "went_back", null, null], quiet: [[], [], [2, 3, 4], []] };
+if (JSON.stringify(why) !== JSON.stringify(want.why) || JSON.stringify(quiet[0]) !== "[]" || JSON.stringify(quiet[2]) !== JSON.stringify(want.quiet[2])) fails.push("review.plan: " + JSON.stringify({ why, quiet }));
 console.log(`tazmin: ${checked} cases with the engine's spans; ${correct} correct recitations, none going back` + (fails.length ? ` — ${fails.length} failures` : ""));
 fails.slice(0, 20).forEach((x) => console.log("  " + x));
 if (!checked || fails.length) process.exit(1);
