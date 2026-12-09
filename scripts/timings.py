@@ -12,7 +12,7 @@ Output: {surah, ayahs: {n: [[word, start, end], ...]}, groups: [[start, end, fir
          at: {n: [start, end]}} in milliseconds; "at" (the ayahs' own bounds) serves a recitation Fanar has not timed."""
 import json, glob, os, re, sys
 src, base, out = sys.argv[1:4]
-MARKS = re.compile(r"[ؐ-ًؚ-ٰٟۖ-ۭـ࣓-ࣿ‌-‏]")
+MARKS = re.compile(r"[ؐ-ًؚ-ٰٟۖ-ۭـ࣓-ࣿ‌-‏]")   # the marks only (the letters 0621-064a stay)
 def fold(w):
     w = MARKS.sub("", w)
     for a, b in (("ٱ", "ا"), ("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ى", "ي"), ("ؤ", "و"), ("ئ", "ي"), ("ء", ""), ("ة", "ه"), ("ـ", "")):
@@ -39,7 +39,11 @@ for a in d["ayahs"]:
     p, rows = 0, []
     for w in a["words"]:
         t = fold(w["word"]); j = None
-        if p < len(c) and c[p] == t: j = p
+        wi = w.get("word_index")
+        if isinstance(wi, int) and 1 <= wi <= len(c):   # format_version 2 says the word's place in the printed ayah
+            j = wi - 1
+            if w.get("is_repetition"): stats["repeats"] += 1
+        elif p < len(c) and c[p] == t: j = p
         else:
             back = [k for k in range(min(p, len(c)) - 1, -1, -1) if c[k] == t]      # the reciter went back
             fwd = [k for k in range(p + 1, min(len(c), p + 4)) if c[k] == t]
