@@ -157,6 +157,24 @@ if (JSON.stringify(why) !== JSON.stringify(want.why) || JSON.stringify(quiet[0])
   // a place changed by hand keeps its gaps
   if (show(mj.closeGaps(Object.assign({}, d, { hand_spans: [[6, 8]] }), null)).split(" ").slice(5).join(" ") !== "6-7 7.4-8") fails.push("munajjam closeGaps moved a place changed by hand");
 }
+// the stop at an ayah's end the timing put inside the next ayah's first word (an-Nisa 74, 81, 91, Badr: the last word's madd
+// held 0.3 s, then silence): the word before ends at the silence, the first word begins after it, a new sentence there
+{
+  const mj = require("../tools/tazmin/munajjam.js");
+  const lv = new Float32Array(600).fill(-6); for (let i = 230; i < 320; i++) lv[i] = -120; for (let i = 0; i < 20; i++) lv[i] = -120;
+  const sil = mj.silences(lv);
+  const V = (a, i, w, s, e) => ({ ayah_number: a, word_index: i, word: w, start: s, end: e, is_repetition: false });
+  const ws1 = [V(1, 1, "a", 0.2, 1), V(1, 2, "b", 1, 2)], ws2 = [V(2, 1, "c", 2, 4), V(2, 2, "d", 4, 5)];
+  const all = ws1.concat(ws2), d = { surah_number: 4, min_pause: 0.3, word_edges: "sound at stops, 3", ayahs: [{ ayah_number: 1, start: 0.2, end: 2, words: ws1 }, { ayah_number: 2, start: 2, end: 5, words: ws2 }],
+    breath_groups: [{ start_time: 0.2, end_time: 5, is_repetition: false, words: all.map((w) => Object.assign({}, w)) }] };
+  const q = { ayah_number: 2, word_index: 1, word: "c", start: 2, end: 4, quiet: [2.3, 3.2] };
+  const o = mj.ayahStop(d, q, sil), w = (x, a, i) => x.ayahs.find((y) => y.ayah_number === a).words.find((y) => y.word_index === i);
+  if (!o || w(o, 1, 2).end !== 2.3 || w(o, 2, 1).start !== 3.2 || o.breath_groups.length !== 2 || o.ayahs[1].start !== 3.2 || (o.ayah_stops || []).length !== 1) fails.push("munajjam ayahStop: " + JSON.stringify(o && o.breath_groups.map((g) => [g.start_time, g.end_time])));
+  if (mj.ayahStop(d, Object.assign({}, q, { ayah_number: 2, word_index: 2, word: "d", start: 4, end: 5 }), sil)) fails.push("munajjam ayahStop moved a place inside an ayah");
+  // a dip of 20 ms in the gap does not hide the silence just before it (an-Nisa 168-169)
+  const lv2 = new Float32Array(600).fill(-6); for (let i = 300; i < 368; i++) lv2[i] = -120; lv2[370] = -120; lv2[371] = -120; for (let i = 0; i < 20; i++) lv2[i] = -120;
+  if (!mj.silences(lv2).pause(3.7, 3.78, 0.3, 2, 5)) fails.push("munajjam pause: a dip of 20 ms in the gap hid the silence beside it");
+}
 console.log(`tazmin: ${checked} cases with the engine's spans; ${correct} correct recitations, none going back` + (fails.length ? ` — ${fails.length} failures` : ""));
 fails.slice(0, 20).forEach((x) => console.log("  " + x));
 if (!checked || fails.length) process.exit(1);
