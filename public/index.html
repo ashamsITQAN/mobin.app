@@ -4388,10 +4388,11 @@ function pdfOf(canvases) {
   put(`xref\n0 ${count}\n0000000000 65535 f \n` + offs.slice(1).map((o) => String(o).padStart(10, "0") + " 00000 n \n").join("") + `trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   return new Blob(chunks, { type: "application/pdf" });
 }
+const HANDHELD = (navigator.userAgentData && navigator.userAgentData.mobile) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
 async function deliver(blob, name, type, text) {
   const file = new File([blob], name, { type });
   // The system share sheet is only useful on phones and tablets; on a computer the file is saved (and a picture is also copied).
-  const handheld = (navigator.userAgentData && navigator.userAgentData.mobile) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+  const handheld = HANDHELD;
   if (handheld && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], ...(text ? { text } : {}) }); return "shared"; } catch (e) { if (e && e.name === "AbortError") return "cancelled"; } }
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
   if (type === "image/png" && navigator.clipboard && window.ClipboardItem) { try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); return "saved+copied"; } catch (e) {} }
@@ -5771,6 +5772,20 @@ $("#set-awake").addEventListener("change", (e) => { awake = e.target.checked; st
 /* ---------- my activity: what was recited and when. A record of reading only: it holds no marks or scores of a recitation. ---------- */
 const ranges = (set) => { const a = [...set].sort((x, y) => x - y), out = []; a.forEach((g) => { const l = out[out.length - 1]; if (l && g <= l[1] + 1) l[1] = Math.max(l[1], g); else out.push([g, g]); }); return out; };
 const spanCount = (rs) => rs.reduce((t, r) => t + r[1] - r[0] + 1, 0);
+// A session's recording, sent through the phone's share sheet (WhatsApp and the rest) or saved on a computer, named by
+// what was read (Ahmad, 10 Dec 2026): «سورة الملك», «سورة البقرة من آية ١ إلى آية ٥», «من سورة البقرة آية ٢٨٦ إلى سورة آل عمران آية ١٠».
+function recName(r, rows) {
+  const a = rows[r[0][0]], b = rows[r[r.length - 1][1]], whole = (g, end) => { const s = rows[g][0], n = rows[g + (end ? 1 : -1)]; return !n || n[0] !== s; };
+  const fa = whole(r[0][0], false), fb = whole(r[r.length - 1][1], true), sn = (s) => "سورة " + meta.surahs[s].name;
+  if (a[0] === b[0]) return fa && fb ? sn(a[0]) : a[1] === b[1] ? `${sn(a[0])} آية ${ar(a[1])}` : `${sn(a[0])} من آية ${ar(a[1])} إلى آية ${ar(b[1])}`;
+  return fa && fb ? `من ${sn(a[0])} إلى ${sn(b[0])}` : `من ${sn(a[0])} آية ${ar(a[1])} إلى ${sn(b[0])} آية ${ar(b[1])}`;
+}
+async function recShare(x, rows) {
+  const b = await recGet(String(x.t)); if (!b) return toast("لم يُعثر على التسجيل.");
+  const ext = /ogg/.test(b.type) ? "ogg" : /mp4/.test(b.type) ? "m4a" : "webm", type = b.type.split(";")[0] || "audio/webm";
+  const got = await deliver(b, `${recName(x.r, rows)}.${ext}`, type);
+  if (got === "saved") toast("حُفظ التسجيل في التنزيلات.");
+}
 function actSave() {   // called when a take ends: one session, if at least one whole ayah was read
   if (!FOL.gs || !FOL.gs.size) return;
   const r = ranges(FOL.gs), id = String(FOL.t0);
@@ -5801,9 +5816,9 @@ function actCard(lv) {
       top.append(acEl("strong", "", rows[a][0] === rows[b][0] ? nm(a) + (b > a ? `–${ar(rows[b][1])}` : "") : `${nm(a)} – ${nm(b)}`), acEl("span", "ac-kind", x.k === "h" ? "تسميع" : "قراءة"));
       li.append(top, acEl("small", "", `${when(x.t)} · ${acDur(x.d)}` + (x.j ? (marks.length ? ` · مواضع للمراجعة هنا: ${ar(marks.length)}` : " · فُحصت ولا مواضع للمراجعة هنا") : "")));
       if (recs.includes(String(x.t))) {
-        const play = acEl("button", "btn", "تشغيل التسجيل"), dl = acEl("button", "btn", "تنزيل"); play.type = dl.type = "button";
+        const play = acEl("button", "btn", "تشغيل التسجيل"), dl = acEl("button", "btn", HANDHELD ? "مشاركة" : "تنزيل"); play.type = dl.type = "button";
         play.addEventListener("click", async () => { const bl = await recGet(String(x.t)); if (!bl) return; const au = acEl("audio"); au.controls = true; au.src = URL.createObjectURL(bl); li.append(au); play.remove(); au.play().catch(() => {}); });
-        dl.addEventListener("click", async () => { const bl = await recGet(String(x.t)); if (!bl) return; const l = document.createElement("a"); l.href = URL.createObjectURL(bl); l.download = `${FILE_PRE}recitation-${new Date(x.t).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.${/ogg/.test(bl.type) ? "ogg" : /mp4/.test(bl.type) ? "m4a" : "webm"}`; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 3000); });
+        dl.addEventListener("click", () => recShare(x, rows));
         acts.append(play, dl); li.append(acts);
       }
       ul.append(li);
@@ -5875,9 +5890,9 @@ async function paintActivity() {
           it.append(acEl("strong", "", text), acEl("small", "", ` ${surahName(+q[0])} ${ar(q[1])} · الكلمة ${ar(q[2])} — ${fbWhy(cls, has, heard)} `), go); ol.append(it); });
         det.append(ol, acEl("small", "", "هذه مواضع يشير إليها النموذج الآلي للمراجعة، وليست حكمًا على التلاوة؛ والمرجع فيها شيخك.")); li.append(det);
       }
-      if (recs.includes(String(x.t))) { const play = acEl("button", "btn", "تشغيل التسجيل"), dl = acEl("button", "btn", "تنزيل"); play.type = dl.type = "button";
+      if (recs.includes(String(x.t))) { const play = acEl("button", "btn", "تشغيل التسجيل"), dl = acEl("button", "btn", HANDHELD ? "مشاركة" : "تنزيل"); play.type = dl.type = "button";
         play.addEventListener("click", async () => { const b = await recGet(String(x.t)); if (!b) return; const au = acEl("audio"); au.controls = true; au.src = URL.createObjectURL(b); li.append(au); play.remove(); au.play().catch(() => {}); });
-        dl.addEventListener("click", async () => { const b = await recGet(String(x.t)); if (!b) return; const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${FILE_PRE}recitation-${new Date(x.t).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.${/ogg/.test(b.type) ? "ogg" : /mp4/.test(b.type) ? "m4a" : "webm"}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); });
+        dl.addEventListener("click", () => recShare(x, rows));
         acts.append(play, dl); }
       ul.append(li);
     });
