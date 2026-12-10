@@ -108,6 +108,34 @@ if (JSON.stringify(why) !== JSON.stringify(want.why) || JSON.stringify(quiet[0])
   if (wR !== "2@1-3:ab 3@3.5-6:cd" || rR.breath_groups[1].is_repetition) fails.push("munajjam replaceStretch: " + JSON.stringify(wR));
   if (mj.replaceStretch(dR, 3.5, 6, [V(3, 1, "c", 3.5, 6)]) !== null) fails.push("munajjam replaceStretch kept a stretch missing a word");
 }
+// a place changed by hand (the editor records it: handSpans) stays as the reviewer left it when a stage is done again
+// (keepHand): here the reviewer moved the edge between b and c, and the tool's new look moved the words of ayah 3
+{
+  const mj = require("../tools/tazmin/munajjam.js");
+  const V = (ay, i, w, s, e) => ({ ayah_number: ay, word_index: i, word: w, start: s, end: e, is_repetition: false });
+  const G = (a, b) => ({ start_time: a, end_time: b, is_repetition: false, text: "" });
+  const old = { surah_number: 9, ayahs: [{ ayah_number: 2, start: 1, end: 3, words: [V(2, 1, "a", 1, 2), V(2, 2, "b", 2, 3)] }, { ayah_number: 3, start: 4, end: 6, words: [V(3, 1, "c", 4, 5), V(3, 2, "d", 5, 6)] }],
+    breath_groups: [G(1, 3), G(4, 6)] };
+  const hand = JSON.parse(JSON.stringify(old)); hand.ayahs[0].words[1].end = 2.6; hand.ayahs[0].end = 2.6; hand.breath_groups[0].end_time = 2.6;
+  const hs = mj.handSpans(old, hand);
+  if (JSON.stringify(hs) !== "[[1,3]]") fails.push("munajjam handSpans: " + JSON.stringify(hs));
+  if (mj.handSpans(old, JSON.parse(JSON.stringify(old))).length) fails.push("munajjam handSpans found a change where there was none");
+  hand.hand_spans = hs;
+  const nd = JSON.parse(JSON.stringify(old)); nd.ayahs[0].words[1].end = 2.9; nd.ayahs[1].words[0].end = 4.5; nd.ayahs[1].words[1].start = 4.5; nd.breath_groups[0].end_time = 2.9;
+  const k = mj.keepHand(nd, hand, hs), ws = k.ayahs.map((a) => a.words.map((w) => w.word + w.start + "-" + w.end).join(" ")).join(" | ");
+  if (ws !== "a1-2 b2-2.6 | c4-4.5 d4.5-6" || k.breath_groups[0].end_time !== 2.6 || k.ayahs[0].end !== 2.6 || JSON.stringify(k.hand_spans) !== "[[1,3]]") fails.push("munajjam keepHand: " + ws + " " + JSON.stringify(k.breath_groups));
+}
+// saving keeps each reading of a word read twice in its own time, whatever the order of the ayah's words in the file
+// (at-Tawba: saving with no edit swapped them where the reading went back)
+{
+  const mj = require("../tools/tazmin/munajjam.js");
+  const V = (i, w, s, e, rep) => ({ ayah_number: 1, word_index: i, word: w, start: s, end: e, is_repetition: !!rep });
+  const d = { surah_number: 9, ayahs: [{ ayah_number: 1, start: 0, end: 4, words: [V(1, "a", 2, 3, 1), V(1, "a", 0, 1), V(2, "b", 1, 2), V(2, "b", 3, 4, 1)] }],
+    breath_groups: [{ start_time: 0, end_time: 2, is_repetition: false }, { start_time: 2, end_time: 4, is_repetition: true }] };
+  const o = mj.fromTiers(d, mj.toTiers(d), 4, null), got = o.ayahs[0].words.map((w) => (w.is_repetition ? "R" : "") + w.word + w.start).join(" ");
+  if (got !== "Ra2 a0 b1 Rb3") fails.push("munajjam fromTiers swapped a word read twice: " + got);
+  if (mj.handSpans(d, o).length) fails.push("munajjam handSpans after a save with no edit: " + JSON.stringify(mj.handSpans(d, o)));
+}
 console.log(`tazmin: ${checked} cases with the engine's spans; ${correct} correct recitations, none going back` + (fails.length ? ` — ${fails.length} failures` : ""));
 fails.slice(0, 20).forEach((x) => console.log("  " + x));
 if (!checked || fails.length) process.exit(1);
