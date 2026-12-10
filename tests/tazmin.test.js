@@ -95,6 +95,19 @@ if (JSON.stringify(why) !== JSON.stringify(want.why) || JSON.stringify(quiet[0])
   const rB = mj.regroup(dB, mj.silences(lvB)), wB = rB.ayahs[0].words.map((w) => (w.is_repetition ? "R" : "") + w.start + "-" + w.end).join(" ");
   if (wB !== "0.5-1 1-8.7 9.3-12.4" || rB.total_repetitions || (rB.doubts || []).length) fails.push("munajjam going back in الم dropped: " + JSON.stringify([wB, rB.total_repetitions, rB.doubts]));
 }
+// a second look at a going back (index.html recheckBacks) puts the stretch's words as it found them: here no going back at all
+// (at-Tawba 2-3, Ahmad: «لا إعادة»), so the word read again goes, and the ayah after begins where its first word now does
+{
+  const mj = require("../tools/tazmin/munajjam.js");
+  const V = (ay, i, w, s, e, rep) => ({ ayah_number: ay, word_index: i, word: w, start: s, end: e, is_repetition: !!rep });
+  const dR = { surah_number: 9, min_pause: 0.3, ayahs: [{ ayah_number: 2, start: 1, end: 4.7, words: [V(2, 1, "a", 1, 2), V(2, 2, "b", 2, 3), V(2, 2, "b", 3.5, 4.7, 1)] },
+    { ayah_number: 3, start: 4.7, end: 6, words: [V(3, 1, "c", 4.7, 4.8), V(3, 2, "d", 4.8, 6)] }],
+    breath_groups: [{ start_time: 1, end_time: 3, is_repetition: false }, { start_time: 3.5, end_time: 6, is_repetition: true }] };
+  const rR = mj.replaceStretch(dR, 3.5, 6, [V(3, 1, "c", 3.5, 4.6), V(3, 2, "d", 4.6, 6)]);
+  const wR = rR && rR.ayahs.map((a) => a.ayah_number + "@" + a.start + "-" + a.end + ":" + a.words.map((w) => (w.is_repetition ? "R" : "") + w.word).join("")).join(" ");
+  if (wR !== "2@1-3:ab 3@3.5-6:cd" || rR.breath_groups[1].is_repetition) fails.push("munajjam replaceStretch: " + JSON.stringify(wR));
+  if (mj.replaceStretch(dR, 3.5, 6, [V(3, 1, "c", 3.5, 6)]) !== null) fails.push("munajjam replaceStretch kept a stretch missing a word");
+}
 console.log(`tazmin: ${checked} cases with the engine's spans; ${correct} correct recitations, none going back` + (fails.length ? ` — ${fails.length} failures` : ""));
 fails.slice(0, 20).forEach((x) => console.log("  " + x));
 if (!checked || fails.length) process.exit(1);
