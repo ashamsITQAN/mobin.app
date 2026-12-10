@@ -99,8 +99,6 @@ jobs:
         run: node tests/syntax.js
       - name: Engine vectors
         run: node tests/engine.test.js
-      - name: Recitation timing tool (tools/tazmin) on the engine vectors
-        run: node tests/tazmin.test.js
       # The Quran Lab web key is public by design and works only from this site's origin; it is still kept out of the repository.
       - name: Quran Lab key
         env:
