@@ -136,6 +136,27 @@ if (JSON.stringify(why) !== JSON.stringify(want.why) || JSON.stringify(quiet[0])
   if (got !== "Ra2 a0 b1 Rb3") fails.push("munajjam fromTiers swapped a word read twice: " + got);
   if (mj.handSpans(d, o).length) fails.push("munajjam handSpans after a save with no edit: " + JSON.stringify(mj.handSpans(d, o)));
 }
+// the time between two words of one sentence goes to the word whose letter holds it (Ahmad: «صاحب الحرف»), as at-Tawba
+// (Badr al-Turki) read: a doubled letter or a hamzat al-wasl begins the second; a hidden or merged noon, a meem, a tanween or
+// a long vowel ends the first
+{
+  const mj = require("../tools/tazmin/munajjam.js");
+  [["فَرِيضَةً", "مِّنَ", "b"], ["وَّهُم", "مُّعْرِضُونَ", "b"], ["إِلَى", "النَّاسِ", "b"], ["قَاتِلُوا", "الَّذِينَ", "b"], ["فَإِذَا", "انسَلَخَ", "b"],
+    ["إِن", "كُنتُم", "a"], ["مِن", "وَلِيٍّ", "a"], ["لِقَوْمٍ", "يَعْلَمُونَ", "a"], ["أَبَدًا", "وَلَا", "a"], ["إِلًّا", "وَلَا", "a"], ["وَفِي", "أَنفُسِكُمْ", "a"], ["قَالَ", "رَبُّكَ", null]]
+    .forEach(([a, b, want]) => { if (mj.gapOwner(a, b) !== want) fails.push("munajjam gapOwner " + a + " " + b + ": " + mj.gapOwner(a, b) + ", not " + want); });
+  const V = (i, w, s, e) => ({ ayah_number: 1, word_index: i, word: w, start: s, end: e, is_repetition: false });
+  const ws = [V(1, "إِن", 0, 1), V(2, "كُنتُم", 1.5, 2), V(3, "مُّؤْمِنِينَ", 2.6, 3), V(4, "قَالَ", 3.2, 3.5), V(5, "رَبُّكَ", 3.7, 4), V(6, "مِن", 6, 7), V(7, "وَلِيٍّ", 7.4, 8)];
+  const grp = (xs) => ({ start_time: xs[0].start, end_time: xs[xs.length - 1].end, is_repetition: false, words: xs.map((w) => Object.assign({}, w)) });
+  const d = { surah_number: 9, ayahs: [{ ayah_number: 1, start: 0, end: 8, words: ws }], breath_groups: [grp(ws.slice(0, 5)), grp(ws.slice(5))] };
+  const show = (x) => x.ayahs[0].words.map((w) => w.start + "-" + w.end).join(" ");
+  const c = mj.closeGaps(d, null);
+  // the stop 4-6 between the two sentences stays; مُّؤْمِنِينَ قَالَ and قَالَ رَبُّكَ: neither holds it, each a half
+  if (show(c) !== "0-1.5 1.5-2 2-3.1 3.1-3.6 3.6-4 6-7.4 7.4-8") fails.push("munajjam closeGaps: " + show(c));
+  if (c.breath_groups[0].words[1].start !== 1.5 || c.breath_groups[0].words[1].end !== 2 || c.breath_groups[1].start_time !== 6) fails.push("munajjam closeGaps sentences: " + JSON.stringify(c.breath_groups));
+  if (show(mj.closeGaps(c, null)) !== show(c)) fails.push("munajjam closeGaps twice moves again");
+  // a place changed by hand keeps its gaps
+  if (show(mj.closeGaps(Object.assign({}, d, { hand_spans: [[6, 8]] }), null)).split(" ").slice(5).join(" ") !== "6-7 7.4-8") fails.push("munajjam closeGaps moved a place changed by hand");
+}
 console.log(`tazmin: ${checked} cases with the engine's spans; ${correct} correct recitations, none going back` + (fails.length ? ` — ${fails.length} failures` : ""));
 fails.slice(0, 20).forEach((x) => console.log("  " + x));
 if (!checked || fails.length) process.exit(1);
