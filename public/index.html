@@ -523,7 +523,10 @@ body.kb .modal{top:calc(var(--vvt,0px) + var(--vvh,100vh) / 2);max-height:calc(v
 #ts-status{flex:1 1 0;min-width:0;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #ts-bar .tsi{flex:none;width:36px;height:36px;padding:0;display:inline-grid;place-items:center}
 #ts-bar .tsi svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#ts-bar #ts-fb,#ts-bar #ts-jump{flex:none;padding:5px 8px;font-size:12.5px}
+#ts-bar #ts-fb,#ts-bar #ts-jump,#ts-bar #ts-imam{flex:none;padding:5px 8px;font-size:12.5px}
+#ts-bar #ts-imam[aria-pressed="true"]{border-width:2px;border-color:var(--accent);font-weight:700}
+#ts-bar #ts-imam[aria-pressed="true"]::before{content:"✓ "}   /* on: a mark and a bolder word, not the colour alone */
+body.imam #ts-eye,body.imam #ts-fb,body.imam #ts-jump{display:none}   /* the imam: the words stay in sight, and nothing to look at again */
 #ts-eye .e-open,#ts-eye.show .e-shut{display:none}#ts-eye.show .e-open{display:inline}   /* the eye shows the state: open while the ayat are shown, shut while hidden (Ahmad) */
 body.ts-on #dock{display:none}   /* while reciting, the floating search button steps aside: the page is the reader's */
 /* the hints shown the first time: a ring round the thing spoken of, and a few words beside it */
@@ -960,7 +963,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
   </aside>
 </section>
 
-<div id="ts-bar" hidden><button type="button" id="ts-begin" class="btn" hidden aria-label="ابدأ التلاوة" title="ابدأ التلاوة"><i class="dot" aria-hidden="true"></i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg><span id="ts-begin-t">ابدأ التلاوة</span></button><button type="button" id="ts-end" class="btn tsi" aria-label="إيقاف التسميع" title="إيقاف التسميع"><i class="sq" aria-hidden="true"></i></button><span id="ts-status" role="status"></span><button type="button" id="ts-fb" class="btn" hidden></button><button type="button" id="ts-jump" class="btn" hidden>انتقل إليه</button><button type="button" id="ts-eye" class="btn tsi"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="e-open"><path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></g><g class="e-shut"><path d="M3 10c2 3.200 5.200 5 9 5s7-1.800 9-5M12 15v3.500M7.500 14.200 6 17.200M16.500 14.200l1.500 3M4.300 11.800 2.500 14M19.700 11.800l1.800 2.200"/></g></svg></button><button type="button" id="ts-act" class="btn tsi" aria-label="نشاطي" title="نشاطي: جلساتي وختمتي وإحصاءاتي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/></svg></button><button type="button" id="ts-help" class="btn tsi" aria-label="كيف أستعمل التسميع؟ والخصوصية" title="كيف أستعمل التسميع؟ والخصوصية">؟</button><progress id="ts-prog" max="1" value="0" hidden></progress></div>
+<div id="ts-bar" hidden><button type="button" id="ts-begin" class="btn" hidden aria-label="ابدأ التلاوة" title="ابدأ التلاوة"><i class="dot" aria-hidden="true"></i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg><span id="ts-begin-t">ابدأ التلاوة</span></button><button type="button" id="ts-end" class="btn tsi" aria-label="إيقاف التسميع" title="إيقاف التسميع"><i class="sq" aria-hidden="true"></i></button><span id="ts-status" role="status"></span><button type="button" id="ts-fb" class="btn" hidden></button><button type="button" id="ts-jump" class="btn" hidden>انتقل إليه</button><button type="button" id="ts-imam" class="btn" aria-pressed="false" title="مرشد الإمام: للإمام في الصلاة الجهرية. يتابع قراءتك والآيات ظاهرة، ويبقى على موضعك في التكبير والركوع والسجود والفاتحة، بلا رسائل ولا اهتزاز.">الإمام</button><button type="button" id="ts-eye" class="btn tsi"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="e-open"><path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></g><g class="e-shut"><path d="M3 10c2 3.200 5.200 5 9 5s7-1.800 9-5M12 15v3.500M7.500 14.200 6 17.200M16.500 14.200l1.500 3M4.300 11.800 2.500 14M19.700 11.800l1.800 2.200"/></g></svg></button><button type="button" id="ts-act" class="btn tsi" aria-label="نشاطي" title="نشاطي: جلساتي وختمتي وإحصاءاتي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/></svg></button><button type="button" id="ts-help" class="btn tsi" aria-label="كيف أستعمل التسميع؟ والخصوصية" title="كيف أستعمل التسميع؟ والخصوصية">؟</button><progress id="ts-prog" max="1" value="0" hidden></progress></div>
 <div id="tour" hidden><div id="tour-ring"></div><div id="tour-box" role="dialog" aria-live="polite"><p id="tour-text"></p><div class="tour-nav"><span id="tour-n"></span><button type="button" id="tour-skip" class="btn">تخطٍّ</button><button type="button" id="tour-next" class="btn main">التالي</button></div></div></div>
 <div id="dock" aria-label="أدوات القراءة">
   <button type="button" id="me-open" class="dockb" aria-label="مساحتي: خططي وأهدافي ونشاطي وعلاماتي وتعليقاتي" title="مساحتي"><svg viewBox="0.99 1.19 22.02 22.02" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.500 20a7.500 7.500 0 0 1 15 0"/></svg><span>مساحتي</span></button>
@@ -1369,6 +1372,10 @@ if (MOVE_IN !== null) try { history.replaceState(null, "", location.pathname + l
 let tsHint = store.get("tshint", "1") === "1";   // prompt the next word when the reader stops or goes astray
 let tsFb = store.get("tsfb", "1") === "1", tsRec = store.get("tsrec", "0") === "1";   // recitation: places to look at again after each ayah; keep a recording
 let tsHide = store.get("tshide", "1") === "1", tsNoMark = store.get("tsmark", "0") === "1";   // recitation: hide the words until read, and the ayah numbers too
+// «مرشد الإمام» (Ahmad, 10 Dec 2026): the imam in a prayer read aloud, with no hand on the screen. The words are shown and
+// followed; nothing is said, flagged or vibrated; al-Fatiha and the takbir of each move leave the place where it was.
+// On for one sitting only: the reader turns it on in the bar, and it is off again when the sitting ends.
+let imam = false, imamHide = null;
 let view = store.get("view", "print"), zoom = Math.max(1.2, Math.min(3, +store.get("zoom", "1.4") || 1.4));   // "flow": the page's words set again in bigger lines
 let mode = store.get("mode", "auto"), theme = store.get("theme", "auto");
 let hidden = new Set(); try { hidden = new Set(JSON.parse(store.get("hidden", "[]"))); } catch (e) {}
@@ -4853,6 +4860,7 @@ function qlLoader() {
 const qlWords = { needs_connection: "اتصل بالإنترنت ثم حاول مرة أخرى.", download_failed: "تعذّر التنزيل الآن؛ حاول لاحقًا.", microphone_denied: "لم يُسمح باستعمال الميكروفون. اسمح به من إعدادات المتصفح ثم حاول.", microphone_unavailable: "لا يوجد ميكروفون متاح على هذا الجهاز.", storage_full: "لا توجد مساحة كافية لتنزيل النموذج.", runtime_unsupported: "هذا المتصفح لا يدعم تشغيل النموذج؛ جرّب متصفحًا أحدث.", interrupted: "انقطعت التلاوة؛ ابدأ من جديد.", invalid_key: "التسميع غير مفعّل في هذه النسخة.", server_rejected: "رفض خادم Quran Lab هذا الموقع." };
 const qlSay = (e) => (e && qlWords[e.code]) || "تعذّر تشغيل التسميع" + (e && e.code ? " (" + e.code + ")." : ".");
 const tsSay = (t) => { $("#ts-status").textContent = t; };
+const fSay = (t) => { if (!imam) tsSay(t); };   // what the following says to a reader: nothing of it to the imam in his prayer
 async function qlReady() {   // the client and the open model, made once; the first time downloads the model (about 56 MB)
   if (qlModel) return qlModel;
   const pr = $("#ts-prog");
@@ -4889,7 +4897,8 @@ async function folIndex(model) {
   for (let p = 0; p + K <= n; p++) { let key = 0; for (let k = 0; k < K; k++) key = key * 38 + U[p + k]; const l = idx.get(key); if (l) l.push(p); else idx.set(key, [p]); }
   // the isti'adha is not an ayah: its sounds are put together from words of the mushaf that hold them (113:1 and the end of 16:98)
   const wordU = (s, a, w1, w2) => { const g = rows.findIndex((r) => r[0] === s && r[1] === a), o = []; for (let p = start[g]; p < start[g + 1]; p++) if (uw[p] >= w1 - 1 && uw[p] <= w2 - 1) o.push(U[p]); return o; };
-  Object.assign(FOL, { U, ug, uw, start, n, idx, rows, blank: model.tokens.blank, bar, ist: Uint8Array.from([...wordU(113, 1, 2, 2), ...wordU(16, 98, 5, 8)]) });
+  // the takbir of the prayer, put together the same way: «ٱللَّهُ» (112:2, its first word) and «أَكْبَرُ» (29:45, word 17)
+  Object.assign(FOL, { U, ug, uw, start, n, idx, rows, blank: model.tokens.blank, bar, ist: Uint8Array.from([...wordU(113, 1, 2, 2), ...wordU(16, 98, 5, 8)]), takbir: Uint8Array.from([...wordU(112, 2, 1, 1), ...wordU(29, 45, 17, 17)]) });
 }
 // Where is this being read? The last heard units vote, six at a time, for the places of the mushaf that hold the same run.
 function folLocate(H, force) {
@@ -4902,6 +4911,14 @@ function folLocate(H, force) {
   }
   const cands = [];
   votes.forEach((v, d) => { const sc = v + (votes.get(d - 1) || 0) + (votes.get(d + 1) || 0) + (votes.get(d - 2) || 0) + (votes.get(d + 2) || 0); if (sc >= 5 && v >= (votes.get(d - 1) || 0) && v >= (votes.get(d + 1) || 0)) cands.push([d, sc]); });
+  // The imam reads al-Fatiha in every rak'ah: it marks a new rak'ah and is never the place being read. Its phrases are found
+  // in other surahs too («الحمد لله رب العالمين», «الصراط المستقيم»), so while al-Fatiha itself is among the places found
+  // (measured on Ahmad's mock prayer: it was, from its first words on), what is heard is al-Fatiha, and nowhere is taken.
+  if (imam) {
+    const top0 = Math.max(...cands.map((c) => c[1]));
+    if (cands.some((c) => c[0] < FOL.start[7] && c[1] >= top0 * 0.6)) return null;
+    for (let i = cands.length - 1; i >= 0; i--) if (cands[i][0] < FOL.start[7]) cands.splice(i, 1);
+  }
   if (!cands.length) return null;
   const best = Math.max(...cands.map((c) => c[1])), top = cands.filter((c) => c[1] >= best * 0.8);
   // the same words occur in many places: wait for more of the reading, then take the place nearest the open page
@@ -4973,7 +4990,7 @@ function folGapSkip(T, p0, end) {
 // evidence as folSkipped) is not followed there: the place stays, and the reader is prompted with its next words.
 // A phrase passed over inside the same ayah is still followed past (folGapSkip, folSkipped).
 function folCross(p0, q) {
-  const { ug, rows, n } = FOL; if (p0 == null || q == null || q <= p0 || p0 >= n) return false;
+  const { ug, rows, n } = FOL; if (imam || p0 == null || q == null || q <= p0 || p0 >= n) return false;   // (the imam is followed wherever he reads on)
   if (ug[Math.min(n - 1, q)] === ug[p0]) return false;
   const ws = folWordsIn(p0, q).filter(([g, w]) => { const r = FOL.done.get(rows[g][0] + ":" + rows[g][1]); return !(r && w >= r[0] && w <= r[1]); });
   const whole = (g) => !FOL.done.has(rows[g][0] + ":" + rows[g][1]) && ws.filter((x) => x[0] === g).length >= rows[g][3].length;
@@ -4987,7 +5004,7 @@ function folHold(H, other) {
   if (FOL.away.heldAt === g1) return; FOL.away.heldAt = g1;   // said once for each ayah read ahead
   folAway({ pos: other, from: other });
   FOL.hintPos = FOL.pos; folHint(true);
-  tsSay(`لم تُكمل ${folName(g0)} بعد؛ ما تقرؤه الآن من الآية ${ar(FOL.rows[g1][1])}. أكمل من موضعك، وانظر الكلمتين اللتين تظهران لحظة.`);
+  fSay(`لم تُكمل ${folName(g0)} بعد؛ ما تقرؤه الآن من الآية ${ar(FOL.rows[g1][1])}. أكمل من موضعك، وانظر الكلمتين اللتين تظهران لحظة.`);
 }
 // Whole words of the text in units [p, q): the words passed over with nothing heard in them.
 function folWordsIn(p, q) {
@@ -5007,7 +5024,7 @@ function folSkipped(p0) {
   FOL.skipW = FOL.skipW || new Set(); ws.forEach(([g, w]) => FOL.skipW.add(rows[g][0] + ":" + rows[g][1] + ":" + w));   // shown only once they are read
   const byG = new Map(); ws.forEach(([g, w]) => { (byG.get(g) || byG.set(g, []).get(g)).push(w); });
   const parts = [...byG].map(([g, w]) => (!FOL.done.has(rows[g][0] + ":" + rows[g][1]) ? `الآية ${ar(rows[g][1])}` : `${ar(w.length)} من كلمات الآية ${ar(rows[g][1])}`));
-  tsSay(`لم أسمع ${parts.join(" و")}. ارجع إليها إن شئت، أو تابع.`); FOL.notes = (FOL.notes || 0) + 1;
+  fSay(`لم أسمع ${parts.join(" و")}. ارجع إليها إن شئت، أو تابع.`); FOL.notes = (FOL.notes || 0) + 1;
 }
 // Between two surahs the reader says the basmala, which is not in the run of ayat (only al-Fatiha begins with it as an ayah).
 // At the start of a surah the newly heard units are therefore laid against the basmala first:
@@ -5037,17 +5054,129 @@ function folBasmala(S, B, lead) {   // (B: another opening formula in place of t
 // The start of a surah that the place has reached, or is within a few sounds of (the last sounds of a surah are often
 // still on their way when the basmala begins); -1 when there is none.
 // The start of the ayah before the one being read: the following never goes back past it by itself.
-function folFloor() { const { pos, n, start, ug } = FOL; return pos == null ? 0 : start[Math.max(0, ug[Math.min(n - 1, pos)] - 1)]; }
+// How far back a repeat is followed (Ahmad, 10 Dec 2026: «لا بأس أن يتتبع البرنامج الكلمات المعادة في الآية الحالية أو
+// الآية السابقة لا أكثر من ذلك»، ثم «في حالة كانت الآية السابقة طويلة يمكن أن يكون الرجوع لسطرين بالكثير»): the whole of
+// the ayah being read, and of the ayah before it no more than reaches two lines of the page above the line being read.
+// (The imam's al-Fatiha is never gone back into.)
+function folFloor() {
+  const { pos, n, start, ug } = FOL; if (pos == null) return 0;
+  const g = ug[Math.min(n - 1, pos)], up = folLinesUp(2);
+  let f = Math.min(start[g], Math.max(start[Math.max(0, g - 1)], up));
+  if (imam) f = Math.max(f, start[7]);
+  return f;
+}
+// The first unit of the line k lines above the line of the word last read, on the pages in sight; -1 when not known
+// (another page, or a view of the text without the mushaf's lines).
+function folLinesUp(k) {
+  if (!FOL.now) return -1;
+  const el = spread.querySelector(`.art svg g.word[data-word-key="${FOL.now}"]`), line = el && el.closest("g.line"); if (!line) return -1;
+  const lines = [...spread.querySelectorAll(".art svg g.line")], i = lines.indexOf(line); if (i < k) return -1;
+  for (let j = i - k; j <= i; j++) { const w = lines[j].querySelector("g.word[data-word-key]"); if (w) return folUnitOf(w.dataset.wordKey); }   // (a line of a surah's title has no words)
+  return -1;
+}
+function folUnitOf(key) {   // the first unit of the word s:a:w
+  const [s, a, w] = key.split(":").map(Number), g = FOL.rows.findIndex((r) => r[0] === s && r[1] === a); if (g < 0) return -1;
+  for (let p = FOL.start[g]; p < FOL.start[g + 1]; p++) if (FOL.uw[p] >= w - 1) return p;
+  return FOL.start[g];
+}
 function folSurahEdge() {
   const { pos, n, start, ug, rows } = FOL; if (pos == null || pos <= 0 || pos >= n) return -1;
   const g = ug[pos];
   if (pos === start[g] && rows[g][1] === 1) return pos;
   return g + 1 < rows.length && rows[g + 1][1] === 1 && start[g + 1] - pos <= 6 ? start[g + 1] : -1;
 }
-function folHeard(d) {   // one chunk of the take: the settled units so far
+// The imam's takbir between the moves of the prayer is not Quran, but «الله» in it is like the word of an ayah near the
+// place (measured on Ahmad's mock prayer, 10 Dec 2026: the place was pulled back from 4:70:7 to 4:70:4 in one run, and on
+// from 4:74:21 to 4:75:2 in another). Once the takbir has been heard whole, the place goes back to where it stood before
+// it began, and is held there without a word until the reading goes on: from the place, or (after al-Fatiha) elsewhere.
+function folTakbir(H) {
+  const B = FOL.takbir, nb = B.length, cost = (x, y) => (x === y ? 0 : x > 30 && y > 30 && Math.abs(x - y) === 3 ? 0.4 : 1);
+  // the takbir laid from each of the last units on: where it begins, whole (its cost and end), or still being said
+  let full = null, wait = false;
+  // (its first two sounds, the hamzat wasl «ءَ», are not said when it is joined to the word before: «عظيمًا ٱللَّهُ أكبر»)
+  for (let b = Math.max(0, H.length - nb - 12); b <= H.length - 3; b++) {
+    const m = Math.min(H.length - b, nb + 6); let prev = new Float32Array(nb + 1), row = new Float32Array(nb + 1); for (let j = 0; j <= nb; j++) prev[j] = Math.max(0, j - 2);
+    let best = null;
+    for (let i = 1; i <= m; i++) {
+      row[0] = i; for (let j = 1; j <= nb; j++) row[j] = Math.min(prev[j - 1] + cost(H[b + i - 1], B[j - 1]), prev[j] + 1, row[j - 1] + 1);
+      [prev, row] = [row, prev];
+      if (i >= nb - 3 && (!best || prev[nb] < best.c)) best = { c: prev[nb], end: b + i };
+    }
+    if (best && best.c / nb <= 0.3) { if (!full || best.c <= full.c) full = { b, c: best.c, end: best.end }; }
+    else if (m < nb && Math.min(...prev.slice(Math.max(1, m - 3), Math.min(nb, m + 3) + 1)) / m <= 0.34) wait = true;
+  }
+  // what may still become a takbir is not followed into the next ayah yet (the ayah being read is followed to its end:
+  // its last sounds may be the takbir's first, «فتيلا» and «الله»)
+  if (!full) return wait ? "wait" : false;
+  const end = full.end, begin = full.b, t = FOL.tk; if (t && t.take === FOL.take && end <= t.end + 2) return false;   // (that takbir was seen already)
+  FOL.tk = { take: FOL.take, end };
+  if (FOL.pos == null) { FOL.cut = Math.max(FOL.cut || 0, end); return true; }   // the opening takbir: the place is looked for after it
+  // (two units of slack: the takbir's first vowel may be the last vowel of the ayah before it, «عظيما الله»)
+  const h = [...(FOL.hist || [])].reverse().find((x) => x.take !== FOL.take || x.seen <= begin + 2);
+  if (h) { Object.assign(FOL, { pos: h.pos, from: h.from, now: h.now, done: new Map(h.done), skipW: new Set(h.skipW) }); folPaint(false); }
+  FOL.away = { cut: H.length, hit: null, shown: true }; FOL.bad = 0; FOL.edge = null; if (FOL.take) FOL.take.away = true;
+  return true;
+}
+// A repeat (Ahmad, 10 Dec 2026: «البرنامج لا يعيد التعرف على الكلمات المعادة»): the units heard since the place was last
+// reached (FOL.marks) are laid from the start of each word back to folFloor, and from the place itself. When they read as the words
+// from an earlier one on, and not as what follows the place, the reader has gone back to repeat: the place goes there,
+// and the words are followed again as they are read.
+function folRestart(H) {
+  const { U, ug, uw, n } = FOL, marks = (FOL.marks || []).filter((r) => r.take === FOL.take && r.pos != null); if (!marks.length) return false;
+  const cost = (x, y) => (x === y ? 0 : x > 30 && y > 30 && Math.abs(x - y) === 3 ? 0.4 : 1), floor = folFloor();
+  const find = (Q, at) => {   // a repeat in the units Q, heard after the place at: { k: where it begins, c: its cost, e: where it ends }
+    const L = Q.length; if (L < 4 || L > 40) return null;
+    // Q laid from unit k on (free end): [its cost, the unit where it ends]. lead: how many of the first sounds heard may belong
+    // to something else (a word begun after the place before going back, as in «… سَبْعَ سَـ | وَهُوَ الْعَزِيزُ»)
+    const lay = (k, lead) => {
+      const m = Math.min(n - k, L + 8); if (m <= 0) return [L, k];
+      let prev = new Float32Array(m + 1), row = new Float32Array(m + 1); for (let j = 0; j <= m; j++) prev[j] = Math.max(0, j - 2);   // (the first two sounds of the word may go unheard)
+      for (let i = 1; i <= L; i++) { row[0] = Math.max(0, i - lead); for (let j = 1; j <= m; j++) row[j] = Math.min(prev[j - 1] + cost(Q[i - 1], U[k + j - 1]), prev[j] + 1, row[j - 1] + 1); [prev, row] = [row, prev]; }
+      let bj = 0; for (let j = 1; j <= m; j++) if (prev[j] < prev[bj]) bj = j;
+      return [prev[bj], k + bj];
+    };
+    for (const lead of L >= 8 ? [0, 3] : [0]) {
+      if (lay(at, lead)[0] / (L - lead) < 0.5) return null;   // it goes on from the place: not a repeat
+      let best = null;
+      for (let k = floor; k < at - 2; k++) {
+        if (k > 0 && ug[k] === ug[k - 1] && uw[k] === uw[k - 1]) continue;   // words begin only
+        const [c, e] = lay(k, lead); if (c / (L - lead) <= 0.25 && (!best || c <= best.c)) best = { k, c, e };   // (the nearest of equals)
+      }
+      if (best) return best;
+    }
+    return null;
+  };
+  const last = marks[marks.length - 1]; let best = find(H.slice(last.h), last.pos), from = last.h; if (!best) return false;
+  // The sounds come a few at a time, and the first ones of a repeat may have been taken as steps on: heard from the places
+  // before those steps, the repeat is laid on more of what was heard, and the longest that still reads as one is taken.
+  for (let i = marks.length - 2; i >= 0; i--) { const b = find(H.slice(marks[i].h), marks[i].pos); if (!b) break; best = b; from = marks[i].h; }
+  const p0 = FOL.pos; FOL.pos = best.e; FOL.from = best.k; FOL.bad = 0; FOL.marks = [{ take: FOL.take, h: H.length, pos: FOL.pos }];
+  FOL.rsAt = { take: FOL.take, h: from };   // following goes on from what was heard from the repeat on
+  if (FOL.take) { FOL.take.back = true; FOL.take.low = Math.min(FOL.take.low == null ? Infinity : FOL.take.low, best.k); }
+  if (FOL.away) folAway(null);
+  FOL.now = ""; folReveal(); if (FOL.pos === p0) folPaint(false);
+  return true;
+}
+function folHeard(d) {
+  const p0 = FOL.pos; folHeard1(d);
+  // (a takbir may be beginning: the place does not go back, nor on into the next ayah, yet)
+  const th = FOL.tbHold; FOL.tbHold = null;
+  if (th && FOL.pos != null && (FOL.pos < th.pos || FOL.ug[Math.max(0, FOL.pos - 1)] !== th.g)) { Object.assign(FOL, { pos: th.pos, from: th.from, now: th.now, done: th.done, skipW: th.skipW }); folPaint(false); }
+  // the last places reached, and where the units heard after each begin (for a repeat, folRestart)
+  const mk = FOL.marks || (FOL.marks = []), lm = mk[mk.length - 1];
+  if (!lm || lm.take !== FOL.take) FOL.marks = [{ take: FOL.take, h: FOL.pos !== p0 ? FOL.seen || 0 : 0, pos: FOL.pos }];
+  else if (FOL.pos !== p0) { mk.push({ take: FOL.take, h: FOL.seen || 0, pos: FOL.pos }); if (mk.length > 8) mk.shift(); }
+  // the imam: the place as it stood after each chunk, to go back to when a takbir turns out to have moved it
+  if (imam && FOL.pos != null) { const hs = FOL.hist || (FOL.hist = []), l = hs[hs.length - 1]; if (!l || l.take !== FOL.take || l.seen !== FOL.seen) { hs.push({ take: FOL.take, seen: FOL.seen, pos: FOL.pos, from: FOL.from, now: FOL.now, done: new Map(FOL.done), skipW: new Set(FOL.skipW || []) }); if (hs.length > 80) hs.shift(); } }
+}
+function folHeard1(d) {   // one chunk of the take: the settled units so far
   const H = []; for (let i = 0; i < d.settled && i < d.tokens.length; i++) { const id = d.tokens[i].id; if (id !== FOL.blank && id !== FOL.bar && id < 37) H.push(id); }
   if (d.isFinal) for (let i = d.settled; i < d.tokens.length; i++) { const id = d.tokens[i].id; if (id !== FOL.blank && id !== FOL.bar && id < 37) H.push(id); }
   const fresh = H.length - (FOL.seen || 0); if (fresh <= 0) return; FOL.seen = H.length;
+  const tb = imam && folTakbir(H); if (tb === true) return;
+  FOL.tbHold = tb === "wait" && FOL.pos > 0 ? { g: FOL.ug[FOL.pos - 1], pos: FOL.pos, from: FOL.from, now: FOL.now, done: new Map(FOL.done), skipW: new Set(FOL.skipW || []) } : null;
+  // (not a repeat: what may be a takbir beginning, nor what the imam says after one, «سمع الله لمن حمده», before he reads on)
+  if (FOL.pos != null && tb !== "wait" && !(imam && FOL.away) && folRestart(H)) return;
   if (FOL.pos == null) {
     // A sitting opens with the isti'adha and the basmala, which say nothing of where the reading is: they are let pass,
     // and the place is looked for only in what is read after them.
@@ -5059,7 +5188,7 @@ function folHeard(d) {   // one chunk of the take: the settled units so far
         const r = folBasmala(H.slice(FOL.cut || 0), step === "ist" ? FOL.ist : null, 3);
         if (r === "wait") { if (d.isFinal) continue; return; }
         o[step] = r;
-        if (r > 0) { FOL.cut = (FOL.cut || 0) + r; o.said = true; o.take = FOL.take; if (FOL.take) FOL.take.extra = true; tsSay("أكمل القراءة… أتابعك من أول ما تقرؤه بعد الاستعاذة والبسملة."); }
+        if (r > 0) { FOL.cut = (FOL.cut || 0) + r; o.said = true; o.take = FOL.take; if (FOL.take) FOL.take.extra = true; fSay("أكمل القراءة… أتابعك من أول ما تقرؤه بعد الاستعاذة والبسملة."); }
       }
       if (o.ist != null && o.bsm != null) o.done = true;
     }
@@ -5081,15 +5210,24 @@ function folHeard(d) {   // one chunk of the take: the settled units so far
     }
     else {
       const hit = folLocate(since, d.isFinal);
-      // the same passage: a little further on, or back within the ayah before; further back (a repeat from earlier ayat)
-      // only when the reader has gone on with it long enough for it to be clear
-      // (going back: to the ayah before the one being read on a shorter stretch heard, further back only on a longer one)
-      const prevAyah = hit && FOL.ug[Math.max(0, hit.pos - 1)] >= FOL.ug[Math.max(0, FOL.pos - 1)] - 1;   // (the ayah before the last one read)
+      // the same passage: a little further on, or back as far as folFloor
       if (hit && hit.pos < FOL.pos && FOL.take) FOL.take.back = true;
       // further on, in the next ayat: held at the place (Ahmad), once it is clear the reading is there
       if (hit && hit.from > FOL.pos && (folAhead(hit.from) || hit.pos < FOL.pos + 70) && folCross(FOL.pos, hit.from)) { if (since.length >= 20 || d.isFinal) folHold(H, hit.pos); return; }
-      if (hit && hit.pos < FOL.pos + 70 && (hit.pos > folFloor() || (hit.pos > FOL.pos - 500 && (since.length >= (prevAyah ? 24 : 40) || d.isFinal)))) { const p0 = FOL.pos; FOL.pos = hit.pos; FOL.from = hit.from; folAway(null); FOL.bad = 0; if (hit.pos > p0) folGapSkip(since, p0, hit.pos); else if (FOL.take) FOL.take.low = Math.min(FOL.take.low == null ? Infinity : FOL.take.low, hit.from); }
+      // back no further than folFloor (Ahmad's rule for a repeat): reading from earlier than that is not followed there
+      if (hit && hit.pos < FOL.pos + 70 && hit.from >= folFloor()) { const p0 = FOL.pos; FOL.pos = hit.pos; FOL.from = hit.from; folAway(null); FOL.bad = 0; if (hit.pos > p0) folGapSkip(since, p0, hit.pos); else if (FOL.take) FOL.take.low = Math.min(FOL.take.low == null ? Infinity : FOL.take.low, hit.from); }
       else if (hit && hit.pos > FOL.pos - 500 && hit.pos < FOL.pos + 70) return;
+      // The imam cannot tap «go there»: a place elsewhere is taken once a second finding goes on from the first (he is reading on there)
+      else if (imam) {   // the imam reading on elsewhere: taken when a second stretch heard reads on from the first place found (a phrase
+        // said again, as the taslim «السلام عليكم ورحمة الله» twice, is found at the same place again and is not taken)
+        // (each place is found from the last sounds heard: the second must begin where the first ended, not overlap it)
+        const c = FOL.away.cand;
+        if (hit && FOL.ug[hit.pos - 1] !== 0) {
+          if (c && hit.from >= c.pos - 2 && hit.from - c.pos < 120) { FOL.pos = hit.pos; FOL.from = hit.from; folAway(null); FOL.bad = 0; folReveal(); }
+          else if (!c || hit.from < c.from || hit.from >= c.pos + 120) FOL.away.cand = hit;   // (one that overlaps the first goes on with it)
+        }
+        return;
+      }
       else { if (hit && FOL.ug[hit.pos - 1] !== 0 && (!FOL.away.hit || FOL.ug[FOL.away.hit.pos - 1] !== FOL.ug[hit.pos - 1])) folAway(hit); else if (!FOL.away.shown && since.length >= 24) folAway(undefined); return; }
     }
     folReveal(); return;
@@ -5113,6 +5251,8 @@ function folHeard(d) {   // one chunk of the take: the settled units so far
     const sk = FOL.edge && FOL.edge.said && FOL.edge.take === FOL.take ? FOL.edge.skip : 0;
     let tail = null;
     if (sk > H.length - 28) { tail = H.slice(sk); if (tail.length < 5) return; }   // only what came after the basmala is followed
+    const rh = FOL.rsAt && FOL.rsAt.take === FOL.take ? FOL.rsAt.h : -1;   // and after a repeat, only what was heard from its start
+    if (!tail && rh > H.length - 28) tail = H.slice(rh);
     const p0 = FOL.pos;
     if (folTrack(H, tail ? Math.min(fresh, tail.length) : fresh, tail)) {
       if (folCross(p0, FOL.heardFrom)) { const other = FOL.pos; FOL.pos = p0; FOL.bad = 0; folHold(H, other); return; }
@@ -5145,7 +5285,8 @@ if (navigator.webdriver) window.__iqra = { FOL, folHeard: (d) => folHeard(d), fo
 const folName = (g) => `${surahName(FOL.rows[g][0])}، الآية ${ar(FOL.rows[g][1])}`;
 function folAway(hit) {   // null: back on track; undefined: off the place, the other place not known yet; else the other place
   const bar = $("#ts-bar"), jump = $("#ts-jump");
-  if (hit === null) { const was = FOL.away && FOL.away.shown; FOL.away = null; bar.classList.remove("away"); jump.hidden = true; if (was) tsSay("أتابعك. تظهر الكلمات كلما قرأتها."); return; }
+  if (hit === null) { const was = FOL.away && FOL.away.shown; FOL.away = null; bar.classList.remove("away"); jump.hidden = true; if (was) fSay("أتابعك. تظهر الكلمات كلما قرأتها."); return; }
+  if (imam) { if (FOL.away) { FOL.away.shown = true; if (hit) FOL.away.hit = hit; } if (FOL.take) FOL.take.away = true; return; }   // the imam: the place is kept, with no word, mark or vibration
   if (FOL.away) FOL.away.shown = true;
   const here = folName(FOL.ug[Math.min(FOL.n - 1, FOL.pos)]);   // the ayah to go on from
   if (FOL.take) FOL.take.away = true;
@@ -5241,10 +5382,10 @@ function takeEnd(judge) {   // end the running take here; it is judged only when
   const { ug, n } = FOL, edge = (p) => p != null && (p === 0 || p >= n || ug[p] !== ug[p - 1]);
   // (the engine reads a take as the ayat recited once from a start to a stop: a take that went back, to repeat or restart,
   //  holds some of it twice and is not judged)
-  tk.endPos = FOL.pos; tk.judge = judge && tsFb && !tk.away && !tk.extra && !tk.back && edge(tk.startPos) && edge(tk.endPos) && tk.endPos > tk.startPos;
+  tk.endPos = FOL.pos; tk.judge = judge && tsFb && !imam && !tk.away && !tk.extra && !tk.back && edge(tk.startPos) && edge(tk.endPos) && tk.endPos > tk.startPos;
   if (tk.endPos > (tk.startPos || 0) && tk.startPos != null) { const a = FOL.rows[ug[tk.startPos]], b = FOL.rows[ug[tk.endPos - 1]]; if (a[0] === b[0]) { try { ses.reportRecited(a[0], a[1], b[1]); } catch (e) {} } }
   // An ayah that was read but cannot be looked over (a part repeated, or the reading left its place) is said so, with how to have it looked over.
-  if (judge && tsFb && !tk.judge && (tk.back || tk.away) && tk.startPos != null && tk.endPos > tk.startPos) {
+  if (judge && tsFb && !imam && !tk.judge && (tk.back || tk.away) && tk.startPos != null && tk.endPos > tk.startPos) {
     const a = FOL.rows[ug[Math.min(tk.startPos, tk.low == null ? Infinity : tk.low)]], b = FOL.rows[ug[tk.endPos - 1]];   // (from the furthest back the reading went in this take)
     tsSay(`لم تُراجَع ${a === b ? "الآية " + ar(a[1]) : `الآيات ${ar(a[1])}–${ar(b[1])}`} لأنك أعدت جزءًا منها أو خرجت عن موضعها. اقرأها مرة واحدة من أولها إلى آخرها لتُراجَع.`);
   }
@@ -5318,14 +5459,14 @@ async function folTake() {   // one sitting: the microphone until the reader end
   try {
     const context = (await qlClient.diagnose()).context || model.defaultContext;
     if (!tsDev) mic = await micOpen();
-    tsSay("أسمعك… اقرأ من أي موضع في المصحف."); $("#ts-bar").classList.add("live");
+    fSay("أسمعك… اقرأ من أي موضع في المصحف."); $("#ts-bar").classList.add("live");
     let said = false, last = null;
     while (FOL.on) {
       const ses = tsDev ? await model.listen({ from: model.sampleClips[0], context }) : model.session({ sampleRate: mic.rate, context });
       qlSession = ses; FOL.seen = 0; FOL.cut = 0;
       const tk = FOL.take = { startPos: FOL.pos, context, away: false, fin: null };
       if (mic) { mic.queue.splice(0).forEach((b) => ses.push(b)); mic.sink = ses; }
-      for await (const chunk of ses.chunks) { last = chunk.decoded; if (navigator.webdriver) (window.__iqraHeard = window.__iqraHeard || {})[FOL.take ? FOL.take.n || (FOL.take.n = Object.keys(window.__iqraHeard).length + 1) : 0] = { text: last.text, pos: FOL.now, away: !!FOL.away, back: !!(FOL.take && FOL.take.back), start: FOL.take && FOL.take.startPos, fin: !!(FOL.take && FOL.take.fin) }; folHeard(last); if (!said && FOL.pos != null) { said = true; tsSay("أتابعك. تظهر الكلمات كلما قرأتها."); } folCut(); }
+      for await (const chunk of ses.chunks) { last = chunk.decoded; if (navigator.webdriver) (window.__iqraHeard = window.__iqraHeard || {})[FOL.take ? FOL.take.n || (FOL.take.n = Object.keys(window.__iqraHeard).length + 1) : 0] = { text: last.text, pos: FOL.now, away: !!FOL.away, back: !!(FOL.take && FOL.take.back), start: FOL.take && FOL.take.startPos, fin: !!(FOL.take && FOL.take.fin) }; folHeard(last); if (!said && FOL.pos != null) { said = true; fSay("أتابعك. تظهر الكلمات كلما قرأتها."); } folCut(); }
       if (mic) mic.sink = null;
       if (tsDev && !tk.fin) { tk.endPos = FOL.pos; tk.judge = tsFb && tk.startPos != null; tk.fin = ses.finish(); }
       if (!tk.fin) break;   // the take ended by itself: its time limit, or the page was hidden
@@ -5449,6 +5590,7 @@ async function folStart() {
     ["#ts-begin", "زر التسجيل. في أول مرة انتظر حتى يكتمل تنزيل نموذج التسميع ويصير الزر أحمر، ثم اضغطه واسمح بالميكروفون واقرأ من أي موضع."],
     ["#ts-end", "إيقاف التسميع وإنهاء الجلسة."],
     ["#ts-eye", "العين: أخفِ الآيات لتختبر حفظك، أو أظهرها لتقرأ والتطبيق يتابعك."],
+    ["#ts-imam", "مرشد الإمام: للإمام في الصلاة الجهرية. اضغطه قبل الصلاة ثم «ابدأ التلاوة»: يتابع قراءتك والآيات ظاهرة، ويبقى على موضعك في التكبير والركوع والسجود والفاتحة، بلا رسائل ولا اهتزاز. وأنهِ الجلسة بعد الصلاة.", 3],
     ["#ts-act", "نشاطي: جلساتك وختمتك وإحصاءاتك."],
     ["#ts-help", "شرح مفصّل لطريقة التسميع، وصفحة الخصوصية."],
     ["#ts-bar", "التصدّق بتلاوتك: بعد أن تنهي قراءة قد تسألك مكتبة Quran Lab، ثلاث مرات على الأكثر، هل تهب تسجيل تلاوتك لتحسين نماذج التسميع المفتوحة. هي وقفٌ لا يُباع، ولا يُرسل شيء قبل موافقتك، والقرار لك وحدك، ولك أن تقول «ليس الآن». وتغيّره متى شئت من الإعدادات ← التسميع والتلاوة.", 2],
@@ -5462,7 +5604,7 @@ async function folStart() {
   } catch (e) { $("#ts-prog").hidden = true; tsBegin(""); tsSay(qlSay(e)); window.__quranlab = { error: e && e.code, message: e && e.message, cause: e && e.errorCause }; }
 }
 function folStop() {
-  FOL.on = false; if (qlSession && FOL.take && !FOL.take.fin) { if (tsDev) qlSession.cancel().catch(() => {}); else takeEnd(true); } FOL.away = null; $("#ts-bar").classList.remove("away"); document.body.classList.remove("ts-on"); $("#ts-go").setAttribute("aria-pressed", "false"); $("#ts-bar").hidden = true; refit(); $("#ts-bar").classList.remove("live");
+  FOL.on = false; if (qlSession && FOL.take && !FOL.take.fin) { if (tsDev) qlSession.cancel().catch(() => {}); else takeEnd(true); } imamSet(false); FOL.away = null; $("#ts-bar").classList.remove("away"); document.body.classList.remove("ts-on"); $("#ts-go").setAttribute("aria-pressed", "false"); $("#ts-bar").hidden = true; refit(); $("#ts-bar").classList.remove("live");
   spread.querySelectorAll(".art svg g.word.rd,.art svg g.word.rdnow,.art svg g.word.fb,.art svg .pre").forEach((w) => w.classList.remove("rd", "rdnow", "fb", "pre")); spread.querySelectorAll(".rda").forEach((f) => f.classList.remove("rda"));
 }
 $("#ts-go").addEventListener("click", folStart);
@@ -5472,6 +5614,15 @@ $("#ts-help").addEventListener("click", () => show($("#tsguide"), true));
 ["#tsg-close", "#tsg-ok"].forEach((s) => $(s).addEventListener("click", () => show($("#tsguide"), false)));
 $("#ts-fb").addEventListener("click", fbOpen);
 $("#fb-close").addEventListener("click", () => show($("#fb"), false));
+function imamSet(on) {
+  if (on === imam) return;
+  imam = on; document.body.classList.toggle("imam", on); $("#ts-imam").setAttribute("aria-pressed", on ? "true" : "false");
+  if (on) { imamHide = tsHide; tsHide = false; } else if (imamHide != null) { tsHide = imamHide; imamHide = null; }   // (the setting kept on the device is not changed)
+  tsClasses(); FOL.hist = []; FOL.tk = null;
+  if (on) { $("#ts-bar").classList.remove("away"); $("#ts-jump").hidden = true; if (FOL.away) FOL.away.shown = true; tsSay("مرشد الإمام: أتابع قراءتك والآيات ظاهرة، وأبقى على موضعك في التكبير والركوع والسجود والفاتحة. أنهِ الجلسة بعد الصلاة."); }
+  else if (FOL.on) tsSay(FOL.pos != null ? "أتابعك. تظهر الكلمات كلما قرأتها." : "");
+}
+$("#ts-imam").addEventListener("click", () => imamSet(!imam));
 $("#ts-eye").addEventListener("click", () => { tsHide = !tsHide; store.set("tshide", tsHide ? "1" : "0"); tsClasses(); });
 $("#ts-act").addEventListener("click", () => { if (FOL.on) folStop(); openActivity(); });
 
@@ -5615,6 +5766,10 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 31, d: "١١ ديسمبر ٢٠٢٦", items: [
+    ["مرشد الإمام", "للإمام في الصلاة الجهرية، دون أن يلمس الشاشة: افتح التسميع، واضغط «الإمام» ثم «ابدأ التلاوة» قبل الصلاة. يتابع قراءتك كلمة كلمة والآيات ظاهرة، ويبقى على موضعك في التكبير والركوع والسجود، ولا يتبع الفاتحة بل يكمل بعدها من حيث وقفت أو من حيث تقرأ. لا رسائل ولا مراجعة ولا اهتزاز، وأنهِ الجلسة بعد الصلاة. ويحسن أن تصله بلاقط صغير على ثوبك."],
+    ["متابعة الإعادة", "إذا أعدت كلمات من الآية التي تقرؤها أو من الآية قبلها (إلى سطرين فوق سطرك)، رجع التظليل معك إلى حيث أعدت، ثم مشى معك."],
+  ] },
   ...(WAQF_HIDDEN ? [] : [{ n: 30, d: "٩ ديسمبر ٢٠٢٦", items: [
     ["مرشد الوقف من المصحف المعلّم", "صار مرشد الوقف والابتداء يأخذ وقوف الشيخ محمود خليل الحصري في المصحف المعلّم، بدل وقوف المنشاوي ومصطفى إسماعيل، ومعها علامات الوقف في المصحف كما كانت. شغّله من الإعدادات: «المظهر والتلوين»."],
   ] }]),
