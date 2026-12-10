@@ -84,6 +84,17 @@ if (JSON.stringify(why) !== JSON.stringify(want.why) || JSON.stringify(quiet[0])
   if (q7 !== "1:2@5-5.4" || !d8 || g8 !== g9 || (g8.match(/R/g) || []).length !== 1 || !/R5\.4/.test(g8) || (d8.repeats_added || [])[0].by !== "auto") fails.push("munajjam late going back joined: " + JSON.stringify([q7, g8, g9]));
   if (d2.breath_groups.length !== 3 || d2.breath_groups[2].cut_start !== 7.2 || d2.ayahs[0].words[1].end !== 7) fails.push("munajjam silence into the word: " + d2.breath_groups.map((g) => g.cut_start).join(","));
 }
+// never read again: the basmala and the opening letters (Ahmad, al-Baqara 1); a going back inside الم is taken away on recompute
+{
+  const mj = require("../tools/tazmin/munajjam.js");
+  if (!mj.fixedWord(2, 1, 1) || !mj.fixedWord(9, 0, 3) || mj.fixedWord(2, 2, 1) || mj.fixedWord(2, 1, 2)) fails.push("munajjam fixedWord");
+  const W2 = (i, s, e, rep) => ({ word: "الم", word_index: i, ayah_number: 1, start: s, end: e, is_repetition: !!rep });
+  const lvB = new Float32Array(1400).fill(-10); for (let i = 0; i < 50; i++) lvB[i] = -60; for (let i = 1240; i < 1300; i++) lvB[i] = -60;
+  const dB = { surah_number: 2, min_pause: 0.3, ayahs: [{ ayah_number: 1, start: 0.5, end: 12.4, words: [W2(1, 0.5, 1), W2(1, 1, 8.7), W2(1, 9.3, 9.6), W2(1, 9.72, 12.4, 1)] }],
+    breath_groups: [{ start_time: 0.5, end_time: 9.6, is_repetition: false, words: [] }, { start_time: 9.72, end_time: 12.4, is_repetition: true, words: [W2(1, 9.72, 12.4, 1)] }] };
+  const rB = mj.regroup(dB, mj.silences(lvB)), wB = rB.ayahs[0].words.map((w) => (w.is_repetition ? "R" : "") + w.start + "-" + w.end).join(" ");
+  if (wB !== "0.5-1 1-8.7 9.3-12.4" || rB.total_repetitions || (rB.doubts || []).length) fails.push("munajjam going back in الم dropped: " + JSON.stringify([wB, rB.total_repetitions, rB.doubts]));
+}
 console.log(`tazmin: ${checked} cases with the engine's spans; ${correct} correct recitations, none going back` + (fails.length ? ` — ${fails.length} failures` : ""));
 fails.slice(0, 20).forEach((x) => console.log("  " + x));
 if (!checked || fails.length) process.exit(1);
