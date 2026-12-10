@@ -72,6 +72,16 @@ if (JSON.stringify(why) !== JSON.stringify(want.why) || JSON.stringify(quiet[0])
   const w5 = d5.ayahs[1].words.map((w) => (w.is_repetition ? "R" : "") + w.start + "-" + w.end).join(" "), g5 = d5.breath_groups.filter((g) => g.is_repetition).map((g) => g.start_time).join(",");
   const g6 = mj.regroup(d5, mj.silences(lv4)).breath_groups.filter((g) => g.is_repetition).map((g) => g.start_time).join(",");
   if (w5 !== "8.2-8.8 R9.2-9.5" || g5 !== "9.2" || g6 !== "9.2" || (d5.doubts || []).length) fails.push("munajjam going back added: " + JSON.stringify([w5, g5, g6, d5.doubts]));
+  // the model caught the going back late (at-Tawba 94): words 1 2, a stop inside word 2 (5.0-5.4), word 1 read again not
+  // timed, word 2 read again caught at 7.0. Adding word 1 again from 5.4 makes one going back from there, not two
+  const lv7 = Float32Array.from(lv); for (let i = 500; i < 540; i++) lv7[i] = -60; for (let i = 600; i < 650; i++) lv7[i] = -10;
+  const sp7 = [w(1, 1, 1, 1000, 2900), w(2, 1, 2, 3450, 7000), Object.assign(w(3, 1, 2, 7000, 8000), { back: true }), w(4, 2, 1, 8000, 9500)];
+  const d7 = mj.build({ surah: 112, surahName: "x", spoken: sp7, levels: lv7, pauseMs: 300, durationMs: 10000 }), s7 = mj.silences(lv7);
+  const q7 = (d7.doubts || []).map((x) => x.ayah_number + ":" + x.word_index + "@" + x.quiet.join("-")).join(",");
+  const x7 = d7.ayahs[0].words.find((x) => x.word_index === 2 && !x.is_repetition);
+  const d8 = x7 ? mj.addRepeat(d7, { ayah_number: 1, word_index: 2, start: x7.start }, [{ ayah_number: 1, word_index: 1, word: "w1" }], [[5.4, 7.0]], 5.0, s7, { by: "auto" }) : null;
+  const g8 = d8 && d8.breath_groups.map((g) => (g.is_repetition ? "R" : "") + g.start_time).join(","), g9 = d8 && mj.regroup(d8, s7).breath_groups.map((g) => (g.is_repetition ? "R" : "") + g.start_time).join(",");
+  if (q7 !== "1:2@5-5.4" || !d8 || g8 !== g9 || (g8.match(/R/g) || []).length !== 1 || !/R5\.4/.test(g8) || (d8.repeats_added || [])[0].by !== "auto") fails.push("munajjam late going back joined: " + JSON.stringify([q7, g8, g9]));
   if (d2.breath_groups.length !== 3 || d2.breath_groups[2].cut_start !== 7.2 || d2.ayahs[0].words[1].end !== 7) fails.push("munajjam silence into the word: " + d2.breath_groups.map((g) => g.cut_start).join(","));
 }
 console.log(`tazmin: ${checked} cases with the engine's spans; ${correct} correct recitations, none going back` + (fails.length ? ` — ${fails.length} failures` : ""));
