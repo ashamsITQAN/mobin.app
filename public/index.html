@@ -4254,7 +4254,7 @@ async function paintDoc(d, pageH) {
       if (kind === "hdr") {
         items.push({ h: x.h + 40, draw: (g, y) => { g.fillStyle = "#f7f1e1"; g.strokeStyle = "#a67c2e"; g.lineWidth = 2.5; g.beginPath(); g.roundRect(P + 20, y + 6, inner - 40, x.h + 24, 16); g.fill(); g.stroke(); g.drawImage(x.im, (W - x.w) / 2, y + 18, x.w, x.h); } });
         items.push({ h: 22, draw: () => {} });
-      } else items.push({ h: x.h + (kind === "basm" ? 14 : 6), draw: (g, y) => { g.drawImage(x.im, (W - x.w) / 2, y, x.w, x.h); rel.forEach((b) => boxes.push({ ...b, x: b.x + (W - x.w) / 2, y: b.y + y })); } });
+      } else items.push({ h: x.h + (kind === "basm" ? 14 : 6), draw: (g, y) => { g.drawImage(x.im, (W - x.w) / 2, y, x.w, x.h); rel.forEach((b) => boxes.push({ ...b, x: b.x + (W - x.w) / 2, y: b.y + y, foot: y + x.h })); } });
     }
   }
   if (d.source) items.push({ h: 52, draw: (g, y) => { g.fillStyle = "#0f6e56"; g.font = "500 28px " + UI; g.fillText(d.source, W - P, y + 34); } });
@@ -4478,14 +4478,17 @@ async function reciteVideo(d, reciter, onTick) {
   // layer to layer (Ahmad). Guessing lines from the words' heights once split a strip, so some words sat higher or lower (Ahmad, 6 Dec 2026).
   const med = (a) => { const s = a.slice().sort((p, q) => p - q); return s.length ? s[s.length >> 1] : 0; };
   const lines = new Map();
-  r.boxes.forEach((b) => { const u = lines.get(b.strip) || { mids: [], hs: [] }; if (b.key || b.ayah === 0) { u.mids.push(b.y + b.h / 2); u.hs.push(b.h); } lines.set(b.strip, u); });
+  r.boxes.forEach((b) => { const u = lines.get(b.strip) || { mids: [], hs: [] }; if (b.key || b.ayah === 0) { u.mids.push(b.y + b.h / 2); u.hs.push(b.h); } u.foot = b.foot; lines.set(b.strip, u); });
   lines.forEach((u) => { u.m = med(u.mids); });
+  // The band reaches down to the foot of the line's picture, which holds the deepest letter of all the lines: the tails of ع
+  // and ح below the line stood out of a band the height of a word's touch area, as if cut (Ahmad, 11 Dec 2026). Every line's
+  // picture has the same depth below its middle (rangeBlock), so every band stays one height.
   r.boxes.forEach((b) => { b.line = lines.get(b.strip); if (!isFinite(b.line.m) || !b.line.mids.length) b.line.m = b.y + b.h / 2; });
   const bh = med(r.boxes.filter((b) => b.key).map((b) => b.h)) || med(r.boxes.map((b) => b.h));
   const band = (pick, tint) => {   // the chosen words as one band on each line they sit on
     const rows = new Map();
     r.boxes.filter(pick).forEach((b) => { const u = rows.get(b.line); rows.set(b.line, u ? { x: Math.min(u.x, b.x), r: Math.max(u.r, b.x + b.w) } : { x: b.x, r: b.x + b.w }); });
-    g.fillStyle = tint; rows.forEach((u, ln) => { g.beginPath(); g.roundRect(u.x, ln.m - bh / 2, u.r - u.x, bh, 10); g.fill(); });
+    g.fillStyle = tint; rows.forEach((u, ln) => { const top = ln.m - bh / 2, bot = Math.max(ln.m + bh / 2, (ln.foot || 0) - 2); g.beginPath(); g.roundRect(u.x, top, u.r - u.x, bot - top, 10); g.fill(); });
   };
   const paint = (t) => {   // every tick, changed or not: a canvas gives the recorder a frame only when it is painted
     g.fillStyle = "#eef1ee"; g.fillRect(0, 0, W, H); g.drawImage(src, 0, 0);
