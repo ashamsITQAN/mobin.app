@@ -1044,7 +1044,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <div class="opt"><h3>تمييز الكلمات في صفحة المصحف<p id="wmark-help"></p></h3>
       <div class="seg" id="seg-wmark" role="group" aria-label="نوع الكلمات المميزة في صفحة المصحف"><button type="button" data-v="">بلا</button><button type="button" data-v="gharib">الغريب</button><button type="button" data-v="mut">المتشابهات</button><button type="button" data-v="qir">القراءات</button></div></div>
     <div class="opt" id="opt-ruku" hidden><h3><label for="set-ruku">مواضع الركوع: حرف «ع» فوق الآية التي ينتهي عندها الركوع</label></h3><input id="set-ruku" type="checkbox" class="sw"></div>
-    <div class="opt" id="opt-waqf" hidden><h3><label for="set-waqf">مرشد</label><p id="wq-desc">مرشد الوقف والابتداء بناءً على وقوف المصحف المعلّم للشيخ محمود خليل الحصري رحمه الله.</p><p>تأخذ كل جملة لونًا، فاقرأ حتى ينتهي اللون. وحيث يغمق اللون فذلك موضع إعادة: تقف على آخر الكلمات الغامقة، ثم تعود إلى أولها وتكمل حتى ينتهي اللون. وفي التسميع تبقى كلمتك تُظلَّل فوقها بصوتك. إرشاد من تلاوته، لا حكم.</p><p id="wq-src">مواضع الوقف من تزمين «راصد» للمصحف المعلّم. وفي ملف البيانات معها وقوف خمسة من قرّاء المصحف المرتّل من تزمين الكلمات في «Qur'anic Universal Audio» من QUD Technologies ‏(audio.qud.dev)، جزاهم الله خيرًا.</p></h3><input id="set-waqf" type="checkbox" class="sw"></div>
+    <div class="opt" id="opt-waqf" hidden><h3><label for="set-waqf">مرشد</label><p id="wq-desc">مرشد الوقف والابتداء بناءً على وقوف المصحف المعلّم للشيخ محمود خليل الحصري رحمه الله.</p><p>تأخذ كل جملة لونًا، فاقرأ حتى ينتهي اللون. وحيث يغمق اللون فذلك موضع إعادة: تقف على آخر الكلمات الغامقة، ثم تعود إلى أولها وتكمل حتى ينتهي اللون. وفي التسميع تبقى كلمتك تُظلَّل فوقها بصوتك. إرشاد من تلاوته، لا حكم.</p></h3><input id="set-waqf" type="checkbox" class="sw"></div>
     <div class="opt"><h3><label for="set-topics">التفصيل الموضوعي: تظليل الآيات التي تتناول موضوعًا واحدًا</label></h3><input id="set-topics" type="checkbox" class="sw"></div>
     <div class="opt"><h3>وضوح ألوان التفصيل الموضوعي</h3>
       <div class="seg" id="seg-tpi" role="group" aria-label="وضوح ألوان التفصيل الموضوعي">
@@ -1575,13 +1575,10 @@ const WAQF_HIDDEN = true;
 // build keeps it)
 const WQ_PREVIEW = (() => { const on = /[?&]waqf=two\b/.test(location.search); try { if (on) sessionStorage.setItem("iqra-wq-preview", "1"); return sessionStorage.getItem("iqra-wq-preview") === "1"; } catch (e) { return on; } })();
 let showWaqf = WQ_PREVIEW || (!WAQF_HIDDEN && store.get("waqf", "0") === "1"), waqfP = null;
-// data/waqf.json holds every stop inside an ayah of five reciters of the murattal, from the word timings of Qur'anic
-// Universal Audio (QUD Technologies; scripts/waqf/waqf_qua.py), and of al-Husary in the Mu'allim mushaf, from the waqf database
-// built from Rased's timing of it (Ahmad, 11 Dec 2026; scripts/waqf/waqf_muallim.py), with a bit for each reciter who stopped there and the word any of them went
-// back to, and the printed marks. The guide takes every stop of al-Husary in the Mu'allim (Ahmad, 9 Dec 2026, in place of
-// al-Minshawi and Mustafa Ismail), where he stopped and nothing else: no printed mark moves a stop or adds one (Ahmad,
-// 11 Dec 2026: «اعتمد التلوين على أساس ما قرأ الحصري فقط لا تعتمد على أساس العلامات الموجودة في المصحف»), and his going
-// back starts the next sentence. (Ahmad, 8 Dec 2026: the ayah tab «الوقف والابتداء» is kept for content he gathers from the books, not these readings.)
+// data/waqf.json holds every stop inside an ayah of al-Husary in the Mu'allim mushaf and the word he went back to, from the waqf
+// database built from Rased's timing of it (Ahmad, 11 Dec 2026; scripts/waqf/waqf_muallim.py). The guide takes where he stopped and
+// nothing else: no printed mark moves a stop or adds one («اعتمد التلوين على أساس ما قرأ الحصري فقط»), and his going back starts
+// the next sentence. (Ahmad, 8 Dec 2026: the ayah tab «الوقف والابتداء» is kept for content he gathers from the books, not these readings.)
 const loadWaqf = () => waqfP || (waqfP = Promise.all([getJSON("data/waqf.json"), getJSON("data/search.json")]).then(([j, rows]) => {
   const guide = {}, len = {}, R = j.reciters || [];
   rows.forEach((r) => { len[r[0] + ":" + r[1]] = r[3].length; });
