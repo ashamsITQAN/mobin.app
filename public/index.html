@@ -1576,8 +1576,8 @@ const WAQF_HIDDEN = true;
 const WQ_PREVIEW = (() => { const on = /[?&]waqf=two\b/.test(location.search); try { if (on) sessionStorage.setItem("iqra-wq-preview", "1"); return sessionStorage.getItem("iqra-wq-preview") === "1"; } catch (e) { return on; } })();
 let showWaqf = WQ_PREVIEW || (!WAQF_HIDDEN && store.get("waqf", "0") === "1"), waqfP = null;
 // data/waqf.json holds every stop inside an ayah of five reciters of the murattal, from the word timings of Qur'anic
-// Universal Audio (QUD Technologies; scripts/waqf/waqf_qua.py), and of al-Husary in the Mu'allim mushaf, from Ahmad's own
-// alignment of it (scripts/waqf/waqf_muallim.py), with a bit for each reciter who stopped there and the word any of them went
+// Universal Audio (QUD Technologies; scripts/waqf/waqf_qua.py), and of al-Husary in the Mu'allim mushaf, from the waqf database
+// built from Rased's timing of it (Ahmad, 11 Dec 2026; scripts/waqf/waqf_muallim.py), with a bit for each reciter who stopped there and the word any of them went
 // back to, and the printed marks. The guide takes every stop of al-Husary in the Mu'allim (Ahmad, 9 Dec 2026, in place of
 // al-Minshawi and Mustafa Ismail); a stop one or two words from a printed mark is taken at the mark ("اعتمد علامة وقف
 // المصحف"), and his going back starts the next sentence. (Ahmad, 8 Dec 2026: the ayah tab «الوقف والابتداء» is kept for content he gathers from the books, not these readings.)
