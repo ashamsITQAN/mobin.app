@@ -36,9 +36,15 @@ ms = lambda v: round(float(v) * 1000)
 ayahs, at, stats = {}, {}, {"ayahs": 0, "words": 0, "repeats": 0, "unmatched": 0, "uncovered": []}
 for a in d["ayahs"]:
     n = int(a["ayah_number"]); c = [canon[n][i] for i in sorted(canon[n])]
-    p, rows = 0, []
+    p, rows, part = 0, [], None   # part: a printed word read so far in pieces, its row and the letters heard so far
     for w in a["words"]:
         t = fold(w["word"]); j = None
+        # a word Munajjam heard as two (al-Qarafi, al-Hijr 7: «لَّوْمَا» as «لَّوْ» then «مَا»): the second piece
+        # lengthens the first piece's row, and the reading goes on after the word
+        if part and t and c[part[0]].startswith(part[1] + t):
+            rows[-1][2] = ms(w["end"]); part = (part[0], part[1] + t) if part[1] + t != c[part[0]] else None
+            continue
+        part = None
         wi = w.get("word_index")
         if isinstance(wi, int) and 1 <= wi <= len(c):   # format_version 2 says the word's place in the printed ayah
             j = wi - 1
@@ -49,6 +55,7 @@ for a in d["ayahs"]:
             fwd = [k for k in range(p + 1, min(len(c), p + 4)) if c[k] == t]
             if back: j = back[0]; stats["repeats"] += 1
             elif fwd: j = fwd[0]
+            elif t and p < len(c) and c[p].startswith(t): j = p; part = (p, t)   # its first piece
             else: j = min(p, len(c) - 1); stats["unmatched"] += 1
         rows.append([j + 1, ms(w["start"]), ms(w["end"])]); p = j + 1
     seen = {r[0] for r in rows}
