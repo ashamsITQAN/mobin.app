@@ -1044,7 +1044,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <div class="opt"><h3>تمييز الكلمات في صفحة المصحف<p id="wmark-help"></p></h3>
       <div class="seg" id="seg-wmark" role="group" aria-label="نوع الكلمات المميزة في صفحة المصحف"><button type="button" data-v="">بلا</button><button type="button" data-v="gharib">الغريب</button><button type="button" data-v="mut">المتشابهات</button><button type="button" data-v="qir">القراءات</button></div></div>
     <div class="opt" id="opt-ruku" hidden><h3><label for="set-ruku">مواضع الركوع: حرف «ع» فوق الآية التي ينتهي عندها الركوع</label></h3><input id="set-ruku" type="checkbox" class="sw"></div>
-    <div class="opt" id="opt-waqf" hidden><h3><label for="set-waqf">مرشد الوقف والابتداء</label><p id="wq-desc">إرشاد بالألوان إلى مواضع الوقف والابتداء والإعادة، مقتبَس من وقوف الشيخ محمود خليل الحصري في المصحف المعلّم، ومعها علامات الوقف في المصحف: صلى وقلى وج وم. تأخذ كل جملة لونًا، وحيث يغمق اللون فذلك موضع إعادة: تقف على آخر الكلمات الغامقة، ثم تبتدئ من أولها. وفي التسميع تبقى كلمتك تُظلَّل فوقها بصوتك. إرشاد من تلاوته، لا حكم.</p><p id="wq-src">مواضع الوقف من تزمين المصحف المعلّم. وفي ملف البيانات معها وقوف خمسة من قرّاء المصحف المرتّل من تزمين الكلمات في «Qur'anic Universal Audio» من QUD Technologies ‏(audio.qud.dev)، جزاهم الله خيرًا.</p></h3><input id="set-waqf" type="checkbox" class="sw"></div>
+    <div class="opt" id="opt-waqf" hidden><h3><label for="set-waqf">مرشد الوقف والابتداء</label><p id="wq-desc">إرشاد بالألوان إلى مواضع الوقف والابتداء والإعادة، مقتبَس من وقوف الشيخ محمود خليل الحصري في المصحف المعلّم وحدها. تأخذ كل جملة لونًا، وحيث يغمق اللون فذلك موضع إعادة: تقف على آخر الكلمات الغامقة، ثم تبتدئ من أولها. وفي التسميع تبقى كلمتك تُظلَّل فوقها بصوتك. إرشاد من تلاوته، لا حكم.</p><p id="wq-src">مواضع الوقف من تزمين «راصد» للمصحف المعلّم. وفي ملف البيانات معها وقوف خمسة من قرّاء المصحف المرتّل من تزمين الكلمات في «Qur'anic Universal Audio» من QUD Technologies ‏(audio.qud.dev)، جزاهم الله خيرًا.</p></h3><input id="set-waqf" type="checkbox" class="sw"></div>
     <div class="opt"><h3><label for="set-topics">التفصيل الموضوعي: تظليل الآيات التي تتناول موضوعًا واحدًا</label></h3><input id="set-topics" type="checkbox" class="sw"></div>
     <div class="opt"><h3>وضوح ألوان التفصيل الموضوعي</h3>
       <div class="seg" id="seg-tpi" role="group" aria-label="وضوح ألوان التفصيل الموضوعي">
@@ -1561,7 +1561,7 @@ async function fillPage(n) {
 }
 
 /* Waqf and ibtida guide (Ahmad, 8 Dec 2026): where al-Minshawi and Mustafa Ismail stopped inside an ayah in their murattal
-   recitations, and where they went back to before reading on, with the printed marks صلى، قلى، ج، م. Nothing is drawn on the
+   recitations, and where they went back to before reading on (since 11 Dec 2026 al-Husary's in the Mu'allim alone, no printed marks). Nothing is drawn on the
    page but shading (Ahmad: no signs a reader is not used to): in an ayah that holds a stop, each sentence, from where it begins
    to the stop, is shaded in one of two tones in turn; at a stop they went back from the tone does not change, and the words
    read twice, under both bands of the one tone, come out darker in it (Ahmad). The reader reads the guide himself; the app
@@ -1579,25 +1579,24 @@ let showWaqf = WQ_PREVIEW || (!WAQF_HIDDEN && store.get("waqf", "0") === "1"), w
 // Universal Audio (QUD Technologies; scripts/waqf/waqf_qua.py), and of al-Husary in the Mu'allim mushaf, from the waqf database
 // built from Rased's timing of it (Ahmad, 11 Dec 2026; scripts/waqf/waqf_muallim.py), with a bit for each reciter who stopped there and the word any of them went
 // back to, and the printed marks. The guide takes every stop of al-Husary in the Mu'allim (Ahmad, 9 Dec 2026, in place of
-// al-Minshawi and Mustafa Ismail); a stop one or two words from a printed mark is taken at the mark ("اعتمد علامة وقف
-// المصحف"), and his going back starts the next sentence. (Ahmad, 8 Dec 2026: the ayah tab «الوقف والابتداء» is kept for content he gathers from the books, not these readings.)
+// al-Minshawi and Mustafa Ismail), where he stopped and nothing else: no printed mark moves a stop or adds one (Ahmad,
+// 11 Dec 2026: «اعتمد التلوين على أساس ما قرأ الحصري فقط لا تعتمد على أساس العلامات الموجودة في المصحف»), and his going
+// back starts the next sentence. (Ahmad, 8 Dec 2026: the ayah tab «الوقف والابتداء» is kept for content he gathers from the books, not these readings.)
 const loadWaqf = () => waqfP || (waqfP = Promise.all([getJSON("data/waqf.json"), getJSON("data/search.json")]).then(([j, rows]) => {
-  const guide = {}, len = {}, R = j.reciters || [], marksAt = {};
+  const guide = {}, len = {}, R = j.reciters || [];
   rows.forEach((r) => { len[r[0] + ":" + r[1]] = r[3].length; });
   const add = (a, w, again) => (guide[a] = guide[a] || []).push([w, again]);
   const inAyah = (a, k) => (k && k.startsWith(a + ":") ? +k.slice(a.length + 1) : 0);
   const TWO = R.map((r, i) => (r.id === "muallim" ? i : -1)).filter((i) => i >= 0);   // the reciter(s) the guide follows
-  Object.values(j.m || {}).flat().forEach((k) => { const i = k.lastIndexOf(":"), a = k.slice(0, i), w = +k.slice(i + 1); if (w < (len[a] || 0)) (marksAt[a] = marksAt[a] || []).push(w); });
   Object.entries(j.s || {}).forEach(([k, v]) => {
     const i = k.lastIndexOf(":"), a = k.slice(0, i), w = +k.slice(i + 1), bits = v[0], back = v[1] || {};
     const who = R.map((_, ri) => ri).filter((ri) => bits & (1 << ri)), t = who.filter((ri) => TWO.includes(ri));
     if (!t.length) return;
-    const ms = marksAt[a] || [], near = ms.includes(w) ? w : ms.filter((x) => Math.abs(x - w) <= 2).sort((x, y) => Math.abs(x - w) - Math.abs(y - w) || y - x)[0], at = near || w;
+    const at = w;
     const bk = t.map((ri) => inAyah(a, back[ri])).filter((b) => b && b <= at), again = bk.length ? Math.max(...bk) : 0;
     const had = (guide[a] || []).find((x) => x[0] === at);
     if (had) had[1] = had[1] || again; else add(a, at, again);
   });
-  Object.entries(marksAt).forEach(([a, ms]) => ms.forEach((w) => { if (!(guide[a] || []).some((x) => x[0] === w)) add(a, w, 0); }));
   Object.values(guide).forEach((l) => l.sort((x, y) => x[0] - y[0]));
   return { guide, len };
 }).catch(() => ({ guide: {}, len: {} })));
