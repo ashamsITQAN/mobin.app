@@ -5281,6 +5281,21 @@ function folHint(two) {
   els.forEach((el) => el.classList.add("hint")); setTimeout(() => els.forEach((el) => el.classList.remove("hint")), many ? 2400 : 1800);
 }
 setInterval(() => { if (FOL.on && mic && FOL.pos != null && (!FOL.away || FOL.away.hold) && mic.loudAt && performance.now() - mic.loudAt >= 6000) folHint(); }, 500);   // (six seconds: time to think before the next word is shown, Ahmad)
+// Fateh only (Ahmad, 11 Dec 2026): an imam who reads a page in each rak'ah and stops on the last word of a page cannot turn
+// it in prayer, and may not hold the next page in memory: once he has stopped (two seconds without a sound, or the takbir
+// after it), the next page is turned to and its first word lit, where he will go on from.
+function folPageOn() {
+  if (!imam || !FOL.on || !mic || FOL.turning || FOL.pos == null || FOL.pos <= 0 || FOL.pos >= FOL.n || !mic.loudAt || performance.now() - mic.loudAt < 2000) return;
+  const { ug, uw, rows, pos } = FOL; if (ug[pos] === ug[pos - 1] && uw[pos] === uw[pos - 1]) return;   // (in the middle of a word)
+  const r = rows[ug[pos]], k = `${r[0]}:${r[1]}:${uw[pos] + 1}`, at = (key) => spread.querySelector(`.art svg g.word[data-word-key="${key}"]`);
+  if (FOL.pgNext && FOL.pgNext.pos === pos) return;   // turned already
+  if (at(k) || !FOL.now || !at(FOL.now)) return;   // the next word is in sight already, or the reading is not on the page shown
+  const shown = [...spread.querySelectorAll(".page[data-page]")].map((x) => +x.dataset.page);
+  FOL.pgNext = { pos, k };
+  FOL.turning = true; cur = uw[pos] === 0 ? r[2] : Math.min(meta.last, Math.max(...shown, cur) + 1);
+  render().then(() => { FOL.turning = false; folPaint(false); const e = at(k); if (e && stage.scrollHeight > stage.clientHeight + 4) e.scrollIntoView({ block: "center" }); });
+}
+setInterval(folPageOn, 500);
 if (navigator.webdriver) window.__iqra = { FOL, folHeard: (d) => folHeard(d), folHint: () => folHint(), drive: (t) => { gToken = t; gExp = Date.now() + 3e6; }, recPut: (id, b) => recPut(id, b), recKeys: () => recKeys(), act: () => rawAct, sync: () => syncNow(true), paintDoc: (d, h) => paintDoc(d, h), open: (c, lv) => open(c, lv), shown: () => docShown(), track: (r, s) => loadTrack(r, s), audio: () => audio };   // for the automated tests only
 const folName = (g) => `${surahName(FOL.rows[g][0])}، الآية ${ar(FOL.rows[g][1])}`;
 function folAway(hit) {   // null: back on track; undefined: off the place, the other place not known yet; else the other place
@@ -5318,18 +5333,20 @@ function folPaint(move) {
   if (FOL.rows && FOL.ixOf !== FOL.rows) { FOL.ix = new Map(FOL.rows.map((r, i) => [r[0] + ":" + r[1], i])); FOL.ixOf = FOL.rows; }
   const g1 = FOL.g1, w1 = g1 != null && FOL.rows ? (FOL.done.get(FOL.rows[g1][0] + ":" + FOL.rows[g1][1]) || [1])[0] : 0;
   const before = (ak, num) => { if (g1 == null || !FOL.ix) return false; const g = FOL.ix.get(ak); return g != null && (g < g1 || (g === g1 && num < w1)); };
+  // (Fateh, after the page was turned for him at its last word: the first word of the new page is the one lit, folPageOn)
+  const nowK = imam && FOL.pgNext && FOL.pgNext.pos === FOL.pos ? FOL.pgNext.k : FOL.now;
   spread.querySelectorAll(".art svg g.ayah-mark").forEach((m) => { const r = FOL.done.get(m.dataset.ayahKey); m.classList.toggle("rdm", !!r && FOL.full.has(m.dataset.ayahKey)); m.classList.toggle("pre", before(m.dataset.ayahKey, Infinity)); });
   spread.querySelectorAll(".art svg g.word").forEach((w) => {
     const k = w.dataset.wordKey, i = k.lastIndexOf(":"), r = FOL.done.get(k.slice(0, i)), num = +k.slice(i + 1);
-    w.classList.toggle("rd", !!r && num >= r[0] && num <= r[1] && !(FOL.skipW && FOL.skipW.has(k))); w.classList.toggle("rdnow", k === FOL.now); w.classList.toggle("pre", before(k.slice(0, i), num));
+    w.classList.toggle("rd", !!r && num >= r[0] && num <= r[1] && !(FOL.skipW && FOL.skipW.has(k))); w.classList.toggle("rdnow", k === nowK); w.classList.toggle("pre", before(k.slice(0, i), num));
   });
-  const nowAyah = FOL.now ? FOL.now.slice(0, FOL.now.lastIndexOf(":")) : "";   // the ayah that holds the word reached
+  const nowAyah = nowK ? nowK.slice(0, nowK.lastIndexOf(":")) : "";   // the ayah that holds the word reached
   spread.querySelectorAll(".art svg g.ayah-fragment,.art svg g.ayah-mark").forEach((f) => f.classList.toggle("rda", !!nowAyah && f.dataset.ayahKey === nowAyah));
-  if (!move || !FOL.now || FOL.turning) return;
-  const el = spread.querySelector(`.art svg g.word[data-word-key="${FOL.now}"]`);
+  if (!move || !nowK || FOL.turning) return;
+  const el = spread.querySelector(`.art svg g.word[data-word-key="${nowK}"]`);
   if (el) { if (stage.scrollHeight > stage.clientHeight + 4) { const r = el.getBoundingClientRect(), sr = stage.getBoundingClientRect(); if (r.top < sr.top + 20 || r.bottom > sr.bottom - 90) el.scrollIntoView({ block: "center", behavior: "smooth" }); } return; }
   // the reading is on another page: turn to it (an ayah may run on to the page after the one it starts on)
-  const [s, a] = FOL.now.split(":").map(Number), row = FOL.rows.find((x) => x[0] === s && x[1] === a), shown = [...spread.querySelectorAll(".page[data-page]")].map((x) => +x.dataset.page);
+  const [s, a] = nowK.split(":").map(Number), row = FOL.rows.find((x) => x[0] === s && x[1] === a), shown = [...spread.querySelectorAll(".page[data-page]")].map((x) => +x.dataset.page);
   const target = row && !shown.includes(row[2]) ? row[2] : Math.min(meta.last, Math.max(...shown, cur) + 1);
   FOL.turning = true; cur = target; render().then(() => { FOL.turning = false; folPaint(false); const e2 = spread.querySelector(`.art svg g.word[data-word-key="${FOL.now}"]`); if (e2 && stage.scrollHeight > stage.clientHeight + 4) e2.scrollIntoView({ block: "center" }); });
 }
