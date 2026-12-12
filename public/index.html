@@ -118,10 +118,10 @@ body.book #spread{gap:0}
 body.book .page{overflow:visible}
 body.book .page.rt{border-top-left-radius:0;border-bottom-left-radius:0}
 body.book .page.lt{border-top-right-radius:0;border-bottom-right-radius:0;border-right:0}
-body.book .page::after{content:"";position:absolute;top:0;bottom:0;width:9%;pointer-events:none;z-index:2}
-body.book .page.rt::after{left:0;background:linear-gradient(to right,rgba(0,0,0,.22),rgba(0,0,0,.07) 30%,rgba(0,0,0,0))}
-body.book .page.lt::after{right:0;background:linear-gradient(to left,rgba(0,0,0,.22),rgba(0,0,0,.07) 30%,rgba(0,0,0,0))}
-body.book .page.blank::after{display:none}
+body.spine .page::after{content:"";position:absolute;top:0;bottom:0;width:9%;pointer-events:none;z-index:2}
+body.spine .page.rt::after{left:0;background:linear-gradient(to right,rgba(0,0,0,.22),rgba(0,0,0,.07) 30%,rgba(0,0,0,0))}
+body.spine .page.lt::after{right:0;background:linear-gradient(to left,rgba(0,0,0,.22),rgba(0,0,0,.07) 30%,rgba(0,0,0,0))}
+body.spine .page.blank::after{display:none}
 .flip-layer{position:fixed;inset:0;z-index:40;pointer-events:none}
 .flip-layer .page{background:var(--paper) !important}
 .flip-card{transform-style:preserve-3d;will-change:transform}
@@ -1519,7 +1519,7 @@ function pageSurah(p) { const ks = Object.keys(meta.surahs).sort((a, b) => a - b
 async function render() {
   const m = measure();
   cols = m.cols; render.artH = m.artH; render.fit = !!m.fit; render.artW = m.artW || 0;
-  document.body.classList.toggle("fit", render.fit); document.body.classList.toggle("one", cols === 1); document.body.classList.toggle("book", bookOn());
+  document.body.classList.toggle("fit", render.fit); document.body.classList.toggle("one", cols === 1); document.body.classList.toggle("book", bookOn()); document.body.classList.toggle("spine", spineOn());
   if (view !== "print" && render.last !== cur) stage.scrollTop = 0;
   cur = Math.max(meta.first, Math.min(meta.last, cur));
   const start = firstOfSpread(cur);
@@ -2825,7 +2825,10 @@ function goNow(dir) {
 // and lands on the right; going back the right leaf lands on the left. The pages under it are the new ones, and in two pages
 // the back of the leaf is the new page it lands on. On one page its back is plain paper.
 let book = store.get("book", "0") === "1";
-const bookOn = () => book && view === "print";
+// On a phone (Ahmad, 12 Dec 2026) the choice is not offered: the page always darkens toward the spine, and turns as before.
+const phoneDev = () => matchMedia("(pointer:coarse)").matches && Math.min(screen.width, screen.height) < 600;
+const bookOn = () => book && view === "print" && !phoneDev();
+const spineOn = () => view === "print" && (bookOn() || phoneDev());
 const pagesLR = () => [...spread.querySelectorAll(".page")].map((el) => ({ el, r: el.getBoundingClientRect() })).sort((a, b) => a.r.left - b.r.left);
 // A leaf is laid over the pages as they were; the new pages are put in place under it at once, so that while it rises
 // the page under it is the one coming. Given up halfway, the old pages are put back under it before it lies down again.
@@ -5832,7 +5835,7 @@ function appTour(tries) {
     ["#set-open", "الإعدادات: المحتوى، طريقة عرض المصحف، التلوين، العمل دون اتصال، وبياناتك."],
     ["[data-pnum]", "رقم الصفحة في وسط أسفلها، والسهم بجانبه يدلّ على جهتها. اضغطه لمحتوى الصفحة كلها، واسم السورة أعلى الصفحة لمحتوى السورة."],
     [".pmark", "علامة الصفحة: اضغطها لتضع شريطًا أحمر على هذه الصفحة كشريط المصحف المطبوع. اضغطها في صفحة أخرى لتنقله، ومرة ثانية لترفعه. تجدها في «علاماتي».", 3],
-    ["#set-open", "شكل الكتاب: من الإعدادات ← عرض المصحف تجعل الصفحتين كتابًا مفتوحًا، وتقلّب الورقة بإصبعك أو بالأسهم كورقة حقيقية.", 3],
+    ...(phoneDev() ? [] : [["#set-open", "شكل الكتاب: من الإعدادات ← عرض المصحف تجعل الصفحتين كتابًا مفتوحًا، وتقلّب الورقة بإصبعك أو بالأسهم كورقة حقيقية.", 3]]),
   ]);
 }
 placeTools();   // the three tools find their place before anything else is drawn
@@ -5897,7 +5900,7 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
   { n: 33, d: "١٢ ديسمبر ٢٠٢٦", items: [
-    ["شكل الكتاب", "الصفحتان متصلتان بخط واحد يغمق نحو الكعب كالكتاب المفتوح، وتقلّب الورقة بإصبعك أو بالأسهم فتدور حول الكعب كورقة حقيقية، والصفحة القادمة تحتها. شغّله من الإعدادات: «عرض المصحف» ← «شكل الكتاب»."],
+    ["شكل الكتاب", "على الحاسب والجهاز اللوحي: الصفحتان متصلتان بخط واحد يغمق نحو الكعب كالكتاب المفتوح، وتقلّب الورقة بإصبعك أو بالأسهم فتدور حول الكعب كورقة حقيقية، والصفحة القادمة تحتها. شغّله من الإعدادات: «عرض المصحف» ← «شكل الكتاب». وعلى الجوال تغمق الصفحة نحو الكعب دائمًا، والتقليب كما هو."],
     ["علامة الصفحة", "زر بجوار رقم الجزء أعلى الصفحة: اضغطه فيمتلئ أحمر وينزل شريط على الصفحة كشريط المصحف المطبوع. العلامة واحدة: اضغطها في صفحة أخرى لتنقلها، ومرة ثانية لترفعها، وتجدها في «علاماتي»."],
     ["رأس الصفحة", "أعلى الصفحة اسم السورة ورقم الجزء فقط. وعلى الجوال يظهر مربع الربع بجانب الصفحة حين تسحبها لتقلبها، ويبقى ما دام إصبعك على الشاشة."],
     ["نافذة المحتوى", "الخدمة التي ليس لها محتوى في الكلمة أو الآية يبقى تبويبها ظاهرًا باهتًا، وإذا ضغطته أخبرك أنه لا محتوى هنا."],
@@ -6594,7 +6597,7 @@ $("#off-tip-x").addEventListener("click", () => { store.set("offtip", "0"); $("#
 $("#set-sub").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; setTab = b.dataset.v; paintSettings(); });
 function paintSettings() {
   const press = (id, v) => document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
-  press("seg-view", view); press("set-sub", setTab); $("#zoom-row").hidden = view !== "flow"; $("#mode-row").hidden = view !== "print"; $("#book-row").hidden = view !== "print"; $("#set-book").checked = book; $("#tv-row").hidden = view !== "tafsir"; if (view === "tafsir") tvPaintSet(); $("#zoom").value = zoom; $("#zoom-val").textContent = ar(Math.round(zoom * 100)) + "٪";
+  press("seg-view", view); press("set-sub", setTab); $("#zoom-row").hidden = view !== "flow"; $("#mode-row").hidden = view !== "print"; $("#book-row").hidden = view !== "print" || phoneDev(); $("#set-book").checked = book; $("#tv-row").hidden = view !== "tafsir"; if (view === "tafsir") tvPaintSet(); $("#zoom").value = zoom; $("#zoom-val").textContent = ar(Math.round(zoom * 100)) + "٪";
   $("#view-help").textContent = view === "tafsir" ? "صفحة طولية: كل آية برسم المصحف وتحتها ما تختاره من التفاسير المختصرة ومعاني الكلمات. لمس الآية يفتح نافذتها الكاملة." : view === "flow" ? "تُعرض كلمات الصفحة نفسها برسم المصحف في أسطر أكبر، صفحةً صفحة، وتُمرَّر الصفحة إلى أسفل. أرقام الصفحات كما في المطبوع." : "كل صفحة كما هي في المصحف المطبوع، سطرًا بسطر.";
   press("seg-ed", ED); press("seg-mode", mode); press("seg-theme", theme); press("seg-touch", touch); press("seg-dock", sheetDock); press("seg-tpi", tpi);
   $("#touch-hint").textContent = touch === "word" ? "لمس الكلمة يفتح ما يخصها، ولمس رأس الآية يفتح ما يخص الآية." : "لمس أي موضع في الآية يفتح ما يخصها كلها، ومعاني كلماتها تظهر مجتمعة في تبويب داخل نافذة الآية.";
