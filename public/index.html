@@ -1078,6 +1078,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
         <button type="button" data-v="ayah">بالآية</button><button type="button" data-v="word">بالكلمة</button>
       </div></div>
     <p class="note" id="touch-hint"></p>
+    <div class="opt" id="wtapon-row" hidden><h3><label for="set-wtapon">إظهار محتوى الكلمة باللمسة السريعة</label></h3><input id="set-wtapon" type="checkbox" class="sw"></div>
     <fieldset class="mine" id="wtap-row" hidden><legend>اللمسة السريعة على الكلمة تُظهر</legend><div id="wtap-list"></div><p class="note">نافذة صغيرة على قدر محتواها. والكلمة الملوّنة بالقراءات تُظهر القراءات، والملوّنة بالغريب تُظهر المعنى وتحته الغريب. والضغط المطوّل يفتح نافذة الكلمة كاملة.</p></fieldset>
     <div class="opt"><h3><label for="set-awake">إبقاء الشاشة مفتوحة أثناء القراءة</label></h3><input id="set-awake" type="checkbox" class="sw"></div>
     <p class="note" id="awake-note" style="margin:-4px 0 10px"></p>
@@ -1439,7 +1440,8 @@ function applyTouch() { document.body.classList.toggle("by-ayah", touch === "aya
 // What a quick tap on a word shows, when the page is touched by word: the reader's choice of its content (Ahmad, 12 Dec 2026)
 const WTAP_ALL = [["word-meanings", "المعنى"], ["irab-word", "الإعراب"], ["sarf-word", "الصرف"]];
 let wtap = (() => { try { const a = JSON.parse(store.get("wtap", "")); return Array.isArray(a) ? a : null; } catch (e) { return null; } })() || ["word-meanings"];
-const wtapOn = () => touch === "word" && wtap.length > 0;
+let wtapUse = store.get("wtapon", "1") === "1";   // the reader may turn it off (Ahmad): a quick tap then only says to press long, as before
+const wtapOn = () => touch === "word" && wtapUse && wtap.length > 0;
 applyTouch();
 let showTopics = store.get("topics", "0") === "1", tpi = store.get("tpi", "2");
 document.body.dataset.tpi = tpi;
@@ -5732,7 +5734,7 @@ function tour(key, steps, again) {
 }
 // The first visit to each section of the settings: a short round of what it holds.
 const SET_TOURS = {
-  mushaf: [["#seg-view", "طريقة عرض المصحف: مطابق للمطبوع صفحةً صفحة، أو نص تكبّره وتصغّره، أو آية وتحتها ما تختاره من التفاسير."], ["#seg-touch", "ما يفتحه اللمس في الصفحة: الآية كلها، أو الكلمة وحدها."], [".opt:has(#set-awake)", "إبقاء الشاشة مضاءة ما دام المصحف أمامك."], ["#tour-app", "تعيد من هنا عرض تلميحات التطبيق كلها، أو تلميحات التسميع."], ["#seg-dock", "«صفحة وصفحة»: حين تظهر صفحتان على الحاسب أو الجهاز اللوحي، يظهر محتوى الآية مكان الصفحة المقابلة، وتبقى الصفحة التي تقرأ فيها ظاهرة. واختر «نافذة منبثقة» لتعود النافذة فوق الصفحتين.", 2], ["#wtap-row", "اللمسة السريعة على الكلمة: اختر ما يظهر لك في نافذة صغيرة، المعنى أو الإعراب أو الصرف أو أكثر من واحد. والضغط المطوّل يفتح نافذة الكلمة كاملة.", 4], ["#book-row", "شكل الكتاب: تغمق الصفحة نحو الكعب كالكتاب المفتوح. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان، وتقلّب الورقة بإصبعك أو بالأسهم فتدور حول الكعب كورقة حقيقية.", 3]],
+  mushaf: [["#seg-view", "طريقة عرض المصحف: مطابق للمطبوع صفحةً صفحة، أو نص تكبّره وتصغّره، أو آية وتحتها ما تختاره من التفاسير."], ["#seg-touch", "ما يفتحه اللمس في الصفحة: الآية كلها، أو الكلمة وحدها."], [".opt:has(#set-awake)", "إبقاء الشاشة مضاءة ما دام المصحف أمامك."], ["#tour-app", "تعيد من هنا عرض تلميحات التطبيق كلها، أو تلميحات التسميع."], ["#seg-dock", "«صفحة وصفحة»: حين تظهر صفحتان على الحاسب أو الجهاز اللوحي، يظهر محتوى الآية مكان الصفحة المقابلة، وتبقى الصفحة التي تقرأ فيها ظاهرة. واختر «نافذة منبثقة» لتعود النافذة فوق الصفحتين.", 2], ["#wtapon-row", "اللمسة السريعة على الكلمة: شغّلها لتُظهر نافذة صغيرة بمحتوى الكلمة، واختر تحتها ما يظهر فيها: المعنى أو الإعراب أو الصرف أو أكثر من واحد. والضغط المطوّل يفتح نافذة الكلمة كاملة.", 4], ["#book-row", "شكل الكتاب: تغمق الصفحة نحو الكعب كالكتاب المفتوح. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان، وتقلّب الورقة بإصبعك أو بالأسهم فتدور حول الكعب كورقة حقيقية.", 3]],
   look: [["#seg-theme", "المظهر: نهاري أو ليلي، أو تلقائي بحسب جهازك."], ["#seg-wmark", "تمييز الكلمات في الصفحة: الغريب أو المتشابهات أو القراءات، واحد منها في كل مرة، أو «بلا»."], [".opt:has(#set-topics)", "التفصيل الموضوعي: يظلّل الآيات التي تتناول موضوعًا واحدًا. يلغي تمييز الكلمات ما دام ظاهرًا."], [".opt:has(#set-nhl)", "تمييز ما كتبت عليه تعليقًا في صفحة المصحف."], [".opt:has(#set-waqf)", "مرشد: مرشد الوقف والابتداء من وقوف المصحف المعلّم للشيخ الحصري. يظلّل جمل الآية بلونين بالتناوب بين مواضع وقفه، والغامق موضع إعادة: تقف على آخره، ثم تعود إلى أوله وتكمل حتى ينتهي اللون.", 2]],
   recite: [[".opt:has(#set-tshide)", "إخفاء الكلمات في التسميع حتى تقرأها، لتختبر حفظك."], [".opt:has(#set-tshint)", "إذا توقفت أو أخطأت يظهر لك أول الكلمة التالية لحظة ثم يختفي."], [".opt:has(#set-tsfb)", "بعد كل آية يبيّن المواضع التي تحتاج مراجعة."], [".opt:has(#set-tsrec)", "يحفظ تسجيلًا لجلساتك على جهازك تسمعه لاحقًا. هذا التسجيل يبقى عندك (وفي Drive إن اخترت ذلك)، ولا علاقة له بالتصدّق بالتلاوة.", 2], ["#ql-share", "التصدّق بتلاوتك: بعد أن تنهي قراءة قد تسألك مكتبة Quran Lab، ثلاث مرات على الأكثر، هل تهب تسجيل تلاوتك لتحسين نماذج التسميع المفتوحة. هي وقفٌ لا يُباع، ولا يُرسل شيء قبل موافقتك، والقرار لك وحدك، ولك أن تقول «ليس الآن». ومن هنا تغيّر اختيارك متى شئت، وترى ما شاركته، وتحذفه.", 2]],
   content: [["#set-sub", "اختر نوع المحتوى: المختصر، أو ما يظهر عند لمس الكلمة أو الآية أو رقم الصفحة أو ترويسة السورة، أو «دون اتصال» لتنزيل المحتوى."], ["#set-projects", "فعّل أو أوقف كل مشروع؛ ما توقفه لا يظهر في النافذة."]],
@@ -5980,7 +5982,7 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
   { n: 34, d: "١٢ ديسمبر ٢٠٢٦", items: [
-    ["لمسة الكلمة", "إذا اخترت التفاعل مع الصفحة «بالكلمة»، فلمسة سريعة على الكلمة تُظهر نافذة صغيرة فيها ما تختاره من محتواها: المعنى أو الإعراب أو الصرف. والكلمة الملوّنة بالقراءات تُظهر القراءات، والملوّنة بالغريب تُظهر المعنى وتحته الغريب. اختر ما يظهر من الإعدادات: «عرض المصحف» ← «اللمسة السريعة على الكلمة تُظهر»."],
+    ["لمسة الكلمة", "إذا اخترت التفاعل مع الصفحة «بالكلمة»، فلمسة سريعة على الكلمة تُظهر نافذة صغيرة فيها ما تختاره من محتواها: المعنى أو الإعراب أو الصرف. والكلمة الملوّنة بالقراءات تُظهر القراءات، والملوّنة بالغريب تُظهر المعنى وتحته الغريب. تشغّلها أو تطفئها وتختار ما يظهر من الإعدادات: «عرض المصحف» ← «إظهار محتوى الكلمة باللمسة السريعة»."],
   ] },
   { n: 33, d: "١٢ ديسمبر ٢٠٢٦", items: [
     ["شكل الكتاب", "على الحاسب والجهاز اللوحي: الصفحتان متصلتان بخط واحد يغمق نحو الكعب كالكتاب المفتوح، وتقلّب الورقة بإصبعك أو بالأسهم فتدور حول الكعب كورقة حقيقية، والصفحة القادمة تحتها. شغّله من الإعدادات: «عرض المصحف» ← «شكل الكتاب». وعلى الجوال يعطي الخيار تدرّج اللون نحو الكعب، والتقليب كما هو."],
@@ -6682,7 +6684,7 @@ function paintSettings() {
   const press = (id, v) => document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
   press("seg-view", view); press("set-sub", setTab); $("#zoom-row").hidden = view !== "flow"; $("#mode-row").hidden = view !== "print"; $("#book-row").hidden = view !== "print"; $("#set-book").checked = book; $("#tv-row").hidden = view !== "tafsir"; if (view === "tafsir") tvPaintSet(); $("#zoom").value = zoom; $("#zoom-val").textContent = ar(Math.round(zoom * 100)) + "٪";
   $("#view-help").textContent = view === "tafsir" ? "صفحة طولية: كل آية برسم المصحف وتحتها ما تختاره من التفاسير المختصرة ومعاني الكلمات. لمس الآية يفتح نافذتها الكاملة." : view === "flow" ? "تُعرض كلمات الصفحة نفسها برسم المصحف في أسطر أكبر، صفحةً صفحة، وتُمرَّر الصفحة إلى أسفل. أرقام الصفحات كما في المطبوع." : "كل صفحة كما هي في المصحف المطبوع، سطرًا بسطر.";
-  $("#wtap-row").hidden = touch !== "word";
+  $("#wtapon-row").hidden = touch !== "word"; $("#set-wtapon").checked = wtapUse; $("#wtap-row").hidden = touch !== "word" || !wtapUse;
   if (!$("#wtap-list").children.length) $("#wtap-list").append(...WTAP_ALL.map(([id, label]) => { const lb = document.createElement("label"), cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "wtap-" + id; lb.append(cb, " " + label); return lb; }));
   WTAP_ALL.forEach(([id]) => { $("#wtap-" + id).checked = wtap.includes(id); });
   press("seg-ed", ED); press("seg-mode", mode); press("seg-theme", theme); press("seg-touch", touch); press("seg-dock", sheetDock); press("seg-tpi", tpi);
@@ -6748,6 +6750,7 @@ $("#theme-go").addEventListener("click", () => { theme = isDark() ? "light" : "d
 $("#seg-theme").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; theme = b.dataset.v; store.set("theme", theme); applyTheme(); paintSettings(); });
 $("#set-open").addEventListener("click", () => { ctx = null; show(sheet, false); show(indexBox, false); applySelection(); paintSettings(); show(settings, true); });
 $("#set-close").addEventListener("click", close);
+$("#set-wtapon").addEventListener("change", (e) => { wtapUse = e.target.checked; store.set("wtapon", wtapUse ? "1" : "0"); if (!wtapUse) wordPopClose(); paintSettings(); });
 $("#wtap-list").addEventListener("change", () => { wtap = WTAP_ALL.map(([id]) => id).filter((id) => { const cb = $("#wtap-" + id); return cb && cb.checked; }); store.set("wtap", JSON.stringify(wtap)); });
 $("#seg-touch").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; touch = b.dataset.v; store.set("touch", touch); applyTouch(); paintSettings(); });
 $("#seg-tpi").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; tpi = b.dataset.v; store.set("tpi", tpi); document.body.dataset.tpi = tpi; paintSettings(); });
