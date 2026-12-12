@@ -687,7 +687,7 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .head .pmark svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;transition:fill .2s,stroke .2s}
 .head .pmark[aria-pressed="true"]{color:#c0392b}.head .pmark[aria-pressed="true"] svg{fill:#c0392b}
 body.fit .head .pmark{width:28px;height:28px}
-.ribbon{position:absolute;width:12px;height:0;background:#c0392b;border-radius:0 0 2px 2px;box-shadow:0 1px 4px rgba(0,0,0,.25);z-index:3;pointer-events:none;
+.ribbon{position:absolute;width:15px;height:0;background:#c0392b;border-radius:0 0 2px 2px;box-shadow:0 1px 4px rgba(0,0,0,.25);z-index:3;pointer-events:none;
   clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 7px),0 100%);animation:ribbon 1.9s ease-out forwards}
 .head .hj{display:flex;align-items:center;gap:4px}
 /* the ribbon comes down the page, stays a second, then fades (Ahmad) */
@@ -3935,7 +3935,7 @@ function pageMark(n) {
   const pg = spread.querySelector(`.page[data-page="${n}"]`), b = pg && pg.querySelector(".pmark");
   if (!b || still.matches) return;
   const pr = pg.getBoundingClientRect(), br = b.getBoundingClientRect(), r = document.createElement("span");
-  r.className = "ribbon"; r.style.left = br.left + br.width / 2 - pr.left - 6 + "px"; r.style.top = br.bottom - pr.top - 4 + "px"; r.style.setProperty("--len", Math.round(pr.bottom - br.bottom) + "px");
+  r.className = "ribbon"; r.style.left = br.left + br.width / 2 - pr.left - 7.5 + "px"; r.style.top = br.bottom - pr.top - 4 + "px"; r.style.setProperty("--len", Math.round(pr.bottom - br.bottom) + "px");
   pg.append(r); r.addEventListener("animationend", () => r.remove()); setTimeout(() => r.remove(), 2400);
 }
 function setNote(id, v) { const old = notes[id]; rawNotes[id] = v ? { ...v, u: Date.now(), c: (old && (old.c || old.u)) || Date.now() } : { del: true, u: Date.now() }; saveMine(); }
