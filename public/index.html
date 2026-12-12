@@ -2072,7 +2072,7 @@ function marginTabs(n, svg) {
   const pageEl = svg.closest(".page"), pr = pageEl.getBoundingClientRect(), sr = stage.getBoundingClientRect(), items = [];
   pageEl.querySelectorAll(".mtab").forEach((x) => x.remove());
   const room = pageEl.classList.contains("rt") ? sr.right - pr.right : pr.left - sr.left;
-  // No room beside the page (a phone): the square waits just outside both edges of the page and is seen in the empty strip
+  // No room beside the page (a phone): the square waits just outside the page's outer edge and is seen in the empty strip
   // that opens while a finger moves the page to turn it, and stays there while the finger rests (Ahmad, 12 Dec 2026).
   const gap = Math.floor(room - 24) < 40, size = gap ? 50 : Math.min(54, Math.floor(room - 24));   // 14px from the page, 10px from the edge
   if (!pr.height) return;
@@ -2088,7 +2088,8 @@ function marginTabs(n, svg) {
     if (it.first === "small") t.append(sm, b); else if (it.small) t.append(b, sm); else t.append(b);
     let y = Math.max(27, Math.min(pr.height - 27, it.y)); if (y - 27 < last + 5) y = last + 5 + 27; last = y + 27;   // two on one page never overlap
     t.style.top = (y / pr.height) * 100 + "%"; t.style.width = t.style.height = size + "px"; if (size < 50) t.style.fontSize = "0.86em";
-    if (gap) { t.classList.add("gap", "gap-l"); const u = t.cloneNode(true); u.classList.replace("gap-l", "gap-r"); pageEl.append(t, u); } else pageEl.append(t);
+    if (gap) t.classList.add("gap", pageEl.classList.contains("rt") ? "gap-r" : "gap-l");   // a right-hand page has it on its right, a left-hand page on its left (Ahmad)
+    pageEl.append(t);
   });
 }
 // The context for a page or a surah opened as a whole: it also carries the first ayah there, so the window can move
