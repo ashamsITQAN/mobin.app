@@ -4115,6 +4115,21 @@ function pageMark(n) {
 // The bookmark answers its own press, ahead of all else the page does with a click: in Safari on a Mac the press did nothing
 // when it came through the page's click (Ahmad, 12 Dec 2026). A mouse is answered on its release too, once; an error is said.
 let pmDown = null;
+// A check for a device where a press does nothing (open the site with ?diag): it shows what each press reached, for a screenshot.
+if (/[?&]diag\b/.test(location.search)) {
+  const box = document.createElement("pre"); box.dir = "ltr";
+  box.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:99999;max-width:min(560px,94vw);margin:0;padding:8px 10px;background:#111;color:#0f0;font:12px/1.4 monospace;white-space:pre-wrap;border-radius:8px;pointer-events:none;opacity:.92";
+  const lines = [navigator.userAgent.replace(/^Mozilla\/5\.0 /, ""), "build " + BUILD];
+  const name = (el) => !el ? "-" : el.nodeType !== 1 ? "#text" : el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (el.classList && el.classList.length ? "." + [...el.classList].join(".") : "");
+  const say = (t) => { lines.push(t); while (lines.length > 14) lines.splice(2, 1); box.textContent = lines.join("\n"); };
+  ["pointerdown", "pointerup", "mousedown", "click"].forEach((k) => document.addEventListener(k, (e) => {
+    const top = document.elementFromPoint(e.clientX, e.clientY), pm = e.target.closest ? e.target.closest(".pmark") : null;
+    say(`${k} ${e.pointerType || ""} @${Math.round(e.clientX)},${Math.round(e.clientY)} target=${name(e.target)} top=${name(top)}${pm ? " [PMARK " + pm.dataset.pmark + " " + pm.getAttribute("aria-pressed") + "]" : ""}`);
+  }, true));
+  window.addEventListener("error", (e) => say("ERROR " + e.message));
+  window.addEventListener("unhandledrejection", (e) => say("REJECT " + ((e.reason && e.reason.message) || e.reason)));
+  document.body.append(box); say("diag on");
+}
 document.addEventListener("pointerdown", (e) => { pmDown = e.target.closest ? e.target.closest(".pmark") : null; }, true);
 function pmPress(e) {
   const b = e.target.closest ? e.target.closest(".pmark") : null; if (!b) return false;
