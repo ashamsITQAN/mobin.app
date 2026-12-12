@@ -437,14 +437,14 @@ body:not(.by-ayah) .art svg g.word:hover .hit,.art svg g.word:is(.sel,.prs) .hit
 .movecard button{font:inherit;font-size:14px;border:1px solid var(--line);background:none;color:inherit;border-radius:999px;padding:6px 14px;cursor:pointer}.movecard button.go{background:var(--accent);border-color:var(--accent);color:var(--paper);font-weight:600}
 #toast.hi{bottom:auto;top:calc(70px + env(safe-area-inset-top,0px))}
 /* The small word window: a quick tap on a word (touch by word) shows what the reader chose of its content (Ahmad, 12 Dec 2026) */
-#wpop{position:fixed;z-index:8;width:min(340px,calc(100vw - 20px));max-height:min(46vh,380px);overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.22);padding:10px 14px 8px;font-size:15px;line-height:1.75;overscroll-behavior:contain}
+#wpop{position:fixed;z-index:8;width:min(280px,calc(100vw - 24px));max-height:min(34vh,280px);overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.22);padding:6px 11px 6px;font-size:14px;line-height:1.65;overscroll-behavior:contain}
 #wpop[hidden]{display:none}
-#wpop .wp-word{font-family:var(--naskh);font-size:22px;line-height:1.5;color:var(--accent);margin:0 0 4px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#wpop .wp-word{font-family:var(--naskh);font-size:19px;line-height:1.4;color:var(--accent);margin:0 0 4px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 #wpop .wp-word button{background:none;border:0;font-size:20px;line-height:1;color:var(--muted);padding:2px 6px}
 #wpop section+section{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
-#wpop h4{margin:0 0 2px;font-size:12.5px;font-weight:600;color:var(--muted)}
+#wpop h4{margin:0 0 1px;font-size:12px;font-weight:600;color:var(--muted)}
 #wpop p{margin:0;white-space:pre-line}
-#wpop .wp-more{display:block;margin:8px 0 0 auto;background:none;border:1px solid var(--line);border-radius:999px;padding:3px 14px;font-size:13px;color:var(--accent)}
+#wpop .wp-more{display:block;margin:6px 0 0 auto;background:none;border:1px solid var(--line);border-radius:999px;padding:2px 12px;font-size:12.5px;color:var(--accent)}
 #toast{position:fixed;z-index:9;bottom:150px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 16px;border-radius:999px;font-size:14px;max-width:calc(100% - 32px);text-align:center}
 /* Recitation layers, weakest to strongest: the passage, the ayah, the breath group, the word. */
 .art svg g.ayah-fragment.seg g.word .hit,.art svg g.ayah-fragment g.word.segw .hit{fill:var(--tint-soft)}
@@ -2229,7 +2229,9 @@ async function wordPop(w) {
   const body = el("div"), more = el("button", "wp-more", "المزيد"); more.type = "button";
   more.addEventListener("click", () => { wordPopClose(); open({ page, surah: c.surah, ayah: a, word: k, text: w.dataset.rasmUthmani }, "word"); });
   body.append(el("p", "", "…"));
-  wpop.replaceChildren(top, body, more); w.classList.add("wp-on", "prs"); wpop.hidden = false; placePop(w);
+  wpop.replaceChildren(top, body, more); w.classList.add("wp-on", "prs"); wpop.hidden = false;
+  if (!dockOn) setDock(true);   // the search and the other floating tools come with the word's window (Ahmad)
+  placePop(w); setTimeout(() => { if (!wpop.hidden && w.classList.contains("wp-on")) placePop(w); }, 260);   // again once the tools have slid in
   const parts = await Promise.all(want.map(async ([id, label]) => {
     try {
       if (id === "gharib") {
@@ -2252,11 +2254,23 @@ async function wordPop(w) {
   body.replaceChildren(...(got.length ? got.map(([label, node]) => { const sec = el("section"); sec.append(el("h4", "", label), node); return sec; }) : [el("p", "", "لا يوجد محتوى لهذه الكلمة.")]));
   placePop(w);
 }
-function placePop(w) {   // under the word, or over it when there is no room below; never past the screen's edges
-  const r = w.getBoundingClientRect(), W = innerWidth, H = innerHeight, pw = wpop.offsetWidth, ph = wpop.offsetHeight, gap = 8;
+// Under the word, or over it when there is more room there; never over the top bar, the floating tools or the page
+// turner (Ahmad: a word where the floating button is must not have its window cover the button), and never past the screen.
+function placePop(w) {
+  wpop.style.maxHeight = ""; wpop.style.top = "0px";
+  const r = w.getBoundingClientRect(), W = innerWidth, H = innerHeight, pw = wpop.offsetWidth, ph = wpop.offsetHeight, gap = 6;
   const left = Math.max(10, Math.min(W - pw - 10, r.left + r.width / 2 - pw / 2));
-  const below = r.bottom + gap + ph <= H - 10 || r.top - gap - ph < 10;
-  wpop.style.left = left + "px"; wpop.style.top = Math.max(10, below ? Math.min(r.bottom + gap, H - ph - 10) : r.top - gap - ph) + "px";
+  const seen = (el) => { if (!el) return null; const b = el.getBoundingClientRect(), cs = getComputedStyle(el); return b.width && b.height && cs.visibility !== "hidden" && +cs.opacity > 0.1 && b.bottom > 0 && b.top < H ? b : null; };
+  const bar = seen(document.querySelector("body>.bar")), topLim = bar ? bar.bottom + gap : 10;
+  const across = (b) => b.left < left + pw && b.right > left;
+  const blocks = [...document.querySelectorAll("#dock>*, .pager, #find-open, #player")].map(seen).filter((b) => b && across(b));
+  const downTo = Math.min(H - 10, ...blocks.filter((b) => b.top >= r.bottom).map((b) => b.top - gap));
+  const upTo = Math.max(topLim, ...blocks.filter((b) => b.bottom <= r.top).map((b) => b.bottom + gap));
+  const roomBelow = downTo - (r.bottom + gap), roomAbove = r.top - gap - upTo;
+  const below = ph <= roomBelow || (ph > roomAbove && roomBelow >= roomAbove);
+  const room = Math.max(60, below ? roomBelow : roomAbove), h = Math.min(ph, room);
+  if (ph > room) wpop.style.maxHeight = room + "px";
+  wpop.style.left = left + "px"; wpop.style.top = (below ? r.bottom + gap : r.top - gap - h) + "px";
 }
 document.addEventListener("pointerdown", (e) => { if (!wpop.hidden && !e.target.closest("#wpop")) wordPopClose(); }, true);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") wordPopClose(); });
