@@ -688,8 +688,10 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .head .pmark[aria-pressed="true"]{color:#c0392b}.head .pmark[aria-pressed="true"] svg{fill:#c0392b}
 body.fit .head .pmark{width:28px;height:28px}
 .ribbon{position:absolute;width:12px;height:0;background:#c0392b;border-radius:0 0 2px 2px;box-shadow:0 1px 4px rgba(0,0,0,.25);z-index:3;pointer-events:none;
-  clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 7px),0 100%);animation:ribbon .75s cubic-bezier(.3,.7,.3,1) forwards}
-@keyframes ribbon{0%{height:0;opacity:1}45%{height:var(--len);opacity:1}100%{height:var(--len);opacity:0;transform:translateY(8px) scaleX(.2)}}
+  clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 7px),0 100%);animation:ribbon 1.9s ease-out forwards}
+.head .hj{display:flex;align-items:center;gap:4px}
+/* the ribbon comes down the page, stays a second, then fades (Ahmad) */
+@keyframes ribbon{0%{height:0;opacity:1}20%{height:var(--len);opacity:1}73%{height:var(--len);opacity:1}100%{height:var(--len);opacity:0}}
 .bm-hifz,.bmk[data-k="hifz"] i{background:#0f6e56}.bm-read,.bmk[data-k="read"] i{background:#185fa5}.bm-rev,.bmk[data-k="rev"] i{background:#993c1d}
 .qcol{display:flex;flex-direction:column;gap:8px;align-items:center;flex:none;min-width:0}
 .bmrow{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;font-size:12.5px;color:var(--muted)}
@@ -1537,7 +1539,7 @@ function pageShell(n, artH, artW) {
   if (n > meta.last) { el.classList.add("blank"); el.style.height = Math.round(artH + FURN) + "px"; return el; }
   const pm = pageMeta(n), s = pm.surahs[0];
   el.dataset.page = n; el.classList.add(n % 2 ? "rt" : "lt");   // odd pages sit on the right of the open mushaf
-  el.innerHTML = `<div class="head"><button type="button" data-surah="${s}" title="مشروعات السورة">${surahName(s)}</button><button type="button" class="pmark" data-pmark="${n}" aria-pressed="false" aria-label="علامة على الصفحة" title="ضع علامة على هذه الصفحة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v17l-5-3.8-5 3.8z"/></svg></button><span>الجزء ${ar(pm.juz)}</span></div>
+  el.innerHTML = `<div class="head"><button type="button" data-surah="${s}" title="مشروعات السورة">${surahName(s)}</button><span class="hj">الجزء ${ar(pm.juz)}<button type="button" class="pmark" data-pmark="${n}" aria-pressed="false" aria-label="علامة على الصفحة" title="ضع علامة على هذه الصفحة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v17l-5-3.8-5 3.8z"/></svg></button></span></div>
     <div class="art" style="height:${Math.round(artH)}px"><div class="wait">جارٍ تحميل الصفحة…</div></div>
     <div class="foot"><button type="button" data-pnum="${n}" title="مشروعات الصفحة" aria-label="الصفحة ${n}">${ar(n)}</button></div>`;
   return el;
@@ -3924,7 +3926,7 @@ function saveMine(fromSync) {
 }
 function setMark(k, v) { rawMarks[k] = v ? { ...v, t: Date.now() } : { del: true, t: Date.now() }; saveMine(); }
 // The page's own mark, one only, like the ribbon sewn into a printed mushaf: the button in the page's top strip fills red, and
-// the ribbon is drawn down over the page and slips in between the leaves (Ahmad, 12 Dec 2026). A second press takes it out.
+// the ribbon comes down over the page, stays a second and fades (Ahmad, 12 Dec 2026). The button sits beside the juz. A second press takes it out.
 function pageMark(n) {
   const old = marks.page, on = !!(old && old.page === n);
   setMark("page", on ? null : { key: ctxAt(n).ayah || pageMeta(n).surahs[0] + ":1", page: n });
@@ -3934,7 +3936,7 @@ function pageMark(n) {
   if (!b || still.matches) return;
   const pr = pg.getBoundingClientRect(), br = b.getBoundingClientRect(), r = document.createElement("span");
   r.className = "ribbon"; r.style.left = br.left + br.width / 2 - pr.left - 6 + "px"; r.style.top = br.bottom - pr.top - 4 + "px"; r.style.setProperty("--len", Math.round(pr.bottom - br.bottom) + "px");
-  pg.append(r); r.addEventListener("animationend", () => r.remove()); setTimeout(() => r.remove(), 1200);
+  pg.append(r); r.addEventListener("animationend", () => r.remove()); setTimeout(() => r.remove(), 2400);
 }
 function setNote(id, v) { const old = notes[id]; rawNotes[id] = v ? { ...v, u: Date.now(), c: (old && (old.c || old.u)) || Date.now() } : { del: true, u: Date.now() }; saveMine(); }
 // Takes in another copy (a backup file, or the Drive copy): the newer version of each item wins. Returns how many changed here.
