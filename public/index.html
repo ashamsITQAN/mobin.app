@@ -1057,7 +1057,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
       <div class="seg" id="seg-mode" role="group" aria-label="عدد الصفحات المعروضة">
         <button type="button" data-v="auto">تلقائي</button><button type="button" data-v="1">صفحة</button><button type="button" data-v="2">صفحتان</button>
       </div></div>
-    <div class="opt" id="book-row"><h3><label for="set-book">شكل الكتاب</label><p>الصفحتان متصلتان بخط واحد يغمق نحو الكعب كالكتاب المفتوح، والتقليب باللمس أو بالأسهم كتقليب ورقة حقيقية.</p></h3><input id="set-book" type="checkbox" class="sw"></div>
+    <div class="opt" id="book-row"><h3><label for="set-book">شكل الكتاب</label><p>الصفحة تغمق نحو الكعب كالكتاب المفتوح. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان بخط واحد، والتقليب باللمس أو بالأسهم كتقليب ورقة حقيقية.</p></h3><input id="set-book" type="checkbox" class="sw"></div>
     <div class="opt" id="dock-row"><h3>محتوى الآية حين تظهر صفحتان</h3>
       <div class="seg" id="seg-dock" role="group" aria-label="مكان نافذة الآية">
         <button type="button" data-v="side">صفحة وصفحة</button><button type="button" data-v="pop">نافذة منبثقة</button>
@@ -2837,10 +2837,11 @@ function goNow(dir) {
 // and lands on the right; going back the right leaf lands on the left. The pages under it are the new ones, and in two pages
 // the back of the leaf is the new page it lands on. On one page its back is plain paper.
 let book = store.get("book", "0") === "1";
-// On a phone (Ahmad, 12 Dec 2026) the choice is not offered: the page always darkens toward the spine, and turns as before.
+// The choice is offered on every device; on a phone it gives only the shade toward the spine, and the page turns as before
+// (Ahmad, 12 Dec 2026: the leaf's turn is for tablets and computers, the shade for everyone).
 const phoneDev = () => matchMedia("(pointer:coarse)").matches && Math.min(screen.width, screen.height) < 600;
 const bookOn = () => book && view === "print" && !phoneDev();
-const spineOn = () => view === "print" && (bookOn() || phoneDev());
+const spineOn = () => book && view === "print";
 const pagesLR = () => [...spread.querySelectorAll(".page")].map((el) => ({ el, r: el.getBoundingClientRect() })).sort((a, b) => a.r.left - b.r.left);
 // A leaf is laid over the pages as they were; the new pages are put in place under it at once, so that while it rises
 // the page under it is the one coming. Given up halfway, the old pages are put back under it before it lies down again.
@@ -5664,7 +5665,7 @@ function tour(key, steps, again) {
 }
 // The first visit to each section of the settings: a short round of what it holds.
 const SET_TOURS = {
-  mushaf: [["#seg-view", "طريقة عرض المصحف: مطابق للمطبوع صفحةً صفحة، أو نص تكبّره وتصغّره، أو آية وتحتها ما تختاره من التفاسير."], ["#seg-touch", "ما يفتحه اللمس في الصفحة: الآية كلها، أو الكلمة وحدها."], [".opt:has(#set-awake)", "إبقاء الشاشة مضاءة ما دام المصحف أمامك."], ["#tour-app", "تعيد من هنا عرض تلميحات التطبيق كلها، أو تلميحات التسميع."], ["#seg-dock", "«صفحة وصفحة»: حين تظهر صفحتان على الحاسب أو الجهاز اللوحي، يظهر محتوى الآية مكان الصفحة المقابلة، وتبقى الصفحة التي تقرأ فيها ظاهرة. واختر «نافذة منبثقة» لتعود النافذة فوق الصفحتين.", 2], ["#book-row", "شكل الكتاب: الصفحتان متصلتان كالكتاب المفتوح، وتقلّب الورقة بإصبعك أو بالأسهم فتدور حول الكعب كورقة حقيقية.", 3]],
+  mushaf: [["#seg-view", "طريقة عرض المصحف: مطابق للمطبوع صفحةً صفحة، أو نص تكبّره وتصغّره، أو آية وتحتها ما تختاره من التفاسير."], ["#seg-touch", "ما يفتحه اللمس في الصفحة: الآية كلها، أو الكلمة وحدها."], [".opt:has(#set-awake)", "إبقاء الشاشة مضاءة ما دام المصحف أمامك."], ["#tour-app", "تعيد من هنا عرض تلميحات التطبيق كلها، أو تلميحات التسميع."], ["#seg-dock", "«صفحة وصفحة»: حين تظهر صفحتان على الحاسب أو الجهاز اللوحي، يظهر محتوى الآية مكان الصفحة المقابلة، وتبقى الصفحة التي تقرأ فيها ظاهرة. واختر «نافذة منبثقة» لتعود النافذة فوق الصفحتين.", 2], ["#book-row", "شكل الكتاب: تغمق الصفحة نحو الكعب كالكتاب المفتوح. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان، وتقلّب الورقة بإصبعك أو بالأسهم فتدور حول الكعب كورقة حقيقية.", 3]],
   look: [["#seg-theme", "المظهر: نهاري أو ليلي، أو تلقائي بحسب جهازك."], ["#seg-wmark", "تمييز الكلمات في الصفحة: الغريب أو المتشابهات أو القراءات، واحد منها في كل مرة، أو «بلا»."], [".opt:has(#set-topics)", "التفصيل الموضوعي: يظلّل الآيات التي تتناول موضوعًا واحدًا. يلغي تمييز الكلمات ما دام ظاهرًا."], [".opt:has(#set-nhl)", "تمييز ما كتبت عليه تعليقًا في صفحة المصحف."], [".opt:has(#set-waqf)", "مرشد: مرشد الوقف والابتداء من وقوف المصحف المعلّم للشيخ الحصري. يظلّل جمل الآية بلونين بالتناوب بين مواضع وقفه، والغامق موضع إعادة: تقف على آخره، ثم تعود إلى أوله وتكمل حتى ينتهي اللون.", 2]],
   recite: [[".opt:has(#set-tshide)", "إخفاء الكلمات في التسميع حتى تقرأها، لتختبر حفظك."], [".opt:has(#set-tshint)", "إذا توقفت أو أخطأت يظهر لك أول الكلمة التالية لحظة ثم يختفي."], [".opt:has(#set-tsfb)", "بعد كل آية يبيّن المواضع التي تحتاج مراجعة."], [".opt:has(#set-tsrec)", "يحفظ تسجيلًا لجلساتك على جهازك تسمعه لاحقًا. هذا التسجيل يبقى عندك (وفي Drive إن اخترت ذلك)، ولا علاقة له بالتصدّق بالتلاوة.", 2], ["#ql-share", "التصدّق بتلاوتك: بعد أن تنهي قراءة قد تسألك مكتبة Quran Lab، ثلاث مرات على الأكثر، هل تهب تسجيل تلاوتك لتحسين نماذج التسميع المفتوحة. هي وقفٌ لا يُباع، ولا يُرسل شيء قبل موافقتك، والقرار لك وحدك، ولك أن تقول «ليس الآن». ومن هنا تغيّر اختيارك متى شئت، وترى ما شاركته، وتحذفه.", 2]],
   content: [["#set-sub", "اختر نوع المحتوى: المختصر، أو ما يظهر عند لمس الكلمة أو الآية أو رقم الصفحة أو ترويسة السورة، أو «دون اتصال» لتنزيل المحتوى."], ["#set-projects", "فعّل أو أوقف كل مشروع؛ ما توقفه لا يظهر في النافذة."]],
@@ -5847,7 +5848,7 @@ function appTour(tries) {
     ["#set-open", "الإعدادات: المحتوى، طريقة عرض المصحف، التلوين، العمل دون اتصال، وبياناتك."],
     ["[data-pnum]", "رقم الصفحة في وسط أسفلها، والسهم بجانبه يدلّ على جهتها. اضغطه لمحتوى الصفحة كلها، واسم السورة أعلى الصفحة لمحتوى السورة."],
     [".pmark", "علامة الصفحة: اضغطها لتضع شريطًا أحمر على هذه الصفحة كشريط المصحف المطبوع. اضغطها في صفحة أخرى لتنقله، ومرة ثانية لترفعه. تجدها في «علاماتي».", 3],
-    ...(phoneDev() ? [] : [["#set-open", "شكل الكتاب: من الإعدادات ← عرض المصحف تجعل الصفحتين كتابًا مفتوحًا، وتقلّب الورقة بإصبعك أو بالأسهم كورقة حقيقية.", 3]]),
+    ["#set-open", "شكل الكتاب: من الإعدادات ← عرض المصحف تغمق الصفحة نحو الكعب كالكتاب المفتوح، وعلى الحاسب والجهاز اللوحي تقلّب الورقة كورقة حقيقية.", 3],
   ]);
 }
 placeTools();   // the three tools find their place before anything else is drawn
@@ -5912,7 +5913,7 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
   { n: 33, d: "١٢ ديسمبر ٢٠٢٦", items: [
-    ["شكل الكتاب", "على الحاسب والجهاز اللوحي: الصفحتان متصلتان بخط واحد يغمق نحو الكعب كالكتاب المفتوح، وتقلّب الورقة بإصبعك أو بالأسهم فتدور حول الكعب كورقة حقيقية، والصفحة القادمة تحتها. شغّله من الإعدادات: «عرض المصحف» ← «شكل الكتاب». وعلى الجوال تغمق الصفحة نحو الكعب دائمًا، والتقليب كما هو."],
+    ["شكل الكتاب", "على الحاسب والجهاز اللوحي: الصفحتان متصلتان بخط واحد يغمق نحو الكعب كالكتاب المفتوح، وتقلّب الورقة بإصبعك أو بالأسهم فتدور حول الكعب كورقة حقيقية، والصفحة القادمة تحتها. شغّله من الإعدادات: «عرض المصحف» ← «شكل الكتاب». وعلى الجوال يعطي الخيار تدرّج اللون نحو الكعب، والتقليب كما هو."],
     ["علامة الصفحة", "زر بجوار رقم الجزء أعلى الصفحة: اضغطه فيمتلئ أحمر وينزل شريط على الصفحة كشريط المصحف المطبوع. العلامة واحدة: اضغطها في صفحة أخرى لتنقلها، ومرة ثانية لترفعها، وتجدها في «علاماتي»."],
     ["رأس الصفحة", "أعلى الصفحة اسم السورة ورقم الجزء فقط. وعلى الجوال يظهر مربع الربع بجانب الصفحة حين تسحبها لتقلبها، ويبقى ما دام إصبعك على الشاشة."],
     ["نافذة المحتوى", "الخدمة التي ليس لها محتوى في الكلمة أو الآية يبقى تبويبها ظاهرًا باهتًا، وإذا ضغطته أخبرك أنه لا محتوى هنا."],
@@ -6609,7 +6610,7 @@ $("#off-tip-x").addEventListener("click", () => { store.set("offtip", "0"); $("#
 $("#set-sub").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; setTab = b.dataset.v; paintSettings(); });
 function paintSettings() {
   const press = (id, v) => document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
-  press("seg-view", view); press("set-sub", setTab); $("#zoom-row").hidden = view !== "flow"; $("#mode-row").hidden = view !== "print"; $("#book-row").hidden = view !== "print" || phoneDev(); $("#set-book").checked = book; $("#tv-row").hidden = view !== "tafsir"; if (view === "tafsir") tvPaintSet(); $("#zoom").value = zoom; $("#zoom-val").textContent = ar(Math.round(zoom * 100)) + "٪";
+  press("seg-view", view); press("set-sub", setTab); $("#zoom-row").hidden = view !== "flow"; $("#mode-row").hidden = view !== "print"; $("#book-row").hidden = view !== "print"; $("#set-book").checked = book; $("#tv-row").hidden = view !== "tafsir"; if (view === "tafsir") tvPaintSet(); $("#zoom").value = zoom; $("#zoom-val").textContent = ar(Math.round(zoom * 100)) + "٪";
   $("#view-help").textContent = view === "tafsir" ? "صفحة طولية: كل آية برسم المصحف وتحتها ما تختاره من التفاسير المختصرة ومعاني الكلمات. لمس الآية يفتح نافذتها الكاملة." : view === "flow" ? "تُعرض كلمات الصفحة نفسها برسم المصحف في أسطر أكبر، صفحةً صفحة، وتُمرَّر الصفحة إلى أسفل. أرقام الصفحات كما في المطبوع." : "كل صفحة كما هي في المصحف المطبوع، سطرًا بسطر.";
   press("seg-ed", ED); press("seg-mode", mode); press("seg-theme", theme); press("seg-touch", touch); press("seg-dock", sheetDock); press("seg-tpi", tpi);
   $("#touch-hint").textContent = touch === "word" ? "لمس الكلمة يفتح ما يخصها، ولمس رأس الآية يفتح ما يخص الآية." : "لمس أي موضع في الآية يفتح ما يخصها كلها، ومعاني كلماتها تظهر مجتمعة في تبويب داخل نافذة الآية.";
