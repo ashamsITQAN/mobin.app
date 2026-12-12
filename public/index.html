@@ -4104,8 +4104,7 @@ function setMark(k, v) { rawMarks[k] = v ? { ...v, t: Date.now() } : { del: true
 function pageMark(n) {
   const old = marks.page, on = !!(old && old.page === n);
   setMark("page", on ? null : { key: ctxAt(n).ayah || pageMeta(n).surahs[0] + ":1", page: n });
-  if (on) return toast("رُفعت العلامة عن الصفحة " + ar(n) + ".");
-  toast(old ? `نُقلت العلامة من الصفحة ${ar(old.page)} إلى الصفحة ${ar(n)}.` : `وُضعت العلامة على الصفحة ${ar(n)}.`);
+  if (on) return;   // no message: the button and the ribbon say it (Ahmad)
   const pg = spread.querySelector(`.page[data-page="${n}"]`), b = pg && pg.querySelector(".pmark");
   if (!b || still.matches) return;
   const pr = pg.getBoundingClientRect(), br = b.getBoundingClientRect(), r = document.createElement("span");
