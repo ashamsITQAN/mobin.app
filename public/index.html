@@ -104,7 +104,8 @@ body.fit .foot button{font-size:14px;padding:0 10px;min-width:44px;height:24px;l
 .mtab{font-size:16px}.mtab b{font-size:1.2em;font-weight:700;direction:ltr}.mtab small{font-size:.78em}
 .mtab.word b{font-size:.95em}.mtab.word small{font-size:.9em}.mtab.w3{line-height:1.05;gap:0}.mtab.w3 b{font-size:.8em;text-align:center}.mtab.w3 small{font-size:.8em}
 .page.rt .mtab{left:calc(100% + 14px)}.page.lt .mtab{right:calc(100% + 14px)}
-.mtab.gap{display:none}#spread.held .mtab.gap{display:flex}   /* on a phone: only while the page is held aside, in the strip it opens */
+.mtab.gap{display:none}   /* on a phone the page keeps it unseen; while the page is held aside a copy is shown in the strip it opens (gapShow) */
+#gapbox .mtab{position:fixed;z-index:2}
 .page .mtab.gap-l{right:calc(100% + 14px);left:auto}.page .mtab.gap-r{left:calc(100% + 14px);right:auto}
 /* turning the page: the new spread comes in from the side it lies on (later pages are to the left) */
 @keyframes turnNext{from{opacity:.15;transform:translateX(-42px)}to{opacity:1;transform:none}}
@@ -6963,12 +6964,25 @@ function setDock(on, keep) {
   }, 9000);
 }
 const still = matchMedia("(prefers-reduced-motion:reduce)");
+// The quarter's square in the strip a finger opens: drawn above the screen, outside the moving page, and moved with it.
+// (Kept inside the page, Safari on the iPhone did not show it: Ahmad, 12 Dec 2026.)
+const gapBox = document.createElement("div"); gapBox.id = "gapbox"; gapBox.setAttribute("aria-hidden", "true"); document.body.append(gapBox);
+function gapShow(on) {
+  if (!on) { if (gapBox.firstChild) gapBox.replaceChildren(); return; }
+  const out = [];
+  spread.querySelectorAll(".page").forEach((pg) => { const r = pg.getBoundingClientRect();
+    pg.querySelectorAll(".mtab.gap").forEach((t) => { const c = t.cloneNode(true), size = parseFloat(t.style.width) || 50;
+      c.classList.remove("gap", "gap-l", "gap-r"); c.style.top = r.top + (parseFloat(t.style.top) / 100) * r.height + "px";
+      c.style.left = (t.classList.contains("gap-r") ? r.right + 14 : r.left - 14 - size) + "px"; c.style.right = "auto"; out.push(c); }); });
+  gapBox.replaceChildren(...out);
+}
 const slide = (x, ms) => new Promise((done) => {
   spread.style.transition = ms ? `transform ${ms}ms ease-out, opacity ${ms}ms ease-out` : "none"; spread.style.transform = x ? `translateX(${x}px)` : "";
   spread.style.opacity = x ? String(Math.max(0.35, 1 - Math.abs(x) / (stage.clientWidth * 1.4))) : "";
+  gapShow(!!x && !ms && spread.classList.contains("held"));
   if (ms) setTimeout(done, ms + 8); else done();
 });
-const dragEnd = () => { spread.classList.remove("turn-next", "turn-prev", "held");   // (the ordinary turning cue must not play once the hold ends)
+const dragEnd = () => { gapShow(false); spread.classList.remove("turn-next", "turn-prev", "held");   // (the ordinary turning cue must not play once the hold ends)
   spread.style.transition = spread.style.transform = spread.style.opacity = ""; };
 stage.addEventListener("pointerdown", (e) => { if (down && down.busy) return; down = { x: e.clientX, y: e.clientY, t: Date.now(), touch: e.pointerType !== "mouse", drag: false }; });
 stage.addEventListener("pointermove", (e) => {
