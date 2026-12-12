@@ -118,11 +118,18 @@ body.book #spread{gap:0}
 body.book .page{overflow:visible}
 body.book .page.rt{border-top-left-radius:0;border-bottom-left-radius:0}
 body.book .page.lt{border-top-right-radius:0;border-bottom-right-radius:0;border-right:0}
-body.spine .page::after{content:"";position:absolute;top:0;bottom:0;width:calc(9% + var(--edge,0px));pointer-events:none;z-index:2}
+body.spine .page::after{content:"";position:absolute;top:0;bottom:0;width:9%;pointer-events:none;z-index:2}
 body.spine #spread{gap:0}
-body.spine .page.rt::after{left:calc(-1 * var(--edge,0px));background:linear-gradient(to right,rgba(0,0,0,.22),rgba(0,0,0,.07) 30%,rgba(0,0,0,0))}
-body.spine .page.lt::after{right:calc(-1 * var(--edge,0px));background:linear-gradient(to left,rgba(0,0,0,.22),rgba(0,0,0,.07) 30%,rgba(0,0,0,0))}
+body.spine .page.rt::after{left:0;background:linear-gradient(to right,rgba(0,0,0,.22),rgba(0,0,0,.07) 30%,rgba(0,0,0,0))}
+body.spine .page.lt::after{right:0;background:linear-gradient(to left,rgba(0,0,0,.22),rgba(0,0,0,.07) 30%,rgba(0,0,0,0))}
 body.spine .page.blank::after{display:none}
+/* One page on a phone: the shade lies on the screen's own edge, not on the page, so the margin round the page (which
+   changes with full screen and the bars) never leaves a strip of paper past it (Ahmad). */
+body.spine.fit.one .page::after{display:none}
+body.spine.fit.one #stage{position:relative}
+body.spine.fit.one #stage::after{content:"";position:absolute;top:0;bottom:0;width:9%;pointer-events:none;z-index:4}
+body.spine.fit.one.spine-l #stage::after{left:0;background:linear-gradient(to right,rgba(0,0,0,.22),rgba(0,0,0,.07) 30%,rgba(0,0,0,0))}
+body.spine.fit.one.spine-r #stage::after{right:0;background:linear-gradient(to left,rgba(0,0,0,.22),rgba(0,0,0,.07) 30%,rgba(0,0,0,0))}
 .flip-layer{position:fixed;inset:0;z-index:40;pointer-events:none}
 .flip-layer .page{background:var(--paper) !important}
 .flip-card{transform-style:preserve-3d;will-change:transform}
@@ -1526,8 +1533,7 @@ async function render() {
   const start = firstOfSpread(cur);
   const want = cols === 2 ? [start, start + 1] : [cur];
   spread.replaceChildren(...want.map((n) => pageShell(n, m.artH, m.artW)));
-  // One page alone: the shade toward the spine runs on to the screen's edge, so no strip of paper is left past it (Ahmad)
-  if (cols === 1 && render.fit && document.body.classList.contains("spine")) { const pg = spread.firstElementChild, r = pg.getBoundingClientRect(), sr = stage.getBoundingClientRect(); pg.style.setProperty("--edge", Math.max(0, Math.round(pg.classList.contains("rt") ? r.left - sr.left : sr.right - r.right)) + "px"); }
+  document.body.classList.toggle("spine-l", cols === 1 && cur % 2 === 1); document.body.classList.toggle("spine-r", cols === 1 && cur % 2 === 0);
   statSee(want);
   // When a bar at the foot comes or goes the pages take their new size at once, and are drawn from the old size to it
   // (Ahmad: the screen jolted when the player or the recitation bar opened or closed)
