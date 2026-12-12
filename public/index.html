@@ -5293,12 +5293,14 @@ function folBasmala(S, B, lead) {   // (B: another opening formula in place of t
 // The start of the ayah before the one being read: the following never goes back past it by itself.
 // How far back a repeat is followed (Ahmad, 10 Dec 2026: «لا بأس أن يتتبع البرنامج الكلمات المعادة في الآية الحالية أو
 // الآية السابقة لا أكثر من ذلك»، ثم «في حالة كانت الآية السابقة طويلة يمكن أن يكون الرجوع لسطرين بالكثير»): the whole of
-// the ayah being read, and of the ayah before it no more than reaches two lines of the page above the line being read.
+// the ayah being read and of the ayah before it no more than reaches two lines of the page above the line being read (since
+// 12 Dec 2026 the ayah being read too: a long one let a mistaken word take the place back five lines and more).
 // (The imam's al-Fatiha is never gone back into.)
 function folFloor() {
   const { pos, n, start, ug } = FOL; if (pos == null) return 0;
   const g = ug[Math.min(n - 1, pos)], up = folLinesUp(2);
-  let f = Math.min(start[g], Math.max(start[Math.max(0, g - 1)], up));
+  // (two lines at most, the ayah being read too: Ahmad, 12 Dec 2026, «لو أخطأت يعود ممكن أكثر من خمسة أسطر لو كانت آيتين طويلتين»)
+  let f = up >= 0 ? Math.max(start[Math.max(0, g - 1)], up) : start[Math.max(0, g - 1)];
   if (imam) f = Math.max(f, start[7]);
   return f;
 }
@@ -5307,8 +5309,8 @@ function folFloor() {
 function folLinesUp(k) {
   if (!FOL.now) return -1;
   const el = spread.querySelector(`.art svg g.word[data-word-key="${FOL.now}"]`), line = el && el.closest("g.line"); if (!line) return -1;
-  const lines = [...spread.querySelectorAll(".art svg g.line")], i = lines.indexOf(line); if (i < k) return -1;
-  for (let j = i - k; j <= i; j++) { const w = lines[j].querySelector("g.word[data-word-key]"); if (w) return folUnitOf(w.dataset.wordKey); }   // (a line of a surah's title has no words)
+  const lines = [...spread.querySelectorAll(".art svg g.line")], i = lines.indexOf(line); if (i < 0) return -1;
+  for (let j = Math.max(0, i - k); j <= i; j++) { const w = lines[j].querySelector("g.word[data-word-key]"); if (w) return folUnitOf(w.dataset.wordKey); }   // (a line of a surah's title has no words)
   return -1;
 }
 function folUnitOf(key) {   // the first unit of the word s:a:w
@@ -5387,11 +5389,35 @@ function folRestart(H) {
   // The sounds come a few at a time, and the first ones of a repeat may have been taken as steps on: heard from the places
   // before those steps, the repeat is laid on more of what was heard, and the longest that still reads as one is taken.
   for (let i = marks.length - 2; i >= 0; i--) { const b = find(H.slice(marks[i].h), marks[i].pos); if (!b) break; best = b; from = marks[i].h; }
-  const p0 = FOL.pos; FOL.pos = best.e; FOL.from = best.k; FOL.bad = 0; FOL.marks = [{ take: FOL.take, h: H.length, pos: FOL.pos }];
+  const p0 = FOL.pos; folBackFrom(p0, best.e, H); FOL.pos = best.e; FOL.from = best.k; FOL.bad = 0; FOL.marks = [{ take: FOL.take, h: H.length, pos: FOL.pos }];
   FOL.rsAt = { take: FOL.take, h: from };   // following goes on from what was heard from the repeat on
   if (FOL.take) { FOL.take.back = true; FOL.take.low = Math.min(FOL.take.low == null ? Infinity : FOL.take.low, best.k); }
   if (FOL.away) folAway(null);
   FOL.now = ""; folReveal(); if (FOL.pos === p0) folPaint(false);
+  return true;
+}
+// A step back taken in error (Ahmad, 12 Dec 2026: «ولو رجع له يتقدم مرة أخرى خلاص لابد أن أقرأ من عند الموضع الذي رجع له»):
+// a mistaken word can read like words a little before the place, and the place goes back there. The place it left is kept;
+// when what is read next goes on from that place, and not from where the place went back to, it returns there.
+function folBackFrom(p0, p, H) { if (p0 != null && p != null && p < p0 - 6) FOL.back = { take: FOL.take, h: H.length, pos: p0 }; }
+function folLay(Q, k) {   // Q laid from unit k on, with a free end: [its cost, the unit where it ends]
+  const { U, n } = FOL, L = Q.length, m = Math.min(n - k, L + 8); if (m <= 0) return [L, k];
+  const cost = (x, y) => (x === y ? 0 : x > 30 && y > 30 && Math.abs(x - y) === 3 ? 0.4 : 1);
+  let prev = new Float32Array(m + 1), row = new Float32Array(m + 1); for (let j = 0; j <= m; j++) prev[j] = Math.max(0, j - 2);   // (the first two sounds may go unheard)
+  for (let i = 1; i <= L; i++) { row[0] = i; for (let j = 1; j <= m; j++) row[j] = Math.min(prev[j - 1] + cost(Q[i - 1], U[k + j - 1]), prev[j] + 1, row[j - 1] + 1); [prev, row] = [row, prev]; }
+  let bj = 0; for (let j = 1; j <= m; j++) if (prev[j] < prev[bj]) bj = j;
+  return [prev[bj], k + bj];
+}
+function folResume(H) {
+  const B = FOL.back; if (!B || B.take !== FOL.take || FOL.pos == null) return false;
+  const Q = H.slice(B.h), L = Q.length;
+  if (L > 40 || FOL.pos >= B.pos) { FOL.back = null; return false; }   // read on past it, or long enough to be a true repeat
+  if (L < 6) return false;
+  const [c, e] = folLay(Q, B.pos), [c2] = folLay(Q, FOL.pos);
+  if (c / L > 0.25 || c2 / L < 0.5) return false;   // not plainly the reading going on from the place it left
+  FOL.back = null; FOL.from = B.pos; FOL.pos = e; FOL.bad = 0; FOL.rsAt = null; FOL.marks = [{ take: FOL.take, h: H.length, pos: e }];
+  if (FOL.away) folAway(null);
+  FOL.now = ""; folReveal(); folPaint(false);
   return true;
 }
 function folHeard(d) {
@@ -5413,6 +5439,7 @@ function folHeard1(d) {   // one chunk of the take: the settled units so far
   const tb = imam && folTakbir(H); if (tb === true) return;
   FOL.tbHold = tb === "wait" && FOL.pos > 0 ? { g: FOL.ug[FOL.pos - 1], pos: FOL.pos, from: FOL.from, now: FOL.now, done: new Map(FOL.done), skipW: new Set(FOL.skipW || []) } : null;
   // (not a repeat: what may be a takbir beginning, nor what the imam says after one, «سمع الله لمن حمده», before he reads on)
+  if (FOL.pos != null && tb !== "wait" && !imam && folResume(H)) return;
   if (FOL.pos != null && tb !== "wait" && !(imam && FOL.away) && folRestart(H)) return;
   if (FOL.pos == null) {
     // A sitting opens with the isti'adha and the basmala, which say nothing of where the reading is: they are let pass,
@@ -5442,7 +5469,7 @@ function folHeard1(d) {   // one chunk of the take: the settled units so far
     const p0 = FOL.pos;
     if (back.length >= 9 && folTrack(H, fresh, back, 0.3)) {
       if (folCross(p0, FOL.heardFrom)) { const other = FOL.pos; FOL.pos = p0; folHold(H, other); return; }
-      if (FOL.pos < p0 && FOL.heardFrom < FOL.from) FOL.from = FOL.heardFrom;
+      folBackFrom(p0, FOL.pos, H); if (FOL.pos < p0 && FOL.heardFrom < FOL.from) FOL.from = FOL.heardFrom;
       folAway(null); FOL.bad = 0;
     }
     else {
@@ -5494,7 +5521,7 @@ function folHeard1(d) {   // one chunk of the take: the settled units so far
     if (folTrack(H, tail ? Math.min(fresh, tail.length) : fresh, tail)) {
       if (folCross(p0, FOL.heardFrom)) { const other = FOL.pos; FOL.pos = p0; FOL.bad = 0; folHold(H, other); return; }
       // a step back (to the ayah left unfinished, or to repeat): what is read from there is shown again as it is read
-      if (FOL.pos < p0 && FOL.heardFrom < FOL.from) FOL.from = FOL.heardFrom;
+      folBackFrom(p0, FOL.pos, H); if (FOL.pos < p0 && FOL.heardFrom < FOL.from) FOL.from = FOL.heardFrom;
       FOL.bad = 0; FOL.walked = (FOL.walked || 0) + fresh; if (FOL.pos < p0 - 2 && FOL.take) { FOL.take.back = true; FOL.take.low = Math.min(FOL.take.low == null ? Infinity : FOL.take.low, FOL.pos); } folSkipped(p0); folReveal(); return; }
   }
   if ((FOL.bad += 1) >= 4) {
