@@ -2285,7 +2285,7 @@ function tapAt(target) {
   const tv = e.target.closest("[data-tv-ayah]");
   if (tv) { const k = tv.dataset.tvAyah; return open({ page, surah: +k.split(":")[0], ayah: k }, "ayah"); }
   if (e.target.closest(".tv")) return;
-  if (e.target.closest("[data-pmark]")) return pageMark(page);
+  if (e.target.closest("[data-pmark]")) return;   // the bookmark answers its own press (pmPress)
   const head = e.target.closest("[data-surah]");
   if (head) return open(ctxAt(page, +head.dataset.surah), "surah");
   const banner = e.target.closest(".banner, g.surah-name");
@@ -4112,6 +4112,18 @@ function pageMark(n) {
   r.className = "ribbon"; r.style.left = br.left + br.width / 2 - pr.left - 7.5 + "px"; r.style.top = br.bottom - pr.top - 4 + "px"; r.style.setProperty("--len", Math.round(pr.bottom - br.bottom) + "px");
   pg.append(r); r.addEventListener("animationend", () => r.remove()); setTimeout(() => r.remove(), 2400);
 }
+// The bookmark answers its own press, ahead of all else the page does with a click: in Safari on a Mac the press did nothing
+// when it came through the page's click (Ahmad, 12 Dec 2026). A mouse is answered on its release too, once; an error is said.
+let pmDown = null;
+document.addEventListener("pointerdown", (e) => { pmDown = e.target.closest ? e.target.closest(".pmark") : null; }, true);
+function pmPress(e) {
+  const b = e.target.closest ? e.target.closest(".pmark") : null; if (!b) return false;
+  if (pmPress.at && Date.now() - pmPress.at < 500) return true; pmPress.at = Date.now();
+  try { pageMark(+b.dataset.pmark); } catch (err) { toast("تعذّر وضع العلامة: " + ((err && err.message) || err)); }
+  return true;
+}
+document.addEventListener("click", (e) => { if (pmPress(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener("pointerup", (e) => { if (e.pointerType === "mouse" && pmDown && e.target.closest && e.target.closest(".pmark") === pmDown) pmPress(e); pmDown = null; }, true);
 function setNote(id, v) { const old = notes[id]; rawNotes[id] = v ? { ...v, u: Date.now(), c: (old && (old.c || old.u)) || Date.now() } : { del: true, u: Date.now() }; saveMine(); }
 // Takes in another copy (a backup file, or the Drive copy): the newer version of each item wins. Returns how many changed here.
 function mergeMine(d, fromFile) {
