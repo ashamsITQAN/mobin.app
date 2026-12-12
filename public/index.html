@@ -112,6 +112,24 @@ body.fit .foot button{font-size:14px;padding:0 10px;min-width:44px;height:24px;l
 #spread.held{animation:none !important;will-change:transform}
 body.grabbing,body.grabbing *{cursor:grabbing !important;user-select:none}
 body.ghosting .modal,body.ghosting #find{pointer-events:none}body.ghosting,body.ghosting *{-webkit-user-select:none !important;user-select:none !important;-webkit-touch-callout:none !important}   /* the finger of a long press is still down (ghostBlock) */   /* a mouse holding the page */
+/* The look of a real book (a choice in the settings, Ahmad 12 Dec 2026): the two pages meet at one line, each darkening
+   toward the spine as an open book does, and a turned page is a leaf that swings over the spine. */
+body.book #spread{gap:0}
+body.book .page{overflow:visible}
+body.book .page.rt{border-top-left-radius:0;border-bottom-left-radius:0}
+body.book .page.lt{border-top-right-radius:0;border-bottom-right-radius:0;border-right:0}
+body.book .page::after{content:"";position:absolute;top:0;bottom:0;width:9%;pointer-events:none;z-index:2}
+body.book .page.rt::after{left:0;background:linear-gradient(to right,rgba(0,0,0,.22),rgba(0,0,0,.07) 30%,rgba(0,0,0,0))}
+body.book .page.lt::after{right:0;background:linear-gradient(to left,rgba(0,0,0,.22),rgba(0,0,0,.07) 30%,rgba(0,0,0,0))}
+body.book .page.blank::after{display:none}
+.flip-layer{position:fixed;inset:0;z-index:40;pointer-events:none}
+.flip-layer .page{background:var(--paper) !important}
+.flip-card{transform-style:preserve-3d;will-change:transform}
+.flip-face{position:absolute !important;inset:0;width:100% !important;height:100% !important;margin:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
+.flip-back{transform:rotateY(180deg)}
+.flip-shade{position:absolute;inset:0;pointer-events:none;z-index:5;opacity:0}
+.flip-front .flip-shade{background:linear-gradient(to var(--fold),rgba(0,0,0,0),rgba(0,0,0,.35))}
+.flip-back .flip-shade{background:linear-gradient(to var(--fold2),rgba(0,0,0,0),rgba(0,0,0,.35))}
 #spread.turn-next{animation:turnNext .32s ease-out}#spread.turn-prev{animation:turnPrev .32s ease-out}
 @keyframes turnFade{from{opacity:.15}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){#spread.turn-next,#spread.turn-prev{animation:turnFade .25s linear}}
@@ -1031,6 +1049,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
       <div class="seg" id="seg-mode" role="group" aria-label="عدد الصفحات المعروضة">
         <button type="button" data-v="auto">تلقائي</button><button type="button" data-v="1">صفحة</button><button type="button" data-v="2">صفحتان</button>
       </div></div>
+    <div class="opt" id="book-row"><h3><label for="set-book">شكل الكتاب</label><p>الصفحتان متصلتان بخط واحد يغمق نحو الكعب كالكتاب المفتوح، والتقليب باللمس أو بالأسهم كتقليب ورقة حقيقية.</p></h3><input id="set-book" type="checkbox" class="sw"></div>
     <div class="opt" id="dock-row"><h3>محتوى الآية حين تظهر صفحتان</h3>
       <div class="seg" id="seg-dock" role="group" aria-label="مكان نافذة الآية">
         <button type="button" data-v="side">صفحة وصفحة</button><button type="button" data-v="pop">نافذة منبثقة</button>
@@ -1500,7 +1519,7 @@ function pageSurah(p) { const ks = Object.keys(meta.surahs).sort((a, b) => a - b
 async function render() {
   const m = measure();
   cols = m.cols; render.artH = m.artH; render.fit = !!m.fit; render.artW = m.artW || 0;
-  document.body.classList.toggle("fit", render.fit); document.body.classList.toggle("one", cols === 1);
+  document.body.classList.toggle("fit", render.fit); document.body.classList.toggle("one", cols === 1); document.body.classList.toggle("book", bookOn());
   if (view !== "print" && render.last !== cur) stage.scrollTop = 0;
   cur = Math.max(meta.first, Math.min(meta.last, cur));
   const start = firstOfSpread(cur);
@@ -1514,7 +1533,7 @@ async function render() {
     if (b.width && b.height && render.last === start && !matchMedia("(prefers-reduced-motion:reduce)").matches && spread.animate)
       spread.animate([{ transformOrigin: "50% 0", transform: `translateY(${Math.round(a.top - b.top)}px) scale(${(a.width / b.width).toFixed(4)}, ${(a.height / b.height).toFixed(4)})` }, { transformOrigin: "50% 0", transform: "none" }], { duration: 240, easing: "cubic-bezier(.2,.7,.3,1)" });
   }
-  if (render.last != null && render.last !== start) {   // a visible cue that the page has turned
+  if (render.last != null && render.last !== start && !flip.busy) {   // a visible cue that the page has turned (a book's leaf is its own)
     spread.classList.remove("turn-next", "turn-prev"); void spread.offsetWidth; spread.classList.add(start > render.last ? "turn-next" : "turn-prev");
   }
   render.last = start;
@@ -2791,11 +2810,66 @@ const para = (t) => { const p = document.createElement("p"); p.textContent = t; 
 
 /* ---------- paging: in a mushaf the next page is to the left ---------- */
 function go(dir) {
+  if (bookOn() && !still.matches && !flip.busy && canGo(dir)) return flip(dir);
+  if (flip.busy) return;
+  return goNow(dir);
+}
+function goNow(dir) {
   found = [];
   const start = firstOfSpread(cur), next = dir > 0 ? start + cols : start - cols;
   if (next > meta.last || next + cols - 1 < meta.first) return;
   cur = Math.max(meta.first, next);
   close(); return render();
+}
+// The book look: a turn is a leaf swinging over the spine. Going on (the arrow ←, a finger moving right) the left leaf rises
+// and lands on the right; going back the right leaf lands on the left. The pages under it are the new ones, and in two pages
+// the back of the leaf is the new page it lands on. On one page its back is plain paper.
+let book = store.get("book", "0") === "1";
+const bookOn = () => book && view === "print";
+const pagesLR = () => [...spread.querySelectorAll(".page")].map((el) => ({ el, r: el.getBoundingClientRect() })).sort((a, b) => a.r.left - b.r.left);
+// A leaf is laid over the pages as they were; the new pages are put in place under it at once, so that while it rises
+// the page under it is the one coming. Given up halfway, the old pages are put back under it before it lies down again.
+async function leafStart(dir) {
+  flip.busy = true;
+  const layer = document.createElement("div"); layer.className = "flip-layer"; layer.setAttribute("aria-hidden", "true");
+  const olds = pagesLR(), fwd = dir > 0, leaf = fwd ? olds[0] : olds[olds.length - 1];
+  const copy = (el) => { const c = el.cloneNode(true); c.querySelectorAll(".mtab,.ribbon").forEach((x) => x.remove()); c.removeAttribute("data-page"); c.style.transform = ""; return c; };
+  const at = (el, r) => { el.style.position = "fixed"; el.style.left = r.left + "px"; el.style.top = r.top + "px"; el.style.width = r.width + "px"; el.style.height = r.height + "px"; el.style.margin = "0"; };
+  olds.filter((o) => o !== leaf).forEach((o) => { const c = copy(o.el); at(c, o.r); layer.append(c); });   // the other side stays as it was until the leaf lands on it
+  const card = document.createElement("div"); card.className = "flip-card"; at(card, leaf.r); card.style.transformOrigin = fwd ? "right center" : "left center";
+  card.style.setProperty("--fold", fwd ? "right" : "left"); card.style.setProperty("--fold2", fwd ? "left" : "right");
+  const shade = () => { const i = document.createElement("i"); i.className = "flip-shade"; return i; };
+  const front = copy(leaf.el); front.classList.add("flip-face", "flip-front"); front.append(shade()); card.append(front);
+  layer.append(card); document.body.append(layer);
+  const L = { dir, fwd, two: olds.length > 1, layer, card, front, back: null, ang: 0 };
+  leafSet(L, 0);
+  await goNow(dir);
+  if (L.two) {
+    const nw = pagesLR(), land = (fwd ? nw[nw.length - 1] : nw[0]).el;
+    for (let i = 0; i < 12 && !land.querySelector(".art svg"); i++) await new Promise((r) => setTimeout(r, 50));
+    L.back = copy(land);
+  } else { L.back = document.createElement("div"); L.back.className = "page"; }
+  L.back.classList.add("flip-face", "flip-back"); L.back.append(shade()); card.append(L.back);
+  leafSet(L, L.ang);
+  return L;
+}
+function leafSet(L, a) {   // a: how far the leaf has gone over, 0 to 180
+  L.ang = a; const deg = L.fwd ? a : -a;
+  L.card.style.transform = `perspective(2200px) rotateY(${deg}deg)`;
+  L.front.lastChild.style.opacity = Math.min(1, a / 90);
+  if (L.back) L.back.lastChild.style.opacity = Math.max(0, Math.min(1, (180 - a) / 90));
+  L.card.style.opacity = L.two ? "" : String(Math.max(0, Math.min(1, (170 - a) / 60)));   // one page: the leaf goes out of sight
+}
+async function leafEnd(L, to) {   // to 180: the turn is made; to 0: the leaf lies down again and the old pages come back
+  const from = L.ang, ms = Math.max(160, 650 * (Math.abs(to - from) / 180)), t0 = performance.now();
+  const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
+  await new Promise((done) => { const step = (now) => { const x = Math.min(1, (now - t0) / ms); leafSet(L, from + (to - from) * ease(x)); if (x < 1) requestAnimationFrame(step); else done(); }; requestAnimationFrame(step); });
+  try { if (to === 0) await goNow(-L.dir); } finally { L.layer.remove(); flip.busy = false; }
+}
+async function flip(dir) {
+  let L;
+  try { L = await leafStart(dir); } catch (e) { document.querySelectorAll(".flip-layer").forEach((x) => x.remove()); flip.busy = false; return; }
+  await leafEnd(L, 180);
 }
 const canGo = (dir) => { const start = firstOfSpread(cur), next = dir > 0 ? start + cols : start - cols; return !(next > meta.last || next + cols - 1 < meta.first); };
 $("#next").addEventListener("click", () => go(1));
@@ -5973,6 +6047,7 @@ async function keepAwake() {
   } catch (e) { wakeLock = null; }
 }
 document.addEventListener("visibilitychange", keepAwake); keepAwake();
+$("#set-book").addEventListener("change", (e) => { book = e.target.checked; store.set("book", book ? "1" : "0"); render(); });
 $("#set-awake").addEventListener("change", (e) => { awake = e.target.checked; store.set("awake", awake ? "1" : "0"); keepAwake(); });
 
 /* ---------- my activity: what was recited and when. A record of reading only: it holds no marks or scores of a recitation. ---------- */
@@ -6511,7 +6586,7 @@ $("#off-tip-x").addEventListener("click", () => { store.set("offtip", "0"); $("#
 $("#set-sub").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; setTab = b.dataset.v; paintSettings(); });
 function paintSettings() {
   const press = (id, v) => document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
-  press("seg-view", view); press("set-sub", setTab); $("#zoom-row").hidden = view !== "flow"; $("#mode-row").hidden = view !== "print"; $("#tv-row").hidden = view !== "tafsir"; if (view === "tafsir") tvPaintSet(); $("#zoom").value = zoom; $("#zoom-val").textContent = ar(Math.round(zoom * 100)) + "٪";
+  press("seg-view", view); press("set-sub", setTab); $("#zoom-row").hidden = view !== "flow"; $("#mode-row").hidden = view !== "print"; $("#book-row").hidden = view !== "print"; $("#set-book").checked = book; $("#tv-row").hidden = view !== "tafsir"; if (view === "tafsir") tvPaintSet(); $("#zoom").value = zoom; $("#zoom-val").textContent = ar(Math.round(zoom * 100)) + "٪";
   $("#view-help").textContent = view === "tafsir" ? "صفحة طولية: كل آية برسم المصحف وتحتها ما تختاره من التفاسير المختصرة ومعاني الكلمات. لمس الآية يفتح نافذتها الكاملة." : view === "flow" ? "تُعرض كلمات الصفحة نفسها برسم المصحف في أسطر أكبر، صفحةً صفحة، وتُمرَّر الصفحة إلى أسفل. أرقام الصفحات كما في المطبوع." : "كل صفحة كما هي في المصحف المطبوع، سطرًا بسطر.";
   press("seg-ed", ED); press("seg-mode", mode); press("seg-theme", theme); press("seg-touch", touch); press("seg-dock", sheetDock); press("seg-tpi", tpi);
   $("#touch-hint").textContent = touch === "word" ? "لمس الكلمة يفتح ما يخصها، ولمس رأس الآية يفتح ما يخص الآية." : "لمس أي موضع في الآية يفتح ما يخصها كلها، ومعاني كلماتها تظهر مجتمعة في تبويب داخل نافذة الآية.";
@@ -6788,6 +6863,13 @@ stage.addEventListener("pointermove", (e) => {
   if (!down || down.busy || (!down.touch && !(e.buttons & 1))) return;
   const dx = e.clientX - down.x, dy = e.clientY - down.y;
   if (!down.drag) { if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.2 || document.querySelector(".modal.open")) return; down.drag = true; pressEnd(); spread.classList.add("held"); if (!down.touch) { try { stage.setPointerCapture(e.pointerId); } catch (err) {} document.body.classList.add("grabbing"); } }
+  if (bookOn() && !still.matches) {   // the book look: the leaf follows the finger, with the coming page under it
+    const dir = dx > 0 ? 1 : -1;
+    if (down.leaf === undefined) down.leaf = canGo(dir) && !flip.busy ? (down.ldir = dir, leafStart(dir)) : null;
+    if (!down.leaf) { slide(dx * 0.25, 0); return; }
+    const a = dir === down.ldir ? Math.min(178, (Math.abs(dx) / stage.clientWidth) * 180) : 0;
+    down.leaf.then((L) => { if (L.layer.isConnected && !L.ending) leafSet(L, a); }); return;
+  }
   slide(canGo(dx > 0 ? 1 : -1) ? dx : dx * 0.25, 0);   // no page on that side: the page barely gives
 });
 stage.addEventListener("pointerup", async (e) => {
@@ -6805,6 +6887,13 @@ stage.addEventListener("pointerup", async (e) => {
   }
   swiped = true; setTimeout(() => { swiped = false; }, 80);
   const quick = d.touch && Date.now() - d.t < 300 && Math.abs(dx) > 40;   // (a flick turns the page for a finger; a mouse turns it by the distance dragged)
+  if (d.leaf) {   // the book look: the leaf goes over, or lies down again
+    d.busy = true;
+    try { const L = await d.leaf; L.ending = true; await leafEnd(L, (Math.abs(dx) > Math.min(110, W * 0.25) || quick) && dir === d.ldir ? 180 : 0); }
+    finally { dragEnd(); down = null; }
+    return;
+  }
+  if (d.leaf === null) { down = null; await slide(0, 160); dragEnd(); return; }
   if ((Math.abs(dx) > Math.min(110, W * 0.25) || quick) && canGo(dir)) {
     d.busy = true;
     try {
@@ -6828,7 +6917,7 @@ stage.addEventListener("touchend", (e) => {
   if (dy < 0 && !full) { setFull(true); if (+store.get("swipefull", "0") < 3) { store.set("swipefull", String(+store.get("swipefull", "0") + 1)); toast("ملء الشاشة. اسحب لأسفل للخروج."); } }
   else if (dy > 0 && full) setFull(false);
 }, { passive: true });
-stage.addEventListener("pointercancel", () => { if (down && down.drag && !down.busy) { slide(0, 120).then(dragEnd); } if (!down || !down.busy) down = null; });
+stage.addEventListener("pointercancel", () => { if (down && down.leaf && !down.busy) { const p = down.leaf; down.busy = true; p.then((L) => { L.ending = true; return leafEnd(L, 0); }).finally(() => { dragEnd(); down = null; }); return; } if (down && down.drag && !down.busy) { slide(0, 120).then(dragEnd); } if (!down || !down.busy) down = null; });
 
 let rz;
 if (window.ResizeObserver) new ResizeObserver(() => window.dispatchEvent(new Event("resize"))).observe(stage);
