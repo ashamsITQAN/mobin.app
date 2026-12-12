@@ -104,6 +104,8 @@ body.fit .foot button{font-size:14px;padding:0 10px;min-width:44px;height:24px;l
 .mtab{font-size:16px}.mtab b{font-size:1.2em;font-weight:700;direction:ltr}.mtab small{font-size:.78em}
 .mtab.word b{font-size:.95em}.mtab.word small{font-size:.9em}.mtab.w3{line-height:1.05;gap:0}.mtab.w3 b{font-size:.8em;text-align:center}.mtab.w3 small{font-size:.8em}
 .page.rt .mtab{left:calc(100% + 14px)}.page.lt .mtab{right:calc(100% + 14px)}
+.mtab.gap{display:none}#spread.held .mtab.gap{display:flex}   /* on a phone: only while the page is held aside, in the strip it opens */
+.page .mtab.gap-l{right:calc(100% + 14px);left:auto}.page .mtab.gap-r{left:calc(100% + 14px);right:auto}
 /* turning the page: the new spread comes in from the side it lies on (later pages are to the left) */
 @keyframes turnNext{from{opacity:.15;transform:translateX(-42px)}to{opacity:1;transform:none}}
 @keyframes turnPrev{from{opacity:.15;transform:translateX(42px)}to{opacity:1;transform:none}}
@@ -651,6 +653,7 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #set-projects input{width:18px;height:18px;accent-color:var(--accent);flex:none}
 .tabs{display:flex;gap:2px;overflow-x:auto;padding:0 12px;border-bottom:1px solid var(--line);flex:none;scrollbar-width:thin}
 .tabs button{white-space:nowrap;background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;font-size:13.5px;color:var(--muted)}
+.tabs button.empty,.subtabs button.empty{opacity:.45;text-decoration:line-through dotted;text-decoration-thickness:1px}
 .tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
 .proj.solo{border:0;background:none;padding:6px 0}
 .trows{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}
@@ -679,6 +682,14 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .subtabs select{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:180px}
 .aq{color:var(--accent);font-family:var(--quran);font-size:1.08em}   /* a Quranic quotation inside content text: its own colour and the mushaf typeface */
 .bm{position:absolute;transform:translate(-50%,-100%);min-width:17px;height:17px;border-radius:9px 9px 9px 0;font:600 11px/17px var(--ui);text-align:center;color:#fff;pointer-events:none;padding:0 3px;box-shadow:0 0 0 1.5px var(--paper)}
+.bm-page{background:#c0392b}
+.head .pmark{display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:8px;color:inherit}
+.head .pmark svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;transition:fill .2s,stroke .2s}
+.head .pmark[aria-pressed="true"]{color:#c0392b}.head .pmark[aria-pressed="true"] svg{fill:#c0392b}
+body.fit .head .pmark{width:28px;height:28px}
+.ribbon{position:absolute;width:12px;height:0;background:#c0392b;border-radius:0 0 2px 2px;box-shadow:0 1px 4px rgba(0,0,0,.25);z-index:3;pointer-events:none;
+  clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 7px),0 100%);animation:ribbon .75s cubic-bezier(.3,.7,.3,1) forwards}
+@keyframes ribbon{0%{height:0;opacity:1}45%{height:var(--len);opacity:1}100%{height:var(--len);opacity:0;transform:translateY(8px) scaleX(.2)}}
 .bm-hifz,.bmk[data-k="hifz"] i{background:#0f6e56}.bm-read,.bmk[data-k="read"] i{background:#185fa5}.bm-rev,.bmk[data-k="rev"] i{background:#993c1d}
 .qcol{display:flex;flex-direction:column;gap:8px;align-items:center;flex:none;min-width:0}
 .bmrow{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;font-size:12.5px;color:var(--muted)}
@@ -1526,7 +1537,7 @@ function pageShell(n, artH, artW) {
   if (n > meta.last) { el.classList.add("blank"); el.style.height = Math.round(artH + FURN) + "px"; return el; }
   const pm = pageMeta(n), s = pm.surahs[0];
   el.dataset.page = n; el.classList.add(n % 2 ? "rt" : "lt");   // odd pages sit on the right of the open mushaf
-  el.innerHTML = `<div class="head"><button type="button" data-surah="${s}" title="مشروعات السورة">${surahName(s)}</button><span>${divName(pm)}</span></div>
+  el.innerHTML = `<div class="head"><button type="button" data-surah="${s}" title="مشروعات السورة">${surahName(s)}</button><button type="button" class="pmark" data-pmark="${n}" aria-pressed="false" aria-label="علامة على الصفحة" title="ضع علامة على هذه الصفحة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v17l-5-3.8-5 3.8z"/></svg></button><span>الجزء ${ar(pm.juz)}</span></div>
     <div class="art" style="height:${Math.round(artH)}px"><div class="wait">جارٍ تحميل الصفحة…</div></div>
     <div class="foot"><button type="button" data-pnum="${n}" title="مشروعات الصفحة" aria-label="الصفحة ${n}">${ar(n)}</button></div>`;
   return el;
@@ -2058,8 +2069,11 @@ const divName = (pm) => ((meta.rub || []).some((r) => r.page === pm.page) ? ["",
 function marginTabs(n, svg) {
   const pageEl = svg.closest(".page"), pr = pageEl.getBoundingClientRect(), sr = stage.getBoundingClientRect(), items = [];
   pageEl.querySelectorAll(".mtab").forEach((x) => x.remove());
-  const room = pageEl.classList.contains("rt") ? sr.right - pr.right : pr.left - sr.left, size = Math.min(54, Math.floor(room - 24));   // 14px from the page, 10px from the edge
-  if (!pr.height || size < 40) return;
+  const room = pageEl.classList.contains("rt") ? sr.right - pr.right : pr.left - sr.left;
+  // No room beside the page (a phone): the square waits just outside both edges of the page and is seen in the empty strip
+  // that opens while a finger moves the page to turn it, and stays there while the finger rests (Ahmad, 12 Dec 2026).
+  const gap = Math.floor(room - 24) < 40, size = gap ? 50 : Math.min(54, Math.floor(room - 24));   // 14px from the page, 10px from the edge
+  if (!pr.height) return;
   (meta.rub || []).filter((r) => r.page === n).forEach((r) => {
     const w = svg.querySelector(`g.word[data-word-key="${r.ayah}:1"]`); if (!w) return;
     items.push(r.n === 1 ? { el: w, small: r.juz ? "الجزء" : "الحزب", big: ar(r.juz || r.hizb), first: "small" } : { el: w, big: ["", "", "١/٤", "١/٢", "٣/٤"][r.n], small: "الحزب" });
@@ -2072,7 +2086,7 @@ function marginTabs(n, svg) {
     if (it.first === "small") t.append(sm, b); else if (it.small) t.append(b, sm); else t.append(b);
     let y = Math.max(27, Math.min(pr.height - 27, it.y)); if (y - 27 < last + 5) y = last + 5 + 27; last = y + 27;   // two on one page never overlap
     t.style.top = (y / pr.height) * 100 + "%"; t.style.width = t.style.height = size + "px"; if (size < 50) t.style.fontSize = "0.86em";
-    pageEl.append(t);
+    if (gap) { t.classList.add("gap", "gap-l"); const u = t.cloneNode(true); u.classList.replace("gap-l", "gap-r"); pageEl.append(t, u); } else pageEl.append(t);
   });
 }
 // The context for a page or a surah opened as a whole: it also carries the first ayah there, so the window can move
@@ -2153,6 +2167,7 @@ function tapAt(target) {
   const tv = e.target.closest("[data-tv-ayah]");
   if (tv) { const k = tv.dataset.tvAyah; return open({ page, surah: +k.split(":")[0], ayah: k }, "ayah"); }
   if (e.target.closest(".tv")) return;
+  if (e.target.closest("[data-pmark]")) return pageMark(page);
   const head = e.target.closest("[data-surah]");
   if (head) return open(ctxAt(page, +head.dataset.surah), "surah");
   const banner = e.target.closest(".banner, g.surah-name");
@@ -2372,13 +2387,17 @@ async function paintSheet() {
   // The Mukhtasar sits first among the tafsirs (Ahmad), in the language chosen for it in the settings: only that one is kept here
   const inTafsir = (p) => p.group === "mokhtasar" && p.level === "ayah";
   if (list.some((p) => p.group === "tafsir")) { const lang = store.get("lang", "ar"), mine = list.find((p) => inTafsir(p) && p.lang === lang) || list.find(inTafsir); list = list.filter((p) => !inTafsir(p) || p === mine); }
-  // A service with nothing for this ayah or word has no tab here (its choice is kept for the next place that has it).
+  // A service with nothing for this ayah or word keeps its tab, dimmed: a tap on it says there is nothing here (Ahmad, 12 Dec 2026,
+  // in place of hiding it). The chosen tab moves to the first that has content, and the choice is kept for the next place.
+  const empty = new Set();
   if (list.length > 1) {
     const ask = Promise.all(list.map((p) => hasHere(p, key).catch(() => true)));
     const ok = await Promise.race([ask, new Promise((r) => setTimeout(() => r(null), 1200))]);
     if (paintSheet.token !== token) return;
-    if (ok) list = list.filter((p, i) => ok[i]);
+    if (ok) list.forEach((p, i) => { if (!ok[i]) empty.add(p); });
   }
+  const nothing = () => toast("لا يوجد محتوى متعلق بهذه " + LEVELS[level] + ".");
+  const dim = (b) => { b.classList.add("empty"); b.setAttribute("aria-disabled", "true"); b.title = "لا يوجد محتوى هنا"; return b; };
   const tabs = $("#tabs"), subs = $("#subtabs");
   const ink = level === "ayah" ? ayahBlock(ctx.ayah) : level === "word" ? ayahBlock(ctx.ayah, ctx.word) : null;
   let quote = ink;
@@ -2399,30 +2418,31 @@ async function paintSheet() {
   groups.forEach((g) => g.items.sort((a, b) => ordOf(a) - ordOf(b)));   // a group may set the order of its own sub-tabs
   if (lisOn) {   // the player in place of the content; the tabs stay, none chosen, and any of them goes back to the content
     tabs.hidden = !groups.length; subs.hidden = true;
-    tabs.replaceChildren(...groups.map((g) => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", false); b.textContent = g.name + (g.items[0].notes && notes[level + ":" + key] ? " ●" : ""); b.addEventListener("click", () => { lisOn = false; activeTab[level] = g.id; paintSheet(); }); return b; }));
+    tabs.replaceChildren(...groups.map((g) => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", false); b.textContent = g.name + (g.items[0].notes && notes[level + ":" + key] ? " ●" : ""); if (g.items.every((p) => empty.has(p))) { dim(b); b.addEventListener("click", nothing); return b; } b.addEventListener("click", () => { lisOn = false; activeTab[level] = g.id; paintSheet(); }); return b; }));
     shown = pl; $("#sh-report").hidden = false; $("#sh-share").hidden = !canBare();
     const el = await recitationCard({ level: level === "word" ? "ayah" : level });
     if (paintSheet.token !== token) return;
     el.classList.add("solo"); body.replaceChildren(...(quote ? [quote, el] : [el])); body.scrollTop = 0;
     return;
   }
-  const group = groups.find((g) => g.id === activeTab[level]) || groups[0];
+  const full = (g) => g.items.some((p) => !empty.has(p));
+  const group = groups.find((g) => g.id === activeTab[level] && full(g)) || groups.find(full) || groups[0];
   // Groups whose items are languages share one choice, so the surah objectives follow the tafsir language.
   const byLang = group.items.every((p) => p.lang);
-  const active = (byLang ? group.items.find((p) => p.lang === store.get("lang", "ar")) : group.items.find((p) => p.id === (activeSub[group.id] || store.get("sub-" + group.id, "")))) || group.items[0];
+  const active = [(byLang ? group.items.find((p) => p.lang === store.get("lang", "ar")) : group.items.find((p) => p.id === (activeSub[group.id] || store.get("sub-" + group.id, ""))))].find((p) => p && !empty.has(p)) || group.items.find((p) => !empty.has(p)) || group.items[0];
   const choose = (id) => { const p = group.items.find((x) => x.id === id); if (byLang) store.set("lang", p.lang); else { activeSub[group.id] = id; store.set("sub-" + group.id, id); } paintSheet(); };
   const subName = (p) => (groupOf(p) !== (p.group || p.id) ? "المختصر" : p.short || p.name);
   const mk = (label, on, role, fn) => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", role); b.textContent = label; b.setAttribute("aria-selected", on); b.addEventListener("click", fn); return b; };
   tabs.hidden = false;
-  tabs.replaceChildren(...groups.map((g) => mk(g.name + (g.items[0].notes && notes[level + ":" + key] ? " ●" : ""), g === group, "tab", () => { activeTab[level] = g.id; paintSheet(); })));
+  tabs.replaceChildren(...groups.map((g) => (g !== group && !full(g) ? dim(mk(g.name, false, "tab", nothing)) : mk(g.name + (g.items[0].notes && notes[level + ":" + key] ? " ●" : ""), g === group, "tab", () => { activeTab[level] = g.id; paintSheet(); }))));
   subs.hidden = group.items.length < 2;
   if (group.items.length > 8) {   // up to eight choices stay as buttons (the seven tafsirs); more, such as the languages, become a list
     const sel = document.createElement("select");
     sel.id = "sub-" + group.id; sel.setAttribute("aria-label", "اختيار " + group.name);
-    group.items.forEach((p) => { const o = document.createElement("option"); o.value = p.id; o.textContent = subName(p); o.selected = p === active; sel.append(o); });
+    group.items.forEach((p) => { const o = document.createElement("option"); o.value = p.id; o.textContent = subName(p) + (empty.has(p) ? " (لا محتوى هنا)" : ""); o.selected = p === active; sel.append(o); });
     sel.addEventListener("change", () => choose(sel.value));
     subs.replaceChildren(sel);
-  } else subs.replaceChildren(...(group.items.length < 2 ? [] : group.items.map((p) => mk(subName(p), p === active, "tab", () => choose(p.id)))));
+  } else subs.replaceChildren(...(group.items.length < 2 ? [] : group.items.map((p) => (p !== active && empty.has(p) ? dim(mk(subName(p), false, "tab", nothing)) : mk(subName(p), p === active, "tab", () => choose(p.id))))));
   const on = tabs.querySelector('[aria-selected="true"]');
   if (on) on.scrollIntoView({ block: "nearest", inline: "nearest" });
   shown = active; $("#sh-report").hidden = !(active.asset || active.player); $("#sh-share").hidden = (!!active.player || (active.notes && !notes[level + ":" + key])) && !canBare();
@@ -3903,6 +3923,19 @@ function saveMine(fromSync) {
   if (!fromSync) queueSync();
 }
 function setMark(k, v) { rawMarks[k] = v ? { ...v, t: Date.now() } : { del: true, t: Date.now() }; saveMine(); }
+// The page's own mark, one only, like the ribbon sewn into a printed mushaf: the button in the page's top strip fills red, and
+// the ribbon is drawn down over the page and slips in between the leaves (Ahmad, 12 Dec 2026). A second press takes it out.
+function pageMark(n) {
+  const old = marks.page, on = !!(old && old.page === n);
+  setMark("page", on ? null : { key: ctxAt(n).ayah || pageMeta(n).surahs[0] + ":1", page: n });
+  if (on) return toast("رُفعت العلامة عن الصفحة " + ar(n) + ".");
+  toast(old ? `نُقلت العلامة من الصفحة ${ar(old.page)} إلى الصفحة ${ar(n)}.` : `وُضعت العلامة على الصفحة ${ar(n)}.`);
+  const pg = spread.querySelector(`.page[data-page="${n}"]`), b = pg && pg.querySelector(".pmark");
+  if (!b || still.matches) return;
+  const pr = pg.getBoundingClientRect(), br = b.getBoundingClientRect(), r = document.createElement("span");
+  r.className = "ribbon"; r.style.left = br.left + br.width / 2 - pr.left - 6 + "px"; r.style.top = br.bottom - pr.top - 4 + "px"; r.style.setProperty("--len", Math.round(pr.bottom - br.bottom) + "px");
+  pg.append(r); r.addEventListener("animationend", () => r.remove()); setTimeout(() => r.remove(), 1200);
+}
 function setNote(id, v) { const old = notes[id]; rawNotes[id] = v ? { ...v, u: Date.now(), c: (old && (old.c || old.u)) || Date.now() } : { del: true, u: Date.now() }; saveMine(); }
 // Takes in another copy (a backup file, or the Drive copy): the newer version of each item wins. Returns how many changed here.
 function mergeMine(d, fromFile) {
@@ -3915,7 +3948,7 @@ function mergeMine(d, fromFile) {
   }
   if (!d || typeof d.notes !== "object" || typeof d.marks !== "object") throw new Error("shape");
   Object.entries(d.notes || {}).forEach(([k, v]) => { if (v && (v.del || typeof v.t === "string") && (v.u || 0) > ((rawNotes[k] || {}).u || 0)) { rawNotes[k] = v; n += 1; } });
-  Object.entries(d.marks || {}).forEach(([k, v]) => { if (v && (v.del || v.key) && KINDS.some((x) => x[0] === k) && (v.t || 0) > ((rawMarks[k] || {}).t || 0)) { rawMarks[k] = v; n += 1; } });
+  Object.entries(d.marks || {}).forEach(([k, v]) => { if (v && (v.del || v.key) && (k === "page" || KINDS.some((x) => x[0] === k)) && (v.t || 0) > ((rawMarks[k] || {}).t || 0)) { rawMarks[k] = v; n += 1; } });
   // my activity: sessions are joined (a removed one stays removed); the khatma kept is the one touched last
   const a = d.activity;
   if (a && typeof a === "object") {
@@ -3976,6 +4009,7 @@ function paintNoted() {
 }
 function paintMarks() {
   paintNoted();
+  spread.querySelectorAll(".pmark").forEach((b) => { const on = !!(marks.page && marks.page.page === +b.dataset.pmark); b.setAttribute("aria-pressed", on); b.title = on ? "ارفع العلامة عن هذه الصفحة" : "ضع علامة على هذه الصفحة"; });
   spread.querySelectorAll(".bm").forEach((n) => n.remove());
   const at = {};
   KINDS.forEach(([k, letter, name]) => {
@@ -5576,7 +5610,7 @@ function sheetHelp() {
   else if (p) steps.push(["#sh-body .proj", TAB_HELP[p.id] || TAB_HELP[p.group] || `«${p.name}»${p.credit ? ". المصدر: " + p.credit : ""}.`]);
   steps.push(
     ["#levels", "اختر ما تريد خدماته: الكلمة أو الآية أو السورة أو الصفحة."],
-    ["#tabs", "خدمات هذا الموضع. الخدمة التي ليس لها شيء هنا لا يظهر تبويبها."],
+    ["#tabs", "خدمات هذا الموضع. الخدمة التي ليس لها شيء هنا يبقى تبويبها باهتًا مشطوبًا، والضغط عليه يخبرك أنه لا محتوى هنا."],
     ["#subtabs", "اختيارات داخل الخدمة، كالتفاسير أو اللغات."],
     ["#nav-next", "انتقل إلى التالي أو السابق وأنت على الخدمة نفسها."],
     ["#sh-share", "شارك هذا المحتوى صورةً أو نصًّا."],
@@ -6425,6 +6459,8 @@ function paintMine() {
   const rows = [];
   KINDS.forEach(([k, letter, name]) => { const m = marks[k]; if (!m) return; const a = m.key.split(":");
     rows.push(mk(letter, "bm bm-" + k, "علامة " + name, `${surahName(a[0])} · الآية ${ar(a[1])} · الصفحة ${ar(m.page)} · وُضعت ${fmtDate(m.t)}`, "", () => jump(m.page, m.key), async () => { await openMark(k); openShare(docOf(k)); }, async () => copyText(await itemText(k)))); });
+  if (marks.page) { const m = marks.page, t = "علامة الصفحة: الصفحة " + m.page + " · " + pageSurah(m.page), li = mk("▮", "bm bm-page", "علامة الصفحة", `الصفحة ${ar(m.page)} · ${pageSurah(m.page)} · وُضعت ${fmtDate(m.t)}`, "", () => jump(m.page), null, () => copyText(t));
+    li.querySelectorAll(".acts .btn")[1].remove(); rows.push(li); }
   sortedNotes().forEach((k) => { const v = notes[k], lv = k.split(":")[0];
     rows.push(mk(LEVELS[lv], "lv", noteWhere(k), `الصفحة ${ar(v.page)} · ${noteDates(v)}${v.voice ? ` · تعليق صوتي ${clockMs(v.voice.ms)}` : ""}`, v.t, () => openNote(k), async () => { await openNote(k); openShare(docOf(k)); }, async () => copyText(await itemText(k)))); });
   if (!rows.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = "لا علامات ولا تعليقات بعد."; rows.push(li); }
