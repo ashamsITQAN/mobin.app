@@ -3864,9 +3864,11 @@ function planAuto(k, r) {
   });
 }
 // A memorising wird: its surahs one after another in the memorising window (with the repetition set there), then marked done.
-function memWird(pl, i, from) {
+// (the reciter is the memorising window's; a reader who never opened it has none yet: the first of Fanar's list, as the window takes)
+async function hzReciter() { try { const list = await loadReciters(); if (list.length && !list.some((r) => r.id === hz.reciter)) { hz.reciter = list[0].id; saveHz(); } } catch (e) {} }
+async function memWird(pl, i, from) {
   const [a, b] = pl.segs[i], [su, x] = gKey(from == null ? a : from), [sb, y] = gKey(b);
-  close(); startSession({ ...hz, surah: su, from: x, to: su === sb ? y : meta.surahs[su].ayahs, wird: { id: pl.id, i, end: b } });
+  close(); await hzReciter(); startSession({ ...hz, surah: su, from: x, to: su === sb ? y : meta.surahs[su].ayahs, wird: { id: pl.id, i, end: b } });
 }
 // Open a wird the way its khatma reads it: listened to, memorised, recited from memory (words hidden) or read aloud (shown).
 async function planGo(pl, i) {
@@ -3985,9 +3987,9 @@ function planForm() {
   return f;
 }
 // A listening wird: played from its start, surah after surah, to its end, and then marked done.
-function listenWird(pl, i, from) {
+async function listenWird(pl, i, from) {
   const [a, b] = pl.segs[i], [su, x] = gKey(from == null ? a : from), [sb, y] = gKey(b);
-  close(); startSession({ ...hz, surah: su, from: x, to: su === sb ? y : meta.surahs[su].ayahs, mode: "listen", hide: false, listen: true, wird: { id: pl.id, i, end: b } });
+  close(); await hzReciter(); startSession({ ...hz, surah: su, from: x, to: su === sb ? y : meta.surahs[su].ayahs, mode: "listen", hide: false, listen: true, wird: { id: pl.id, i, end: b } });
 }
 // Once there is a plan, the form for another waits behind one button and opens under it (Ahmad, 8 Dec 2026)
 function planOpen() {
