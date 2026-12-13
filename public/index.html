@@ -687,24 +687,22 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* The settings as a control centre (Ahmad, 13 Dec 2026: «قائمة شغل وطفي مثل لوحة التحكم في الأيفون، واللي يريد المزيد يدخل على
    الخدمة فيجد شرحًا ونبذة عنها، والمساحات متناسقة»): each on/off setting a tile, two to a row, whose whole face turns it on or off
    and says which it is in a word (not by colour alone); each choice a row of one height; every explanation behind «i». */
-#set-mushaf:not([hidden]),#set-look:not([hidden]),#set-recite:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start}
-#set-mushaf>*,#set-look>*,#set-recite>*{grid-column:1/-1;min-width:0}
-#set-mushaf,#set-look,#set-recite{grid-auto-flow:row dense;grid-auto-rows:max-content}   /* a lone tile is joined by the next one, so no half row stands empty */
-#settings .opt.cc:has(> .seg),#settings .opt.cc:has(> .zoomer){flex-direction:column;align-items:stretch;flex-wrap:nowrap}
-#settings .opt.cc > .seg{display:flex;width:100%;box-sizing:border-box}
+#settings [hidden]{display:none !important}   /* .opt and .mine set display:flex, which beat the attribute: a row hidden in code stayed on screen */
+#set-mushaf:not([hidden]),#set-look:not([hidden]),#set-recite:not([hidden]){display:flex;flex-direction:column;gap:6px}
+#set-mushaf>*,#set-look>*,#set-recite>*{flex:none;min-width:0}
+#settings :is(#set-mushaf,#set-look,#set-recite) > :not(:first-child){margin-top:0}   /* a row keeps its height: the pane scrolls rather than squeezing its rows onto each other */
+#settings .opt.cc{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:6px 12px;margin:0;min-height:52px;box-sizing:border-box}
+#settings .opt.cc > h3{flex:1 1 0;min-width:0;font-size:14px;line-height:1.45;display:flex;align-items:center;gap:0}
+#settings .opt.cc > h3 label{cursor:pointer}
+#settings .opt.cc > .seg,#settings .opt.cc > .opt-info,#settings .opt.cc > .zoomer.wide{flex:1 1 100%}
+#settings .opt.cc > .seg{display:flex;flex-wrap:wrap;box-sizing:border-box;margin:2px 0 4px}
 #settings .opt.cc > .seg button{flex:1 1 0;min-width:0;white-space:normal;min-height:36px;padding:6px 6px;line-height:1.3}
-#settings .opt.cc > .zoomer{max-width:none;min-width:0}
-#settings .opt.cc{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:8px 12px;margin:0;min-height:54px;box-sizing:border-box;gap:8px 10px}
-#settings .sh-body > .opt.cc:not(:first-child),#settings fieldset .opt.cc{border-top:1px solid var(--line);padding-top:8px;margin-top:0}
-#settings .sh-body > .opt.tile{grid-column:auto}
-#settings .sh-body > .opt.tile.open{grid-column:1/-1}
-#settings .opt.tile{flex-direction:column;align-items:stretch;justify-content:space-between;flex-wrap:nowrap;min-height:92px;cursor:pointer;user-select:none;-webkit-user-select:none}
-#settings .opt.tile h3{font-size:13.5px;line-height:1.45}
-#settings .opt.tile h3 label{cursor:pointer}
-#settings .opt.tile:has(input.sw:checked){background:var(--tint);border-color:var(--accent)}
+#settings .opt.cc > .zoomer{flex:0 1 220px;max-width:none;min-width:0}
+#settings .opt.cc > select{max-width:48%}
+#settings .opt.tile{cursor:pointer;user-select:none;-webkit-user-select:none}
 #settings .opt.tile:has(input.sw:disabled){opacity:.6;cursor:default}
-.tile-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.tile-st{font-size:12px;color:var(--muted)}
+.tile-foot{display:flex;align-items:center;gap:8px;flex:none}
+.tile-st{font-size:12px;color:var(--muted);min-width:3.6em;text-align:end}
 .tile-st::after{content:"موقوف"}
 .opt:has(input.sw:checked) .tile-st::after{content:"مفعّل ✓";color:var(--ink);font-weight:600}
 .opt-i{position:relative;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-inline-start:6px;border:1px solid var(--line);border-radius:50%;background:var(--paper);color:var(--muted);font:italic 600 12px/1 Georgia,serif;vertical-align:middle;padding:0;cursor:pointer;flex:none}
@@ -712,10 +710,14 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .opt-i[aria-expanded="true"]{background:var(--accent);color:var(--panel);border-color:var(--accent)}
 .opt-info{flex:1 1 100%;font-size:12.5px;line-height:1.7;color:var(--muted);border-top:1px dashed var(--line);padding-top:6px}
 .opt-info[hidden]{display:none}
+.opt-pick{display:inline-flex;align-items:center;gap:6px;flex:none;max-width:55%;background:none;border:0;padding:6px 0;margin:0;font:inherit;font-size:13.5px;color:var(--muted);cursor:pointer;text-align:end}
+.opt-pick .v{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.opt-pick .chev{display:inline-block;font-size:16px;line-height:1;transition:transform .15s}
+.opt-pick[aria-expanded="true"] .chev{transform:rotate(-90deg)}
+.opt.cc.pick{cursor:pointer}
 .opt-info p,#settings .opt-info .note{margin:0 0 4px;font-size:12.5px;max-width:none}
 #set-projects{display:flex;flex-direction:column;gap:6px}
-#settings #set-projects label{justify-content:space-between;flex-direction:row-reverse;min-height:54px;box-sizing:border-box;padding:8px 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
-#settings #set-projects label:has(input:checked){background:var(--tint);border-color:var(--accent)}
+#settings #set-projects label{justify-content:space-between;flex-direction:row-reverse;min-height:52px;box-sizing:border-box;padding:6px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 #set-projects h4{margin:10px 0 2px;font-size:12px;font-weight:500;color:var(--muted)}
 #set-projects label{display:flex;align-items:center;gap:10px;padding:6px 4px;border-radius:6px;font-size:14px;cursor:pointer}
 #set-projects label:hover{background:var(--tint)}
@@ -5967,8 +5969,8 @@ function tour(key, steps, again) {
 }
 // The first visit to each section of the settings: a short round of what it holds.
 const SET_TOURS = {
-  mushaf: [["#seg-view", "طريقة عرض المصحف: مطابق للمطبوع صفحةً صفحة، أو نص تكبّره وتصغّره، أو آية وتحتها ما تختاره من التفاسير."], ["#seg-touch", "ما يفتحه اللمس في الصفحة: الآية كلها، أو الكلمة وحدها."], [".opt:has(#set-awake)", "إبقاء الشاشة مضاءة ما دام المصحف أمامك."], ["#tour-app", "تعيد من هنا عرض تلميحات التطبيق كلها، أو تلميحات التسميع."], ["#seg-dock", "«صفحة وصفحة»: حين تظهر صفحتان على الحاسب أو الجهاز اللوحي، يظهر محتوى الآية مكان الصفحة المقابلة، وتبقى الصفحة التي تقرأ فيها ظاهرة. واختر «نافذة منبثقة» لتعود النافذة فوق الصفحتين.", 2], ["#wtapon-row", "اللمسة السريعة على الكلمة: شغّلها لتُظهر نافذة صغيرة بمحتوى الكلمة، واختر تحتها ما يظهر فيها: المعنى أو الإعراب أو الصرف أو أكثر من واحد. والضغط المطوّل يفتح نافذة الكلمة كاملة.", 4], ["#book-row", "شكل الكتاب: تغمق الصفحة نحو الكعب كالكتاب المفتوح. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان، وتقلّب الورقة بإصبعك أو بالأسهم فتدور حول الكعب كورقة حقيقية.", 3], ["#set-mushaf .opt-i", "كل إعداد يظهر باسمه ومفتاحه فقط. اضغط «i» بجانب الاسم لتقرأ شرحه، والمفتاح الذي يُشغَّل ويُطفأ مربّع يكتب لك «مفعّل» أو «موقوف»، اضغطه في أي موضع منه.", 5]],
-  look: [["#seg-theme", "المظهر: نهاري أو ليلي، أو تلقائي بحسب جهازك."], ["#seg-wmark", "تمييز الكلمات في الصفحة: الغريب أو المتشابهات أو القراءات، واحد منها في كل مرة، أو «بلا»."], [".opt:has(#set-topics)", "التفصيل الموضوعي: يظلّل الآيات التي تتناول موضوعًا واحدًا. يلغي تمييز الكلمات ما دام ظاهرًا."], [".opt:has(#set-nhl)", "تمييز ما كتبت عليه تعليقًا في صفحة المصحف."], [".opt:has(#set-waqf)", "مرشد: مرشد الوقف والابتداء من وقوف المصحف المعلّم للشيخ الحصري. يظلّل جمل الآية بلونين بالتناوب بين مواضع وقفه، والغامق موضع إعادة: تقف على آخره، ثم تعود إلى أوله وتكمل حتى ينتهي اللون.", 2], [".opt:has(#set-topics)", "التفصيل الموضوعي ومرشد الوقف والابتداء يعملان معًا: إذا شغّلتهما صار كل موضوع خطًّا ملوّنًا تحت كلماته، ويبقى تظليل المرشد ظاهرًا.", 3]],
+  mushaf: [[".opt:has(#seg-view)", "طريقة عرض المصحف: مطابق للمطبوع صفحةً صفحة، أو نص تكبّره وتصغّره، أو آية وتحتها ما تختاره من التفاسير."], [".opt:has(#seg-touch)", "ما يفتحه اللمس في الصفحة: الآية كلها، أو الكلمة وحدها."], [".opt:has(#set-awake)", "إبقاء الشاشة مضاءة ما دام المصحف أمامك."], ["#tour-app", "تعيد من هنا عرض تلميحات التطبيق كلها، أو تلميحات التسميع."], [".opt:has(#seg-dock)", "«صفحة وصفحة»: حين تظهر صفحتان على الحاسب أو الجهاز اللوحي، يظهر محتوى الآية مكان الصفحة المقابلة، وتبقى الصفحة التي تقرأ فيها ظاهرة. واختر «نافذة منبثقة» لتعود النافذة فوق الصفحتين.", 2], ["#wtapon-row", "اللمسة السريعة على الكلمة: شغّلها لتُظهر نافذة صغيرة بمحتوى الكلمة، واختر تحتها ما يظهر فيها: المعنى أو الإعراب أو الصرف أو أكثر من واحد. والضغط المطوّل يفتح نافذة الكلمة كاملة.", 4], ["#book-row", "شكل الكتاب: تغمق الصفحة نحو الكعب كالكتاب المفتوح. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان، وتقلّب الورقة بإصبعك أو بالأسهم فتدور حول الكعب كورقة حقيقية.", 3], ["#set-mushaf .opt-i", "كل إعداد يظهر باسمه ومفتاحه فقط. اضغط «i» بجانب الاسم لتقرأ شرحه، والمفتاح الذي يُشغَّل ويُطفأ مربّع يكتب لك «مفعّل» أو «موقوف»، اضغطه في أي موضع منه.", 5]],
+  look: [[".opt:has(#seg-theme)", "المظهر: نهاري أو ليلي، أو تلقائي بحسب جهازك."], [".opt:has(#seg-wmark)", "تمييز الكلمات في الصفحة: الغريب أو المتشابهات أو القراءات، واحد منها في كل مرة، أو «بلا»."], [".opt:has(#set-topics)", "التفصيل الموضوعي: يظلّل الآيات التي تتناول موضوعًا واحدًا. يلغي تمييز الكلمات ما دام ظاهرًا."], [".opt:has(#set-nhl)", "تمييز ما كتبت عليه تعليقًا في صفحة المصحف."], [".opt:has(#set-waqf)", "مرشد: مرشد الوقف والابتداء من وقوف المصحف المعلّم للشيخ الحصري. يظلّل جمل الآية بلونين بالتناوب بين مواضع وقفه، والغامق موضع إعادة: تقف على آخره، ثم تعود إلى أوله وتكمل حتى ينتهي اللون.", 2], [".opt:has(#set-topics)", "التفصيل الموضوعي ومرشد الوقف والابتداء يعملان معًا: إذا شغّلتهما صار كل موضوع خطًّا ملوّنًا تحت كلماته، ويبقى تظليل المرشد ظاهرًا.", 3]],
   recite: [[".opt:has(#set-tshide)", "إخفاء الكلمات في التسميع حتى تقرأها، لتختبر حفظك."], [".opt:has(#set-tshint)", "إذا توقفت أو أخطأت يظهر لك أول الكلمة التالية لحظة ثم يختفي."], [".opt:has(#set-tsfb)", "بعد كل آية يبيّن المواضع التي تحتاج مراجعة."], [".opt:has(#set-tsrec)", "يحفظ تسجيلًا لجلساتك على جهازك تسمعه لاحقًا. هذا التسجيل يبقى عندك (وفي Drive إن اخترت ذلك)، ولا علاقة له بالتصدّق بالتلاوة.", 2], ["#ql-share", "التصدّق بتلاوتك: بعد أن تنهي قراءة قد تسألك مكتبة Quran Lab، ثلاث مرات على الأكثر، هل تهب تسجيل تلاوتك لتحسين نماذج التسميع المفتوحة. هي وقفٌ لا يُباع، ولا يُرسل شيء قبل موافقتك، والقرار لك وحدك، ولك أن تقول «ليس الآن». ومن هنا تغيّر اختيارك متى شئت، وترى ما شاركته، وتحذفه.", 2], [".opt:has(#set-tsstrict)", "التسميع الصارم: لا تتقدّم المتابعة ولا تظهر كلمة حتى تقرأها؛ إن تجاوزت كلمة ولو واحدة بقي موضعك عندها ونبّهك لترجع إليها.", 3]],
   content: [["#set-sub", "اختر نوع المحتوى: المختصر، أو ما يظهر عند لمس الكلمة أو الآية أو رقم الصفحة أو ترويسة السورة، أو «دون اتصال» لتنزيل المحتوى."], ["#set-projects", "فعّل أو أوقف كل مشروع؛ ما توقفه لا يظهر في النافذة."]],
   mine: [["#set-author", "اسمك الذي يظهر توقيعًا على تعليقاتك حين تشاركها."], ["#dr-link", "اربط حسابك في Google Drive لتُحفظ علاماتك وتعليقاتك ونشاطك، وتتزامن بين أجهزتك."], ["#mine-save", "أو احفظ نسخة احتياطية في ملف على جهازك، واسترجعها متى شئت."]],
@@ -6217,7 +6219,7 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
   { n: 35, d: "١٣ ديسمبر ٢٠٢٦", items: [
-    ["الإعدادات كلوحة التحكم", "كل إعداد يظهر باسمه ومفتاحه فقط، بمساحات متناسقة. ما يُشغَّل ويُطفأ مربّع تضغطه في أي موضع منه، ويكتب لك «مفعّل» أو «موقوف». ومن أراد المزيد يضغط «i» بجانب الاسم فيقرأ شرح الإعداد ونبذة عنه."],
+    ["الإعدادات كلوحة التحكم", "الإعدادات قائمة كإعدادات الآيفون: كل إعداد سطر واحد بالارتفاع نفسه، باسمه ومفتاحه، ويُكتب بجانب المفتاح «مفعّل» أو «موقوف». وما فيه اختيارات يُظهر اختيارك الحالي، فتضغطه لتغيّره. واختيارات «اللمسة السريعة على الكلمة» لا تظهر إلا إذا اخترت التفاعل بالكلمة. ومن أراد المزيد يضغط «i» بجانب الاسم فيقرأ شرح الإعداد ونبذة عنه."],
     ["ختمة المراجعة والختمة الصوتية وختمة الحفظ", "في «مساحتي» ← «الخطط والأهداف» ← «أنشئ خطة جديدة»: ختمة المراجعة تدور على ما تحفظه (من سورة إلى سورة) بمقدار تختاره كل يوم أو يومين أو أسبوع والكلمات مخفية؛ والختمة الصوتية تقرأ أورادها بصوتك والتطبيق يتابعك؛ وختمة الحفظ تمشي في المصحف من أوله أو من آخره، ويُفتح وردها في نافذة الحفظ بالتكرار والتلقين. ورد المراجعة والصوتية يُعدّ تامًّا وحده حين تقرأ آياته كلها، وتظهر الثلاث في صفحة «الختمة» وفي «أكمل من حيث توقفت»."],
     ["هدفك الخاص", "في «الخطط والأهداف» تحت الأهداف الجاهزة خانة تكتب فيها هدفك بنفسك، وتختار مدته (كل يوم أو أسبوع أو شهر)، وهل تؤشّر عليه بنفسك أو يُحسب من تلاوتك أو تسميعك. ويُحفظ ويُزامَن مع بقية أهدافك."],
     ["التفصيل الموضوعي مع مرشد الوقف والابتداء", "صارا يعملان معًا: إذا شغّلتهما صار كل موضوع خطًّا ملوّنًا تحت كلماته، ويبقى تظليل المرشد ظاهرًا كما هو."],
@@ -6969,10 +6971,24 @@ function setCompact() {
     b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); const open = info.hidden; info.hidden = !open; o.classList.toggle("open", open); b.setAttribute("aria-expanded", String(open)); });
     h.append(b);
     const sw = o.querySelector(":scope > input.sw");
-    if (sw) {   // a tile: the switch and its word under the name, and the whole face presses it
+    if (sw) {   // a row with its switch at the end, the word «مفعّل/موقوف» beside it, and the whole row presses it
       o.classList.add("tile"); const foot = document.createElement("div"), st = document.createElement("span"); foot.className = "tile-foot"; st.className = "tile-st"; st.setAttribute("aria-hidden", "true");
       foot.append(st, sw); o.insertBefore(foot, info);
       o.addEventListener("click", (e) => { if (e.target.closest("input, label, button, a, .opt-info") || sw.disabled) return; sw.click(); });
+    }
+    const seg = o.querySelector(":scope > .seg[id]");
+    if (seg && seg.querySelector("button[data-v]")) {   // a choice: the row shows what is chosen, and a press opens the choices under it
+      o.classList.add("pick"); seg.hidden = true;
+      const pk = document.createElement("button"), v = document.createElement("span"), ch = document.createElement("span");
+      pk.type = "button"; pk.className = "opt-pick"; v.className = "v"; ch.className = "chev"; ch.textContent = "›"; ch.setAttribute("aria-hidden", "true");
+      pk.setAttribute("aria-expanded", "false"); pk.setAttribute("aria-controls", seg.id); pk.append(v, ch);
+      const show = () => { const b = seg.querySelector('button[aria-pressed="true"]'); v.textContent = b ? b.textContent.trim() : ""; pk.setAttribute("aria-label", name + ": " + (v.textContent || "اختر")); };
+      const open = (on) => { seg.hidden = !on; pk.setAttribute("aria-expanded", String(on)); };
+      pk.addEventListener("click", (e) => { e.stopPropagation(); open(seg.hidden); });
+      o.addEventListener("click", (e) => { if (e.target.closest("button, a, input, select, .opt-info, .seg")) return; open(seg.hidden); });
+      seg.addEventListener("click", (e) => { if (e.target.closest("button[data-v]")) setTimeout(() => open(false), 120); });
+      new MutationObserver(show).observe(seg, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-pressed"] });
+      o.insertBefore(pk, seg); show();
     }
   };
   all("#settings .sh-body:not(#set-contact):not(#set-news) .opt").forEach(make);
