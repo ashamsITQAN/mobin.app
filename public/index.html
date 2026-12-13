@@ -205,6 +205,8 @@ body[data-tpi="3"]{--tpo:52%}
 .art svg g.word.tpA .hit,.art svg g.ayah-mark.tpA .hit{fill:color-mix(in srgb,var(--tpA) var(--tpo),transparent)}
 .art svg g.word.tpB .hit,.art svg g.ayah-mark.tpB .hit{fill:color-mix(in srgb,var(--tpB) calc(var(--tpo) * .8),transparent)}
 .art svg .tpbar{fill:var(--tpbar);pointer-events:none}
+.art svg .tp-lines rect{pointer-events:none}.art svg .tp-lines rect.a{fill:var(--tpA)}.art svg .tp-lines rect.b{fill:var(--tpB)}
+body.ts-on .art svg .tp-lines{display:none}
 .art svg g.word.gh path{fill:var(--gharib)}
 .art svg g.word.mt path,.ayah-block g.word.mt path{fill:var(--mut)}   /* a phrase that recurs elsewhere: blue ink */
 .art svg .mtu{fill:var(--mut);pointer-events:none}
@@ -682,11 +684,42 @@ input.sw:checked{background:var(--accent);border-color:var(--accent)}
 input.sw:checked::after{inset-inline-start:20px}
 input.sw:disabled{opacity:.45;cursor:default}
 input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#set-projects{display:flex;flex-direction:column;gap:2px}
+/* The settings as a control centre (Ahmad, 13 Dec 2026: «قائمة شغل وطفي مثل لوحة التحكم في الأيفون، واللي يريد المزيد يدخل على
+   الخدمة فيجد شرحًا ونبذة عنها، والمساحات متناسقة»): each on/off setting a tile, two to a row, whose whole face turns it on or off
+   and says which it is in a word (not by colour alone); each choice a row of one height; every explanation behind «i». */
+#set-mushaf:not([hidden]),#set-look:not([hidden]),#set-recite:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start}
+#set-mushaf>*,#set-look>*,#set-recite>*{grid-column:1/-1;min-width:0}
+#set-mushaf,#set-look,#set-recite{grid-auto-flow:row dense;grid-auto-rows:max-content}   /* a lone tile is joined by the next one, so no half row stands empty */
+#settings .opt.cc:has(> .seg),#settings .opt.cc:has(> .zoomer){flex-direction:column;align-items:stretch;flex-wrap:nowrap}
+#settings .opt.cc > .seg{display:flex;width:100%;box-sizing:border-box}
+#settings .opt.cc > .seg button{flex:1 1 0;min-width:0;white-space:normal;min-height:36px;padding:6px 6px;line-height:1.3}
+#settings .opt.cc > .zoomer{max-width:none;min-width:0}
+#settings .opt.cc{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:8px 12px;margin:0;min-height:54px;box-sizing:border-box;gap:8px 10px}
+#settings .sh-body > .opt.cc:not(:first-child),#settings fieldset .opt.cc{border-top:1px solid var(--line);padding-top:8px;margin-top:0}
+#settings .sh-body > .opt.tile{grid-column:auto}
+#settings .sh-body > .opt.tile.open{grid-column:1/-1}
+#settings .opt.tile{flex-direction:column;align-items:stretch;justify-content:space-between;flex-wrap:nowrap;min-height:92px;cursor:pointer;user-select:none;-webkit-user-select:none}
+#settings .opt.tile h3{font-size:13.5px;line-height:1.45}
+#settings .opt.tile h3 label{cursor:pointer}
+#settings .opt.tile:has(input.sw:checked){background:var(--tint);border-color:var(--accent)}
+#settings .opt.tile:has(input.sw:disabled){opacity:.6;cursor:default}
+.tile-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tile-st{font-size:12px;color:var(--muted)}
+.tile-st::after{content:"موقوف"}
+.opt:has(input.sw:checked) .tile-st::after{content:"مفعّل ✓";color:var(--ink);font-weight:600}
+.opt-i{position:relative;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-inline-start:6px;border:1px solid var(--line);border-radius:50%;background:var(--paper);color:var(--muted);font:italic 600 12px/1 Georgia,serif;vertical-align:middle;padding:0;cursor:pointer;flex:none}
+.opt-i::before{content:"";position:absolute;inset:-10px}   /* a finger's room around the small circle */
+.opt-i[aria-expanded="true"]{background:var(--accent);color:var(--panel);border-color:var(--accent)}
+.opt-info{flex:1 1 100%;font-size:12.5px;line-height:1.7;color:var(--muted);border-top:1px dashed var(--line);padding-top:6px}
+.opt-info[hidden]{display:none}
+.opt-info p,#settings .opt-info .note{margin:0 0 4px;font-size:12.5px;max-width:none}
+#set-projects{display:flex;flex-direction:column;gap:6px}
+#settings #set-projects label{justify-content:space-between;flex-direction:row-reverse;min-height:54px;box-sizing:border-box;padding:8px 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+#settings #set-projects label:has(input:checked){background:var(--tint);border-color:var(--accent)}
 #set-projects h4{margin:10px 0 2px;font-size:12px;font-weight:500;color:var(--muted)}
 #set-projects label{display:flex;align-items:center;gap:10px;padding:6px 4px;border-radius:6px;font-size:14px;cursor:pointer}
 #set-projects label:hover{background:var(--tint)}
-#set-projects input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+#set-projects input:not(.sw){width:18px;height:18px;accent-color:var(--accent);flex:none}
 .tabs{display:flex;gap:2px;overflow-x:auto;padding:0 12px;border-bottom:1px solid var(--line);flex:none;scrollbar-width:thin}
 .tabs button{white-space:nowrap;background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;font-size:13.5px;color:var(--muted)}
 .tabs button.empty,.subtabs button.empty{opacity:.45;text-decoration:line-through dotted;text-decoration-thickness:1px}
@@ -768,7 +801,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 .idx-list li.card .goal .ok{font-size:13px;white-space:nowrap}.idx-list li.card .goal input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
 .idx-list li.card .line{display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:3px 0;font-size:14px}.idx-list li.card .line small{color:var(--muted)}
 .idx-list li.card .chips{display:flex;gap:6px;flex-wrap:wrap}.idx-list li.card .gform{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
-.idx-list li.card .gform select,.idx-list li.card .gform input{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;min-width:0}.idx-list li.card .gform input.num{width:4.5em}.idx-list li.card .gform input.title{flex:1 1 150px}
+.idx-list li.card .gform select,.idx-list li.card .gform input{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;min-width:0}.idx-list li.card .gform input.num{width:4.5em}.idx-list li.card .gform input.title{flex:1 1 100%}.gform .gnum{display:flex;align-items:center;gap:6px;font-size:13px}.gform .gnum[hidden]{display:none}.gown{display:block;margin-top:10px}
 .idx-list li.empty{color:var(--muted);padding:14px 8px;font-size:14px}
 .gh-word{color:var(--gharib);font-family:var(--quran);font-size:1.12em}
 .ayah-block .hit{fill:transparent;pointer-events:none}
@@ -1079,9 +1112,9 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
         <button type="button" data-v="ayah">بالآية</button><button type="button" data-v="word">بالكلمة</button>
       </div></div>
     <p class="note" id="touch-hint"></p>
-    <div class="opt" id="wtapon-row" hidden><h3><label for="set-wtapon">إظهار محتوى الكلمة باللمسة السريعة</label></h3><input id="set-wtapon" type="checkbox" class="sw"></div>
+    <div class="opt" id="wtapon-row" hidden><h3><label for="set-wtapon">محتوى الكلمة باللمسة السريعة</label></h3><input id="set-wtapon" type="checkbox" class="sw"></div>
     <fieldset class="mine" id="wtap-row" hidden><legend>اللمسة السريعة على الكلمة تُظهر</legend><div id="wtap-list"></div><p class="note">نافذة صغيرة على قدر محتواها. والكلمة الملوّنة بالقراءات تُظهر القراءات، والملوّنة بالغريب تُظهر المعنى وتحته الغريب. والضغط المطوّل يفتح نافذة الكلمة كاملة.</p></fieldset>
-    <div class="opt"><h3><label for="set-awake">إبقاء الشاشة مفتوحة أثناء القراءة</label></h3><input id="set-awake" type="checkbox" class="sw"></div>
+    <div class="opt"><h3><label for="set-awake">إبقاء الشاشة مضاءة</label></h3><input id="set-awake" type="checkbox" class="sw"></div>
     <p class="note" id="awake-note" style="margin:-4px 0 10px"></p>
     <div class="opt"><h3>التلميحات</h3>
       <div class="seg"><button type="button" id="tour-app" class="btn">تلميحات التطبيق</button><button type="button" id="tour-ts" class="btn">تلميحات التسميع</button><button type="button" id="news-open" class="btn">جديد التطبيق</button><button type="button" id="wl-open" class="btn">جولة الترحيب</button></div>
@@ -1093,25 +1126,26 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
       <div class="seg" id="seg-theme" role="group" aria-label="المظهر">
         <button type="button" data-v="auto">تلقائي</button><button type="button" data-v="light">نهاري</button><button type="button" data-v="dark">ليلي</button>
       </div></div>
-    <div class="opt"><h3><label for="set-nhl">تمييز ما عليه تعليق لي في صفحة المصحف</label><p>الآية أو الكلمة تُظلَّل، والسورة يُظلَّل اسمها في مطلعها، والصفحة يُظلَّل رقمها. واللون تختاره مع كل تعليق أو لكل وسم.</p></h3><input id="set-nhl" type="checkbox" class="sw"></div>
+    <div class="opt"><h3><label for="set-nhl">تمييز ما علّقت عليه</label><p>الآية أو الكلمة تُظلَّل، والسورة يُظلَّل اسمها في مطلعها، والصفحة يُظلَّل رقمها. واللون تختاره مع كل تعليق أو لكل وسم.</p></h3><input id="set-nhl" type="checkbox" class="sw"></div>
     <div class="opt"><h3>تمييز الكلمات في صفحة المصحف<p id="wmark-help"></p></h3>
       <div class="seg" id="seg-wmark" role="group" aria-label="نوع الكلمات المميزة في صفحة المصحف"><button type="button" data-v="">بلا</button><button type="button" data-v="gharib">الغريب</button><button type="button" data-v="mut">المتشابهات</button><button type="button" data-v="qir">القراءات</button></div></div>
     <div class="opt" id="opt-ruku" hidden><h3><label for="set-ruku">مواضع الركوع: حرف «ع» فوق الآية التي ينتهي عندها الركوع</label></h3><input id="set-ruku" type="checkbox" class="sw"></div>
     <div class="opt" id="opt-waqf" hidden><h3><label for="set-waqf">مرشد</label><p id="wq-desc">مرشد الوقف والابتداء بناءً على وقوف المصحف المعلّم للشيخ محمود خليل الحصري رحمه الله.</p><p>تأخذ كل جملة لونًا، فاقرأ حتى ينتهي اللون. وحيث يغمق اللون فذلك موضع إعادة: تقف على آخر الكلمات الغامقة، ثم تعود إلى أولها وتكمل حتى ينتهي اللون. وفي التسميع تبقى كلمتك تُظلَّل فوقها بصوتك. إرشاد من تلاوته، لا حكم.</p></h3><input id="set-waqf" type="checkbox" class="sw"></div>
-    <div class="opt"><h3><label for="set-topics">التفصيل الموضوعي: تظليل الآيات التي تتناول موضوعًا واحدًا</label></h3><input id="set-topics" type="checkbox" class="sw"></div>
+    <div class="opt"><h3><label for="set-topics">التفصيل الموضوعي</label></h3><input id="set-topics" type="checkbox" class="sw"></div>
     <div class="opt"><h3>وضوح ألوان التفصيل الموضوعي</h3>
       <div class="seg" id="seg-tpi" role="group" aria-label="وضوح ألوان التفصيل الموضوعي">
         <button type="button" data-v="1">هادئ</button><button type="button" data-v="2">واضح</button><button type="button" data-v="3">قوي</button>
       </div></div>
-    <div class="opt"><h3><label for="set-ayat">تمييز الآيات داخل نص التفاسير والمحتوى</label></h3><input id="set-ayat" type="checkbox" class="sw"></div>
+    <div class="opt"><h3><label for="set-ayat">تمييز الآيات في التفاسير</label></h3><input id="set-ayat" type="checkbox" class="sw"></div>
   </div>
   <div class="sh-body" id="set-recite" hidden>
     <p class="note" style="margin:0 0 6px">زر «تسميع» في الشريط العلوي يشغّل اللاقط ويتابع قراءتك في المصحف.</p>
     <div class="opt"><h3><label for="set-tshide">إخفاء الكلمات حتى تُقرأ</label></h3><input id="set-tshide" type="checkbox" class="sw"></div>
     <div class="opt"><h3><label for="set-tsmark">إخفاء أرقام الآيات أيضًا</label></h3><input id="set-tsmark" type="checkbox" class="sw"></div>
-    <div class="opt"><h3><label for="set-tshint">تلقين الكلمة التالية عند التوقف أو الخطأ (تظهر لحظة ثم تختفي)</label></h3><input id="set-tshint" type="checkbox" class="sw"></div>
-    <div class="opt"><h3><label for="set-tsfb">بيان مواضع تحتاج مراجعة بعد كل آية</label></h3><input id="set-tsfb" type="checkbox" class="sw"></div>
-    <div class="opt"><h3><label for="set-tsrec">الاحتفاظ بتسجيل صوتي لجلساتي على هذا الجهاز</label></h3><input id="set-tsrec" type="checkbox" class="sw"></div>
+    <div class="opt"><h3><label for="set-tsstrict">التسميع الصارم</label></h3><input id="set-tsstrict" type="checkbox" class="sw"></div>
+    <div class="opt"><h3><label for="set-tshint">تلقين الكلمة التالية</label></h3><input id="set-tshint" type="checkbox" class="sw"></div>
+    <div class="opt"><h3><label for="set-tsfb">مواضع المراجعة بعد كل آية</label></h3><input id="set-tsfb" type="checkbox" class="sw"></div>
+    <div class="opt"><h3><label for="set-tsrec">تسجيل جلساتي على هذا الجهاز</label></h3><input id="set-tsrec" type="checkbox" class="sw"></div>
     <p class="note">التسجيل ملف m4a بجودة ٩٦ كيلوبت في الثانية (نحو ٠٫٧ ميغابايت للدقيقة)؛ وفي المتصفحات التي لا تكتب m4a يُحفظ بصيغة webm أو ogg بالجودة نفسها. ولحفظ التسجيلات في نسختك الاحتياطية على Google Drive فعّل خيارها في قسم «بياناتي».</p>
     <fieldset class="mine" id="ql-share"><legend>التصدّق بتلاوتي لتحسين نموذج التسميع</legend>
       <p class="note">تستطيع أن تسمح لـ Quran Lab بأخذ نسخة من تلاوتك لتدريب نموذجها المفتوح. القرار لك وحدك، وتديره مكتبة Quran Lab نفسها: تفعّله أو توقفه، وترى ما شاركته، وتحذفه متى شئت. لا يُرسل شيء قبل موافقتك.</p>
@@ -1425,6 +1459,7 @@ if (MOVE_IN !== null) try { history.replaceState(null, "", location.pathname + l
 let tsHint = store.get("tshint", "1") === "1";   // prompt the next word when the reader stops or goes astray
 let tsFb = store.get("tsfb", "1") === "1", tsRec = store.get("tsrec", "0") === "1";   // recitation: places to look at again after each ayah; keep a recording
 let tsHide = store.get("tshide", "1") === "1", tsNoMark = store.get("tsmark", "0") === "1";   // recitation: hide the words until read, and the ayah numbers too
+let tsStrict = store.get("tsstrict", "0") === "1";   // strict recitation (Ahmad, 13 Dec 2026): no word passed over, none shown before it is read
 // «مرشد الإمام» (Ahmad, 10 Dec 2026): the imam in a prayer read aloud, with no hand on the screen. The words are shown and
 // followed; nothing is said, flagged or vibrated; al-Fatiha and the takbir of each move leave the place where it was.
 // On for one sitting only: the reader turns it on in the bar, and it is off again when the sitting ends.
@@ -1677,16 +1712,8 @@ async function markWaqf(svg) {
     stops.forEach(([w, back]) => { const again = back && back <= w; sents.push([from, w, tone]); if (!again) tone ^= 1; from = again ? back : w + 1; });
     if (from <= n) sents.push([from, n, tone]);
     sents.forEach(([f, t, si]) => {
-      const rows = [];   // one band for each line the sentence runs over, from its first word to its last there
-      for (let w = f; w <= t; w++) {
-        const g = words.get(w), h = g && g.querySelector(":scope > .hit"); if (!h) continue;
-        const bb = h.getBBox(), m = inv.multiply(DOMMatrix.fromMatrix(h.getScreenCTM()));
-        const ps = [[bb.x, bb.y], [bb.x + bb.width, bb.y + bb.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(m));
-        const x0 = Math.min(ps[0].x, ps[1].x), x1 = Math.max(ps[0].x, ps[1].x), y0 = Math.min(ps[0].y, ps[1].y), y1 = Math.max(ps[0].y, ps[1].y), mid = (y0 + y1) / 2;
-        const u = rows.find((r) => Math.abs((r.y0 + r.y1) / 2 - mid) < (y1 - y0) / 2);
-        if (u) Object.assign(u, { x0: Math.min(u.x0, x0), x1: Math.max(u.x1, x1), y0: Math.min(u.y0, y0), y1: Math.max(u.y1, y1) }); else rows.push({ x0, x1, y0, y1 });
-      }
-      rows.forEach((u) => { const r = document.createElementNS(NS, "rect"), rad = Math.min(3.5, (u.y1 - u.y0) / 6);
+      const gs = []; for (let w = f; w <= t; w++) if (words.get(w)) gs.push(words.get(w));
+      bandRows(gs, inv).forEach((u) => { const r = document.createElementNS(NS, "rect"), rad = Math.min(3.5, (u.y1 - u.y0) / 6);
         Object.entries({ x: u.x0, y: u.y0 + (u.y1 - u.y0) * 0.06, width: u.x1 - u.x0, height: (u.y1 - u.y0) * 0.88, rx: rad, ry: rad }).forEach(([k, v]) => r.setAttribute(k, +(+v).toFixed(3)));
         r.setAttribute("class", si % 2 ? "b" : "a"); out.push(r); });
     });
@@ -1696,6 +1723,20 @@ async function markWaqf(svg) {
   layer.replaceChildren(...out);
 }
 function remarkWaqf() { spread.querySelectorAll(".page[data-page] .art svg").forEach(markWaqf); }
+// One box for each line a run of words lies on, from its first word to its last there, in the frame of inv (the waqf guide's
+// bands, and the subjects' lines under them).
+function bandRows(gs, inv) {
+  const rows = [];
+  gs.forEach((g) => {
+    const h = g && g.querySelector(":scope > .hit"); if (!h) return;
+    const bb = h.getBBox(), m = inv.multiply(DOMMatrix.fromMatrix(h.getScreenCTM()));
+    const ps = [[bb.x, bb.y], [bb.x + bb.width, bb.y + bb.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(m));
+    const x0 = Math.min(ps[0].x, ps[1].x), x1 = Math.max(ps[0].x, ps[1].x), y0 = Math.min(ps[0].y, ps[1].y), y1 = Math.max(ps[0].y, ps[1].y), mid = (y0 + y1) / 2;
+    const u = rows.find((r) => Math.abs((r.y0 + r.y1) / 2 - mid) < (y1 - y0) / 2);
+    if (u) Object.assign(u, { x0: Math.min(u.x0, x0), x1: Math.max(u.x1, x1), y0: Math.min(u.y0, y0), y1: Math.max(u.y1, y1) }); else rows.push({ x0, x1, y0, y1 });
+  });
+  return rows;
+}
 
 /* Thematic division (data/topics.json): each surah is a list of [first ayah, last ayah, title]. */
 const topicOf = (topics, s, a) => { const list = topics[s] || [], i = list.findIndex((t) => a >= t[0] && a <= t[1]); return i < 0 ? null : { i, from: list[i][0], to: list[i][1], title: list[i][2] }; };
@@ -1730,14 +1771,19 @@ async function topicsCard() {
   if (guessed) { const n = para("العناوين مقترحة آليًّا وتنتظر المراجعة العلمية."); n.className = "note"; el.append(n); }
   return el;
 }
+/* With the waqf guide on as well (Ahmad, 13 Dec 2026: «التفصيل الموضوعي ومرشد الوقف والابتداء… اجعلهما يعملان معًا»), both
+   would shade the same space behind the words and the one on top hid the other. The guide keeps the shading, and each subject
+   is drawn instead as a line under its words in its colour (and its bar before its first word, as always). */
 async function markTopics(svg) {
   svg.querySelectorAll(".tpA,.tpB").forEach((n) => n.classList.remove("tpA", "tpB"));
   svg.querySelectorAll(".tpbar").forEach((n) => n.remove());
+  svg.querySelectorAll("g.tp-lines").forEach((n) => n.remove());
   if (!showTopics) return;
   let topics;
   try { topics = await getJSON("data/topics.json"); } catch (e) { return; }
   if (!svg.isConnected || !showTopics) return;
-  svg.querySelectorAll("g.ayah-fragment, g.ayah-mark").forEach((el) => {
+  if (showWaqf) topicLines(svg, topics);
+  else svg.querySelectorAll("g.ayah-fragment, g.ayah-mark").forEach((el) => {
     const [s, a] = el.dataset.ayahKey.split(":").map(Number), t = topicOf(topics, s, a);
     if (!t) return;
     const cls = t.i % 2 ? "tpB" : "tpA";
@@ -1755,6 +1801,23 @@ async function markTopics(svg) {
     bar.setAttribute("class", "tpbar");
     w.appendChild(bar);
   }));
+}
+function topicLines(svg, topics) {
+  const content = svg.querySelector("#content"); if (!content) return;
+  const host = content.parentNode; if (!host.getScreenCTM()) return;
+  const NS = "http://www.w3.org/2000/svg", inv = DOMMatrix.fromMatrix(host.getScreenCTM()).inverse(), by = new Map(), out = [];
+  svg.querySelectorAll("g.word[data-word-key], g.ayah-mark[data-ayah-key]").forEach((el) => {   // the words (and ayah numbers) of each subject here
+    const k = el.dataset.wordKey || el.dataset.ayahKey, [s, a] = k.split(":").map(Number), t = topicOf(topics, s, a); if (!t) return;
+    const key = s + ":" + t.i; if (!by.has(key)) by.set(key, { i: t.i, gs: [] }); by.get(key).gs.push(el);
+  });
+  by.forEach(({ i, gs }) => bandRows(gs, inv).forEach((u) => {
+    const r = document.createElementNS(NS, "rect"), h = Math.max(1.2, (u.y1 - u.y0) * 0.09);
+    Object.entries({ x: u.x0, y: u.y1 - h, width: u.x1 - u.x0, height: h, rx: h / 2, ry: h / 2 }).forEach(([k, v]) => r.setAttribute(k, +(+v).toFixed(3)));
+    r.setAttribute("class", i % 2 ? "b" : "a"); out.push(r);
+  }));
+  if (!out.length) return;
+  const layer = document.createElementNS(NS, "g"); layer.setAttribute("class", "tp-lines"); layer.append(...out);
+  host.insertBefore(layer, content);
 }
 
 /* Colour the words explained in the gharib project. Its "الكلمات" field lists, one line per entry,
@@ -3353,10 +3416,10 @@ function act(a) {
     const listen = !!S.c.listen, c = S.c, whole = S.steps[0].b >= meta.surahs[c.surah].ayahs; if (!S.t.at) statEv("ah", S.steps[0].b - S.steps[0].a + 1);
     if (listen && (c.run || 1) < (c.times || 1)) { S.c = { ...c, run: c.run + 1 }; S.tk = listenSession(S.T, S.c, S.steps[0]); act(S.tk.start()); return; }   // heard again from its start, the same file
     stopSession();
-    if (listen && c.wird) {   // a wird of the listening plan: on to its next surah, or done
+    if (c.wird) {   // a wird of the listening or the memorising plan: on to its next surah, or done
       const pl = plansOf().find((x) => x.id === c.wird.id), next = gOf(c.surah + ":" + c.to) + 1;
-      if (pl && next <= c.wird.end) { listenWird(pl, c.wird.i, next); return; }
-      if (pl && !pl.done[c.wird.i]) { toast("تمّ ورد السماع ✓"); planMark(pl, c.wird.i, true); } else toast("انتهت التلاوة.");
+      if (pl && next <= c.wird.end) { (listen ? listenWird : memWird)(pl, c.wird.i, next); return; }
+      if (pl && !pl.done[c.wird.i]) { toast(listen ? "تمّ ورد السماع ✓" : "تمّ ورد الحفظ ✓ بارك الله في حفظك."); planMark(pl, c.wird.i, true); } else toast(listen ? "انتهت التلاوة." : "تمّت الجلسة. بارك الله في حفظك.");
       return;
     }
     if (listen && whole && meta.surahs[c.surah + 1] && store.get("lnext", "0") === "1") { toast(`التالية: ${surahName(c.surah + 1)}`); startSession({ ...c, surah: c.surah + 1, from: 1, to: meta.surahs[c.surah + 1].ayahs, run: 1 }); return; }
@@ -3374,9 +3437,9 @@ function act(a) {
 const lkOf = () => rawAct.lk || (rawAct.lk = { n: 0, done: [], last: -1, t: 0 });
 // Carry on where each khatma stopped (Ahmad, 8 Dec 2026): reading goes back to the page with recitation open and the
 // words shown, reciting the same with them hidden, listening plays from there. The next ayah after the last one.
-const RESUME = { read: ["book", "أكمل ورد التلاوة"], voice: ["mic", "أكمل الختمة الصوتية"], listen: ["ear", "أكمل السماع"], hifz: ["brain", "أكمل التسميع"] };
+const RESUME = { read: ["book", "أكمل ورد التلاوة"], voice: ["mic", "أكمل الختمة الصوتية"], listen: ["ear", "أكمل السماع"], hifz: ["brain", "أكمل التسميع"], rev: ["brain", "أكمل ورد المراجعة"], mem: ["ear", "أكمل ورد الحفظ"] };
 function resumeG(kind, rows) {
-  if (kind === "read") { const pl = planOf("read"), i = pl ? planCur(pl) : -1; return i >= 0 ? pl.segs[i][0] : -1; }
+  if (kind === "read" || kind === "rev" || kind === "mem" || (kind === "voice" && planOf("voice"))) { const pl = planOf(kind), i = pl ? planCur(pl) : -1; return i >= 0 ? pl.segs[i][0] : -1; }   // (the recorded khatma with a plan: its wird)
   if (kind === "hifz") { const x = acSessions().find((y) => y.k === "h"); return x ? (x.r[x.r.length - 1][1] + 1) % rows.length : -1; }
   const K = kind === "listen" ? rawAct.lk : rawAct.kh; return K && K.last >= 0 ? (K.last + 1) % rows.length : -1;   // voice: the reading followed by voice
 }
@@ -3385,6 +3448,7 @@ function resumeBtn(kind, g, rows) {
   b.innerHTML = `<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${WL_ICONS[ic]}</svg></span><span class="tx"><b></b><small></small></span><span class="chev" aria-hidden="true">‹</span>`;
   b.querySelector("b").textContent = t; b.querySelector("small").textContent = `${surahName(su)} · الآية ${ar(a)} · ص ${ar(pg)}`;
   b.addEventListener("click", async () => {
+    if (kind === "rev" || kind === "mem" || (kind === "voice" && planOf("voice"))) { const pl = planOf(kind); if (pl && planCur(pl) >= 0) planGo(pl, planCur(pl)); return; }
     if (kind === "listen") { close(); startSession({ ...hz, surah: su, from: a, to: meta.surahs[su].ayahs, mode: "listen", hide: false, listen: true }); return; }
     await jump(pg, su + ":" + a); if (kind === "read") return; tsHide = kind === "hifz"; tsClasses(); if (!FOL.on) folStart();
   });
@@ -3705,7 +3769,7 @@ let idxTab = "surah", noteTag = "";
    goals, marks, notes, activity — beside the index proper (surahs, juz, hizb). */
 const ME_TABS = ["home", "goals", "marks", "notes"];
 const mePaint = () => { if ($("#activity").classList.contains("open")) paintActivity(); }, meGo = (tab) => { acTab = tab; paintActivity(); };
-const dayStart = (per) => { const d = new Date(); d.setHours(0, 0, 0, 0); if (per === "week") d.setDate(d.getDate() - ((d.getDay() + 1) % 7)); return d.getTime(); };   // the week begins on Saturday
+const dayStart = (per) => { const d = new Date(); d.setHours(0, 0, 0, 0); if (per === "week") d.setDate(d.getDate() - ((d.getDay() + 1) % 7)); if (per === "month") d.setDate(1); return d.getTime(); };   // the week begins on Saturday
 const goalsOf = () => (Array.isArray(rawAct.goals) ? rawAct.goals : (rawAct.goals = []));
 function goalState(gl) {   // how far a goal has come in its day or week
   const from = dayStart(gl.per);
@@ -3720,12 +3784,20 @@ function goalState(gl) {   // how far a goal has come in its day or week
    its end. The other tracks follow (HANDOFF). */
 // Listening (Ahmad, 8 Dec 2026) takes reading's divisions, and its wird is played from start to end, marked done when heard
 // to its end; reciting from memory goes a set amount (a page, a quarter, two, a hizb or a juz) every day, two days or week.
-const PLAN_KINDS = [["read", "ختمة تلاوة", 1], ["listen", "ختمة سماع", 1], ["hifz", "ختمة تسميع", 1], ["rev", "ختمة مراجعة"], ["voice", "ختمة صوتية مسجّلة"], ["mem", "ختمة حفظ"]];
+// The last three (Ahmad, 13 Dec 2026: «أكمل ختمة المراجعة والختمة الصوتية المسجلة وختمة الحفظ»): revision goes round the part the
+// reader has by heart, an amount every day, two or week, the words hidden; the recorded khatma is reading's divisions read aloud
+// with the app following and the words shown (rawAct.kh); memorising goes through the mushaf an amount at a time, from its start or
+// from its end, each wird in the memorising window (repetition and talqin). The recorded and the revision wirds are marked done by
+// themselves once every ayah of the wird has been read in a session of their kind (planAuto); memorising when its session ends.
+const PLAN_KINDS = [["read", "ختمة تلاوة", 1], ["listen", "ختمة سماع", 1], ["hifz", "ختمة تسميع", 1], ["rev", "ختمة مراجعة", 1], ["voice", "ختمة صوتية مسجّلة", 1], ["mem", "ختمة حفظ", 1]];
 const PLAN_TPL = [["week", "كل أسبوع", "تحزيب السلف «فمي بشوق»: سبعة أوراد بالسور"], ["ten", "كل عشرة أيام", "ثلاثة أجزاء كل يوم"], ["month", "كل شهر", "جزء كل يوم"], ["custom", "مخصّصة", "تختار عدد الأيام، ويُقسَّم المصحف عليها بالصفحات"]];
 const PLAN_UNITS = [["page", "صفحة"], ["rub", "ربع حزب"], ["rub2", "ربعان"], ["hizb", "حزب"], ["juz", "جزء"]];
 const PLAN_EVERY = [[1, "كل يوم"], [2, "كل يومين"], [7, "كل أسبوع"]];
+const MEM_UNITS = PLAN_UNITS.filter((x) => ["page", "rub", "rub2"].includes(x[0]));   // memorising: a page, a quarter or two at a time
+const PLAN_BY_UNIT = ["hifz", "rev", "mem"];   // the kinds that go by an amount and how often, in place of reading's divisions
 const planEvery = (pl) => pl.every || 1;   // days between one wird and the next
 const planName = (pl) => pl.tpl === "unit" ? `${(PLAN_UNITS.find((x) => x[0] === pl.unit) || PLAN_UNITS[0])[1]} ${(PLAN_EVERY.find((x) => x[0] === planEvery(pl)) || PLAN_EVERY[0])[1]}`
+    + (pl.kind === "rev" && pl.range ? ` · من ${posName(pl.range[0])} إلى ${posName(pl.range[1])}` : pl.kind === "mem" ? (pl.dir === "end" ? " · من آخر المصحف" : " · من أول المصحف") : "")
   : (PLAN_TPL.find((x) => x[0] === pl.tpl) || PLAN_TPL[0])[1] + (pl.tpl === "custom" ? ` (${ar(pl.segs.length)} ${pl.segs.length >= 3 && pl.segs.length <= 10 ? "أيام" : "يومًا"})` : "");
 const DAY = 864e5, dayOf = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const plansOf = () => (Array.isArray(rawAct.plans) ? rawAct.plans : (rawAct.plans = []));
@@ -3772,6 +3844,41 @@ function planSegs(tpl, days, unit) {
     : [...new Set(Array.from({ length: days }, (_, k) => pageFirstG[Math.floor((k * meta.pages.length) / days)]))];
   return starts.map((g, i) => [g, (i + 1 < starts.length ? starts[i + 1] : ayahTotal) - 1]);
 }
+// Revision: the amounts of the whole mushaf cut to the part held by heart [a, b]. Memorising from the end: the surahs from the
+// last back (juz 'Amma first), each read from its start.
+const planClip = (segs, [a, b]) => segs.filter((x) => x[1] >= a && x[0] <= b).map(([x, y]) => [Math.max(x, a), Math.min(y, b)]);
+const planBack = (segs) => segs.map((x, i) => [x, i]).sort((p, q) => gKey(q[0][0])[0] - gKey(p[0][0])[0] || p[1] - q[1]).map((p) => p[0]);
+// A wird of the recorded khatma or of revision is done once every ayah in it was read in a session of its kind (Ahmad:
+// «إلى الكمال» as the other khatmas): with the words shown for the recorded one, hidden for revision. A session may cover
+// part of it; the rest may come in another session, until the next wird.
+function planAuto(k, r) {
+  plansOf().forEach((pl) => {
+    if (!((pl.kind === "voice" && k === "r") || (pl.kind === "rev" && k === "h"))) return;
+    const i = planCur(pl); if (i < 0) return; const [a, b] = pl.segs[i];
+    if (pl.gi !== i) { pl.gi = i; pl.got = []; }
+    const s = new Set(); (pl.got || []).forEach(([x, y]) => { for (let g = x; g <= y; g++) s.add(g); });
+    const had = s.size; r.forEach(([x, y]) => { for (let g = Math.max(x, a); g <= Math.min(y, b); g++) s.add(g); });
+    if (s.size === had) return;
+    if (s.size >= b - a + 1) { pl.got = []; pl.gi = null; toast(pl.kind === "rev" ? "تمّ ورد المراجعة ✓" : "تمّ ورد الختمة الصوتية ✓"); planMark(pl, i, true); }
+    else { pl.got = ranges(s); planTouch(); }
+  });
+}
+// A memorising wird: its surahs one after another in the memorising window (with the repetition set there), then marked done.
+function memWird(pl, i, from) {
+  const [a, b] = pl.segs[i], [su, x] = gKey(from == null ? a : from), [sb, y] = gKey(b);
+  close(); startSession({ ...hz, surah: su, from: x, to: su === sb ? y : meta.surahs[su].ayahs, wird: { id: pl.id, i, end: b } });
+}
+// Open a wird the way its khatma reads it: listened to, memorised, recited from memory (words hidden) or read aloud (shown).
+async function planGo(pl, i) {
+  if (pl.kind === "listen") return listenWird(pl, i);
+  if (pl.kind === "mem") return memWird(pl, i);
+  // (the first ayah of the wird not read yet: a wird begun in an earlier session goes on from there)
+  let g = pl.segs[i][0]; const got = new Set(); if (pl.gi === i) (pl.got || []).forEach(([x, y]) => { for (let q = x; q <= y; q++) got.add(q); });
+  while (got.has(g) && g < pl.segs[i][1]) g += 1;
+  const [su, a] = gKey(g); await jump(gPage(g), su + ":" + a);
+  if (pl.kind === "read") return;
+  tsHide = pl.kind !== "voice"; tsClasses(); if (!FOL.on) folStart();   // as «أكمل التسميع» (hidden), or the recorded khatma (shown)
+}
 const posName = (g) => { const [su, a] = gKey(g); return `${meta.surahs[su].name} ${ar(a)}`; };
 const segText = ([a, b]) => `من ${posName(a)} (ص ${ar(gPage(a))}) إلى ${posName(b)} (ص ${ar(gPage(b))})`;
 function planMark(pl, i, done) {
@@ -3790,13 +3897,13 @@ function planView(pl) {
   const bar = acEl("div", "ac-bar"), fill = acEl("i"); fill.style.width = (done / n) * 100 + "%"; bar.append(fill);
   box.append(head, acEl("small", "", `بدأت ${fmtDate(pl.start)} · تمّ ${ar(done)} من ${ar(n)}`), bar,
     acEl("p", "plan-now", `الورد ${ar(cur + 1)} من ${ar(n)} · ${status}`), acEl("p", "plan-r", segText(pl.segs[cur])));
-  const row = acEl("div", "plan-btns"), go = acEl("button", "btn main", pl.kind === "listen" ? "استمع إلى الورد" : pl.kind === "hifz" ? "سمّع الورد من حفظك" : "اذهب إلى بداية الورد"), ok = acEl("button", "btn", "أنهيت الورد ✓"), del = acEl("button", "btn", "حذف الخطة");
+  // what of the current wird is read already (the recorded khatma and revision), and how each is marked done
+  if ((pl.kind === "voice" || pl.kind === "rev") && pl.gi === cur && pl.got && pl.got.length) { const [a, b] = pl.segs[cur], m = pl.got.reduce((t, [x, y]) => t + y - x + 1, 0); box.append(acEl("small", "", `قرأت من هذا الورد ${ar(m)} من ${ar(b - a + 1)} آية.`)); }
+  const how = { voice: "يُعدّ الورد تامًّا وحده حين تقرأ آياته كلها بصوتك والتطبيق يتابعك والكلمات ظاهرة، في جلسة أو أكثر.", rev: "يُعدّ الورد تامًّا وحده حين تسمّع آياته كلها من حفظك والكلمات مخفية، في جلسة أو أكثر.", mem: "يُفتح الورد في نافذة الحفظ بإعدادات التكرار والقارئ التي اخترتها هناك، ويُعدّ تامًّا حين تنتهي جلسته." }[pl.kind];
+  if (how) box.append(acEl("small", "plan-how", how));
+  const row = acEl("div", "plan-btns"), go = acEl("button", "btn main", { listen: "استمع إلى الورد", hifz: "سمّع الورد من حفظك", rev: "راجع الورد من حفظك", voice: "اقرأ الورد بصوتك", mem: "احفظ الورد" }[pl.kind] || "اذهب إلى بداية الورد"), ok = acEl("button", "btn", "أنهيت الورد ✓"), del = acEl("button", "btn", "حذف الخطة");
   [go, ok, del].forEach((b) => (b.type = "button"));
-  go.addEventListener("click", async () => { const g = pl.segs[cur][0], [su, a] = gKey(g);
-    if (pl.kind === "listen") return listenWird(pl, cur);
-    await jump(gPage(g), su + ":" + a);
-    if (pl.kind === "hifz") { tsHide = true; tsClasses(); if (!FOL.on) folStart(); }   // the words hidden, the recitation followed, as «أكمل التسميع»
-  });
+  go.addEventListener("click", () => planGo(pl, cur));
   ok.addEventListener("click", () => planMark(pl, cur, true));
   del.addEventListener("click", () => { if (!confirm(`حذف «${k[1]}» وجدولها؟`)) return; rawAct.plans = plansOf().filter((x) => x !== pl); planTouch(); });
   row.append(go, ok, del);
@@ -3835,7 +3942,7 @@ function planForm() {
   const f = acEl("div", "plan-form"), kind = acEl("select"), tpls = acEl("div", "plan-tpls"), days = acEl("input"), start = acEl("input"), hl = acEl("label", "plan-opt"), hcb = acEl("input"), go = acEl("button", "btn main", "ابدأ الخطة");
   kind.setAttribute("aria-label", "نوع الختمة");
   PLAN_KINDS.forEach(([v, t, ready]) => { const o = new Option(ready ? t : t + " (قريبًا)", v); o.disabled = !ready; kind.append(o); });
-  let tpl = "week", unit = "page", every = 1;
+  let tpl = "week", unit = "page", every = 1, mUnit = "page", dir = "start";
   // reciting from memory: an amount and how often, in place of the divisions
   const units = acEl("div", "plan-tpls"), evSel = acEl("select"), r3 = acEl("div", "plan-row"), uLab = acEl("small", "", "المقدار في كل ورد:"), tLab = acEl("small", "", "القالب:");
   PLAN_UNITS.forEach(([v, tx0]) => { const lb = acEl("label", "plan-tpl"), r = acEl("input"); r.type = "radio"; r.name = "plan-unit"; r.value = v; r.checked = v === unit;
@@ -3843,7 +3950,16 @@ function planForm() {
   PLAN_EVERY.forEach(([v, tx0]) => evSel.append(new Option(tx0, v))); evSel.setAttribute("aria-label", "كل كم يوم ورد");
   evSel.addEventListener("change", () => { every = +evSel.value; });
   r3.append(acEl("label", "", "الورد"), evSel);
-  const kindShow = () => { const m = kind.value === "hifz"; tpls.hidden = tLab.hidden = m; days.hidden = m || tpl !== "custom"; units.hidden = uLab.hidden = r3.hidden = !m; hl.hidden = kind.value !== "read"; };
+  // revision: the part held by heart, from a surah to a surah; memorising: a smaller amount, and from which end of the mushaf
+  const rFrom = acEl("select"), rTo = acEl("select"), rr = acEl("div", "plan-row"), rLab = acEl("small", "", "ما تحفظه وتريد مراجعته:"), mUnits = acEl("div", "plan-tpls"), dSel = acEl("select"), rd = acEl("div", "plan-row");
+  Object.entries(meta.surahs).forEach(([sn, su]) => { rFrom.append(new Option(`${ar(sn)}. ${su.name}`, sn)); rTo.append(new Option(`${ar(sn)}. ${su.name}`, sn)); });
+  rFrom.value = "78"; rTo.value = "114"; rFrom.setAttribute("aria-label", "من سورة"); rTo.setAttribute("aria-label", "إلى سورة");
+  rr.append(acEl("label", "", "من سورة"), rFrom, acEl("label", "", "إلى سورة"), rTo);
+  MEM_UNITS.forEach(([v, tx0]) => { const lb = acEl("label", "plan-tpl"), r = acEl("input"); r.type = "radio"; r.name = "plan-munit"; r.value = v; r.checked = v === mUnit;
+    r.addEventListener("change", () => { mUnit = v; }); lb.append(r, acEl("strong", "", tx0)); mUnits.append(lb); });
+  [["start", "من أول المصحف (الفاتحة فالبقرة)"], ["end", "من آخر المصحف (جزء عمّ أولًا)"]].forEach(([v, t]) => dSel.append(new Option(t, v))); dSel.setAttribute("aria-label", "من أين يبدأ الحفظ");
+  dSel.addEventListener("change", () => { dir = dSel.value; }); rd.append(acEl("label", "", "البداية"), dSel);
+  const kindShow = () => { const v = kind.value, m = PLAN_BY_UNIT.includes(v); tpls.hidden = tLab.hidden = m; days.hidden = m || tpl !== "custom"; units.hidden = !m || v === "mem"; mUnits.hidden = v !== "mem"; uLab.hidden = r3.hidden = !m; hl.hidden = v !== "read"; rr.hidden = rLab.hidden = v !== "rev"; rd.hidden = v !== "mem"; };
   kind.addEventListener("change", kindShow);
   PLAN_TPL.forEach(([v, t, d]) => { const lb = acEl("label", "plan-tpl"), r = acEl("input"), tx = acEl("span"); r.type = "radio"; r.name = "plan-tpl"; r.value = v; r.checked = v === tpl;
     r.addEventListener("change", () => { tpl = v; days.hidden = v !== "custom"; }); tx.append(acEl("strong", "", t), acEl("small", "", d)); lb.append(r, tx); tpls.append(lb); });
@@ -3852,17 +3968,20 @@ function planForm() {
   hcb.type = "checkbox"; hcb.checked = true; hl.append(hcb, " ظلّل الورد في المصحف حتى تنهيه");
   go.type = "button";
   go.addEventListener("click", () => {
-    const mem = kind.value === "hifz", tp = mem ? "unit" : tpl, d = tp === "custom" ? Math.round(num(days.value)) : 0;
+    const k = kind.value, mem = PLAN_BY_UNIT.includes(k), tp = mem ? "unit" : tpl, d = tp === "custom" ? Math.round(num(days.value)) : 0, un = k === "mem" ? mUnit : unit;
     if (tp === "custom" && !(d >= 1 && d <= meta.pages.length)) { toast(`اكتب عدد الأيام من ١ إلى ${ar(meta.pages.length)}.`); days.focus(); return; }
-    const old = planOf(kind.value); if (old && !confirm("لديك ختمة من هذا النوع. تحلّ هذه محلها؟")) return;
+    const old = planOf(k); if (old && !confirm("لديك ختمة من هذا النوع. تحلّ هذه محلها؟")) return;
     const [y, m, dd] = start.value.split("-").map(Number), st = start.value ? new Date(y, m - 1, dd).getTime() : dayOf(Date.now());
-    rawAct.plans = plansOf().filter((x) => x.kind !== kind.value);
-    rawAct.plans.push({ id: "p" + Date.now().toString(36), kind: kind.value, tpl: tp, days: d, start: st, segs: planSegs(tp, d, unit), done: {}, hl: kind.value === "read" && hcb.checked, n: 0, ...(mem ? { unit, every } : {}) });
+    rawAct.plans = plansOf().filter((x) => x.kind !== k);
+    gIdx(); let segs = planSegs(tp, d, un), extra = {};
+    if (k === "rev") { const s1 = Math.min(+rFrom.value, +rTo.value), s2 = Math.max(+rFrom.value, +rTo.value), range = [surahFirst[s1], surahFirst[s2] + meta.surahs[s2].ayahs - 1]; segs = planClip(segs, range); extra = { range }; }
+    if (k === "mem") { if (dir === "end") segs = planBack(segs); extra = { dir }; }
+    rawAct.plans.push({ id: "p" + Date.now().toString(36), kind: k, tpl: tp, days: d, start: st, segs, done: {}, hl: k === "read" && hcb.checked, n: 0, ...(mem ? { unit: un, every } : {}), ...extra });
     planTouch(); toast("بدأت الخطة. تجد ورد اليوم هنا وفي «نظرة عامة».");
   });
   const r1 = acEl("div", "plan-row"); r1.append(acEl("label", "", "الختمة"), kind);
   const r2 = acEl("div", "plan-row"); r2.append(acEl("label", "", "تبدأ يوم"), start);
-  f.append(r1, tLab, tpls, days, uLab, units, r3, r2, hl, go); kindShow();
+  f.append(r1, rLab, rr, tLab, tpls, days, uLab, units, mUnits, r3, rd, r2, hl, go); kindShow();
   return f;
 }
 // A listening wird: played from its start, surah after surah, to its end, and then marked done.
@@ -3903,10 +4022,11 @@ function wirdAsk(q) {
     const r = acEl("div"); r.append(y, no); el.append(p, r); el.hidden = false;
   }, 8000);
 }
-const goalTitle = (gl) => (gl.kind === "task" ? gl.title : `${gl.kind === "hifz" ? "تسميع من الحفظ" : "تلاوة بالنظر"}: ${ar(gl.n)} ${gl.n >= 3 && gl.n <= 10 ? "آيات" : "آية"}`) ;
+// (a goal of the reader's own words may also be counted from the sessions: its title, then the amount)
+const goalTitle = (gl) => (gl.kind === "task" ? gl.title : `${gl.title || (gl.kind === "hifz" ? "تسميع من الحفظ" : "تلاوة بالنظر")}: ${ar(gl.n)} ${gl.n >= 3 && gl.n <= 10 ? "آيات" : "آية"}`) ;
 const goalTouch = () => { rawAct.gt = Date.now(); saveMine(); mePaint(); };
 function goalRow(gl, withDel) {
-  const st = goalState(gl), row = acEl("div", "goal"), per = gl.per === "week" ? "أسبوعي" : "يومي", left = acEl("div");
+  const st = goalState(gl), row = acEl("div", "goal"), per = gl.per === "week" ? "أسبوعي" : gl.per === "month" ? "شهري" : "يومي", left = acEl("div");
   left.append(acEl("b", "", goalTitle(gl)), acEl("small", "", ` · ${per}`));
   row.append(left);
   if (gl.kind === "task") {
@@ -3947,16 +4067,26 @@ function spaceRows(tab) {
     out.push(card(hn, ...(nl.length ? nl : [acEl("small", "", "لا تعليقات بعد.")])));
   } else {   // goals
     out.push(card("الأهداف: مقدار تبلغه كل يوم أو أسبوع، دون خطة مجدولة", ...(goals.length ? goals.map((gl) => goalRow(gl, true)) : [acEl("small", "", "لا أهداف بعد.")])));
-    const kind = document.createElement("select"), nIn = document.createElement("input"), tIn = document.createElement("input"), per = document.createElement("select"), add = acEl("button", "btn", "أضف الهدف"), form = acEl("div", "gform");
-    [["read", "تلاوة بالنظر (آيات)"], ["hifz", "تسميع من الحفظ (آيات)"], ["task", "مهمة أكتبها بنفسي"]].forEach(([v, t]) => kind.append(new Option(t, v)));
-    [["day", "كل يوم"], ["week", "كل أسبوع"]].forEach(([v, t]) => per.append(new Option(t, v)));
-    nIn.type = "text"; nIn.inputMode = "numeric"; nIn.className = "num"; nIn.dir = "ltr"; nIn.value = "10"; nIn.setAttribute("aria-label", "عدد الآيات"); tIn.type = "text"; tIn.className = "title"; tIn.placeholder = "مثال: ضبط متشابهات سورة البقرة"; tIn.maxLength = 60; tIn.hidden = true; tIn.setAttribute("aria-label", "نص المهمة"); kind.setAttribute("aria-label", "نوع الهدف"); per.setAttribute("aria-label", "المدة"); add.type = "button";
-    kind.addEventListener("change", () => { tIn.hidden = kind.value !== "task"; nIn.hidden = kind.value === "task"; });
-    add.addEventListener("click", () => { if (kind.value === "task") { const t = tIn.value.trim(); if (!t) { toast("اكتب نص المهمة أولًا."); tIn.focus(); return; } addGoal({ kind: "task", title: t, per: per.value }); } else { const n = Math.max(1, Math.min(6236, Math.round(num(nIn.value)) || 0)); addGoal({ kind: kind.value, n, per: per.value }); } });
-    form.append(kind, nIn, tIn, per, add);
+    /* A goal of the reader's own (Ahmad, 13 Dec 2026: «أن يضيف المستخدم هدفًا خاصًّا به غير المقترحة»): its words first, in sight
+       (it was behind the third choice of a list), then how often, and how it is followed: ticked by the reader, or counted from
+       the sessions (ayat read with the words shown, or recited with them hidden). Kept and synced with the others (rawAct.goals). */
+    const tIn = document.createElement("input"), per = document.createElement("select"), how = document.createElement("select"), nIn = document.createElement("input"), add = acEl("button", "btn main", "أضف هدفي"), form = acEl("div", "gform"), nLab = acEl("label", "gnum");
+    tIn.type = "text"; tIn.className = "title"; tIn.placeholder = "اكتب هدفك، مثال: مراجعة سورة الكهف"; tIn.maxLength = 60; tIn.setAttribute("aria-label", "نص هدفي");
+    [["day", "كل يوم"], ["week", "كل أسبوع"], ["month", "كل شهر"]].forEach(([v, t]) => per.append(new Option(t, v))); per.setAttribute("aria-label", "المدة");
+    [["task", "أؤشّر عليه بنفسي"], ["read", "يُحسب من تلاوتي بالنظر (آيات)"], ["hifz", "يُحسب من تسميعي من الحفظ (آيات)"]].forEach(([v, t]) => how.append(new Option(t, v))); how.setAttribute("aria-label", "كيف يُتابَع الهدف");
+    nIn.type = "text"; nIn.inputMode = "numeric"; nIn.className = "num"; nIn.dir = "ltr"; nIn.value = "10"; nIn.setAttribute("aria-label", "عدد الآيات"); nLab.append("عدد الآيات ", nIn); nLab.hidden = true; add.type = "button";
+    how.addEventListener("change", () => { nLab.hidden = how.value === "task"; });
+    add.addEventListener("click", () => {
+      const t = tIn.value.trim(), k = how.value;
+      if (!t && k === "task") { toast("اكتب هدفك أولًا."); tIn.focus(); return; }
+      if (k === "task") addGoal({ kind: "task", title: t, per: per.value });
+      else addGoal({ kind: k, n: Math.max(1, Math.min(6236, Math.round(num(nIn.value)) || 0)), per: per.value, ...(t ? { title: t } : {}) });
+      toast("أُضيف هدفك.");
+    });
+    form.append(tIn, per, how, nLab, add);
     const chips = acEl("div", "chips");
     [["ورد يومي: ٢٠ آية تلاوة", { kind: "read", n: 20, per: "day" }], ["حفظ ٥ آيات كل يوم", { kind: "hifz", n: 5, per: "day" }], ["مراجعة ١٠٠ آية كل أسبوع", { kind: "hifz", n: 100, per: "week" }], ["ضبط المتشابه (مهمة يومية)", { kind: "task", title: "ضبط المتشابه", per: "day" }]].forEach(([t, gl]) => { const b = acEl("button", "btn", "+ " + t); b.type = "button"; b.addEventListener("click", () => addGoal(gl)); chips.append(b); });
-    out.push(card("هدف جديد", acEl("small", "", "أهداف جاهزة بضغطة:"), chips, form));
+    out.push(card("هدف جديد", acEl("small", "", "أهداف جاهزة بضغطة:"), chips, acEl("small", "gown", "أو هدف خاص بك تكتبه بنفسك:"), form));
     out.splice(0, 0, card("الخطط: ختمات مجدولة على التقويم، لكل يوم وردها", ...plansOf().map(planView), ...(plansOf().length ? [] : [acEl("small", "", "لا خطط بعد. اختر ختمة وقالبها، فيُقسَّم المصحف على الأيام ويظهر لك كل يوم موضع بداية الورد ونهايته.")])), plansOf().length ? card("", planOpen()) : card("خطة جديدة", planForm()));
     out.push(card("", acEl("small", "", "تقدّم أهداف التلاوة والتسميع يُحسب من جلساتك مع اللاقط (زر التسميع): «تلاوة بالنظر» والآيات ظاهرة، و«تسميع من الحفظ» والآيات مخفية. والمهمة التي تكتبها تؤشّر عليها بنفسك. يبدأ الأسبوع يوم السبت.")));
   }
@@ -5198,6 +5328,25 @@ function folTrack(H, fresh, tail, limit) {
   }
   FOL.heardFrom = a + j;
   FOL.pos = a + bj;
+  // Strict recitation: each word the alignment passes over, whole, with less than half of its sounds heard as they are
+  // written (passed over, or only other sounds laid on it: a few of them match by chance). The usual following lets one or two such words pass as sounds the
+  // model missed; strict recitation holds the place at the first of them (folStrict), one word being enough.
+  FOL.miss = null;
+  if (tsStrict && !imam) {
+    const ok = new Uint8Array(bj + 1); let x = N, y = bj;
+    while (x > 0 && y > 0) {
+      const c = cost(T[x - 1], U[a + y - 1]);
+      if (Math.abs(D[x - 1][y - 1] + c - D[x][y]) < 1e-4) { if (c < 1) ok[y] = 1; x--; y--; }
+      else if (Math.abs(D[x - 1][y] + 1 - D[x][y]) < 1e-4) x--;
+      else y--;
+    }
+    const { ug, uw } = FOL, end = a + bj; FOL.miss = []; FOL.alignFrom = a + y;   // (where what was laid begins in the text)
+    for (let u = a + y; u < end; u++) {
+      if (u > 0 && ug[u] === ug[u - 1] && uw[u] === uw[u - 1]) continue;   // words begin only (and whole in what was laid)
+      let e = u, got = 0; while (e < FOL.n && ug[e] === ug[u] && uw[e] === uw[u]) { if (e < end) got += ok[e - a + 1]; e++; }
+      if (e <= end && got < (e - u) / 2) FOL.miss.push(u);
+    }
+  }
   return true;
 }
 // Is unit u in the next one or two ayat after the one being read, in the same surah?
@@ -5228,10 +5377,20 @@ function folGapSkip(T, p0, end) {
 // A phrase passed over inside the same ayah is still followed past (folGapSkip, folSkipped).
 function folCross(p0, q) {
   const { ug, rows, n } = FOL; if (imam || p0 == null || q == null || q <= p0 || p0 >= n) return false;   // (the imam is followed wherever he reads on)
-  if (ug[Math.min(n - 1, q)] === ug[p0]) return false;
+  if (!tsStrict && ug[Math.min(n - 1, q)] === ug[p0]) return false;   // (strict recitation holds inside the ayah too)
   const ws = folWordsIn(p0, q).filter(([g, w]) => { const r = FOL.done.get(rows[g][0] + ":" + rows[g][1]); return !(r && w >= r[0] && w <= r[1]); });
   const whole = (g) => !FOL.done.has(rows[g][0] + ":" + rows[g][1]) && ws.filter((x) => x[0] === g).length >= rows[g][3].length;
-  return ws.length >= 3 || ws.some((x) => whole(x[0]));
+  return ws.length >= (tsStrict ? 1 : 3) || ws.some((x) => whole(x[0]));
+}
+/* Strict recitation (Ahmad, 13 Dec 2026: «لا يتجاوز الكلمة ولا يظهرها حتى يقرأها المستخدم»): what is read on past a word not
+   heard (folTrack's FOL.miss) is not followed there. The words before it are shown, the place stays at it, and the reader is
+   told to read it. The same evidence the usual following asks of three words, asked here of one. */
+function folStrict(H, p0) {
+  if (!tsStrict || imam || p0 == null || !FOL.miss || !FOL.miss.length) return false;
+  const { ug, uw, rows } = FOL; let w0 = Math.min(p0, FOL.n - 1); while (w0 > 0 && ug[w0 - 1] === ug[w0] && uw[w0 - 1] === uw[w0]) w0 -= 1;   // (from the start of the word the place was in: it may have stopped inside one)
+  const u = FOL.miss.find((x) => { if (x < w0) return false; const r = FOL.done.get(rows[ug[x]][0] + ":" + rows[ug[x]][1]), w = uw[x] + 1; return !(r && w >= r[0] && w <= r[1]); });
+  if (u == null) return false;
+  const other = FOL.pos; FOL.pos = u; FOL.bad = 0; if (u > FOL.from) folReveal(); folHold(H, other); return true;
 }
 // Held at the place: the reader is told where they are to go on from, and its next words are shown for a moment.
 function folHold(H, other) {
@@ -5241,7 +5400,8 @@ function folHold(H, other) {
   if (FOL.away.heldAt === g1) return; FOL.away.heldAt = g1;   // said once for each ayah read ahead
   folAway({ pos: other, from: other });
   FOL.hintPos = FOL.pos; folHint(true);
-  fSay(`لم تُكمل ${folName(g0)} بعد؛ ما تقرؤه الآن من الآية ${ar(FOL.rows[g1][1])}. أكمل من موضعك، وانظر الكلمتين اللتين تظهران لحظة.`);
+  if (tsStrict) fSay(g1 === g0 ? `تجاوزت كلمة لم أسمعها في ${folName(g0)}. ارجع إليها واقرأها، ثم أكمل.` : `لم تُكمل ${folName(g0)} بعد؛ ما تقرؤه الآن من الآية ${ar(FOL.rows[g1][1])}. ارجع إلى موضعك وأكمل.`);
+  else fSay(`لم تُكمل ${folName(g0)} بعد؛ ما تقرؤه الآن من الآية ${ar(FOL.rows[g1][1])}. أكمل من موضعك، وانظر الكلمتين اللتين تظهران لحظة.`);
 }
 // Whole words of the text in units [p, q): the words passed over with nothing heard in them.
 function folWordsIn(p, q) {
@@ -5460,7 +5620,7 @@ function folHeard1(d) {   // one chunk of the take: the settled units so far
     // the basmala opens every surah: away from the first page it does not say where the reading is, so the place is taken from what follows it
     if (FOL.ug[hit.pos - 1] === 0 && cur !== 1) { FOL.cut = H.length; return; }
     FOL.pos = hit.pos; FOL.from = hit.from; FOL.bad = 0;
-    if (FOL.take && FOL.take.startPos == null && !FOL.cut) { const s0 = FOL.start[FOL.ug[hit.from]]; if (hit.from - s0 <= 2) { FOL.take.startPos = s0; FOL.from = s0; } }   // the take began with this ayah
+    if (FOL.take && FOL.take.startPos == null && !FOL.cut) { const s0 = FOL.start[FOL.ug[hit.from]]; if (hit.from - s0 <= 2) { FOL.take.startPos = s0; if (!tsStrict) FOL.from = s0; } }   // the take began with this ayah
     folReveal(); return;
   } else if (FOL.away) {
     // The reading left the place it was following. The place is kept: the reader is told which other place the reading
@@ -5468,7 +5628,9 @@ function folHeard1(d) {   // one chunk of the take: the settled units so far
     const since = H.slice(FOL.away.cut), back = since.slice(-28);
     const p0 = FOL.pos;
     if (back.length >= 9 && folTrack(H, fresh, back, 0.3)) {
-      if (folCross(p0, FOL.heardFrom)) { const other = FOL.pos; FOL.pos = p0; folHold(H, other); return; }
+      // (held in strict recitation, the words read again from the place are in what was laid, not only in its newest sounds)
+      if (folCross(p0, tsStrict && FOL.alignFrom != null ? FOL.alignFrom : FOL.heardFrom)) { const other = FOL.pos; FOL.pos = p0; folHold(H, other); return; }
+      if (folStrict(H, p0)) return;
       folBackFrom(p0, FOL.pos, H); if (FOL.pos < p0 && FOL.heardFrom < FOL.from) FOL.from = FOL.heardFrom;
       folAway(null); FOL.bad = 0;
     }
@@ -5479,7 +5641,7 @@ function folHeard1(d) {   // one chunk of the take: the settled units so far
       // further on, in the next ayat: held at the place (Ahmad), once it is clear the reading is there
       if (hit && hit.from > FOL.pos && (folAhead(hit.from) || hit.pos < FOL.pos + 70) && folCross(FOL.pos, hit.from)) { if (since.length >= 20 || d.isFinal) folHold(H, hit.pos); return; }
       // back no further than folFloor (Ahmad's rule for a repeat): reading from earlier than that is not followed there
-      if (hit && hit.pos < FOL.pos + 70 && hit.from >= folFloor()) { const p0 = FOL.pos; FOL.pos = hit.pos; FOL.from = hit.from; folAway(null); FOL.bad = 0; if (hit.pos > p0) folGapSkip(since, p0, hit.pos); else if (FOL.take) FOL.take.low = Math.min(FOL.take.low == null ? Infinity : FOL.take.low, hit.from); }
+      if (hit && hit.pos < FOL.pos + 70 && hit.from >= folFloor()) { const p0 = FOL.pos; FOL.pos = hit.pos; FOL.from = hit.from; folAway(null); FOL.bad = 0; if (hit.pos > p0 && !tsStrict) folGapSkip(since, p0, hit.pos); else if (FOL.take) FOL.take.low = Math.min(FOL.take.low == null ? Infinity : FOL.take.low, hit.from); }
       else if (hit && hit.pos > FOL.pos - 500 && hit.pos < FOL.pos + 70) return;
       // The imam cannot tap «go there»: a place elsewhere is taken once a second finding goes on from the first (he is reading on there)
       else if (imam) {   // the imam reading on elsewhere: taken when a second stretch heard reads on from the first place found (a phrase
@@ -5506,7 +5668,7 @@ function folHeard1(d) {   // one chunk of the take: the settled units so far
         if (r === "wait") return;
         if (r > 0) {   // (a take that holds a basmala is not looked over: the engine expects ayat only)
           FOL.edge.said = true; FOL.edge.skip = FOL.edge.h + r; FOL.bad = 0; if (FOL.take) FOL.take.extra = true;
-          if (FOL.pos < eb) { FOL.pos = eb; folReveal(); }   // the surah before it is taken as read to its end
+          if (FOL.pos < eb && !tsStrict) { FOL.pos = eb; folReveal(); }   // the surah before it is taken as read to its end (not in strict recitation: its last words wait to be read)
         }
         else if (FOL.pos < eb) FOL.edge = null;   // the end of the surah is still being read: look again after it
         else FOL.edge.no = true;
@@ -5520,12 +5682,13 @@ function folHeard1(d) {   // one chunk of the take: the settled units so far
     const p0 = FOL.pos;
     if (folTrack(H, tail ? Math.min(fresh, tail.length) : fresh, tail)) {
       if (folCross(p0, FOL.heardFrom)) { const other = FOL.pos; FOL.pos = p0; FOL.bad = 0; folHold(H, other); return; }
+      if (folStrict(H, p0)) return;
       // a step back (to the ayah left unfinished, or to repeat): what is read from there is shown again as it is read
       folBackFrom(p0, FOL.pos, H); if (FOL.pos < p0 && FOL.heardFrom < FOL.from) FOL.from = FOL.heardFrom;
       FOL.bad = 0; FOL.walked = (FOL.walked || 0) + fresh; if (FOL.pos < p0 - 2 && FOL.take) { FOL.take.back = true; FOL.take.low = Math.min(FOL.take.low == null ? Infinity : FOL.take.low, FOL.pos); } folSkipped(p0); folReveal(); return; }
   }
   if ((FOL.bad += 1) >= 4) {
-    if ((FOL.walked || 0) < 24) { FOL.pos = null; FOL.cut = Math.max(0, H.length - 14); return; }   // hardly begun: find the place afresh
+    if ((FOL.walked || 0) < 24 && !(tsStrict && FOL.done.size)) { FOL.pos = null; FOL.cut = Math.max(0, H.length - 14); return; }   // hardly begun: find the place afresh (not in strict recitation once a word is shown: it would go on past what is not read)
     // Off the place: the reader is told only once the evidence holds (below), not on the newest sounds alone; a return to the
     // place, a skip or a step back found in the meantime goes on with no alert.
     FOL.away = { cut: Math.max(0, H.length - 14), hit: null, shown: false }; if (FOL.take) FOL.take.away = true; return;
@@ -5536,7 +5699,7 @@ function folHeard1(d) {   // one chunk of the take: the settled units so far
 // again, as a teacher would say it, so that the reading can go on.
 // The first prompt at a place shows one word; asked again there, or when the reading is held (folHold), two (Ahmad).
 function folHint(two) {
-  if (!tsHint || !tsHide || !FOL.on || FOL.pos == null || FOL.pos >= FOL.n) return;
+  if (!tsHint || !tsHide || tsStrict || !FOL.on || FOL.pos == null || FOL.pos >= FOL.n) return;   // (strict recitation shows no word before it is read)
   const now = performance.now(); if (!two && FOL.hintAt && now - FOL.hintAt < 3500) return;
   const g = FOL.ug[FOL.pos], w = FOL.uw[FOL.pos] + 1, many = two || FOL.hintPos === FOL.pos; FOL.hintPos = FOL.pos;
   const els = [w, w + 1].slice(0, many ? 2 : 1).filter((x) => x <= FOL.rows[g][3].length).map((x) => spread.querySelector(`.art svg g.word[data-word-key="${FOL.rows[g][0]}:${FOL.rows[g][1]}:${x}"]`)).filter(Boolean);
@@ -5571,7 +5734,7 @@ function folAway(hit) {   // null: back on track; undefined: off the place, the 
   if (FOL.take) FOL.take.away = true;
   folHint();
   if (!bar.classList.contains("away")) { bar.classList.add("away"); FOL.notes = (FOL.notes || 0) + 1; try { navigator.vibrate && navigator.vibrate([90, 60, 90]); } catch (e) {} }
-  if (hit) { FOL.away.hit = hit; jump.hidden = false; tsSay(`تنبيه: ما تقرؤه الآن يوافق موضعًا آخر (${folName(FOL.ug[hit.pos - 1])}). موضعك الذي تكمل منه: ${here}.`); }
+  if (hit) { FOL.away.hit = hit; jump.hidden = tsStrict; /* (strict recitation: no going on past what is not read) */ tsSay(`تنبيه: ما تقرؤه الآن يوافق موضعًا آخر (${folName(FOL.ug[hit.pos - 1])}). موضعك الذي تكمل منه: ${here}.`); }
   else { jump.hidden = true; tsSay(`تنبيه: ما تقرؤه الآن لا يوافق موضعك (${here}). أكمل من موضعك.`); }
 }
 function folReveal() {   // the words between where this stretch began and the place reached
@@ -5802,9 +5965,9 @@ function tour(key, steps, again) {
 }
 // The first visit to each section of the settings: a short round of what it holds.
 const SET_TOURS = {
-  mushaf: [["#seg-view", "طريقة عرض المصحف: مطابق للمطبوع صفحةً صفحة، أو نص تكبّره وتصغّره، أو آية وتحتها ما تختاره من التفاسير."], ["#seg-touch", "ما يفتحه اللمس في الصفحة: الآية كلها، أو الكلمة وحدها."], [".opt:has(#set-awake)", "إبقاء الشاشة مضاءة ما دام المصحف أمامك."], ["#tour-app", "تعيد من هنا عرض تلميحات التطبيق كلها، أو تلميحات التسميع."], ["#seg-dock", "«صفحة وصفحة»: حين تظهر صفحتان على الحاسب أو الجهاز اللوحي، يظهر محتوى الآية مكان الصفحة المقابلة، وتبقى الصفحة التي تقرأ فيها ظاهرة. واختر «نافذة منبثقة» لتعود النافذة فوق الصفحتين.", 2], ["#wtapon-row", "اللمسة السريعة على الكلمة: شغّلها لتُظهر نافذة صغيرة بمحتوى الكلمة، واختر تحتها ما يظهر فيها: المعنى أو الإعراب أو الصرف أو أكثر من واحد. والضغط المطوّل يفتح نافذة الكلمة كاملة.", 4], ["#book-row", "شكل الكتاب: تغمق الصفحة نحو الكعب كالكتاب المفتوح. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان، وتقلّب الورقة بإصبعك أو بالأسهم فتدور حول الكعب كورقة حقيقية.", 3]],
-  look: [["#seg-theme", "المظهر: نهاري أو ليلي، أو تلقائي بحسب جهازك."], ["#seg-wmark", "تمييز الكلمات في الصفحة: الغريب أو المتشابهات أو القراءات، واحد منها في كل مرة، أو «بلا»."], [".opt:has(#set-topics)", "التفصيل الموضوعي: يظلّل الآيات التي تتناول موضوعًا واحدًا. يلغي تمييز الكلمات ما دام ظاهرًا."], [".opt:has(#set-nhl)", "تمييز ما كتبت عليه تعليقًا في صفحة المصحف."], [".opt:has(#set-waqf)", "مرشد: مرشد الوقف والابتداء من وقوف المصحف المعلّم للشيخ الحصري. يظلّل جمل الآية بلونين بالتناوب بين مواضع وقفه، والغامق موضع إعادة: تقف على آخره، ثم تعود إلى أوله وتكمل حتى ينتهي اللون.", 2]],
-  recite: [[".opt:has(#set-tshide)", "إخفاء الكلمات في التسميع حتى تقرأها، لتختبر حفظك."], [".opt:has(#set-tshint)", "إذا توقفت أو أخطأت يظهر لك أول الكلمة التالية لحظة ثم يختفي."], [".opt:has(#set-tsfb)", "بعد كل آية يبيّن المواضع التي تحتاج مراجعة."], [".opt:has(#set-tsrec)", "يحفظ تسجيلًا لجلساتك على جهازك تسمعه لاحقًا. هذا التسجيل يبقى عندك (وفي Drive إن اخترت ذلك)، ولا علاقة له بالتصدّق بالتلاوة.", 2], ["#ql-share", "التصدّق بتلاوتك: بعد أن تنهي قراءة قد تسألك مكتبة Quran Lab، ثلاث مرات على الأكثر، هل تهب تسجيل تلاوتك لتحسين نماذج التسميع المفتوحة. هي وقفٌ لا يُباع، ولا يُرسل شيء قبل موافقتك، والقرار لك وحدك، ولك أن تقول «ليس الآن». ومن هنا تغيّر اختيارك متى شئت، وترى ما شاركته، وتحذفه.", 2]],
+  mushaf: [["#seg-view", "طريقة عرض المصحف: مطابق للمطبوع صفحةً صفحة، أو نص تكبّره وتصغّره، أو آية وتحتها ما تختاره من التفاسير."], ["#seg-touch", "ما يفتحه اللمس في الصفحة: الآية كلها، أو الكلمة وحدها."], [".opt:has(#set-awake)", "إبقاء الشاشة مضاءة ما دام المصحف أمامك."], ["#tour-app", "تعيد من هنا عرض تلميحات التطبيق كلها، أو تلميحات التسميع."], ["#seg-dock", "«صفحة وصفحة»: حين تظهر صفحتان على الحاسب أو الجهاز اللوحي، يظهر محتوى الآية مكان الصفحة المقابلة، وتبقى الصفحة التي تقرأ فيها ظاهرة. واختر «نافذة منبثقة» لتعود النافذة فوق الصفحتين.", 2], ["#wtapon-row", "اللمسة السريعة على الكلمة: شغّلها لتُظهر نافذة صغيرة بمحتوى الكلمة، واختر تحتها ما يظهر فيها: المعنى أو الإعراب أو الصرف أو أكثر من واحد. والضغط المطوّل يفتح نافذة الكلمة كاملة.", 4], ["#book-row", "شكل الكتاب: تغمق الصفحة نحو الكعب كالكتاب المفتوح. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان، وتقلّب الورقة بإصبعك أو بالأسهم فتدور حول الكعب كورقة حقيقية.", 3], ["#set-mushaf .opt-i", "كل إعداد يظهر باسمه ومفتاحه فقط. اضغط «i» بجانب الاسم لتقرأ شرحه، والمفتاح الذي يُشغَّل ويُطفأ مربّع يكتب لك «مفعّل» أو «موقوف»، اضغطه في أي موضع منه.", 5]],
+  look: [["#seg-theme", "المظهر: نهاري أو ليلي، أو تلقائي بحسب جهازك."], ["#seg-wmark", "تمييز الكلمات في الصفحة: الغريب أو المتشابهات أو القراءات، واحد منها في كل مرة، أو «بلا»."], [".opt:has(#set-topics)", "التفصيل الموضوعي: يظلّل الآيات التي تتناول موضوعًا واحدًا. يلغي تمييز الكلمات ما دام ظاهرًا."], [".opt:has(#set-nhl)", "تمييز ما كتبت عليه تعليقًا في صفحة المصحف."], [".opt:has(#set-waqf)", "مرشد: مرشد الوقف والابتداء من وقوف المصحف المعلّم للشيخ الحصري. يظلّل جمل الآية بلونين بالتناوب بين مواضع وقفه، والغامق موضع إعادة: تقف على آخره، ثم تعود إلى أوله وتكمل حتى ينتهي اللون.", 2], [".opt:has(#set-topics)", "التفصيل الموضوعي ومرشد الوقف والابتداء يعملان معًا: إذا شغّلتهما صار كل موضوع خطًّا ملوّنًا تحت كلماته، ويبقى تظليل المرشد ظاهرًا.", 3]],
+  recite: [[".opt:has(#set-tshide)", "إخفاء الكلمات في التسميع حتى تقرأها، لتختبر حفظك."], [".opt:has(#set-tshint)", "إذا توقفت أو أخطأت يظهر لك أول الكلمة التالية لحظة ثم يختفي."], [".opt:has(#set-tsfb)", "بعد كل آية يبيّن المواضع التي تحتاج مراجعة."], [".opt:has(#set-tsrec)", "يحفظ تسجيلًا لجلساتك على جهازك تسمعه لاحقًا. هذا التسجيل يبقى عندك (وفي Drive إن اخترت ذلك)، ولا علاقة له بالتصدّق بالتلاوة.", 2], ["#ql-share", "التصدّق بتلاوتك: بعد أن تنهي قراءة قد تسألك مكتبة Quran Lab، ثلاث مرات على الأكثر، هل تهب تسجيل تلاوتك لتحسين نماذج التسميع المفتوحة. هي وقفٌ لا يُباع، ولا يُرسل شيء قبل موافقتك، والقرار لك وحدك، ولك أن تقول «ليس الآن». ومن هنا تغيّر اختيارك متى شئت، وترى ما شاركته، وتحذفه.", 2], [".opt:has(#set-tsstrict)", "التسميع الصارم: لا تتقدّم المتابعة ولا تظهر كلمة حتى تقرأها؛ إن تجاوزت كلمة ولو واحدة بقي موضعك عندها ونبّهك لترجع إليها.", 3]],
   content: [["#set-sub", "اختر نوع المحتوى: المختصر، أو ما يظهر عند لمس الكلمة أو الآية أو رقم الصفحة أو ترويسة السورة، أو «دون اتصال» لتنزيل المحتوى."], ["#set-projects", "فعّل أو أوقف كل مشروع؛ ما توقفه لا يظهر في النافذة."]],
   mine: [["#set-author", "اسمك الذي يظهر توقيعًا على تعليقاتك حين تشاركها."], ["#dr-link", "اربط حسابك في Google Drive لتُحفظ علاماتك وتعليقاتك ونشاطك، وتتزامن بين أجهزتك."], ["#mine-save", "أو احفظ نسخة احتياطية في ملف على جهازك، واسترجعها متى شئت."]],
 };
@@ -5986,6 +6149,8 @@ function appTour(tries) {
     ["[data-pnum]", "رقم الصفحة في وسط أسفلها، والسهم بجانبه يدلّ على جهتها. اضغطه لمحتوى الصفحة كلها، واسم السورة أعلى الصفحة لمحتوى السورة."],
     [".pmark", "علامة الصفحة: اضغطها لتضع شريطًا أحمر على هذه الصفحة كشريط المصحف المطبوع. اضغطها في صفحة أخرى لتنقله، ومرة ثانية لترفعه. تجدها في «علاماتي».", 3],
     ["#set-open", "شكل الكتاب: من الإعدادات ← عرض المصحف تغمق الصفحة نحو الكعب كالكتاب المفتوح، وعلى الحاسب والجهاز اللوحي تقلّب الورقة كورقة حقيقية.", 3],
+    ["#set-open", "الإعدادات صارت كلوحة التحكم: مربّع لكل ما يُشغَّل ويُطفأ، وشرح كل إعداد خلف «i» بجانب اسمه. وفي «التسميع والتلاوة» خيار «التسميع الصارم».", 4],
+    ["#me-open", "في «مساحتي» ← «الخطط والأهداف» ثلاث ختمات جديدة: ختمة المراجعة لما تحفظه، والختمة الصوتية تقرؤها بصوتك، وختمة الحفظ بالتكرار والتلقين. وتستطيع أن تكتب هدفًا خاصًّا بك.", 4],
   ]);
 }
 placeTools();   // the three tools find their place before anything else is drawn
@@ -6049,6 +6214,13 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 35, d: "١٣ ديسمبر ٢٠٢٦", items: [
+    ["الإعدادات كلوحة التحكم", "كل إعداد يظهر باسمه ومفتاحه فقط، بمساحات متناسقة. ما يُشغَّل ويُطفأ مربّع تضغطه في أي موضع منه، ويكتب لك «مفعّل» أو «موقوف». ومن أراد المزيد يضغط «i» بجانب الاسم فيقرأ شرح الإعداد ونبذة عنه."],
+    ["ختمة المراجعة والختمة الصوتية وختمة الحفظ", "في «مساحتي» ← «الخطط والأهداف» ← «أنشئ خطة جديدة»: ختمة المراجعة تدور على ما تحفظه (من سورة إلى سورة) بمقدار تختاره كل يوم أو يومين أو أسبوع والكلمات مخفية؛ والختمة الصوتية تقرأ أورادها بصوتك والتطبيق يتابعك؛ وختمة الحفظ تمشي في المصحف من أوله أو من آخره، ويُفتح وردها في نافذة الحفظ بالتكرار والتلقين. ورد المراجعة والصوتية يُعدّ تامًّا وحده حين تقرأ آياته كلها، وتظهر الثلاث في صفحة «الختمة» وفي «أكمل من حيث توقفت»."],
+    ["هدفك الخاص", "في «الخطط والأهداف» تحت الأهداف الجاهزة خانة تكتب فيها هدفك بنفسك، وتختار مدته (كل يوم أو أسبوع أو شهر)، وهل تؤشّر عليه بنفسك أو يُحسب من تلاوتك أو تسميعك. ويُحفظ ويُزامَن مع بقية أهدافك."],
+    ["التفصيل الموضوعي مع مرشد الوقف والابتداء", "صارا يعملان معًا: إذا شغّلتهما صار كل موضوع خطًّا ملوّنًا تحت كلماته، ويبقى تظليل المرشد ظاهرًا كما هو."],
+    ["التسميع الصارم", "خيار في الإعدادات ← «التسميع والتلاوة»: لا تتقدّم المتابعة حتى تقرأ الكلمة التي أنت عندها، ولا تظهر كلمة قبل أن تقرأها. إن تجاوزت كلمة، ولو واحدة، بقي موضعك عندها ونبّهك التطبيق لترجع إليها."],
+  ] },
   { n: 34, d: "١٢ ديسمبر ٢٠٢٦", items: [
     ["لمسة الكلمة", "إذا اخترت التفاعل مع الصفحة «بالكلمة»، فلمسة سريعة على الكلمة تُظهر نافذة صغيرة فيها ما تختاره من محتواها: المعنى أو الإعراب أو الصرف. والكلمة الملوّنة بالقراءات تُظهر القراءات، والملوّنة بالغريب تُظهر المعنى وتحته الغريب. تشغّلها أو تطفئها وتختار ما يظهر من الإعدادات: «عرض المصحف» ← «إظهار محتوى الكلمة باللمسة السريعة»."],
   ] },
@@ -6241,6 +6413,7 @@ function actSave() {   // called when a take ends: one session, if at least one 
   kh.last = r[r.length - 1][1]; kh.t = Date.now();
   if (all.size >= FOL.rows.length) { kh.n = (kh.n || 0) + 1; kh.done = []; } else kh.done = ranges(all);
   FOL.gs = new Set(); saveMine();
+  planAuto(FOL.kind, r);   // the recorded khatma's wird (words shown) or revision's (hidden), as far as this session read it
   statSession(rawAct.s[id]);
 }
 // My recitation of the place in the content window: the sittings that passed over this word, ayah, page or surah.
@@ -6349,21 +6522,25 @@ async function paintActivity() {
   // as many khatmas as the ayah recited fewest times, and the current one is the ayat recited once more than that.
   const inKh = new Uint8Array(rows.length), times = new Uint16Array(rows.length), KK = acTab === "khatma" ? acKh : "";
   // reading is the reading plan's wirds marked done; «صوتية» is the reading followed by voice (rawAct.kh)
-  const rp = KK === "read" ? planOf("read") : null, KH = KK === "listen" ? lkOf() : KK === "read" ? { done: rp ? rp.segs.filter((x, i) => rp.done[i]) : [], n: rawAct.rn || 0 } : rawAct.kh; let khN = KH.n || 0;
+  // revision and memorising are their plans' wirds marked done too; revision counts within the part held by heart
+  const byPlan = ["read", "rev", "mem"].includes(KK), rp = byPlan ? planOf(KK) : null, KH = KK === "listen" ? lkOf() : byPlan ? { done: rp ? rp.segs.filter((x, i) => rp.done[i]) : [], n: KK === "read" ? rawAct.rn || 0 : rp ? rp.n || 0 : 0 } : rawAct.kh; let khN = KH.n || 0;
+  const scope = KK === "rev" && rp && rp.range ? rp.range : [0, rows.length - 1], inScope = (g) => g >= scope[0] && g <= scope[1], scopeN = scope[1] - scope[0] + 1;
   if (KK !== "hifz") (KH.done || []).forEach(([a, b]) => { for (let g = a; g <= b && g < rows.length; g++) inKh[g] = 1; });
   if (acTab === "hifz" || KK === "hifz") all.forEach((x) => { if (x.k === "h") x.r.forEach(([a, b]) => { for (let g = a; g <= b && g < rows.length; g++) times[g] += 1; }); });
   if (KK === "hifz") { khN = times.reduce((m, v) => Math.min(m, v), Infinity); times.forEach((v, g) => { inKh[g] = v > khN ? 1 : 0; }); }
   const firstOf = {}; rows.forEach((r, g) => { if (firstOf[r[0]] == null) firstOf[r[0]] = g; });
   if (acTab === "khatma") {
-    body.append(acEl("p", "note", "هنا تُجمع ختماتك للقرآن كله: تلاوةً، وقراءةً بصوتك يتابعها التطبيق، وسماعًا، وتسميعًا، وتُضاف المراجعة والحفظ مع خططهما. اختر نوع الختمة لترى ما قطعت منها وما بقي."));
-    const ks = acEl("div", "seg"); [["read", "تلاوة"], ["voice", "صوتية"], ["listen", "سماع"], ["hifz", "تسميع"]].forEach(([v, t]) => { const b = acEl("button", "", t); b.type = "button"; b.setAttribute("aria-pressed", v === acKh); b.addEventListener("click", () => { acKh = v; paintActivity(); }); ks.append(b); });
-    const how = { read: rp ? `تتقدّم ختمة التلاوة بأورادك في خطتك: كل ورد تقول إنك أنهيته. ${planCur(rp) >= 0 ? "الورد الحالي " + segText(rp.segs[planCur(rp)]) + "." : ""}` : "تتقدّم ختمة التلاوة بأوراد خطتك. لا خطة تلاوة بعد: ضعها من «الخطط والأهداف».", voice: "الختمة الصوتية: تُحسب الآية حين تقرؤها بصوتك والتطبيق يتابعك والكلمات ظاهرة (زر «تسميع» دون إخفاء).", listen: "تُحسب الآية مسموعة حين تشغّلها بأحد أزرار «استمع» وتُسمع إلى آخرها، ولو أقفلت الشاشة والتلاوة تعمل.", hifz: "تُحسب الآية مسمَّعة حين تسمّعها من حفظك مع إخفاء الكلمات." }[acKh];
+    body.append(acEl("p", "note", "هنا تُجمع ختماتك للقرآن: تلاوةً، وقراءةً بصوتك يتابعها التطبيق، وسماعًا، وتسميعًا، ومراجعةً لما تحفظه، وحفظًا. اختر نوع الختمة لترى ما قطعت منها وما بقي."));
+    const ks = acEl("div", "seg"); [["read", "تلاوة"], ["voice", "صوتية"], ["listen", "سماع"], ["hifz", "تسميع"], ["rev", "مراجعة"], ["mem", "حفظ"]].forEach(([v, t]) => { const b = acEl("button", "", t); b.type = "button"; b.setAttribute("aria-pressed", v === acKh); b.addEventListener("click", () => { acKh = v; paintActivity(); }); ks.append(b); });
+    const how = { read: rp ? `تتقدّم ختمة التلاوة بأورادك في خطتك: كل ورد تقول إنك أنهيته. ${planCur(rp) >= 0 ? "الورد الحالي " + segText(rp.segs[planCur(rp)]) + "." : ""}` : "تتقدّم ختمة التلاوة بأوراد خطتك. لا خطة تلاوة بعد: ضعها من «الخطط والأهداف».", voice: "الختمة الصوتية: تُحسب الآية حين تقرؤها بصوتك والتطبيق يتابعك والكلمات ظاهرة (زر «تسميع» دون إخفاء).", listen: "تُحسب الآية مسموعة حين تشغّلها بأحد أزرار «استمع» وتُسمع إلى آخرها، ولو أقفلت الشاشة والتلاوة تعمل.", hifz: "تُحسب الآية مسمَّعة حين تسمّعها من حفظك مع إخفاء الكلمات.",
+      rev: rp ? `ختمة المراجعة تدور على ما تحفظه (${planName(rp)}). يتمّ الورد حين تسمّع آياته كلها من حفظك والكلمات مخفية. ${planCur(rp) >= 0 ? "الورد الحالي " + segText(rp.segs[planCur(rp)]) + "." : ""}` : "ختمة المراجعة تدور على ما تحفظه، وردًا بعد ورد والكلمات مخفية. لا خطة مراجعة بعد: ضعها من «الخطط والأهداف».",
+      mem: rp ? `ختمة الحفظ تمشي في المصحف ${rp.dir === "end" ? "من آخره" : "من أوله"} وردًا بعد ورد في نافذة الحفظ. يتمّ الورد حين تنتهي جلسة حفظه. ${planCur(rp) >= 0 ? "الورد الحالي " + segText(rp.segs[planCur(rp)]) + "." : ""}` : "ختمة الحفظ تمشي في المصحف وردًا بعد ورد بالتكرار والتلقين. لا خطة حفظ بعد: ضعها من «الخطط والأهداف»." }[acKh];
     ks.style.marginBottom = "6px"; body.append(ks, acEl("p", "note", how));
-    const read = inKh.reduce((t, v) => t + v, 0), pct = Math.round((read / rows.length) * 100), perPage = {}, donePage = {};
-    rows.forEach((r, g) => { perPage[r[2]] = (perPage[r[2]] || 0) + 1; if (inKh[g]) donePage[r[2]] = (donePage[r[2]] || 0) + 1; });
+    const read = inKh.reduce((t, v, g) => t + (inScope(g) ? v : 0), 0), pct = Math.round((read / scopeN) * 100), perPage = {}, donePage = {};
+    rows.forEach((r, g) => { if (!inScope(g)) return; perPage[r[2]] = (perPage[r[2]] || 0) + 1; if (inKh[g]) donePage[r[2]] = (donePage[r[2]] || 0) + 1; });
     const left = Object.keys(perPage).reduce((t, p) => t + 1 - (donePage[p] || 0) / perPage[p], 0), ring = acEl("div", "ac-ring"), C = 2 * Math.PI * 50;
-    ring.innerHTML = `<svg viewBox="0 0 120 120" role="img" aria-label="نسبة الختمة ${pct}٪"><circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="10"/><circle cx="60" cy="60" r="50" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(C * read) / rows.length} ${C}" transform="rotate(-90 60 60)"/><text x="60" y="67" text-anchor="middle" font-size="24" font-weight="600" fill="currentColor">${ar(pct)}٪</text></svg>`;
-    const dl = acEl("dl"); [["إجمالي الصفحات", ar(meta.last)], ["الصفحات المتبقية", ar(Math.round(left * 10) / 10)], [{ read: "الآيات المتلوّة", voice: "الآيات المقروءة بالصوت", listen: "الآيات المسموعة", hifz: "الآيات المسمَّعة" }[acKh], `${ar(read)} من ${ar(rows.length)}`], ["الختمات المكتملة", ar(khN)]].forEach(([t, v]) => dl.append(acEl("dt", "", t), acEl("dd", "", v)));
+    ring.innerHTML = `<svg viewBox="0 0 120 120" role="img" aria-label="نسبة الختمة ${pct}٪"><circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="10"/><circle cx="60" cy="60" r="50" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(C * read) / scopeN} ${C}" transform="rotate(-90 60 60)"/><text x="60" y="67" text-anchor="middle" font-size="24" font-weight="600" fill="currentColor">${ar(pct)}٪</text></svg>`;
+    const dl = acEl("dl"); [["إجمالي الصفحات", ar(Object.keys(perPage).length)], ["الصفحات المتبقية", ar(Math.round(left * 10) / 10)], [{ read: "الآيات المتلوّة", voice: "الآيات المقروءة بالصوت", listen: "الآيات المسموعة", hifz: "الآيات المسمَّعة", rev: "الآيات المراجَعة", mem: "الآيات المحفوظة في الخطة" }[acKh], `${ar(read)} من ${ar(scopeN)}`], ["الختمات المكتملة", ar(khN)]].forEach(([t, v]) => dl.append(acEl("dt", "", t), acEl("dd", "", v)));
     ring.append(dl); body.append(ring);
     const next = resumeG(acKh, rows); if (next >= 0) { const go = resumeBtn(acKh, next, rows); go.style.marginTop = "12px"; body.append(go); }
     const fl = acEl("div", "ac-filter"); [["done", "مكتمل"], ["part", "بدأت"], ["none", "لم تبدأ"]].forEach(([k, t]) => { const lb = acEl("label"), cb = acEl("input"); cb.type = "checkbox"; cb.checked = acShow[k]; cb.addEventListener("change", () => { acShow[k] = cb.checked; paintActivity(); }); lb.append(cb, " " + t); fl.append(lb); });
@@ -6372,6 +6549,7 @@ async function paintActivity() {
   const ul = acEl("ul", "ac-list");
   Object.entries(meta.surahs).forEach(([sn, su]) => {
     const g0 = firstOf[sn], n = su.ayahs; let read = 0, heard = 0; const gaps = []; let run = null;
+    if (acTab === "khatma" && (g0 + n - 1 < scope[0] || g0 > scope[1])) return;   // (revision: the surahs held by heart only)
     for (let a = 0; a < n; a++) { const ok = inKh[g0 + a]; read += ok; if (times[g0 + a]) heard += 1; if (!ok) { if (run && run[1] === a) run[1] = a + 1; else { run = [a + 1, a + 1]; gaps.push(run); } } }
     if (acTab === "khatma") {
       const state = read === n ? "done" : read ? "part" : "none"; if (!acShow[state]) return;
@@ -6742,12 +6920,65 @@ $("#set-tsfb").addEventListener("change", (e) => { tsFb = e.target.checked; stor
 $("#set-tsrec").addEventListener("change", (e) => { tsRec = e.target.checked; store.set("tsrec", tsRec ? "1" : "0"); });
 $("#set-tshide").addEventListener("change", (e) => { tsHide = e.target.checked; store.set("tshide", tsHide ? "1" : "0"); tsClasses(); });
 $("#set-tsmark").addEventListener("change", (e) => { tsNoMark = e.target.checked; store.set("tsmark", tsNoMark ? "1" : "0"); tsClasses(); });
+$("#set-tsstrict").addEventListener("change", (e) => { tsStrict = e.target.checked; store.set("tsstrict", tsStrict ? "1" : "0");
+  if (tsStrict && !tsHide) { tsHide = true; store.set("tshide", "1"); tsClasses(); $("#set-tshide").checked = true; }   // (nothing is shown before it is read: the words are hidden)
+  if (tsStrict) $("#ts-jump").hidden = true; });
 $("#set-ayat").addEventListener("change", (e) => { showAyat = e.target.checked; store.set("ayat", showAyat ? "1" : "0"); });
 $("#set-rabt").addEventListener("change", (e) => { showRabt = e.target.checked; store.set("rabt", showRabt ? "1" : "0"); });
 $("#set-tabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; setSec = b.dataset.v; paintSettings(); });
 $("#off-tip-go").addEventListener("click", () => { setTab = "offline"; paintSettings(); $("#set-sub button[data-v=offline]").focus(); });
 $("#off-tip-x").addEventListener("click", () => { store.set("offtip", "0"); $("#off-tip").hidden = true; });
 $("#set-sub").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; setTab = b.dataset.v; paintSettings(); });
+/* The control centre (Ahmad, 13 Dec 2026): each setting shows its name and its control only. Its explanation (the grey lines that
+   were always shown under it, and a short one for each that had none) waits behind «i» beside its name. An on/off setting is a
+   tile, two to a row: a press anywhere on it turns it on or off, and it says «مفعّل» or «موقوف». Done once on the page as it is
+   written; what the code writes into the explanations later (by their ids) is found where they now are. */
+const SET_INFO = {
+  "set-author": "يظهر اسمك توقيعًا تحت التعليقات التي تنشرها أو تشاركها. اتركه فارغًا إن لم ترد ذلك.",
+  "zoom-row": "حجم الخط في عرض «تكبير وتصغير النص». الأسطر تتوزّع على عرض الشاشة.",
+  "mode-row": "«تلقائي»: صفحتان متقابلتان إذا اتسعت الشاشة، وصفحة واحدة على الجوال. أو اختر صفحة أو صفحتين دائمًا.",
+  "set-wtapon": "لمسة سريعة على الكلمة تُظهر نافذة صغيرة بما تختاره أدناه من محتواها، والضغط المطوّل يفتح نافذة الكلمة كاملة.",
+  "seg-theme": "«تلقائي» يتبع إعداد جهازك: ليلي إذا كان جهازك على الوضع الداكن، ونهاري إذا لم يكن.",
+  "set-topics": "يقسّم كل سورة إلى مقاطع بحسب موضوعها: كل مقطع يُظلَّل بلون يتناوب مع الذي بعده، وقبل أول كلمة فيه خط صغير. وإذا شغّلت «مرشد» معه صار المقطع خطًّا ملوّنًا تحت كلماته، ليبقى تظليل المرشد ظاهرًا. وعناوين المقاطع في محتوى الصفحة (اضغط رقم الصفحة).",
+  "seg-tpi": "درجة وضوح ألوان التفصيل الموضوعي في الصفحة: هادئ أو واضح أو قوي.",
+  "set-ayat": "الآيات المقتبسة داخل نصوص التفاسير وغيرها من المحتوى تُميَّز عن بقية الكلام.",
+  "set-tsrec": "يُحفظ تسجيل كل جلسة تسميع على هذا الجهاز، فتسمعه أو تنزّله من «الجلسات» في «مساحتي».",
+  "set-tshide": "في التسميع تختفي كلمات الصفحة، وتظهر كل كلمة حين تقرؤها، لتختبر حفظك. وزر العين في شريط التسميع يُظهرها ويخفيها متى شئت.",
+  "set-tsmark": "مع إخفاء الكلمات تختفي أرقام الآيات أيضًا، فلا تدلّك على نهاية الآية.",
+  "set-tsstrict": "لا تتقدّم المتابعة حتى تقرأ الكلمة التي أنت عندها: إن تجاوزت كلمة، ولو واحدة، بقي موضعك عندها ولم يظهر ما بعدها، ونبّهك التطبيق لترجع إليها. ولا تظهر كلمة قبل أن تقرأها: الكلمات مخفية، ولا تلقين للكلمة التالية. في التسميع المعتاد تمرّ كلمة أو كلمتان لم يلتقطهما التطبيق، لأن أكثر ذلك أصوات فاتت النموذج؛ أما هنا فقد يقف بك عند كلمة قرأتها ولم يلتقطها جيدًا، فأعدها بوضوح.",
+  "set-tshint": "إذا سكتّ ست ثوانٍ أو خرجت عن موضعك والكلمات مخفية، ظهرت الكلمة التالية لحظة ثم اختفت، كما يلقّن الشيخ. لا يعمل مع التسميع الصارم.",
+  "set-tsfb": "بعد كل آية تقرؤها كاملة من أولها إلى آخرها مرة واحدة، يشير النموذج الآلي إلى مواضع قد تحتاج مراجعة. إرشاد لا حكم، والمرجع فيه شيخك.",
+  "set-lang-row": "لغة «المختصر في تفسير القرآن الكريم» التي تظهر في نافذة الآية.",
+  "set-rabt-row": "يُظهر مع المختصر بيان الربط بين الآية وما قبلها.",
+};
+const NOTE_TO = { "view-help": "seg-view" };   // an explanation written after another row than its own
+function setCompact() {
+  const all = (q) => [...document.querySelectorAll(q)], infoOf = (o) => o.querySelector(":scope > .opt-info");
+  const make = (o) => {
+    if (o.dataset.cc) return; const h = o.querySelector(":scope > h3"); if (!h) return;
+    o.dataset.cc = "1"; o.classList.add("cc");
+    const info = document.createElement("div"); info.className = "opt-info"; info.hidden = true; info.id = "oi-" + Math.random().toString(36).slice(2, 8);
+    h.querySelectorAll(":scope > p").forEach((p) => info.append(p));
+    const ctl = o.querySelector(":scope > input, :scope > select, :scope > .seg, :scope > .zoomer"), key = (ctl && ctl.id) || o.id, own = SET_INFO[key] || SET_INFO[o.id];
+    if (own) { const p = document.createElement("p"); p.textContent = own; info.prepend(p); }
+    o.append(info);
+    const name = (h.textContent || "").trim(), b = document.createElement("button");
+    b.type = "button"; b.className = "opt-i"; b.textContent = "i"; b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", info.id); b.setAttribute("aria-label", "شرح: " + name); b.title = "شرح هذا الإعداد";
+    b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); const open = info.hidden; info.hidden = !open; o.classList.toggle("open", open); b.setAttribute("aria-expanded", String(open)); });
+    h.append(b);
+    const sw = o.querySelector(":scope > input.sw");
+    if (sw) {   // a tile: the switch and its word under the name, and the whole face presses it
+      o.classList.add("tile"); const foot = document.createElement("div"), st = document.createElement("span"); foot.className = "tile-foot"; st.className = "tile-st"; st.setAttribute("aria-hidden", "true");
+      foot.append(st, sw); o.insertBefore(foot, info);
+      o.addEventListener("click", (e) => { if (e.target.closest("input, label, button, a, .opt-info") || sw.disabled) return; sw.click(); });
+    }
+  };
+  all("#settings .sh-body:not(#set-contact):not(#set-news) .opt").forEach(make);
+  Object.entries(NOTE_TO).forEach(([n, to]) => { const el = $("#" + n), c = $("#" + to), o = c && c.closest(".opt"); if (el && o && infoOf(o)) infoOf(o).append(el); });
+  // the grey lines written under a row (not one that tells a state: role="status") go into its explanation
+  all("#settings .opt.cc").forEach((o) => { let n = o.nextElementSibling; while (n && n.matches("p.note") && !n.getAttribute("role")) { const nx = n.nextElementSibling; infoOf(o).append(n); n = nx; } });
+}
+setCompact();
 function paintSettings() {
   const press = (id, v) => document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
   press("seg-view", view); press("set-sub", setTab); $("#zoom-row").hidden = view !== "flow"; $("#mode-row").hidden = view !== "print"; $("#book-row").hidden = view !== "print"; $("#set-book").checked = book; $("#tv-row").hidden = view !== "tafsir"; if (view === "tafsir") tvPaintSet(); $("#zoom").value = zoom; $("#zoom-val").textContent = ar(Math.round(zoom * 100)) + "٪";
@@ -6759,7 +6990,7 @@ function paintSettings() {
   $("#touch-hint").textContent = touch === "word" ? "لمس الكلمة يفتح ما يخصها، ولمس رأس الآية يفتح ما يخص الآية." : "لمس أي موضع في الآية يفتح ما يخصها كلها، ومعاني كلماتها تظهر مجتمعة في تبويب داخل نافذة الآية.";
   $("#set-tsfb").checked = tsFb; $("#set-tsrec").checked = tsRec; $("#set-tshint").checked = tsHint;
   $("#set-nhl").checked = noteHl;
-  $("#set-tshide").checked = tsHide; $("#set-tsmark").checked = tsNoMark; $("#set-ruku").checked = showRuku;
+  $("#set-tshide").checked = tsHide; $("#set-tsmark").checked = tsNoMark; $("#set-tsstrict").checked = tsStrict; $("#set-ruku").checked = showRuku;
   { const ok = "wakeLock" in navigator; $("#set-awake").checked = awake && ok; $("#set-awake").disabled = !ok; $("#awake-note").textContent = ok ? "لا تنطفئ الشاشة ما دام التطبيق ظاهرًا أمامك. قد يزيد استهلاك البطارية." : "متصفحك لا يدعم هذه الخاصية."; }
   $("#set-waqf").checked = showWaqf; $("#opt-waqf").hidden = WAQF_HIDDEN && !WQ_PREVIEW; $("#set-topics").checked = showTopics; $("#set-ayat").checked = showAyat; press("seg-wmark", wmark);
   $("#wmark-help").textContent = { "": "لا تُميَّز كلمات.", gharib: "كلمات الغريب بالأحمر.", mut: "العبارات المتشابهة بالأزرق؛ ولمسها يعرض مواضعها الأخرى.", qir: "كلمات الخلاف بين القراءات بالبنفسجي؛ ولمسها يعرض أوجه الخلاف." }[wmark];
@@ -6795,7 +7026,7 @@ function paintSettings() {
     if (fam) units.forEach((u) => { const p = u.items[0]; u.name = { mokhtasar: "تفسير المختصر", objectives: "مقاصد السور" }[p.group] || "فوائد الصفحات"; u.name += " · في نافذة " + LEVELS[p.level]; });
     units.forEach((u) => {
       const label = document.createElement("label"), input = document.createElement("input");
-      input.type = "checkbox"; input.id = "show-" + u.key; input.checked = u.items.some((p) => !hidden.has(p.id));
+      input.type = "checkbox"; input.className = "sw"; input.id = "show-" + u.key; input.checked = u.items.some((p) => !hidden.has(p.id));
       input.addEventListener("change", () => {
         u.items.forEach((p) => { if (input.checked) hidden.delete(p.id); else hidden.add(p.id); });
         store.set("hidden", JSON.stringify([...hidden]));
@@ -6822,7 +7053,7 @@ $("#set-wtapon").addEventListener("change", (e) => { wtapUse = e.target.checked;
 $("#wtap-list").addEventListener("change", () => { wtap = WTAP_ALL.map(([id]) => id).filter((id) => { const cb = $("#wtap-" + id); return cb && cb.checked; }); store.set("wtap", JSON.stringify(wtap)); });
 $("#seg-touch").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; touch = b.dataset.v; store.set("touch", touch); applyTouch(); paintSettings(); });
 $("#seg-tpi").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; tpi = b.dataset.v; store.set("tpi", tpi); document.body.dataset.tpi = tpi; paintSettings(); });
-$("#set-waqf").addEventListener("change", (e) => { showWaqf = e.target.checked; store.set("waqf", showWaqf ? "1" : "0"); remarkWaqf(); });
+$("#set-waqf").addEventListener("change", (e) => { showWaqf = e.target.checked; store.set("waqf", showWaqf ? "1" : "0"); remarkWaqf(); if (showTopics) spread.querySelectorAll(".page[data-page] .art svg").forEach(markTopics); });   // (the subjects change from shading to lines and back)
 $("#set-topics").addEventListener("change", (e) => {
   showTopics = e.target.checked; store.set("topics", showTopics ? "1" : "0"); spread.querySelectorAll(".page[data-page] .art svg").forEach(markTopics);
   if (showTopics && wmark) $('#seg-wmark button[data-v=""]').click();   // subject shading takes the page: word marking steps aside
