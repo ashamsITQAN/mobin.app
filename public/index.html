@@ -5935,13 +5935,14 @@ async function folTake() {   // one sitting: the microphone until the reader end
    that points into a window the reader opened is part of that window, not a second alert. */
 const alertOpen = () => !$("#tour").hidden || $("#news").classList.contains("open") || $("#welcome").classList.contains("open") || !!document.querySelector(".movecard") || ($("#wird-ask") ? !$("#wird-ask").hidden : false);
 function whenFree(fn, tries = 0) { if (!alertOpen()) return fn(); if (tries < 450) setTimeout(() => whenFree(fn, tries + 1), 800); }
-// Tips come only when the reader asks for them, by a «؟» or a button that offers a round (Ahmad, 14 Dec 2026: «اجعل
-// التلميحات لا تظهر تلقائيا وإنما يظهرها المستخدم من علامات الاستفهام، فقط تلميح جديد التطبيق»). Only «جديد في مبين» comes by itself.
+// Tips come when the reader asks for them, by a «؟» or a button that offers a round (Ahmad, 14 Dec 2026: «اجعل التلميحات لا
+// تظهر تلقائيا وإنما يظهرها المستخدم من علامات الاستفهام»، ثم «التلميحات = الجديد فقط»): by themselves only the steps added
+// since a round was last seen, marked «جديد:», and «جديد في مبين».
 let tourAsked = false;   // a round the reader asked for that opens in steps (the app's round, the recitation bar's)
 function tour(key, steps, again) {
   const forced = /[?&]tour\b/.test(location.search);
-  if (!again && !forced && !tourAsked) return;
   const seen = +store.get(key, "0") || 0, top = Math.max(...steps.map((x) => x[2] || 1));
+  if (!again && !forced && !tourAsked && !seen) { store.set(key, String(top)); return; }   // (taken as seen: only what is added later comes by itself, as «جديد»)
   if (!$("#tour").hidden) return;
   if (again && $("#wird-ask")) $("#wird-ask").hidden = true;   // asked for by the reader: the question about the wird comes back later
   if (alertOpen()) return whenFree(() => tour(key, steps, again));
@@ -6214,14 +6215,13 @@ function welcomeDue(tries) {
   if (!spread.querySelector(".art svg g.word") || document.querySelector(".modal.open")) { if (tries < 40) setTimeout(() => welcomeDue(tries + 1), 500); return; }
   wlShow(0);
 }
-// (the welcome no longer opens by itself either: it is in the settings' «جولة الترحيب», Ahmad 14 Dec 2026; ?tour still opens it)
-if (/[?&]tour\b/.test(location.search) && store.get("welcome", "0") !== "1") welcomeDue(0);
+if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || /[?&]tour\b/.test(location.search))) welcomeDue(0);   // (the welcome still opens by itself on a first visit: Ahmad)
 /* What is new: a short window, once, for a returning reader when the app has gained something since the last visit.
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
   { n: 36, d: "١٤ ديسمبر ٢٠٢٦", items: [
-    ["التلميحات حين تطلبها", "لم تعد التلميحات تظهر وحدها. اضغط علامة «؟» أعلى أي نافذة لترى تلميحاتها، أو اختر من الإعدادات «تلميحات التطبيق» أو «تلميحات التسميع» أو «جولة الترحيب». ولا يظهر وحده إلا «جديد في مبين»."],
+    ["التلميحات حين تطلبها", "لم تعد التلميحات تظهر وحدها، إلا تلميح ما يُضاف جديدًا. لترى تلميحات أي نافذة اضغط علامة «؟» أعلاها، أو اختر من الإعدادات «تلميحات التطبيق» أو «تلميحات التسميع»."],
   ] },
   { n: 35, d: "١٣ ديسمبر ٢٠٢٦", items: [
     ["الإعدادات كلوحة التحكم", "الإعدادات قائمة كإعدادات الآيفون: كل إعداد سطر واحد بالارتفاع نفسه، باسمه ومفتاحه، ويُكتب بجانب المفتاح «مفعّل» أو «موقوف». وما فيه اختيارات يُظهر اختيارك الحالي، فتضغطه لتغيّره. واختيارات «اللمسة السريعة على الكلمة» لا تظهر إلا إذا اخترت التفاعل بالكلمة. ومن أراد المزيد يضغط «i» بجانب الاسم فيقرأ شرح الإعداد ونبذة عنه."],
