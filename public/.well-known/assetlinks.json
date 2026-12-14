@@ -3,7 +3,7 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "app.mobin",
+      "package_name": "mobin.app",
       "sha256_cert_fingerprints": [
         "0F:38:10:56:F9:45:1F:F0:9D:74:D8:09:AA:CB:19:81:6B:B7:49:8F:F4:67:60:5B:AF:D4:3C:43:1A:C9:2F:0B"
       ]
