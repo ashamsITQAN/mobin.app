@@ -1,0 +1,129 @@
+# تطبيق «مبين» لآيفون (آب ستور): يُبنى على macOS هنا، فلا يحتاج أحمد جهاز ماك.
+# الواجهة هي mobin.app المنشور نفسه، بملفاته كلها داخل التطبيق (native/scripts/fetch-web.mjs)، والغلاف Capacitor (native/).
+#
+# في كل تغيير على native/ أو على هذا الملف: بناء للمحاكي وصور من شاشة آيفون (في Artifacts)، بلا توقيع ولا حساب Apple.
+# وبالتشغيل اليدوي (Actions ← iPhone app ← Run workflow) مع «upload»: أرشفة موقّعة ورفع إلى App Store Connect / TestFlight.
+# يحتاج الرفع أسرار المستودع: APPLE_TEAM_ID، ASC_KEY_ID، ASC_ISSUER_ID، ASC_KEY_P8 (نص ملف .p8 لمفتاح App Store Connect API
+# بدور Admin، ليُنشئ Xcode شهادة التوزيع وملف التعريف وحده). لا يُكتب أي منها في المستودع.
+name: iPhone app
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "ارفع نسخة موقّعة إلى App Store Connect (TestFlight)"
+        type: boolean
+        default: false
+  push:
+    paths: ["native/**", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["native/**", ".github/workflows/ios.yml"]
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - name: Newest Xcode on the runner
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+          xcrun simctl list runtimes | grep -i ios || true
+      - run: npm ci
+      - name: The app's files from mobin.app
+        run: node scripts/fetch-web.mjs
+      - run: npx cap sync ios
+      - name: Settings from native/mobin.ios.json
+        run: |
+          CID=$(node -p 'require("./mobin.ios.json").googleIosClientId || ""')
+          VER=$(node -p 'require("./mobin.ios.json").version')
+          if [ -n "$CID" ]; then REV="com.googleusercontent.apps.${CID%.apps.googleusercontent.com}"; else REV="com.googleusercontent.apps.not-set"; echo "::warning::googleIosClientId is empty in native/mobin.ios.json: Drive sync will say it is not available in the app"; fi
+          echo "GREV=$REV" >> "$GITHUB_ENV"
+          echo "MVER=$VER" >> "$GITHUB_ENV"
+          echo "BUILDNO=$(( ${{ github.run_number }} + 100 ))" >> "$GITHUB_ENV"
+
+      # 1) always: a build for the simulator, and pictures of the app on an iPhone and an iPad screen
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO GOOGLE_REVERSED_CLIENT_ID="$GREV" MARKETING_VERSION="$MVER" CURRENT_PROJECT_VERSION="$BUILDNO" \
+            build | tail -40
+      - name: Pictures from the simulator
+        continue-on-error: true
+        run: |
+          APP=build/sim/Build/Products/Debug-iphonesimulator/App.app
+          mkdir -p build/shots
+          shoot() {
+            DEV=$(xcrun simctl list devices available | grep -E "^ +$1 \(" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+            [ -z "$DEV" ] && { echo "no simulator named $1"; return; }
+            xcrun simctl boot "$DEV" || true
+            xcrun simctl bootstatus "$DEV" -b
+            xcrun simctl status_bar "$DEV" override --time "9:41" --batteryLevel 100 --cellularBars 4 || true
+            xcrun simctl install "$DEV" "$APP"
+            xcrun simctl launch "$DEV" mobin.app
+            sleep 25
+            xcrun simctl io "$DEV" screenshot "build/shots/$2-1.png"
+            sleep 15
+            xcrun simctl io "$DEV" screenshot "build/shots/$2-2.png"
+            xcrun simctl spawn "$DEV" log show --last 2m --predicate 'process == "App"' --style compact > "build/shots/$2-log.txt" 2>/dev/null || true
+            xcrun simctl shutdown "$DEV" || true
+          }
+          IPH=$(xcrun simctl list devices available | grep -oE "iPhone [0-9]+ Pro Max" | sort -V | tail -1)
+          IPD=$(xcrun simctl list devices available | grep -oE "iPad Pro [^(]*\)?" | head -1 | sed 's/ *$//')
+          shoot "$IPH" iphone
+          [ -n "$IPD" ] && shoot "$IPD" ipad
+          ls -la build/shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobin-ios-simulator
+          path: |
+            native/build/shots
+          if-no-files-found: warn
+
+      # 2) by hand: a signed archive sent to App Store Connect (TestFlight first, then review)
+      - name: Signed archive and upload to App Store Connect
+        if: github.event_name == 'workflow_dispatch' && inputs.upload
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -o pipefail
+          for v in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do [ -n "${!v}" ] || { echo "::error::secret $v is missing"; exit 1; }; done
+          KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"; printf '%s\n' "$ASC_KEY_P8" > "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/Mobin.xcarchive \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            GOOGLE_REVERSED_CLIENT_ID="$GREV" MARKETING_VERSION="$MVER" CURRENT_PROJECT_VERSION="$BUILDNO" \
+            "${AUTH[@]}" archive | tail -40
+          cat > build/export.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath build/Mobin.xcarchive -exportOptionsPlist build/export.plist -exportPath build/export "${AUTH[@]}" | tail -40
+          rm -f "$KEY"
+          echo "Uploaded version $MVER ($BUILDNO). It shows in App Store Connect → TestFlight after Apple processes it (minutes to an hour)."

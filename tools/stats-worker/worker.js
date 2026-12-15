@@ -27,7 +27,8 @@
 // Sums are capped per report so that one bad report cannot swamp a day; they are counts, not proof.
 // Deployed by hand in the Cloudflare dashboard (worker mobin-stats, D1 database mobin-stats bound as DB, Workers logs off):
 // https://mobin-stats.a-shams.workers.dev — keep this file and the deployed code the same.
-const ORIGINS = ["https://mobin.app", "https://www.mobin.app"];
+// capacitor://mobin.app is the iPhone app (native/), which serves the same page from inside itself.
+const ORIGINS = ["https://mobin.app", "https://www.mobin.app", "capacitor://mobin.app"];
 const CAP = { n: 1, o: 50, p: 2000, s: 86400, rs: 200, rm: 86400, l: 400000 };
 const EV_KEY = /^[a-z]{1,4}$|^c[.][A-Za-z0-9_-]{1,60}$/, EV_CAP = 100000, EV_MAX = 80;
 const TYPES = ["dev", "edit", "bug"], STATES = ["new", "work", "done", "closed"], REQ_DAY = 300;

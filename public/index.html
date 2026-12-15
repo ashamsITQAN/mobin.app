@@ -1453,6 +1453,9 @@ const LEVELS = { word: "الكلمة", ayah: "الآية", surah: "السورة"
 // Files the reader saves or shares (pictures, videos, PDFs, recordings, backups) are named after the app's address (Ahmad, Dec 2026).
 // What is kept on the device and in Drive keeps its old "iqra-" names, or what was saved there would be lost.
 const FILE_PRE = "mobin.app-";
+// Inside the iPhone app (native/, Capacitor) a bridge stands in for what a browser offers differently: Google sign-in, the
+// share sheet, reminders as the phone's own notifications, and files kept in the app (native/web/native-bridge.js).
+const NATIVE = !!window.MobinNative;
 const store = { get(k, d) { try { const v = localStorage.getItem("iqra-" + k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("iqra-" + k, v); } catch (e) {} } };
 // Coming back from the old address with what this reader had saved there (see moveIn): taken off the address at once,
 // so the page links (#p49) and the version reload never see it.
@@ -3807,8 +3810,8 @@ const planTouch = () => { rawAct.pt = Date.now(); saveMine(); mePaint(); wirdPai
    schedule (tools/stats-worker/worker.js). Each plan with a reminder sends its time and the current wird's place; the
    worker keeps them for this device only, with its time zone, and sends at that time each day. It is sent again
    whenever the plans change and when the app opens, so the place told is the wird the reader is on. */
-const pushOk = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && location.protocol === "https:";
-const iosTab = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches;
+const pushOk = () => NATIVE || "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && location.protocol === "https:";
+const iosTab = () => !NATIVE && /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches;
 const ymd = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const unb64 = (x) => Uint8Array.from(atob(x.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (x.length % 4)) % 4)), (c) => c.charCodeAt(0));
 function pushRems() {
@@ -3824,6 +3827,7 @@ function pushSync(now) {
   clearTimeout(pushT);
   return new Promise((res) => { pushT = setTimeout(async () => {
     try {
+      if (NATIVE) return res((await MobinNative.notifyAllowed(false)) && (await MobinNative.reminders(pushRems())));   // the phone's own notifications, scheduled on it
       if (!pushOk() || Notification.permission !== "granted") return res(false);
       const rem = pushRems(), reg = await navigator.serviceWorker.ready; let sub = await reg.pushManager.getSubscription();
       const post = (path, body) => fetch(STATS_URL + path, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(body) });
@@ -3927,15 +3931,18 @@ function planView(pl) {
   rcb.addEventListener("change", async () => {
     if (rcb.checked) {
       if (iosTab()) { rcb.checked = false; toast("على آيفون: أضف «مبين» إلى الشاشة الرئيسية أولًا (زر المشاركة ← إضافة إلى الشاشة الرئيسية)، ثم افتحه من هناك وفعّل التذكير."); return; }
-      if (!pushOk()) { rcb.checked = false; toast("هذا المتصفح لا يدعم الإشعارات."); return; }
-      const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
-      if (perm !== "granted") { rcb.checked = false; toast("لم يُسمح بالإشعارات. فعّلها لهذا الموقع من إعدادات المتصفح."); return; }
+      if (NATIVE) { if (!(await MobinNative.notifyAllowed(true))) { rcb.checked = false; toast("لم يُسمح بالإشعارات. فعّلها لـ«مبين» من الإعدادات ← الإشعارات في جهازك."); return; } }
+      else {
+        if (!pushOk()) { rcb.checked = false; toast("هذا المتصفح لا يدعم الإشعارات."); return; }
+        const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+        if (perm !== "granted") { rcb.checked = false; toast("لم يُسمح بالإشعارات. فعّلها لهذا الموقع من إعدادات المتصفح."); return; }
+      }
     }
     pl.rem = { on: rcb.checked, at: at.value || "06:00" }; planTouch();
     if (rcb.checked) toast((await pushSync(true)) ? `سيصلك التذكير ${ev > 1 ? "يوم الورد" : "كل يوم"} الساعة ${at.value || "06:00"} على هذا الجهاز.` : "تعذّر تسجيل التذكير الآن. سيُعاد حين تفتح التطبيق.");
   });
   at.addEventListener("change", () => { if (!pl.rem) return; pl.rem.at = at.value || "06:00"; planTouch(); });
-  if (pl.rem && pl.rem.on && pushOk() && Notification.permission !== "granted") rm.append(acEl("small", "", "التذكير مفعّل، لكن الإشعارات غير مسموحة على هذا الجهاز. أعد تفعيله هنا لتصلك."));
+  if (pl.rem && pl.rem.on && !NATIVE && pushOk() && Notification.permission !== "granted") rm.append(acEl("small", "", "التذكير مفعّل، لكن الإشعارات غير مسموحة على هذا الجهاز. أعد تفعيله هنا لتصلك."));
   box.append(row, ...(pl.kind === "read" ? [hl] : []), rm, cal);
   return box;
 }
@@ -4299,7 +4306,7 @@ function mergeMine(d, fromFile) {
 const PREF_SKIP = /^(marks|notes|activity|api|drive.*|fanar-token|gcid|qlkey|reciters2|reciters3|recbk-sig|recentq|surah-api|page|apptour|tstour|ghtip|mttip|qrtip|notetour|news|welcome|swipefull|settour-.*|hzguide|presshint|author-asked|statq|moved|gmail)$/;
 function prefsOut() { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith("iqra-") && !PREF_SKIP.test(k.slice(5))) o[k.slice(5)] = localStorage.getItem(k); } } catch (e) {} return o; }
 const exportObj = () => ({ app: "iqra-quran-app", version: 1, exported: new Date().toISOString(), marks: rawMarks, notes: rawNotes, activity: rawAct, prefs: prefsOut() });
-function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+function download(name, text, type) { if (NATIVE) { navigator.share({ files: [new File([text], name, { type })] }).catch(() => {}); return; } const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 
 let noteHl = store.get("nhl", "1") === "1"; const noteCol = "#f2c200";
 // The name the reader signs notes with: asked for the first time a note is about to be written.
@@ -6114,7 +6121,9 @@ async function offPull(list, unit, quiet) {   // bring a unit's packs in step wi
 }
 function offTick(id) { const row = document.querySelector(`#off-list li[data-u="${id}"] small`), b = offBusy.get(id); if (row && b) row.textContent = `جارٍ التنزيل… ${ar(b[0])} من ${ar(b[1])} ملف`; }
 async function paintOffline() {
-  const ul = $("#off-list"), st = $("#off-status"); if (!("caches" in window)) { st.textContent = "هذا المتصفح لا يدعم الحفظ للعمل دون اتصال."; return; }
+  const ul = $("#off-list"), st = $("#off-status");
+  if (NATIVE) { st.textContent = "في تطبيق «مبين» على الجوال: المصحف وفهارسه ومحتواه كله محفوظ داخل التطبيق، ويعمل دون اتصال، ويُحدَّث مع كل تحديث للتطبيق."; ul.replaceChildren(); return; }
+  if (!("caches" in window)) { st.textContent = "هذا المتصفح لا يدعم الحفظ للعمل دون اتصال."; return; }
   let list; try { list = await offFetchList(); } catch (e) { list = null; }
   const c = await caches.open(KEPT), mb = (b) => (b >= 1048576 ? ar(Math.round(b / 1048576)) + " م.ب" : ar(Math.max(1, Math.round(b / 1024))) + " ك.ب");
   if (!list) { st.textContent = "لا يوجد اتصال الآن. ما نزّلته سابقًا يعمل، والقائمة تظهر عند عودة الاتصال."; ul.replaceChildren(); return; }
@@ -6729,6 +6738,7 @@ function moveCard(title, text, buttons) {
   c.append(h, p, row); document.body.append(c); row.firstChild.focus();
 }
 function moveOffer() {
+  if (NATIVE) return;   // the iPhone app starts with its own storage: nothing of the old address is on it
   if (store.get("moved", "") || sessionStorage.getItem("iqra-movelater") || location.origin === MOVE_FROM || location.hostname.endsWith("github.io")) return;
   if (location.hostname === "localhost" && !location.search.includes("movetest")) return;
   moveCard("هل كنت تستعمل «مبين» من قبل؟", "انتقل «مبين» إلى عنوانه الجديد mobin.app. إن كانت لك علامات أو تعليقات أو نشاط على العنوان القديم ashamsitqan.github.io فهي باقية في جهازك هذا، ويمكن نقلها الآن.", [
@@ -6763,13 +6773,14 @@ function loadGis() { return gisP || (gisP = new Promise((res, rej) => { if (wind
 async function driveToken(interactive) {
   if (gToken && Date.now() < gExp) return gToken;
   // Google hands a browser app its permission only through a window of its own, so nothing asks for it unless the reader pressed
-  if (!interactive) throw new Error("interaction");
+  // (the iPhone app signs in with Google's own sign-in, which can renew the permission quietly)
+  if (!interactive && !NATIVE) throw new Error("interaction");
   await loadGis();
   return new Promise((res, rej) => {
     const client = google.accounts.oauth2.initTokenClient({ client_id: GOOGLE_CLIENT_ID, scope: DRIVE_SCOPE,
       callback: (r) => { if (r.error || !r.access_token) return rej(new Error(r.error || "token")); gToken = r.access_token; gExp = Date.now() + ((+r.expires_in || 3600) - 90) * 1000; res(gToken); },
       error_callback: (e) => rej(new Error((e && e.type) || "popup")) });
-    client.requestAccessToken({ prompt: "" });
+    client.requestAccessToken({ prompt: interactive ? "" : "none" });
   });
 }
 async function driveCall(method, url, body, headers) {

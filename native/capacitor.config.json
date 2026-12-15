@@ -1,0 +1,22 @@
+{
+  "appId": "mobin.app",
+  "appName": "مبين",
+  "webDir": "www",
+  "server": {
+    "hostname": "mobin.app",
+    "iosScheme": "capacitor"
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#fbf7ee",
+    "scheme": "App"
+  },
+  "plugins": {
+    "SocialLogin": {
+      "providers": { "google": true, "facebook": false, "apple": false, "twitter": false }
+    },
+    "LocalNotifications": {
+      "iconColor": "#1f6f5c"
+    }
+  }
+}
