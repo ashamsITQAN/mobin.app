@@ -21,6 +21,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ./scripts/fetch-pages.sh
+        env:
+          QSVG_DIR: ${{ runner.temp }}/qsvg
+      # Tajweed colouring of the printed page: quran.ws's quran-tajweed run over the letter pages' own words (scripts/tajweed.sh).
+      # If it fails the rest deploys, and the colouring finds no data.
+      - name: Tajweed colouring (quran.ws quran-tajweed)
+        continue-on-error: true
+        run: ./scripts/tajweed.sh "${{ runner.temp }}/qsvg" public
       # The 1405 print as an optional view (scripts/mushaf1405.py): its page fonts and words are kept between builds, so a
       # build downloads them once; the pages are drawn from them and from the current pages' titles and basmala.
       - uses: actions/cache@v4

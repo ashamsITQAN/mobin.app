@@ -24,7 +24,7 @@ canon = {}
 svgs = sorted(glob.glob(os.path.join(base, "pages/*.svg")))
 if svgs:
     for f in svgs:
-        for k, w in re.findall(r'data-word-key="(\d+:\d+:\d+)" data-rasm-uthmani="([^"]*)"', open(f, encoding="utf8").read()):
+        for k, w in re.findall(r'data-word-key="(\d+:\d+:\d+)"[^>]*? data-rasm-uthmani="([^"]*)"', open(f, encoding="utf8").read()):
             s, a, i = map(int, k.split(":"))
             if s == surah: canon.setdefault(a, {})[i] = fold(w)
 else:

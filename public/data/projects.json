@@ -180,6 +180,32 @@
     "ord": 1
   },
   {
+    "id": "tajweed-colors",
+    "level": "ayah",
+    "group": "tajweed",
+    "groupName": "التجويد",
+    "short": "ألوان التجويد",
+    "ord": 0,
+    "name": "ألوان التجويد في صفحة المصحف",
+    "kind": "تفاعلي",
+    "source": "quran.ws",
+    "credit": "أحكام التجويد من مشروع quran-tajweed في quran.ws، وتقسيم رسم الصفحة إلى حروف من quran-svg-elements في quran.ws (بترخيص CC BY 4.0)",
+    "tj": true
+  },
+  {
+    "id": "tajweed-colors-word",
+    "level": "word",
+    "group": "tajweed",
+    "groupName": "التجويد",
+    "short": "ألوان التجويد",
+    "ord": 0,
+    "name": "ألوان التجويد في صفحة المصحف",
+    "kind": "تفاعلي",
+    "source": "quran.ws",
+    "credit": "أحكام التجويد من مشروع quran-tajweed في quran.ws، وتقسيم رسم الصفحة إلى حروف من quran-svg-elements في quran.ws (بترخيص CC BY 4.0)",
+    "tj": true
+  },
+  {
     "id": "mufassal-tajweed",
     "level": "ayah",
     "group": "tajweed",

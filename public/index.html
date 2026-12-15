@@ -211,7 +211,26 @@ body.ts-on .art svg .tp-lines{display:none}
 .art svg g.word.mt path,.ayah-block g.word.mt path{fill:var(--mut)}   /* a phrase that recurs elsewhere: blue ink */
 .art svg .mtu{fill:var(--mut);pointer-events:none}
 .art svg text.ruku{fill:var(--mut);font-family:Amiri,serif;font-weight:700;text-anchor:middle;pointer-events:none}   /* ع over the ayah a ruku ends at */
-.art svg g.word.qr path,.ayah-block g.word.qr path{fill:var(--qir)}   /* a word the readings differ on: purple ink */
+.art svg g.word.qr path,.ayah-block g.word.qr path{fill:var(--qir)}
+.tj-rl{margin:6px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.tj-rl li{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:start}
+.tj-rl small{grid-column:2;color:var(--muted);font-size:13px}
+.tj-sw{width:14px;height:14px;border-radius:4px;display:inline-block;background:var(--c);margin-top:.3em}
+.tj-sw.off{background:none;border:1.5px dashed var(--c)}
+.tj-h{margin:4px 0 0;font-size:14.5px}
+.tj-quick{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px}
+.tj-quick .btn{width:auto;padding:5px 11px;font-size:13.5px}
+#opt-tjrules{display:block}
+#tj-tree details{border:1px solid var(--line);border-radius:12px;margin-top:8px;background:var(--paper)}
+#tj-tree summary{list-style:none;display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer}
+#tj-tree summary::-webkit-details-marker{display:none}
+#tj-tree summary::after{content:"▾";margin-inline-start:auto;color:var(--muted)}
+#tj-tree details[open]>summary::after{content:"▴"}
+#tj-tree .cat,#tj-tree .hk{display:flex;align-items:center;gap:8px;padding:6px 12px;border-top:1px dashed var(--line);font-size:14.5px}
+#tj-tree .hk{padding-inline-start:40px;font-size:14px}
+#tj-tree label{display:flex;align-items:center;gap:8px;flex:1;cursor:pointer}
+#tj-tree input{width:20px;height:20px;accent-color:var(--accent);flex:none;margin:0}
+#tj-tree .more{border:0;background:none;color:var(--accent);font:inherit;font-size:12.5px;cursor:pointer;padding:4px}   /* a word the readings differ on: purple ink */
 .art svg .qru{fill:var(--qir);pointer-events:none}
 .qir h4{font-size:13px;font-weight:600;color:var(--muted);margin:10px 0 2px}
 .qir p{font-family:var(--naskh);font-size:17px;line-height:1.9;margin:0 0 4px;text-align:justify}
@@ -661,7 +680,7 @@ body.ts-on .art svg g.word.fb .hit{fill:color-mix(in srgb,var(--gharib) 34%,tran
 /* Recitation colours only what the engine gives for review (Ahmad, Nov 2026): the colours of reading mode (gharib, similar
    phrases, readings, subjects, notes) step aside, and what has been read is not tinted, so no colour reads as right or wrong.
    The word reached is highlighted yellow: where the reader is, not a verdict. A place for review is highlighted red (below). */
-body.ts-on .art svg g.word:is(.gh,.mt,.qr) path{fill:var(--ink)}
+body.ts-on .art svg g.word:is(.gh,.mt,.qr) path,body.ts-on .art svg path[data-tj]{fill:var(--ink)}
 body.ts-on .art svg :is(.mtu,.qru,.tpbar){display:none}
 body.ts-on .art svg :is(g.word.tpA,g.word.tpB,g.ayah-mark.tpA,g.ayah-mark.tpB,g.ayah-fragment.noted g.word,g.ayah-mark.noted,g.word.notedw) .hit,body.ts-on .art svg .banner.noted{fill:transparent}
 body.ts-on .art svg g.ayah-fragment.rda g.word .hit,body.ts-on .art svg g.ayah-mark.rda .hit,body.ts-on .art svg g.word.rdnow .hit{fill:transparent}
@@ -1137,7 +1156,10 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
       </div></div>
     <div class="opt"><h3><label for="set-nhl">تمييز ما علّقت عليه</label><p>الآية أو الكلمة تُظلَّل، والسورة يُظلَّل اسمها في مطلعها، والصفحة يُظلَّل رقمها. واللون تختاره مع كل تعليق أو لكل وسم.</p></h3><input id="set-nhl" type="checkbox" class="sw"></div>
     <div class="opt"><h3>تمييز الكلمات في صفحة المصحف<p id="wmark-help"></p></h3>
-      <div class="seg" id="seg-wmark" role="group" aria-label="نوع الكلمات المميزة في صفحة المصحف"><button type="button" data-v="">بلا</button><button type="button" data-v="gharib">الغريب</button><button type="button" data-v="mut">المتشابهات</button><button type="button" data-v="qir">القراءات</button></div></div>
+      <div class="seg" id="seg-wmark" role="group" aria-label="نوع الكلمات المميزة في صفحة المصحف"><button type="button" data-v="">بلا</button><button type="button" data-v="gharib">الغريب</button><button type="button" data-v="mut">المتشابهات</button><button type="button" data-v="qir">القراءات</button><button type="button" data-v="tj">التجويد</button></div></div>
+    <div class="opt" id="opt-tjrules" hidden><h3>أحكام التجويد الملوّنة<p>اختر ما يُلوَّن من الأحكام، أو حكمًا واحدًا كالقلقلة لتتدرّب على تتبّعه. وأسماء الألوان في نافذة الآية ← تبويب «التجويد» ← «ألوان التجويد».</p></h3>
+      <div class="tj-quick"><button type="button" class="btn" data-q="def">المقترح</button><button type="button" class="btn" data-q="all">كل الأحكام</button><button type="button" class="btn" data-q="none">لا شيء</button></div>
+      <div id="tj-tree"><p class="note">جارٍ تحميل الأحكام…</p></div></div>
     <div class="opt" id="opt-ruku" hidden><h3><label for="set-ruku">مواضع الركوع: حرف «ع» فوق الآية التي ينتهي عندها الركوع</label></h3><input id="set-ruku" type="checkbox" class="sw"></div>
     <div class="opt" id="opt-waqf" hidden><h3><label for="set-waqf">مرشد</label><p id="wq-desc">مرشد الوقف والابتداء بناءً على وقوف المصحف المعلّم للشيخ محمود خليل الحصري رحمه الله.</p><p>تأخذ كل جملة لونًا، فاقرأ حتى ينتهي اللون. وحيث يغمق اللون فذلك موضع إعادة: تقف على آخر الكلمات الغامقة، ثم تعود إلى أولها وتكمل حتى ينتهي اللون. وفي التسميع تبقى كلمتك تُظلَّل فوقها بصوتك. إرشاد من تلاوته، لا حكم.</p></h3><input id="set-waqf" type="checkbox" class="sw"></div>
     <div class="opt"><h3><label for="set-topics">التفصيل الموضوعي</label></h3><input id="set-topics" type="checkbox" class="sw"></div>
@@ -1859,7 +1881,7 @@ function markTip(svg, cls) {
   if (store.get(key, "0") === "1" || !+store.get("apptour", "0") || !svg.querySelector("g.word." + cls)) return;
   setTimeout(() => {
     const tap = matchMedia("(pointer:coarse)").matches ? "اضغط مطوّلًا" : "انقر";
-    tour(key, [["g.word." + cls, text(tap) + " وتستطيع إيقاف هذا التلوين أو اختيار غيره (الغريب أو المتشابهات أو القراءات) من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات»."]]);
+    tour(key, [["g.word." + cls, text(tap) + " وتستطيع إيقاف هذا التلوين أو اختيار غيره (الغريب أو المتشابهات أو القراءات أو التجويد) من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات»."]]);
   }, 700);
 }
 /* Similar phrases (mutashabihat): phrases that recur in other ayahs, from the QUL export converted at build time. */
@@ -2568,7 +2590,7 @@ async function paintSheet() {
   if (!pl) lisOn = false;
   $("#sh-listen").hidden = !pl; $("#sh-listen").setAttribute("aria-pressed", lisOn); $("#sh-listen-t").textContent = lisOn ? "استماع ✓" : "استماع";
   if (touch === "ayah" && level === "ayah") {   // word projects appear here, one row per word of the ayah
-    const words = projects.filter((p) => p.level === "word" && !p.notes && !p.act && !hidden.has(p.id));
+    const words = projects.filter((p) => p.level === "word" && !p.notes && !p.act && !p.tj && !hidden.has(p.id));
     list = [...list, ...words];
   }
   list = [...list.filter((p) => !p.notes && !p.act), ...list.filter((p) => p.act), ...list.filter((p) => p.notes)];   // my activity, then my notes, close the row of tabs
@@ -2633,7 +2655,7 @@ async function paintSheet() {
   } else subs.replaceChildren(...(group.items.length < 2 ? [] : group.items.map((p) => (p !== active && empty.has(p) ? dim(mk(subName(p), false, "tab", nothing)) : mk(subName(p), p === active, "tab", () => choose(p.id))))));
   const on = tabs.querySelector('[aria-selected="true"]');
   if (on) on.scrollIntoView({ block: "nearest", inline: "nearest" });
-  shown = active; $("#sh-report").hidden = !(active.asset || active.player); $("#sh-share").hidden = (!!active.player || (active.notes && !notes[level + ":" + key])) && !canBare();
+  shown = active; $("#sh-report").hidden = !(active.asset || active.player); $("#sh-share").hidden = (!!active.player || !!active.tj || (active.notes && !notes[level + ":" + key])) && !canBare();
   const el = active.level === "word" && level === "ayah" ? await wordsCard(active, quote) : await card(active, key);
   if (paintSheet.token !== token) return;
   el.classList.add("solo");
@@ -2686,7 +2708,8 @@ async function step(dir) {
 function ayahBlock(key, activeWord, root) {
   if (!root && (view !== "print" || render.fit) && inkBox.querySelector(`g.ayah-fragment[data-ayah-key="${key}"]`)) {   // the printed copy, wearing the colours of the page on screen
     root = inkBox;
-    inkBox.querySelectorAll(`g.ayah-fragment[data-ayah-key="${key}"] g.word`).forEach((w) => { const live = spread.querySelector(`g.word[data-word-key="${w.dataset.wordKey}"]`); if (live) ["gh", "mt", "qr"].forEach((c) => w.classList.toggle(c, live.classList.contains(c))); });
+    inkBox.querySelectorAll(`g.ayah-fragment[data-ayah-key="${key}"] g.word`).forEach((w) => { const live = spread.querySelector(`g.word[data-word-key="${w.dataset.wordKey}"]`); if (live) { ["gh", "mt", "qr"].forEach((c) => w.classList.toggle(c, live.classList.contains(c)));
+      const lp = live.querySelectorAll("path"), wp = w.querySelectorAll("path"); if (lp.length === wp.length) wp.forEach((x, i) => { if (lp[i].dataset.tj) x.dataset.tj = lp[i].dataset.tj; else delete x.dataset.tj; }); } });   // and the tajweed colours, letter by letter
   }
   const frags = [...(root || spread).querySelectorAll(`g.ayah-fragment[data-ayah-key="${key}"]`)].sort((a, b) => a.dataset.fragment - b.dataset.fragment);
   if (!frags.length) return null;
@@ -2810,11 +2833,13 @@ function wordsOfAyah(p, key) {   // the word entries of one ayah of a Surah-site
 // The words the readings differ on come from an index built with the site (instant); an ayah it lacks is asked for live.
 let qirIndex;
 function loadQirIndex() { return qirIndex || (qirIndex = getJSON("data/qiraat.json").then((j) => ({ w: j.w || {}, missing: new Set(j.missing || []) })).catch(() => { jsonCache.delete("data/qiraat.json"); return null; })); }
-/* Tajweed colouring of the printed page itself (Ahmad, Dec 2026; a trial behind ?tj until he approves it). quran.ws's letter
-   pages give every letter its own ink, and content/tajweed/{page}.json (scripts/tajweed.py) names the hukums on each character
-   of each word, by its offset in the word's KFGQPC text: the offset every path of the page carries, itself or through its
-   letter. A character under several hukums takes the colour of the topic that comes first in TJ_TOPICS. */
-const TJ_ON = (() => { const on = /[?&]tj\b/.test(location.search); try { if (on) sessionStorage.setItem("iqra-tj", "1"); return sessionStorage.getItem("iqra-tj") === "1"; } catch (e) { return on; } })();
+/* Tajweed colouring of the printed page itself (Ahmad, 15 Dec 2026). The pages are quran.ws's letter pages (quran-svg-elements
+   v2.0.0): every letter has its own ink, and every path carries, itself or through its letter, `data-at`, the offset of the
+   character it draws in its word's KFGQPC text. content/tajweed/{page}.json (scripts/tajweed.py) names the hukums on each
+   such character, from quran.ws's quran-tajweed run over those very words. Nothing is moved or redrawn: a letter only takes
+   a colour. It is one of the kinds of coloured words (wmark "tj"), the hukums coloured are chosen in the settings, and a
+   character under several takes the colour of the topic that comes first in TJ_TOPICS. The colours are ours; each is
+   named beside its sample in the tajweed tab, so the colour is never the only sign. */
 const TJ_TOPICS = ["madd", "qalqalah", "noon-tanween", "meem-sakinah", "mushaddadatan", "letter-relations", "tafkheem-tarqeeq"];
 const TJ_DEF = ["noon-tanween", "meem-sakinah", "mushaddadatan", "madd", "qalqalah"];
 const TJ_COL = {
@@ -2825,27 +2850,68 @@ const TJ_COL = {
   "mushaddadatan": ["#059669", "#4ee0b0"], "mutamathilain-sagheer": ["#475569", "#b2bdcc"], "mutajanisain-sagheer": ["#57534e", "#c9c2bb"],
   "tafkheem-ranks": ["#9d174d", "#f58bb8"], "always-tarqeeq-letters": ["#64748b", "#a9b6c8"], "ikhfa-ghunnah-quality": ["#a21caf", "#e38cf0"], "lam-jalalah": ["#86198f", "#e59cf0"], "raa-rules": ["#b91c1c", "#ff8a8a"], "alef-quality": ["#9333ea", "#c9a0ff"],
 };
-if (TJ_ON) { const v = (i) => Object.entries(TJ_COL).map(([k, c]) => `--tj-${k}:${c[i]}`).join(";"), st = document.createElement("style");
-  st.textContent = `:root{${v(0)}}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){${v(1)}}}:root[data-theme="dark"]{${v(1)}}` + Object.keys(TJ_COL).map((k) => `.art svg path[data-tj="${k}"]{fill:var(--tj-${k})}`).join(""); document.head.append(st); }
-let tjMeta = null;
+{ const v = (i) => Object.entries(TJ_COL).map(([k, c]) => `--tj-${k}:${c[i]}`).join(";"), st = document.createElement("style");
+  st.textContent = `:root{${v(0)}}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){${v(1)}}}:root[data-theme="dark"]{${v(1)}}` + Object.keys(TJ_COL).map((k) => `:is(.art svg,.ayah-block) path[data-tj="${k}"]{fill:var(--tj-${k})}`).join(""); document.head.append(st); }
+let tjMetaP = null, tjSel = null;
+function tjMeta() {
+  return tjMetaP || (tjMetaP = getJSON("data/tajweed-rules.json").then((m) => {
+    const cats = m.cats.filter((c) => TJ_COL[c[0]]).map(([id, name, topic]) => ({ id, name, topic, t: TJ_TOPICS.indexOf(topic) })), byCat = Object.fromEntries(cats.map((c) => [c.id, c]));
+    const all = m.hukums.map(([id, name, cat]) => ({ id, name, cat, c: byCat[cat] })), hukums = all.filter((h) => h.c);
+    const topics = TJ_TOPICS.map((id) => { const t = m.topics.find((x) => x[0] === id); return t && { id, name: t[1] }; }).filter(Boolean);
+    return { cats, byCat, all, hukums, byHukum: Object.fromEntries(hukums.map((h) => [h.id, h])), topics };
+  }).catch((e) => { tjMetaP = null; throw e; }));
+}
+const tjDefault = (m) => Object.fromEntries(m.hukums.filter((h) => TJ_DEF.includes(h.c.topic)).map((h) => [h.id, 1]));
+const tjSelected = (m) => { if (tjSel) return tjSel; try { tjSel = JSON.parse(store.get("tjrules", "null")); } catch (e) {} if (!tjSel) tjSel = tjDefault(m); return tjSel; };
+const tjEsc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 async function markTajweed(n, svg) {
-  if (!TJ_ON) return;
-  let rows;
-  try {
-    if (!tjMeta) { const m = await getJSON("data/tajweed-rules.json"), cat = Object.fromEntries(m.cats.map((c) => [c[0], c[2]]));
-      tjMeta = m.hukums.map(([id, , c]) => ({ c, t: TJ_DEF.includes(cat[c]) && TJ_COL[c] ? TJ_TOPICS.indexOf(cat[c]) : -1 })); }
-    rows = await getJSON(`content/tajweed/${pad(n)}.json`);
-  } catch (e) { return; }
-  if (!svg.isConnected) return;
+  const clear = () => svg.querySelectorAll("path[data-tj]").forEach((x) => delete x.dataset.tj);
+  if (wmark !== "tj") { clear(); return; }
+  let m, rows;
+  try { [m, rows] = await Promise.all([tjMeta(), getJSON(`content/tajweed/${pad(n)}.json`)]); } catch (e) { return; }
+  if (!svg.isConnected || wmark !== "tj") return;
+  clear();
+  const sel = tjSelected(m);
   for (const [wk, chars] of Object.entries(rows)) {
     const g = svg.querySelector(`g.word[data-word-key="${wk}"]`);
     if (!g) continue;
     const at = {};
-    chars.forEach(([i, ...hs]) => { let best = null; hs.forEach((h) => { const x = tjMeta[h]; if (x && x.t >= 0 && (!best || x.t < best.t)) best = x; }); if (best) at[i] = best.c; });
-    g.querySelectorAll("path").forEach((p) => { const i = p.dataset.at ?? (p.closest("g.letter") || {}).dataset?.at, c = i != null && at[i]; if (c) p.dataset.tj = c; else delete p.dataset.tj; });
+    chars.forEach(([i, ...hs]) => { let best = null; hs.forEach((x) => { const h = m.all[x]; if (h && h.c && sel[h.id] && (!best || h.c.t < best.t)) best = h.c; }); if (best) at[i] = best.id; });
+    if (!Object.keys(at).length) continue;
+    g.querySelectorAll("path").forEach((p) => { const i = p.dataset.at ?? (p.closest("g.letter") || {}).dataset?.at, c = i != null && at[i]; if (c) p.dataset.tj = c; });
   }
 }
-
+function remarkTajweed() { spread.querySelectorAll(".page[data-page] .art svg").forEach((svg) => markTajweed(+svg.closest(".page").dataset.page, svg)); }
+// The tajweed tab, «ألوان التجويد»: the hukums in this ayah or word, each with its colour and its name, and which are not coloured now.
+async function tajweedCard(p, key, el) {
+  let m, rows;
+  try { [m, rows] = await Promise.all([tjMeta(), getJSON(`content/tajweed/${pad(ctx.page)}.json`)]); }
+  catch (e) { el.append(para("تعذّر تحميل بيانات التجويد. تحقق من الاتصال ثم أعد فتح النافذة.")); return el; }
+  const sel = tjSelected(m), here = new Map();   // category -> Set of hukums
+  Object.entries(rows).filter(([wk]) => p.level === "word" ? wk === key : wk.startsWith(key + ":")).forEach(([, chars]) => chars.forEach(([, ...hs]) => hs.forEach((x) => {
+    const h = m.all[x]; if (!h || !h.c) return; const s0 = here.get(h.c.id) || new Set(); s0.add(h); here.set(h.c.id, s0); })));
+  const what = p.level === "word" ? "الكلمة" : "الآية";
+  if (!here.size) { el.append(para(`لا حكم مسجّل على هذه ${what} في البيانات.`)); }
+  else {
+    const ul = document.createElement("ul"); ul.className = "tj-rl";
+    m.cats.filter((c) => here.has(c.id)).sort((a, b) => a.t - b.t).forEach((c) => {
+      const hs = [...here.get(c.id)], on = hs.filter((h) => sel[h.id]), li = document.createElement("li"), i = document.createElement("i"), b = document.createElement("b");
+      i.className = "tj-sw" + (on.length ? "" : " off"); i.style.setProperty("--c", `var(--tj-${c.id})`);
+      b.textContent = c.name + (on.length ? "" : " (غير ملوّن الآن)"); li.append(i, b);
+      const names = hs.map((h) => h.name).filter((t) => t !== c.name);
+      if (names.length) { const sm = document.createElement("small"); sm.textContent = names.join("، "); li.append(sm); }
+      ul.append(li);
+    });
+    const h = document.createElement("h4"); h.className = "tj-h"; h.textContent = `أحكام التجويد في ${what}، بألوانها في صفحة المصحف`;
+    el.append(h, ul);
+    const note = para(wmark === "tj" ? "الحرف الذي يجتمع عليه أكثر من حكم يأخذ لون أولها في هذا الترتيب: المد، ثم القلقلة، ثم النون الساكنة والتنوين، ثم الميم الساكنة، ثم المشددتان." : "تلوين التجويد في صفحة المصحف مطفأ الآن. شغّله من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات» ← «التجويد».");
+    note.className = "note"; el.append(note);
+  }
+  const go = document.createElement("button"); go.type = "button"; go.className = "btn"; go.style.cssText = "width:auto;margin-top:8px"; go.textContent = "اختيار الأحكام الملوّنة";
+  go.addEventListener("click", () => { ctx = null; show(sheet, false); applySelection(); setSec = "look"; paintSettings(); show(settings, true); setTimeout(() => $("#opt-tjrules").scrollIntoView({ block: "start" }), 60); });
+  el.append(go);
+  return el;
+}
 async function markQir(svg) {
   svg.querySelectorAll("g.word.qr").forEach((g) => g.classList.remove("qr"));
   svg.querySelectorAll(".qru").forEach((n) => n.remove());
@@ -2908,7 +2974,7 @@ function entriesOf(p) {
 }
 // Whether a service has anything to show here. Personal tabs, the player and the topics are always there; a failed load keeps the tab.
 async function hasHere(p, key) {
-  if (p.notes || p.act || p.player || p.topics || (!p.file && !p.surah && !p.mut)) return true;
+  if (p.notes || p.act || p.player || p.topics || p.tj || (!p.file && !p.surah && !p.mut)) return true;
   if (p.mut) { const d = await loadMut(); return !d || !!(d.by[key] || []).length; }
   const data = await entriesOf(p);
   const full = (e) => !!e && (p.qiraat ? hasKhilaf(e["النص"]) : !!String(e["النص"] ?? "x").trim());
@@ -2927,6 +2993,7 @@ async function card(p, key) {
   if (p.act) return actCard(p.level);
   if (p.mut) return mutCard(key);
   if (p.topics) return topicsCard();
+  if (p.tj) return tajweedCard(p, key, el);
   if (!p.file && !p.surah) {
     el.classList.add("empty");
     el.append(para("لم يُربط بعد. يُضاف هذا المشروع من فنار."));
@@ -5291,7 +5358,7 @@ async function shareAs(kind) {
 }
 [["png", "png"], ["rv", "rv"], ["video", "video"], ["print", "print"], ["pdf", "pdf"], ["txt", "txt"], ["copy", "copy"]].forEach(([id, kind]) => $("#shr-" + id).addEventListener("click", () => shareAs(kind)));
 $("#shr-close").addEventListener("click", () => show(shareBox, false));
-$("#sh-share").addEventListener("click", () => openShare(shown && shown.player ? null : docShown(), true));
+$("#sh-share").addEventListener("click", () => openShare(shown && (shown.player || shown.tj) ? null : docShown(), true));   // (the tajweed colours share the ayah itself)
 
 /* Recitation following (Quran Lab TajweedFormer SDK). The model runs in the reader's own browser, inside Quran Lab's frame:
    it hears the recitation and reports what it heard. This app only follows the reader's place with that output: it finds
@@ -6081,7 +6148,7 @@ function tour(key, steps, again) {
 // The first visit to each section of the settings: a short round of what it holds.
 const SET_TOURS = {
   mushaf: [[".opt:has(#seg-view)", "طريقة عرض المصحف: مطابق للمطبوع صفحةً صفحة، أو نص تكبّره وتصغّره، أو آية وتحتها ما تختاره من التفاسير."], [".opt:has(#seg-touch)", "ما يفتحه اللمس في الصفحة: الآية كلها، أو الكلمة وحدها."], [".opt:has(#set-awake)", "إبقاء الشاشة مضاءة ما دام المصحف أمامك."], ["#tour-app", "تعيد من هنا عرض تلميحات التطبيق كلها، أو تلميحات التسميع."], [".opt:has(#seg-dock)", "«صفحة وصفحة»: حين تظهر صفحتان على الحاسب أو الجهاز اللوحي، يظهر محتوى الآية مكان الصفحة المقابلة، وتبقى الصفحة التي تقرأ فيها ظاهرة. واختر «نافذة منبثقة» لتعود النافذة فوق الصفحتين.", 2], ["#wtapon-row", "اللمسة السريعة على الكلمة: شغّلها لتُظهر نافذة صغيرة بمحتوى الكلمة، واختر تحتها ما يظهر فيها: المعنى أو الإعراب أو الصرف أو أكثر من واحد. والضغط المطوّل يفتح نافذة الكلمة كاملة.", 4], ["#book-row", "شكل الكتاب: تغمق الصفحة نحو الكعب كالكتاب المفتوح. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان، وتقلّب الورقة بإصبعك أو بالأسهم فتدور حول الكعب كورقة حقيقية.", 3], ["#set-mushaf .opt-i", "كل إعداد يظهر باسمه ومفتاحه فقط. اضغط «i» بجانب الاسم لتقرأ شرحه، والمفتاح الذي يُشغَّل ويُطفأ مربّع يكتب لك «مفعّل» أو «موقوف»، اضغطه في أي موضع منه.", 5]],
-  look: [[".opt:has(#seg-theme)", "المظهر: نهاري أو ليلي، أو تلقائي بحسب جهازك."], [".opt:has(#seg-wmark)", "تمييز الكلمات في الصفحة: الغريب أو المتشابهات أو القراءات، واحد منها في كل مرة، أو «بلا»."], [".opt:has(#set-topics)", "التفصيل الموضوعي: يظلّل الآيات التي تتناول موضوعًا واحدًا. يلغي تمييز الكلمات ما دام ظاهرًا."], [".opt:has(#set-nhl)", "تمييز ما كتبت عليه تعليقًا في صفحة المصحف."], [".opt:has(#set-waqf)", "مرشد: مرشد الوقف والابتداء من وقوف المصحف المعلّم للشيخ الحصري. يظلّل جمل الآية بلونين بالتناوب بين مواضع وقفه، والغامق موضع إعادة: تقف على آخره، ثم تعود إلى أوله وتكمل حتى ينتهي اللون.", 2], [".opt:has(#set-topics)", "التفصيل الموضوعي ومرشد الوقف والابتداء يعملان معًا: إذا شغّلتهما صار كل موضوع خطًّا ملوّنًا تحت كلماته، ويبقى تظليل المرشد ظاهرًا.", 3]],
+  look: [[".opt:has(#seg-theme)", "المظهر: نهاري أو ليلي، أو تلقائي بحسب جهازك."], [".opt:has(#seg-wmark)", "تمييز الكلمات في الصفحة: الغريب أو المتشابهات أو القراءات أو التجويد، واحد منها في كل مرة، أو «بلا»."], [".opt:has(#set-topics)", "التفصيل الموضوعي: يظلّل الآيات التي تتناول موضوعًا واحدًا. يلغي تمييز الكلمات ما دام ظاهرًا."], [".opt:has(#set-nhl)", "تمييز ما كتبت عليه تعليقًا في صفحة المصحف."], [".opt:has(#set-waqf)", "مرشد: مرشد الوقف والابتداء من وقوف المصحف المعلّم للشيخ الحصري. يظلّل جمل الآية بلونين بالتناوب بين مواضع وقفه، والغامق موضع إعادة: تقف على آخره، ثم تعود إلى أوله وتكمل حتى ينتهي اللون.", 2], [".opt:has(#set-topics)", "التفصيل الموضوعي ومرشد الوقف والابتداء يعملان معًا: إذا شغّلتهما صار كل موضوع خطًّا ملوّنًا تحت كلماته، ويبقى تظليل المرشد ظاهرًا.", 3]],
   recite: [[".opt:has(#set-tshide)", "إخفاء الكلمات في التسميع حتى تقرأها، لتختبر حفظك."], [".opt:has(#set-tshint)", "إذا توقفت أو أخطأت يظهر لك أول الكلمة التالية لحظة ثم يختفي."], [".opt:has(#set-tsfb)", "بعد كل آية يبيّن المواضع التي تحتاج مراجعة."], [".opt:has(#set-tsrec)", "يحفظ تسجيلًا لجلساتك على جهازك تسمعه لاحقًا. هذا التسجيل يبقى عندك (وفي Drive إن اخترت ذلك)، ولا علاقة له بالتصدّق بالتلاوة.", 2], ["#ql-share", "التصدّق بتلاوتك: بعد أن تنهي قراءة قد تسألك مكتبة Quran Lab، ثلاث مرات على الأكثر، هل تهب تسجيل تلاوتك لتحسين نماذج التسميع المفتوحة. هي وقفٌ لا يُباع، ولا يُرسل شيء قبل موافقتك، والقرار لك وحدك، ولك أن تقول «ليس الآن». ومن هنا تغيّر اختيارك متى شئت، وترى ما شاركته، وتحذفه.", 2], [".opt:has(#set-tsstrict)", "التسميع الصارم: لا تتقدّم المتابعة ولا تظهر كلمة حتى تقرأها؛ إن تجاوزت كلمة ولو واحدة بقي موضعك عندها ونبّهك لترجع إليها.", 3]],
   content: [["#set-sub", "اختر نوع المحتوى: المختصر، أو ما يظهر عند لمس الكلمة أو الآية أو رقم الصفحة أو ترويسة السورة، أو «دون اتصال» لتنزيل المحتوى."], ["#set-projects", "فعّل أو أوقف كل مشروع؛ ما توقفه لا يظهر في النافذة."]],
   mine: [["#set-author", "اسمك الذي يظهر توقيعًا على تعليقاتك حين تشاركها."], ["#dr-link", "اربط حسابك في Google Drive لتُحفظ علاماتك وتعليقاتك ونشاطك، وتتزامن بين أجهزتك."], ["#mine-save", "أو احفظ نسخة احتياطية في ملف على جهازك، واسترجعها متى شئت."]],
@@ -6106,6 +6173,8 @@ const TAB_HELP = {
   tafsir: "التفسير: سبعة تفاسير للآية من الأحدث إلى الأقدم: المختصر، والميسر، والوجيز، والسعدي، وابن كثير، والبغوي، والطبري. اختر منها من تحت التبويب، ويبقى اختيارك للمرة القادمة. ولغة المختصر تُختار من الإعدادات ← المحتوى.",
   lugha: "اللغة: معاني الكلمات والغريب والإعراب والصرف، تختار بينها من تحت التبويب. تظهر كلمات الآية صفًّا صفًّا، فاضغط كلمة لتُضاء في نص الآية.",
   tajweed: "التجويد: أحكام التجويد في كلمات هذه الآية، من مصدرين تختار بينهما من تحت التبويب: «المفصّل في تجويد كلام الله المنزل» بشرح كل كلمة، والأرقام فيه هوامش للتعريفات والتنبيهات تضغطها لتراها، و«أحكام التجويد في كلمات العزيز الحميد».",
+  "tajweed-colors": "ألوان التجويد: أحكام التجويد في هذه الآية، كل حكم بلونه في صفحة المصحف واسمه. شغّل التلوين واختر الأحكام من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات» ← «التجويد».",
+  "tajweed-colors-word": "ألوان التجويد: أحكام التجويد في هذه الكلمة، كل حكم بلونه في صفحة المصحف واسمه.",
   "surah-intro": "مقدمة السورة من موسوعة التفسير في موقع الدرر السنية: أسماء السورة، وفضائلها وخصائصها إن وردت فيها، والمكي والمدني، ومقاصدها، وموضوعاتها. تختار بينها من الأزرار تحت التبويب، والأرقام في النص حواشٍ تضغطها لتراها.",
   mutashabihat: "المتشابهات: عبارات من هذه الآية تتكرر بلفظ قريب في مواضع أخرى من القرآن، مع تلك المواضع والفرق بينها، لينتبه الحافظ لما قد يخلط بينه.",
   "qiraat-word": "القراءات: الكلمات التي قرأها بعض القرّاء بوجه غير رواية حفص المكتوبة في هذا المصحف، ومن قرأ بكل وجه.",
@@ -6329,6 +6398,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 38, d: "١٥ ديسمبر ٢٠٢٦", items: [
+    ["تلوين أحكام التجويد في صفحة المصحف", "تتلوّن حروف الأحكام نفسها في صفحة المصحف المطبوع، ولا يتغيّر شيء في رسمها. شغّله من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات» ← «التجويد»، واختر تحته الأحكام الملوّنة، أو حكمًا واحدًا لتتدرّب عليه. وأسماء الألوان في نافذة الآية ← تبويب «التجويد» ← «ألوان التجويد»."],
+  ] },
   { n: 37, d: "١٥ ديسمبر ٢٠٢٦", items: [
     ["اسم القارئ في المشغّل", "يظهر اسم القارئ في شريط الاستماع أسفل الصفحة. اضغط عليه لتختار قارئًا آخر، فتستمر التلاوة بصوته من الآية التي تسمعها، دون فتح إعدادات الاستماع."],
   ] },
@@ -7157,7 +7229,8 @@ function paintSettings() {
   $("#set-tshide").checked = tsHide; $("#set-tsmark").checked = tsNoMark; $("#set-tsstrict").checked = tsStrict; $("#set-ruku").checked = showRuku;
   { const ok = "wakeLock" in navigator || IOS_WAKE; $("#set-awake").checked = awake && ok; $("#set-awake").disabled = !ok; $("#awake-note").textContent = ok ? "لا تنطفئ الشاشة ما دام التطبيق ظاهرًا أمامك. قد يزيد استهلاك البطارية." : "متصفحك لا يدعم هذه الخاصية."; }
   $("#set-waqf").checked = showWaqf; $("#opt-waqf").hidden = WAQF_HIDDEN && !WQ_PREVIEW; $("#set-topics").checked = showTopics; $("#set-ayat").checked = showAyat; press("seg-wmark", wmark);
-  $("#wmark-help").textContent = { "": "لا تُميَّز كلمات.", gharib: "كلمات الغريب بالأحمر.", mut: "العبارات المتشابهة بالأزرق؛ ولمسها يعرض مواضعها الأخرى.", qir: "كلمات الخلاف بين القراءات بالبنفسجي؛ ولمسها يعرض أوجه الخلاف." }[wmark];
+  $("#wmark-help").textContent = { "": "لا تُميَّز كلمات.", gharib: "كلمات الغريب بالأحمر.", mut: "العبارات المتشابهة بالأزرق؛ ولمسها يعرض مواضعها الأخرى.", qir: "كلمات الخلاف بين القراءات بالبنفسجي؛ ولمسها يعرض أوجه الخلاف.", tj: "حروف أحكام التجويد بألوانها، والحرف وحده يتلوّن ولا يتغيّر شيء في رسم الصفحة. وأسماء الألوان في نافذة الآية ← تبويب «التجويد»." }[wmark];
+  $("#opt-tjrules").hidden = wmark !== "tj"; if (wmark === "tj") tjPaintTree();
   document.querySelectorAll("#set-tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === setSec));
   { const t = $("#set-tabs"), b = t.querySelector(`button[data-v="${setSec}"]`); if (b && t.scrollWidth > t.clientWidth) { const tr = t.getBoundingClientRect(), br = b.getBoundingClientRect(); if (br.left < tr.left || br.right > tr.right) t.scrollLeft += br.left < tr.left ? br.left - tr.left - 12 : br.right - tr.right + 12; } }   // on a phone the tab bar scrolls: keep the chosen tab in view
   ["mushaf", "look", "recite", "content", "mine", "news", "contact"].forEach((k) => { $("#set-" + k).hidden = setSec !== k; });
@@ -7235,8 +7308,40 @@ $("#seg-wmark").addEventListener("click", (e) => {
   wmark = b.dataset.v; store.set("wmark", wmark);
   if (wmark && showRuku) setRuku(false);
   showGharib = wmark === "gharib"; showMut = wmark === "mut"; showQir = wmark === "qir";
-  remarkGharib(); remarkMut(); remarkQir(); paintSettings();
+  remarkGharib(); remarkMut(); remarkQir(); remarkTajweed(); paintSettings();
 });
+
+// The settings: the hukums coloured, in their topics, categories and kinds.
+async function tjPaintTree() {
+  const tree = $("#tj-tree"); let m;
+  try { m = await tjMeta(); } catch (e) { tree.replaceChildren(para("تعذّر تحميل الأحكام.")); return; }
+  const sel = tjSelected(m), hs = (c) => m.hukums.filter((h) => h.cat === c.id);
+  if (!tree.dataset.done) {
+    tree.innerHTML = m.topics.map((t) => { const cs = m.cats.filter((c) => c.topic === t.id); if (!cs.length) return "";
+      return `<details><summary><input type="checkbox" data-t="${t.id}" aria-label="${tjEsc(t.name)}"><b>${tjEsc(t.name)}</b></summary>` +
+        cs.map((c) => { const h = hs(c); return `<div class="cat"><label><input type="checkbox" data-c="${c.id}"><i class="tj-sw" style="--c:var(--tj-${c.id})"></i>${tjEsc(c.name)}</label>${h.length > 1 ? `<button type="button" class="more" data-more="${c.id}" aria-expanded="false">أنواعه</button>` : ""}</div>` +
+          (h.length > 1 ? `<div data-of="${c.id}" hidden>${h.map((x) => `<div class="hk"><label><input type="checkbox" data-h="${x.id}">${tjEsc(x.name)}</label></div>`).join("")}</div>` : ""); }).join("") + "</details>"; }).join("");
+    tree.dataset.done = "1";
+  }
+  const state = (ids) => { const k = ids.filter((id) => sel[id]).length; return k === 0 ? 0 : k === ids.length ? 2 : 1; };
+  tree.querySelectorAll("[data-h]").forEach((x) => { x.checked = !!sel[x.dataset.h]; });
+  tree.querySelectorAll("[data-c]").forEach((x) => { const s0 = state(hs(m.byCat[x.dataset.c]).map((h) => h.id)); x.checked = s0 === 2; x.indeterminate = s0 === 1; });
+  tree.querySelectorAll("[data-t]").forEach((x) => { const s0 = state(m.hukums.filter((h) => h.c.topic === x.dataset.t).map((h) => h.id)); x.checked = s0 === 2; x.indeterminate = s0 === 1; });
+}
+function tjChanged() { store.set("tjrules", JSON.stringify(tjSel)); tjPaintTree(); remarkTajweed(); }
+$("#tj-tree").addEventListener("click", (e) => {
+  const mb = e.target.closest("[data-more]"); if (mb) { const b = $(`#tj-tree [data-of="${mb.dataset.more}"]`); b.hidden = !b.hidden; mb.setAttribute("aria-expanded", String(!b.hidden)); mb.textContent = b.hidden ? "أنواعه" : "إخفاء الأنواع"; return; }
+  if (e.target.matches("summary input")) e.stopPropagation();
+});
+$("#tj-tree").addEventListener("change", async (e) => {
+  const m = await tjMeta(), x = e.target, sel = tjSelected(m), set = (ids) => ids.forEach((id) => { if (x.checked) sel[id] = 1; else delete sel[id]; });
+  if (x.dataset.h) set([x.dataset.h]);
+  else if (x.dataset.c) set(m.hukums.filter((h) => h.cat === x.dataset.c).map((h) => h.id));
+  else if (x.dataset.t) set(m.hukums.filter((h) => h.c.topic === x.dataset.t).map((h) => h.id));
+  tjChanged();
+});
+$("#opt-tjrules .tj-quick").addEventListener("click", async (e) => { const q = e.target.dataset.q; if (!q) return; const m = await tjMeta();
+  tjSel = q === "all" ? Object.fromEntries(m.hukums.map((h) => [h.id, 1])) : q === "def" ? tjDefault(m) : {}; tjChanged(); });
 
 /* ---------- search: imla'i spelling in, place in the printed mushaf out ---------- */
 const MARKS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;

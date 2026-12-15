@@ -1,6 +1,8 @@
 """Tajweed colouring of the printed mushaf page itself (Ahmad, Dec 2026).
 
-Usage: python3 scripts/tajweed.py <letters bundle dir> <annotations.json> <rules.json> <public dir>
+Usage (scripts/tajweed.sh runs both):
+  python3 scripts/tajweed.py edition <letters bundle dir> <edition.json>      the page words as an edition for the engine
+  python3 scripts/tajweed.py build <letters bundle dir> <annotations.json> <rules.json> <public dir>
 
 The page is quran.ws's letter bundle (quran-svg-elements v2.0.0): every letter of every word is its own <g class="letter">,
 and every path in it carries, directly or through its letter, `data-at`: the code-point offset in the word's KFGQPC text
@@ -14,9 +16,7 @@ Writes:
 """
 import glob, hashlib, json, os, sys, unicodedata
 
-src, ann_path, rules_path, out = sys.argv[1:5]
-ann = json.load(open(ann_path, encoding="utf8"))
-rules = json.load(open(rules_path, encoding="utf8"))
+mode, src = sys.argv[1:3]
 
 words, page_of = {}, {}
 for f in sorted(glob.glob(os.path.join(src, "index/by-page/*.json"))):
@@ -28,6 +28,13 @@ for f in sorted(glob.glob(os.path.join(src, "index/by-page/*.json"))):
 for k in words: words[k].sort()
 text = {k: " ".join(q for _, q, _ in ws) for k, ws in words.items()}
 order = sorted(text, key=lambda k: tuple(map(int, k.split(":"))))
+if mode == "edition":
+    json.dump({"id": "quran-svg-elements-kfgqpc", "riwayah": "hafs-an-asim", "script": "uthmani", "ayahs": {k: text[k] for k in order}},
+              open(sys.argv[3], "w", encoding="utf8"), ensure_ascii=False)
+    sys.exit(print(f"tajweed: edition of {len(order)} ayahs from the page words"))
+ann_path, rules_path, out = sys.argv[3:6]
+ann = json.load(open(ann_path, encoding="utf8"))
+rules = json.load(open(rules_path, encoding="utf8"))
 digest = hashlib.sha256("\u0001".join(k + "\u0000" + text[k] for k in order).encode("utf8")).hexdigest()
 if digest != ann["edition"]["sha256"]:
     sys.exit(f"tajweed: the page words give {digest}, the annotations were made on {ann['edition']['sha256']}; not used")
@@ -49,7 +56,6 @@ for k, spans in ann["spans"].items():
         start, end, rule = sp[:3]
         fs, fe = (sp[3], sp[4]) if len(sp) > 4 else (start, end)
         h = hidx[by_rule[ann["ruleIds"][rule]]]
-        p = fs
         cover = set(range(fs, fe))
         # a letter in the focus takes the marks written on it (the shaddah, the harakah, the sukoon) with it
         for i in range(fs, fe):
