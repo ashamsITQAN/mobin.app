@@ -1659,6 +1659,7 @@ async function fillPage(n) {
   markGharib(n, svg);
   markMut(svg);
   markQir(svg);
+  markTajweed(n, svg);
   markWaqf(svg);
   marginTabs(n, svg);
   rukuPaint(svg);
@@ -2809,6 +2810,42 @@ function wordsOfAyah(p, key) {   // the word entries of one ayah of a Surah-site
 // The words the readings differ on come from an index built with the site (instant); an ayah it lacks is asked for live.
 let qirIndex;
 function loadQirIndex() { return qirIndex || (qirIndex = getJSON("data/qiraat.json").then((j) => ({ w: j.w || {}, missing: new Set(j.missing || []) })).catch(() => { jsonCache.delete("data/qiraat.json"); return null; })); }
+/* Tajweed colouring of the printed page itself (Ahmad, Dec 2026; a trial behind ?tj until he approves it). quran.ws's letter
+   pages give every letter its own ink, and content/tajweed/{page}.json (scripts/tajweed.py) names the hukums on each character
+   of each word, by its offset in the word's KFGQPC text: the offset every path of the page carries, itself or through its
+   letter. A character under several hukums takes the colour of the topic that comes first in TJ_TOPICS. */
+const TJ_ON = (() => { const on = /[?&]tj\b/.test(location.search); try { if (on) sessionStorage.setItem("iqra-tj", "1"); return sessionStorage.getItem("iqra-tj") === "1"; } catch (e) { return on; } })();
+const TJ_TOPICS = ["madd", "qalqalah", "noon-tanween", "meem-sakinah", "mushaddadatan", "letter-relations", "tafkheem-tarqeeq"];
+const TJ_DEF = ["noon-tanween", "meem-sakinah", "mushaddadatan", "madd", "qalqalah"];
+const TJ_COL = {
+  "madd-lazim": ["#c0102e", "#ff6b7d"], "madd-far-hamz": ["#d1366f", "#ff8db5"], "madd-arid": ["#d26a00", "#ffae4d"], "madd-tabee": ["#9a6b00", "#e6be4f"], "leen-letters": ["#b45a1f", "#f0a06a"],
+  "qalqalah-ranks": ["#1d4ed8", "#7ea6ff"],
+  "ikhfa-haqiqi": ["#15803d", "#5fd38a"], "idgham-bi-ghunnah": ["#0f766e", "#4fd1c5"], "idgham-bila-ghunnah": ["#6b7280", "#aab3bf"], "idgham-kamil": ["#4b5563", "#c0c7d1"], "idgham-naqis": ["#0e7490", "#59c9e3"], "iqlab": ["#7c3aed", "#b79cff"], "izhar-halqi": ["#0369a1", "#6cc0f0"], "izhar-mutlaq": ["#155e75", "#7fd3e8"],
+  "idgham-shafawi": ["#16a34a", "#6be091"], "ikhfa-shafawi": ["#4d7c0f", "#a3d65c"], "izhar-shafawi": ["#0891b2", "#67d4ee"],
+  "mushaddadatan": ["#059669", "#4ee0b0"], "mutamathilain-sagheer": ["#475569", "#b2bdcc"], "mutajanisain-sagheer": ["#57534e", "#c9c2bb"],
+  "tafkheem-ranks": ["#9d174d", "#f58bb8"], "always-tarqeeq-letters": ["#64748b", "#a9b6c8"], "ikhfa-ghunnah-quality": ["#a21caf", "#e38cf0"], "lam-jalalah": ["#86198f", "#e59cf0"], "raa-rules": ["#b91c1c", "#ff8a8a"], "alef-quality": ["#9333ea", "#c9a0ff"],
+};
+if (TJ_ON) { const v = (i) => Object.entries(TJ_COL).map(([k, c]) => `--tj-${k}:${c[i]}`).join(";"), st = document.createElement("style");
+  st.textContent = `:root{${v(0)}}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){${v(1)}}}:root[data-theme="dark"]{${v(1)}}` + Object.keys(TJ_COL).map((k) => `.art svg path[data-tj="${k}"]{fill:var(--tj-${k})}`).join(""); document.head.append(st); }
+let tjMeta = null;
+async function markTajweed(n, svg) {
+  if (!TJ_ON) return;
+  let rows;
+  try {
+    if (!tjMeta) { const m = await getJSON("data/tajweed-rules.json"), cat = Object.fromEntries(m.cats.map((c) => [c[0], c[2]]));
+      tjMeta = m.hukums.map(([id, , c]) => ({ c, t: TJ_DEF.includes(cat[c]) && TJ_COL[c] ? TJ_TOPICS.indexOf(cat[c]) : -1 })); }
+    rows = await getJSON(`content/tajweed/${pad(n)}.json`);
+  } catch (e) { return; }
+  if (!svg.isConnected) return;
+  for (const [wk, chars] of Object.entries(rows)) {
+    const g = svg.querySelector(`g.word[data-word-key="${wk}"]`);
+    if (!g) continue;
+    const at = {};
+    chars.forEach(([i, ...hs]) => { let best = null; hs.forEach((h) => { const x = tjMeta[h]; if (x && x.t >= 0 && (!best || x.t < best.t)) best = x; }); if (best) at[i] = best.c; });
+    g.querySelectorAll("path").forEach((p) => { const i = p.dataset.at ?? (p.closest("g.letter") || {}).dataset?.at, c = i != null && at[i]; if (c) p.dataset.tj = c; else delete p.dataset.tj; });
+  }
+}
+
 async function markQir(svg) {
   svg.querySelectorAll("g.word.qr").forEach((g) => g.classList.remove("qr"));
   svg.querySelectorAll(".qru").forEach((n) => n.remove());
