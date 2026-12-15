@@ -31,6 +31,7 @@ async function get(url, tries = 7) {
     try {
       const r = await fetch(url, { headers: { "User-Agent": UA }, redirect: "follow" });
       if (r.status === 404) return null;
+      if (r.status === 429) { const wait = Math.min(60, +r.headers.get("retry-after") || 5 * i); await new Promise((res) => setTimeout(res, wait * 1000)); throw new Error("HTTP 429"); }
       if (!r.ok) throw new Error("HTTP " + r.status);
       return Buffer.from(await r.arrayBuffer());
     } catch (e) {
@@ -58,18 +59,29 @@ for (const [pack, p] of Object.entries(offline.packs)) {
 }
 
 // 2. bring it, 10 at a time (GitHub Pages turns many at once away)
-const list = [...files], missing = [], failed = [];
-let done = 0, bytes = 0, next = 0;
-await Promise.all(Array.from({ length: 10 }, async () => {
-  while (next < list.length) {
-    const rel = list[next++];
-    try {
-      const buf = await get(SITE + rel.split("/").map(encodeURIComponent).join("/"));
-      if (!buf) missing.push(rel); else { await put(rel, buf); bytes += buf.length; }
-    } catch (e) { failed.push(rel); }
-    if (++done % 500 === 0) console.log(`  ${done}/${list.length}`);
-  }
-}));
+const list = [...files], missing = [];
+let failed = [], done = 0, bytes = 0;
+async function pass(items, width) {
+  let next = 0; const bad = [];
+  await Promise.all(Array.from({ length: width }, async () => {
+    while (next < items.length) {
+      const rel = items[next++];
+      try {
+        const buf = await get(SITE + rel.split("/").map(encodeURIComponent).join("/"));
+        if (!buf) missing.push(rel); else { await put(rel, buf); bytes += buf.length; }
+      } catch (e) { bad.push(rel); }
+      if (++done % 500 === 0) console.log(`  ${done}/${list.length}`);
+    }
+  }));
+  return bad;
+}
+failed = await pass(list, 10);
+// what the site turned away (HTTP 429): again after a pause, fewer at a time
+for (let round = 1; failed.length && round <= 3; round++) {
+  console.log(`retrying ${failed.length} files (round ${round}) after a pause`);
+  await new Promise((res) => setTimeout(res, 45000 * round));
+  failed = await pass(failed, 3);
+}
 for (const must of ["index.html", "data/meta.json"]) {
   try { await stat(join(out, must)); } catch (e) { throw new Error("missing " + must + " from " + SITE); }
 }
