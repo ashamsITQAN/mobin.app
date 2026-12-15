@@ -6122,7 +6122,7 @@ async function offPull(list, unit, quiet) {   // bring a unit's packs in step wi
 function offTick(id) { const row = document.querySelector(`#off-list li[data-u="${id}"] small`), b = offBusy.get(id); if (row && b) row.textContent = `جارٍ التنزيل… ${ar(b[0])} من ${ar(b[1])} ملف`; }
 async function paintOffline() {
   const ul = $("#off-list"), st = $("#off-status");
-  if (NATIVE) { st.textContent = "في تطبيق «مبين» على الجوال: المصحف وفهارسه ومحتواه كله محفوظ داخل التطبيق، ويعمل دون اتصال، ويُحدَّث مع كل تحديث للتطبيق."; ul.replaceChildren(); return; }
+  if (NATIVE) { st.textContent = "في تطبيق «مبين» على الجوال: المصحف وفهارسه ومحتواه محفوظ داخل التطبيق ويعمل دون اتصال، ويُحدَّث مع كل تحديث للتطبيق. إلا صفحات طبعة ١٤٠٥ إن اخترتها، فتُجلب من الإنترنت."; ul.replaceChildren(); return; }
   if (!("caches" in window)) { st.textContent = "هذا المتصفح لا يدعم الحفظ للعمل دون اتصال."; return; }
   let list; try { list = await offFetchList(); } catch (e) { list = null; }
   const c = await caches.open(KEPT), mb = (b) => (b >= 1048576 ? ar(Math.round(b / 1048576)) + " م.ب" : ar(Math.max(1, Math.round(b / 1024))) + " ك.ب");

@@ -20,11 +20,13 @@ const out = join(native, "www");
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const SITE = opt("--site", "https://mobin.app").replace(/\/+$/, "") + "/";
-const SKIP = new Set(String(opt("--skip", "")).split(",").filter(Boolean));
+// The 1405 print is a view a reader may choose (229 MB of pages): left to the network unless asked for with --skip ""
+const SKIP = new Set(String(opt("--skip", "mushaf-1405")).split(",").filter(Boolean));
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 const NOT_IN_APP = new Set(["admin.html", "stats.html", "CNAME", "sw.js"]);
 
-async function get(url, tries = 4) {
+let firstErr = "";
+async function get(url, tries = 7) {
   for (let i = 1; ; i++) {
     try {
       const r = await fetch(url, { headers: { "User-Agent": UA }, redirect: "follow" });
@@ -32,8 +34,8 @@ async function get(url, tries = 4) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return Buffer.from(await r.arrayBuffer());
     } catch (e) {
-      if (i >= tries) throw new Error(url + ": " + e.message);
-      await new Promise((res) => setTimeout(res, 500 * i * i));
+      if (i >= tries) { firstErr = firstErr || url + ": " + e.message; throw new Error(url + ": " + e.message); }
+      await new Promise((res) => setTimeout(res, 1000 * i * i));
     }
   }
 }
@@ -55,10 +57,10 @@ for (const [pack, p] of Object.entries(offline.packs)) {
   Object.keys(p.files).forEach((f) => files.add(f));
 }
 
-// 2. bring it, 24 at a time
+// 2. bring it, 10 at a time (GitHub Pages turns many at once away)
 const list = [...files], missing = [], failed = [];
 let done = 0, bytes = 0, next = 0;
-await Promise.all(Array.from({ length: 24 }, async () => {
+await Promise.all(Array.from({ length: 10 }, async () => {
   while (next < list.length) {
     const rel = list[next++];
     try {
@@ -110,4 +112,5 @@ console.log(`site: ${SITE}  build: ${ver || "?"}`);
 for (const [k, [n, b]] of Object.entries(packSizes)) console.log(`  pack ${k}: ${n} files, ${mb(b)}`);
 console.log(`brought ${list.length - missing.length - failed.length} of ${list.length} files, ${mb(bytes)}`);
 if (missing.length) console.log(`::notice::${missing.length} files not on the site (left to the network): ${missing.slice(0, 15).join(", ")}${missing.length > 15 ? " …" : ""}`);
-if (failed.length) { console.log(`::error::${failed.length} files failed: ${failed.slice(0, 15).join(", ")}`); process.exit(1); }
+console.log(`skipped packs: ${[...SKIP].join(", ") || "none"}`);
+if (failed.length) { console.log("first error: " + firstErr); console.log(`::error::${failed.length} files failed: ${failed.slice(0, 15).join(", ")}`); process.exit(1); }
