@@ -2870,16 +2870,23 @@ async function markTajweed(n, svg) {
   let m, rows;
   try { [m, rows] = await Promise.all([tjMeta(), getJSON(`content/tajweed/${pad(n)}.json`)]); } catch (e) { return; }
   if (!svg.isConnected || wmark !== "tj") return;
-  clear();
+  clear(); tjApply(svg, m, rows);
+}
+// Puts the colours on the words of one page found under root: the page on screen, or a copy of it (an ayah shared as an image).
+function tjApply(root, m, rows) {
   const sel = tjSelected(m);
   for (const [wk, chars] of Object.entries(rows)) {
-    const g = svg.querySelector(`g.word[data-word-key="${wk}"]`);
+    const g = root.querySelector(`g.word[data-word-key="${wk}"]`);
     if (!g) continue;
     const at = {};
     chars.forEach(([i, ...hs]) => { let best = null; hs.forEach((x) => { const h = m.all[x]; if (h && h.c && sel[h.id] && (!best || h.c.t < best.t)) best = h.c; }); if (best) at[i] = best.id; });
     if (!Object.keys(at).length) continue;
     g.querySelectorAll("path").forEach((p) => { const i = p.dataset.at ?? (p.closest("g.letter") || {}).dataset?.at, c = i != null && at[i]; if (c) p.dataset.tj = c; });
   }
+}
+async function tjCopy(root, n) {   // the same, for a copy of a page that is not on screen
+  if (wmark !== "tj") return;
+  try { const [m, rows] = await Promise.all([tjMeta(), getJSON(`content/tajweed/${pad(n)}.json`)]); tjApply(root, m, rows); } catch (e) {}
 }
 function remarkTajweed() { spread.querySelectorAll(".page[data-page] .art svg").forEach((svg) => markTajweed(+svg.closest(".page").dataset.page, svg)); }
 // The tajweed tab, «ألوان التجويد»: the hukums in this ayah or word, each with its colour and its name, and which are not coloured now.
@@ -4659,6 +4666,7 @@ function sortedNotes() {
 const MARK_INK = [["qr", "#7a35b5"], ["gh", "#b0362b"], ["mt", "#0b5cad"]], SEL_INK = "#0d6858";
 function inkAyah(c, mark) {
   c.querySelectorAll("path").forEach((n) => n.setAttribute("fill", n.dataset.kind === "ayah_mark_ornament" ? "#a67c2e" : "#1b2421"));
+  if (wmark === "tj") c.querySelectorAll("path[data-tj]").forEach((n) => { const k = TJ_COL[n.dataset.tj]; if (k) n.setAttribute("fill", k[0]); });   // shared while the tajweed colouring is on: its colours, as in the light mode (Ahmad)
   if (mark) c.querySelectorAll("g.word." + mark).forEach((w) => { const m = MARK_INK.find(([k]) => w.classList.contains(k)); w.querySelectorAll("path").forEach((n) => n.setAttribute("fill", m ? m[1] : SEL_INK)); });
 }
 // What a shared ayah marks: the word, for content on a word; the recurring phrases, for those of an ayah; else nothing.
@@ -5138,12 +5146,13 @@ const stageClip = document.createElement("div"), stageBox = document.createEleme
 stageClip.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;contain:strict;visibility:hidden;pointer-events:none"; stageClip.setAttribute("aria-hidden", "true");
 stageBox.style.cssText = "position:absolute;left:0;top:0;width:520px"; stageClip.append(stageBox); document.body.append(stageClip);
 async function rootOfPage(n) {   // the page as shown, or an unseen copy of it laid out off screen
-  if ((view !== "print" || render.fit) && inkBox.querySelector(`[data-page="${n}"] g.word`)) return inkBox;
+  if ((view !== "print" || render.fit) && inkBox.querySelector(`[data-page="${n}"] g.word`)) { await tjCopy(inkBox.querySelector(`[data-page="${n}"]`), n); return inkBox; }
   if (view === "print" && !render.fit && spread.querySelector(`.page[data-page="${n}"] .art svg g.word`)) return spread;
   const box = document.createElement("div"), doc = new DOMParser().parseFromString(await getSVG(n), "image/svg+xml"), svg = document.importNode(doc.documentElement, true);
   svg.removeAttribute("width"); svg.removeAttribute("height"); svg.style.cssText = "display:block;width:100%;height:100%";
   box.style.cssText = "width:420px;height:" + 420 / RATIO + "px"; box.append(svg); stageBox.append(box);
   try { decorate(svg); } catch (e) {}   // its touch areas give every line the same channel (rangeBlock)
+  await tjCopy(svg, n);
   return box;
 }
 /* Ayahs from..to of a surah as the mushaf prints them (Ahmad): the surah's header, the basmala when the range opens the
