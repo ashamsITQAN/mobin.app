@@ -3610,7 +3610,7 @@ $("#pl-again").addEventListener("click", () => jumpStep(0));
 $("#pl-stop").addEventListener("click", stopSession);
 audio.addEventListener("error", () => { if (S && S.phase === "play") { toast("انقطع تحميل التلاوة."); stopSession(); } });
 let toastTimer;
-function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.toggle("hi", alertOpen()); t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4200); }
+function toast(msg, ms) { const t = $("#toast"); t.textContent = msg; t.classList.toggle("hi", alertOpen()); t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms || 4200); }
 
 // Entry points from the content window: listen once, or start memorising from here.
 /* ---------- reporting a mistake in Fanar content: goes to Fanar's issue reports with the asset and the place ---------- */
@@ -5795,8 +5795,21 @@ async function micOpen() {
   const node = new AudioWorkletNode(ctx, "iqra-tap"), mute = ctx.createGain(); mute.gain.value = 0; src.connect(node); node.connect(mute); mute.connect(ctx.destination);
   const m = { stream, ctx, node, rate: ctx.sampleRate, queue: [], sink: null, level: 0, quietMs: 0, spoke: false, rec: null, parts: [] };
   node.port.onmessage = (e) => micTap(m, e.data);
-  if (tsRec && window.MediaRecorder) { try { const ty = REC_TYPES.find((t) => MediaRecorder.isTypeSupported(t)); m.rec = new MediaRecorder(stream, { ...(ty ? { mimeType: ty } : {}), audioBitsPerSecond: REC_RATE }); m.rec.ondataavailable = (e) => { if (e.data && e.data.size) m.parts.push(e.data); }; m.rec.start(1000); } catch (e) { m.rec = null; } }
+  if (tsRec) recStart(m);
   return m;
+}
+// The session's recording (when the reader chose to keep one): each type the browser says it can write is tried in turn,
+// as one it names may still fail to start (Ahmad, 15 Dec 2026: a recording was not kept, and nothing said why).
+function recStart(m) {
+  if (!window.MediaRecorder) { m.recErr = "no-recorder"; return; }
+  for (const ty of [...REC_TYPES.filter((t) => MediaRecorder.isTypeSupported(t)), ""]) {
+    try {
+      const rec = new MediaRecorder(m.stream, { ...(ty ? { mimeType: ty } : {}), audioBitsPerSecond: REC_RATE });
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) m.parts.push(e.data); };
+      rec.onerror = (e) => { m.recErr = (e && e.error && e.error.name) || "error"; console.warn("[rec]", m.recErr); };
+      rec.start(1000); m.rec = rec; m.recErr = null; return;
+    } catch (e) { m.recErr = (e && e.name) || "error"; }
+  }
 }
 function micTap(m, b) {   // one block of 2048 samples from the microphone
   let sum = 0; for (let k = 0; k < b.length; k++) sum += b[k] * b[k];
@@ -5810,11 +5823,22 @@ function feedOpen(f) {   // tests: f = { samples: Float32Array, rate, speed }; b
   m.timer = setInterval(() => { const b = at < f.samples.length ? f.samples.slice(at, at + n) : new Float32Array(n); if (b.length < n) { const z = new Float32Array(n); z.set(b); micTap(m, z); } else micTap(m, b); at += n; if (at >= f.samples.length) f.done = true; }, step);
   return m;
 }
+// says what became of the recording: "" (none was asked for), "saved", "nosession" (no whole ayah was read, so there is
+// no session to keep it with), "empty" (the browser gave no sound), "norec" (the browser would not record) or "failed"
 async function micClose(id) {
-  const m = mic; mic = null; if (!m) return;
-  if (m.rec) { await new Promise((res) => { m.rec.onstop = res; try { m.rec.stop(); } catch (e) { res(); } }); if (id && m.parts.length) recPut(id, new Blob(m.parts, { type: m.rec.mimeType || "audio/webm" })).catch(() => {}); }
+  const m = mic; mic = null; if (!m) return "";
+  let said = "";
+  if (m.rec || m.recErr) {
+    if (m.rec && m.rec.state !== "inactive") await new Promise((res) => { m.rec.onstop = res; setTimeout(res, 3000); try { m.rec.stop(); } catch (e) { res(); } });   // (a recorder that has stopped by itself sends no stop)
+    const size = m.parts.reduce((t, b) => t + b.size, 0);
+    if (!id) said = size ? "nosession" : "";
+    else if (!size) said = m.rec ? "empty" : "norec";
+    else { try { await recPut(id, new Blob(m.parts, { type: (m.rec && m.rec.mimeType) || m.parts[0].type || "audio/webm" })); said = "saved"; } catch (e) { console.warn("[rec]", e); said = "failed"; } }
+    if (said !== "saved" && m.recErr) console.warn("[rec] recorder:", m.recErr);
+  }
   if (m.timer) clearInterval(m.timer);
   try { m.node.disconnect(); m.stream.getTracks().forEach((t) => t.stop()); await m.ctx.close(); } catch (e) {}
+  return said;
 }
 // recordings live in the browser's own database on this device, one per session: an m4a file (AAC) where the browser can
 // write one, else what it can write (Firefox: ogg or webm), at 96 kbit/s
@@ -5923,7 +5947,10 @@ async function folTake() {   // one sitting: the microphone until the reader end
   } catch (e) {
     if (!e || e.code !== "cancelled") { tsSay(qlSay(e)); console.warn("[quranlab]", e && e.code, e && e.message, e && e.errorCause); window.__quranlab = { error: e && e.code, message: e && e.message, cause: e && e.errorCause }; tsBegin(qlModel ? "go" : ""); $("#ts-bar").classList.remove("live"); }
   }
-  qlSession = null; FOL.take = null; const kept = FOL.gs && FOL.gs.size; await micClose(kept ? id : null); actSave();
+  qlSession = null; FOL.take = null; const kept = FOL.gs && FOL.gs.size, rec = await micClose(kept ? id : null); actSave();
+  // the reader who keeps recordings is told what became of this one, rather than finding it missing later
+  const recSaid = { saved: "حُفظ تسجيل الجلسة على هذا الجهاز. تجده في «مساحتي» ← «الجلسات».", nosession: "لم يُحفظ التسجيل: يُحفظ مع الجلسة، ولا تُحفظ الجلسة إلا إذا تعرّف التطبيق على آية كاملة قرأتها من أولها إلى آخرها.", empty: "لم يُحفظ التسجيل: لم يصل من الميكروفون صوت يُسجَّل.", norec: "لم يُحفظ التسجيل: لم يبدأ هذا المتصفح التسجيل الصوتي.", failed: "لم يُحفظ التسجيل: تعذّر حفظه في ذاكرة المتصفح على هذا الجهاز." }[rec];
+  if (recSaid) toast(recSaid, 9000);
 }
 // Hints for a first visit: each step rings one thing on the screen and says in a few words what it is for.
 // A step may carry a third item, the update that brought it (1 when absent). The device keeps the last update it saw of
@@ -6040,7 +6067,7 @@ async function folStart() {
     ["#ts-begin", "زر التسجيل. في أول مرة انتظر حتى يكتمل تنزيل نموذج التسميع ويصير الزر أحمر، ثم اضغطه واسمح بالميكروفون واقرأ من أي موضع."],
     ["#ts-end", "إيقاف التسميع وإنهاء الجلسة."],
     ["#ts-eye", "العين: أخفِ الآيات لتختبر حفظك، أو أظهرها لتقرأ والتطبيق يتابعك."],
-    ["#ts-imam", "فاتح، مرشد الإمام في التراويح وقيام الليل والنوافل. اضغطه قبل الصلاة ثم «ابدأ التلاوة»: يظلّل ما تقرؤه والآيات ظاهرة، فإن تردّدت رأيت موضعك والكلمة التالية. ويبقى على موضعك في التكبير والركوع والسجود والفاتحة، بلا رسائل ولا اهتزاز. لحفظ تلاوتك فعّل «الاحتفاظ بتسجيل صوتي لجلساتي» في الإعدادات، وأنهِ الجلسة بعد الصلاة.", 3],
+    ["#ts-imam", "فاتح، مرشد الإمام في التراويح وقيام الليل والنوافل. اضغطه قبل الصلاة ثم «ابدأ التلاوة»: يظلّل ما تقرؤه والآيات ظاهرة، فإن تردّدت رأيت موضعك والكلمة التالية. ويبقى على موضعك في التكبير والركوع والسجود والفاتحة، بلا رسائل ولا اهتزاز. لحفظ تلاوتك فعّل «تسجيل جلساتي على هذا الجهاز» في الإعدادات، وأنهِ الجلسة بعد الصلاة.", 3],
     ["#ts-act", "نشاطي: جلساتك وختمتك وإحصاءاتك."],
     ["#ts-help", "شرح مفصّل لطريقة التسميع، وصفحة الخصوصية."],
     ["#ts-bar", "التصدّق بتلاوتك: بعد أن تنهي قراءة قد تسألك مكتبة Quran Lab، ثلاث مرات على الأكثر، هل تهب تسجيل تلاوتك لتحسين نماذج التسميع المفتوحة. هي وقفٌ لا يُباع، ولا يُرسل شيء قبل موافقتك، والقرار لك وحدك، ولك أن تقول «ليس الآن». وتغيّره متى شئت من الإعدادات ← التسميع والتلاوة.", 2],
@@ -6451,7 +6478,7 @@ function actCard(lv) {
       ul.append(li);
     });
     const all = acEl("button", "btn", "كل نشاطي"); all.type = "button"; all.style.marginTop = "10px"; all.addEventListener("click", openActivity);
-    body.append(ul, all, acEl("p", "note", "التسجيل يبدأ من أول الجلسة، لا من هذا الموضع. يُحفظ التسجيل فقط إذا فعّلت الاحتفاظ به من الإعدادات ← «التسميع والتلاوة»."));
+    body.append(ul, all, acEl("p", "note", "التسجيل يبدأ من أول الجلسة، لا من هذا الموضع. يُحفظ التسجيل فقط إذا فعّلت «تسجيل جلساتي على هذا الجهاز» من الإعدادات ← «التسميع والتلاوة»، وقرأت في الجلسة آية كاملة على الأقل."));
   })();
   return el;
 }
@@ -6861,7 +6888,7 @@ async function recBkPaint() {
   $("#set-recbk").checked = recBk;
   if (!recBk) { recSay(""); return; }
   const { n, size } = await recSizes();
-  if (!/جارٍ|رُفع|لم يكتمل/.test($("#rec-status").textContent)) recSay(!driveLinked() ? "اربط Google Drive أولًا لتُحفظ التسجيلات فيه." : n ? `عدد التسجيلات على هذا الجهاز: ${ar(n)}، وحجمها ${mb(size)}. تُرفع عند المزامنة.` : "لا تسجيلات على هذا الجهاز بعد. فعّل «الاحتفاظ بتسجيل صوتي» من قسم التسميع.");
+  if (!/جارٍ|رُفع|لم يكتمل/.test($("#rec-status").textContent)) recSay(!driveLinked() ? "اربط Google Drive أولًا لتُحفظ التسجيلات فيه." : n ? `عدد التسجيلات على هذا الجهاز: ${ar(n)}، وحجمها ${mb(size)}. تُرفع عند المزامنة.` : "لا تسجيلات على هذا الجهاز بعد. فعّل «تسجيل جلساتي على هذا الجهاز» من قسم «التسميع والتلاوة».");
 }
 function queueSync() { if (!GOOGLE_CLIENT_ID || !driveLinked()) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), 2500); }
 function driveUnlink() { store.set("drive", ""); store.set("drive-file", ""); store.set("gmail", ""); driveFile = ""; if (gToken && window.google) { try { google.accounts.oauth2.revoke(gToken, () => {}); } catch (e) {} } gToken = ""; $("#sync-chip").hidden = true; setSync("أُلغي الربط. بياناتك باقية على هذا الجهاز، ونسختها في Drive لم تُحذف."); paintMine(); }
