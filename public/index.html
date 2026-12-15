@@ -3385,7 +3385,7 @@ async function startSession(c) {
     steps = [{ kind: "listen", a: 1, b: meta.surahs[c.surah].ayahs, st: 0, en: t.dur || 0, reps: 1, label: surahName(c.surah) + " كاملة" }];
     S = { c, t, fine: null, steps, T, tk: listenSession(T, c, steps[0]), ph: [], wd: "", i: 0, rep: 0, phase: "play", paused: false, gapLeft: 0, gapAll: 0, last: 0, now: 0 };
     playerBar.hidden = false;
-    try { wake = await navigator.wakeLock.request("screen"); } catch (e) {}
+    if (!wake) { wake = true; holdAwake(true); }
     if (!spread.querySelector(`.page[data-page="${meta.surahs[c.surah].page}"]`)) cur = meta.surahs[c.surah].page;
     await render(); if (S) { toast("تلاوة غير مزمّنة: لا تتابع الصفحةُ القارئَ."); act(S.tk.start()); }
     return;
@@ -3398,7 +3398,7 @@ async function startSession(c) {
   S = { c, t, fine, steps, T, tk, ph: [], wd: "", i: 0, rep: 0, phase: "play", paused: false, gapLeft: 0, gapAll: 0, last: 0, now: 0 };
   if (!c.listen) statEv("rp");
   playerBar.hidden = false; refit();
-  try { wake = await navigator.wakeLock.request("screen"); } catch (e) {}
+  if (!wake) { wake = true; holdAwake(true); }
   act(S.tk.start());
 }
 // The listening repeat (Ahmad, 8 Dec 2026): 1 to 99 times, typed in Arabic or Latin digits.
@@ -3489,7 +3489,7 @@ function stopSession() {
   lkFlush();
   clearInterval(ticker); ticker = null;
   audio.pause();
-  if (wake) { try { wake.release(); } catch (e) {} wake = null; }
+  if (wake) { wake = null; holdAwake(false); }
   if (!S) return;
   S = null; playerBar.hidden = true;
   paintNow(); refit();
@@ -6061,7 +6061,7 @@ $("#ac-help").addEventListener("click", () => tour("actour", [["#ac-tabs", "مس
 function tsBegin(st) { const b = $("#ts-begin"); b.hidden = !st; b.disabled = st === "wait"; $("#ts-begin-t").textContent = st === "wait" ? "انتظر التجهيز…" : "ابدأ التلاوة"; if (st) $("#ts-bar").classList.remove("live"); }
 async function folStart() {
   if (FOL.on) return folStop();
-  close(); FOL.on = true; FOL.done = new Map(); FOL.skipW = new Set(); FOL.full = new Set(); FOL.gs = new Set(); FOL.now = ""; FOL.g1 = FOL.g2 = null;
+  close(); FOL.on = true; if (!FOL.awake) { FOL.awake = true; holdAwake(true); } FOL.done = new Map(); FOL.skipW = new Set(); FOL.full = new Set(); FOL.gs = new Set(); FOL.now = ""; FOL.g1 = FOL.g2 = null;
   document.body.classList.add("ts-on"); $("#ts-go").setAttribute("aria-pressed", "true"); $("#ts-bar").hidden = false; refit(); tsBegin("wait"); folPaint(false);
   tour("tstour", [   // the first time: what each tool of the bar is
     ["#ts-begin", "زر التسجيل. في أول مرة انتظر حتى يكتمل تنزيل نموذج التسميع ويصير الزر أحمر، ثم اضغطه واسمح بالميكروفون واقرأ من أي موضع."],
@@ -6081,7 +6081,7 @@ async function folStart() {
   } catch (e) { $("#ts-prog").hidden = true; tsBegin(""); tsSay(qlSay(e)); window.__quranlab = { error: e && e.code, message: e && e.message, cause: e && e.errorCause }; }
 }
 function folStop() {
-  FOL.on = false; if (qlSession && FOL.take && !FOL.take.fin) { if (tsDev) qlSession.cancel().catch(() => {}); else takeEnd(true); } imamSet(false); FOL.away = null; $("#ts-bar").classList.remove("away"); document.body.classList.remove("ts-on"); $("#ts-go").setAttribute("aria-pressed", "false"); $("#ts-bar").hidden = true; refit(); $("#ts-bar").classList.remove("live");
+  FOL.on = false; if (FOL.awake) { FOL.awake = false; holdAwake(false); } if (qlSession && FOL.take && !FOL.take.fin) { if (tsDev) qlSession.cancel().catch(() => {}); else takeEnd(true); } imamSet(false); FOL.away = null; $("#ts-bar").classList.remove("away"); document.body.classList.remove("ts-on"); $("#ts-go").setAttribute("aria-pressed", "false"); $("#ts-bar").hidden = true; refit(); $("#ts-bar").classList.remove("live");
   spread.querySelectorAll(".art svg g.word.rd,.art svg g.word.rdnow,.art svg g.word.fb,.art svg .pre").forEach((w) => w.classList.remove("rd", "rdnow", "fb", "pre")); spread.querySelectorAll(".rda").forEach((f) => f.classList.remove("rda"));
 }
 $("#ts-go").addEventListener("click", folStart);
@@ -6411,14 +6411,39 @@ if (matchMedia("(pointer:coarse)").matches && phoneTools.matches) setDock(true);
 $("#tour-app").addEventListener("click", () => { ["apptour", "ghtip", "mttip", "qrtip", "notetour", ...Object.keys(SET_TOURS).map((k) => "settour-" + k)].forEach((k) => store.set(k, "0")); close(); tourAsked = true; appTour(0); });
 $("#tour-ts").addEventListener("click", () => { store.set("tstour", "0"); tourAsked = true; close(); if (FOL.on) folStop(); folStart(); });
 // Keep the screen on while reading: asked of the system while the app is in view, and again each time it comes back into view.
-let awake = store.get("awake", "1") === "1", wakeLock = null;   // on unless the reader turns it off
+// A recitation session and the tasmee' hold it too, even with the setting off, since the iPhone ending them by locking cuts the
+// microphone and the recitation. On an iPhone or iPad the system's own lock is not enough (Ahmad's iPhone X, 15 Dec 2026: the
+// screen went off after the auto-lock time and the tasmee' and the recitation stopped): before iOS 16.4 Safari has no such lock,
+// and an app opened from the home screen got one that did nothing until iOS 18.4. There a tiny silent video, black, 16 pixels,
+// with no sound track, plays on a loop out of sight, which iOS counts as something being watched and so keeps the screen on.
+const IOS_WAKE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+let awake = store.get("awake", "1") === "1", wakeLock = null, wakeHolds = 0, wakeVid = null;   // on unless the reader turns it off
+const wakeWanted = () => (awake || wakeHolds > 0) && document.visibilityState === "visible";
+function wakeVideo(on) {
+  if (!IOS_WAKE) return;
+  if (on && !wakeVid) {
+    wakeVid = document.createElement("video");
+    wakeVid.setAttribute("playsinline", ""); wakeVid.setAttribute("muted", ""); wakeVid.setAttribute("aria-hidden", "true"); wakeVid.muted = true; wakeVid.loop = true; wakeVid.disablePictureInPicture = true; wakeVid.tabIndex = -1;
+    wakeVid.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0.01;pointer-events:none;z-index:-1";
+    wakeVid.src = "data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMrbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAB9AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAlV0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAB9AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAAAAABAAAAAAHNbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAgABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABeG1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAThzdGJsAAAAuHN0c2QAAAAAAAAAAQAAAKhhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAALmF2Y0MBQsAe/+EAFmdCwB7ZHsBEAAADAAQAAAMACDxYuSABAAVoy4PEyAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAApEAAAKRAAAABhzdHRzAAAAAAAAAAEAAAACAABAAAAAABRzdHNzAAAAAAAAAAEAAAABAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAACAAAAAQAAABxzdHN6AAAAAAAAAAAAAAACAAAChgAAAAsAAAAUc3RjbwAAAAAAAAABAAADWwAAAGJ1ZHRhAAAAWm1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALWlsc3QAAAAlqXRvbwAAAB1kYXRhAAAAAQAAAABMYXZmNjAuMTYuMTAwAAAACGZyZWUAAAKZbWRhdAAAAm8GBf//a9xF6b3m2Ui3lizYINkj7u94MjY0IC0gY29yZSAxNjQgcjMxMDggMzFlMTlmOSAtIEguMjY0L01QRUctNCBBVkMgY29kZWMgLSBDb3B5bGVmdCAyMDAzLTIwMjMgLSBodHRwOi8vd3d3LnZpZGVvbGFuLm9yZy94MjY0Lmh0bWwgLSBvcHRpb25zOiBjYWJhYz0wIHJlZj0zIGRlYmxvY2s9MTotMzotMyBhbmFseXNlPTB4MToweDExMSBtZT1oZXggc3VibWU9NyBwc3k9MSBwc3lfcmQ9Mi4wMDowLjcwIG1peGVkX3JlZj0xIG1lX3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxsaXM9MSA4eDhkY3Q9MCBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0tNCB0aHJlYWRzPTEgbG9va2FoZWFkX3RocmVhZHM9MSBzbGljZWRfdGhyZWFkcz0wIG5yPTAgZGVjaW1hdGU9MSBpbnRlcmxhY2VkPTAgYmx1cmF5X2NvbXBhdD0wIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0wIHdlaWdodHA9MCBrZXlpbnQ9MiBrZXlpbnRfbWluPTEgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD0wIHJjX2xvb2thaGVhZD0yIHJjPWNyZiBtYnRyZWU9MSBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMjAAgAAAAA9liIQF85///w9FAAFXn4AAAAAHQZo4C+c6gA==";
+    document.body.append(wakeVid);
+  }
+  if (!wakeVid) return;
+  if (on) { if (wakeVid.paused) { const pr = wakeVid.play(); if (pr) pr.catch(() => {}); } }   // refused (Low Power Mode): tried again at the next touch
+  else if (!wakeVid.paused) wakeVid.pause();
+}
 async function keepAwake() {
+  const want = wakeWanted();
+  wakeVideo(want);
   try {
-    if (awake && !wakeLock && "wakeLock" in navigator && document.visibilityState === "visible") { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); }
-    else if (!awake && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
+    if (want && !wakeLock && "wakeLock" in navigator) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; if (wakeWanted()) setTimeout(keepAwake, 500); }); }
+    else if (!want && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
   } catch (e) { wakeLock = null; }
 }
+// A recitation or a tasmee' asks to hold the screen on while it lasts, and lets it go when it ends.
+function holdAwake(on) { wakeHolds = Math.max(0, wakeHolds + (on ? 1 : -1)); keepAwake(); }
 document.addEventListener("visibilitychange", keepAwake); keepAwake();
+["pointerup", "touchend", "keydown"].forEach((t) => document.addEventListener(t, () => { if (wakeVid && wakeVid.paused && wakeWanted()) keepAwake(); }, { passive: true, capture: true }));
 $("#set-book").addEventListener("change", (e) => { book = e.target.checked; store.set("book", book ? "1" : "0"); render(); });
 $("#set-awake").addEventListener("change", (e) => { awake = e.target.checked; store.set("awake", awake ? "1" : "0"); keepAwake(); });
 
@@ -7041,7 +7066,7 @@ function paintSettings() {
   $("#set-tsfb").checked = tsFb; $("#set-tsrec").checked = tsRec; $("#set-tshint").checked = tsHint;
   $("#set-nhl").checked = noteHl;
   $("#set-tshide").checked = tsHide; $("#set-tsmark").checked = tsNoMark; $("#set-tsstrict").checked = tsStrict; $("#set-ruku").checked = showRuku;
-  { const ok = "wakeLock" in navigator; $("#set-awake").checked = awake && ok; $("#set-awake").disabled = !ok; $("#awake-note").textContent = ok ? "لا تنطفئ الشاشة ما دام التطبيق ظاهرًا أمامك. قد يزيد استهلاك البطارية." : "متصفحك لا يدعم هذه الخاصية."; }
+  { const ok = "wakeLock" in navigator || IOS_WAKE; $("#set-awake").checked = awake && ok; $("#set-awake").disabled = !ok; $("#awake-note").textContent = ok ? "لا تنطفئ الشاشة ما دام التطبيق ظاهرًا أمامك. قد يزيد استهلاك البطارية." : "متصفحك لا يدعم هذه الخاصية."; }
   $("#set-waqf").checked = showWaqf; $("#opt-waqf").hidden = WAQF_HIDDEN && !WQ_PREVIEW; $("#set-topics").checked = showTopics; $("#set-ayat").checked = showAyat; press("seg-wmark", wmark);
   $("#wmark-help").textContent = { "": "لا تُميَّز كلمات.", gharib: "كلمات الغريب بالأحمر.", mut: "العبارات المتشابهة بالأزرق؛ ولمسها يعرض مواضعها الأخرى.", qir: "كلمات الخلاف بين القراءات بالبنفسجي؛ ولمسها يعرض أوجه الخلاف." }[wmark];
   document.querySelectorAll("#set-tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === setSec));
