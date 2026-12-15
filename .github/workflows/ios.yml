@@ -102,6 +102,27 @@ jobs:
             native/build/shots
           if-no-files-found: warn
 
+      # 1b) an unsigned build for a real iPhone, for testing before there is a developer account: it is signed on the
+      #     person's own computer with a free Apple Account (Sideloadly on Windows), which keeps it working 7 days.
+      - name: Unsigned iPhone build (IPA) for testing
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/dev \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            GOOGLE_REVERSED_CLIENT_ID="$GREV" MARKETING_VERSION="$MVER" CURRENT_PROJECT_VERSION="$BUILDNO" \
+            build | tail -20
+          mkdir -p build/ipa/Payload
+          cp -R build/dev/Build/Products/Release-iphoneos/App.app build/ipa/Payload/
+          (cd build/ipa && zip -qry "../Mobin-$MVER-$BUILDNO-unsigned.ipa" Payload)
+          ls -la build/*.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobin-iphone-unsigned-ipa
+          path: native/build/*.ipa
+          retention-days: 14
+          compression-level: 0
+
       # 2) by hand: a signed archive sent to App Store Connect (TestFlight first, then review)
       - name: Signed archive and upload to App Store Connect
         if: github.event_name == 'workflow_dispatch' && inputs.upload
