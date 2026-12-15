@@ -412,6 +412,13 @@ body:not(.by-ayah) .art svg g.word:hover .hit,.art svg g.word:is(.sel,.prs) .hit
 #pl-step{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pl-sub{display:flex;gap:0 8px;flex-wrap:wrap;color:var(--muted);font-size:12px}
 .pl-sub span:empty{display:none}
+/* The reciter, in the player itself: his name, and a tap opens the list of reciters; the recitation goes on from the ayah being heard (Ahmad, 15 Dec 2026) */
+#pl-rec{flex:0 1 auto;min-width:0;max-width:100%;display:inline-flex;align-items:center;gap:3px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:0 8px;margin:1px 0;font:inherit;font-size:12px;line-height:1.55;color:var(--ink);cursor:pointer}
+#pl-rec[hidden]{display:none}
+#pl-rec span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pl-rec::after{content:"▾";flex:none;color:var(--muted)}   /* a mark that it opens a list, besides the frame */
+#pl-rec:hover{background:var(--tint)}
+#pl-rec:disabled{opacity:.6;cursor:progress}
 #pl-phase{font-weight:600;color:var(--accent)}
 #pl-phase.say{color:var(--gharib)}
 .pl-ctl{flex:none;display:flex;gap:4px;align-items:center}
@@ -469,7 +476,7 @@ body:not(.by-ayah) .art svg g.word:hover .hit,.art svg g.word:is(.sel,.prs) .hit
 
 /* Three tools float at the foot of the screen on the right, over the page: a finger's tap brings them and takes them away. */
 #dock{position:fixed;right:10px;bottom:calc(12px + env(safe-area-inset-bottom,0px));transition:bottom .2s}
-body.ts-on #dock,body:has(#player:not([hidden])) #dock{bottom:calc(64px + env(safe-area-inset-bottom,0px))}   /* the recitation bar stands at the foot: the tools step up above it */
+body.ts-on #dock{bottom:calc(64px + env(safe-area-inset-bottom,0px))}body:has(#player:not([hidden])) #dock{bottom:calc(var(--plh,64px) + env(safe-area-inset-bottom,0px))}   /* the recitation bar stands at the foot: the tools step up above it */
 #dock{z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:8px}   /* the writing runs right to left, so the start is the right edge */
 .dockb{display:inline-flex;align-items:center;gap:7px;line-height:1;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer}
 #dock .dockb{box-shadow:0 3px 12px rgba(0,0,0,.18)}
@@ -1008,7 +1015,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 <button type="button" class="fs" id="full-next" aria-label="الصفحة التالية">‹</button>
 
 <div id="player" hidden>
-  <div class="pl-info"><strong id="pl-step"></strong><div class="pl-sub"><span id="pl-phase"></span><span id="pl-rep"></span><span id="pl-left"></span></div></div>
+  <div class="pl-info"><strong id="pl-step"></strong><div class="pl-sub"><button type="button" id="pl-rec" hidden aria-haspopup="dialog"><span></span></button><select id="pl-reciter" hidden aria-hidden="true" tabindex="-1"></select><span id="pl-phase"></span><span id="pl-rep"></span><span id="pl-left"></span></div></div>
   <div class="pl-ctl" dir="ltr">   <!-- media controls keep their usual order everywhere: back, again, play, forward, stop -->
     <button type="button" id="pl-prev" class="btn pli" aria-label="الخطوة السابقة" title="السابقة"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M17 6v12l-8.500-6z"/><path d="M7 6v12"/></svg></button>
     <button type="button" id="pl-again" class="btn pli" aria-label="إعادة الخطوة" title="إعادة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.340-5.660"/><path d="M4 4v4.500h4.500"/></svg></button>
@@ -3396,7 +3403,7 @@ async function startSession(c) {
   else { const U = hzUnits(c, t, fine); tk = new T.Session(U.tk, tkOpts(c)); steps = tk.steps.map(U.step); }
   if (!steps.length) { toast("لا توجد خطوات في هذه الجلسة."); return; }
   S = { c, t, fine, steps, T, tk, ph: [], wd: "", i: 0, rep: 0, phase: "play", paused: false, gapLeft: 0, gapAll: 0, last: 0, now: 0 };
-  if (!c.listen) statEv("rp");
+  if (!c.listen && !c.swap) statEv("rp");   // (a reciter changed in the player goes on with the same session)
   playerBar.hidden = false; refit();
   if (!wake) { wake = true; holdAwake(true); }
   act(S.tk.start());
@@ -3566,6 +3573,7 @@ function paintPlayer() {
   if (!S) return;
   const s = S.steps[S.i], reciting = S.phase !== "play";
   $("#pl-step").textContent = `${KIND[s.kind]} · ${s.label}`;
+  plRecPaint();
   $("#pl-rep").textContent = S.c.listen && S.c.times > 1 ? `المرة ${ar(S.c.run)} من ${ar(S.c.times)}` : s.reps > 1 ? `المرة ${ar(S.rep + 1)} من ${ar(s.reps)}` : "";
   $("#pl-phase").textContent = S.paused ? "متوقف مؤقتًا" : S.phase === "play" ? "استمع" : S.phase === "gap" ? (S.final ? "ردّد الآن، وهي الأخيرة" : "ردّد الآن") : S.final ? "ردّد ثم اضغط «تم»" : "ردّد ثم اضغط «التالي»";
   $("#pl-phase").classList.toggle("say", reciting && !S.paused);
@@ -3603,6 +3611,43 @@ async function followAyah(a) {
   const el = spread.querySelector("g.ayah-fragment.now");
   if (el && stage.scrollHeight > stage.clientHeight) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
+// The reciter in the player (Ahmad, 15 Dec 2026): his name shows, and the same list of reciters as the listening settings opens
+// from it. A new reciter goes on from the start of the ayah being heard (in memorising, of the passage being worked on), at the
+// same speed and with the rest of the session as it was set.
+const plRecSel = $("#pl-reciter");
+// The player may take a third line on a phone (the reciter's name under the passage): the floating tools stand above it as tall as it is, and the page fits the room left.
+if (window.ResizeObserver) new ResizeObserver(() => { if (playerBar.hidden) return; document.body.style.setProperty("--plh", Math.max(64, playerBar.offsetHeight + 9) + "px"); refit(); }).observe(playerBar);
+function plRecPaint() {
+  const b = $("#pl-rec"); if (!S) { b.hidden = true; return; }
+  const id = S.c.reciter;
+  loadReciters().then((list) => {
+    if (!S || S.c.reciter !== id) return;
+    const r = list.find((x) => x.id === id); if (!r) { b.hidden = true; return; }
+    b.firstChild.textContent = rpName(r); b.hidden = false;
+    b.setAttribute("aria-label", "القارئ: " + rpName(r) + ". اضغط لتغييره"); b.title = "تغيير القارئ";
+    if (plRecSel._rpList !== list) { plRecSel._rpList = list; plRecSel.replaceChildren(...list.map((x) => { const o = document.createElement("option"); o.value = x.id; o.textContent = recLabel(x); return o; })); }
+    plRecSel.value = id;
+  }).catch(() => { b.hidden = true; });
+}
+$("#pl-rec").addEventListener("click", () => { if (S) { plRecSel.value = S.c.reciter; openRecPick(plRecSel); } });
+plRecSel.addEventListener("change", async () => {
+  const id = plRecSel.value, me = S;
+  if (!S || id === S.c.reciter) return;
+  const c = S.c, s = S.steps[S.i], b = $("#pl-rec");
+  const from = c.listen ? (S.t.at ? (S.now || s.a) : c.from) : s.a;   // an untimed recitation does not say where it is: from where it began
+  b.disabled = true;
+  let t; try { t = await loadTrack(id, c.surah); } catch (e) { t = null; }
+  b.disabled = false;
+  if (S !== me) return;
+  if (!t) { plRecSel.value = c.reciter; toast("تعذّر جلب تلاوة هذا القارئ. تحقق من الاتصال أو اختر قارئًا آخر."); return; }
+  if (!c.listen && !t.at) { plRecSel.value = c.reciter; toast(UNTIMED); return; }   // memorising needs timings: the session stays as it was
+  if (c.listen && t.at && !t.at[from]) { plRecSel.value = c.reciter; toast("توقيت هذه الآية غير متوفر لهذا القارئ."); return; }
+  hz.reciter = id; saveHz();   // the choice is kept, as in the listening settings
+  const opt = F("reciter").querySelector(`option[value="${id}"]`); if (opt) F("reciter").value = id;
+  const cr = $("#card-reciter"); if (cr && cr.querySelector(`option[value="${id}"]`)) cr.value = id;
+  const r = (plRecSel._rpList || []).find((x) => x.id === id);
+  startSession({ ...c, reciter: id, swap: true, from: c.listen && !t.at ? 1 : from, to: c.listen && !t.at ? meta.surahs[c.surah].ayahs : c.to }).then(() => { if (S && r && t.at) toast(`القارئ الآن: ${rpName(r)}، من الآية ${ar(from)}`); });   // (an untimed one says so itself, from the surah's start)
+});
 $("#pl-toggle").addEventListener("click", togglePlay);
 $("#pl-prev").addEventListener("click", () => jumpStep(-1));
 $("#pl-next").addEventListener("click", () => jumpStep(1));
@@ -6247,6 +6292,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 37, d: "١٥ ديسمبر ٢٠٢٦", items: [
+    ["اسم القارئ في المشغّل", "يظهر اسم القارئ في شريط الاستماع أسفل الصفحة. اضغط عليه لتختار قارئًا آخر، فتستمر التلاوة بصوته من الآية التي تسمعها، دون فتح إعدادات الاستماع."],
+  ] },
   { n: 36, d: "١٤ ديسمبر ٢٠٢٦", items: [
     ["التلميحات حين تطلبها", "لم تعد التلميحات تظهر وحدها، إلا تلميح ما يُضاف جديدًا. لترى تلميحات أي نافذة اضغط علامة «؟» أعلاها، أو اختر من الإعدادات «تلميحات التطبيق» أو «تلميحات التسميع»."],
   ] },
