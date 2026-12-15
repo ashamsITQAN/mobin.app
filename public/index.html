@@ -6599,10 +6599,14 @@ async function paintActivity() {
     return;
   }
   if (acTab === "log") {
-    const seg = acEl("div", "seg"); [["all", "الكل"], ["h", "تسميع"], ["r", "قراءة"]].forEach(([v, t]) => { const b = acEl("button", "", t); b.type = "button"; b.setAttribute("aria-pressed", v === acKind); b.addEventListener("click", () => { acKind = v; paintActivity(); }); seg.append(b); });
+    const seg = acEl("div", "seg"); [["all", "الكل"], ["h", "تسميع"], ["r", "قراءة"], ["rec", "التسجيلات"]].forEach(([v, t]) => { const b = acEl("button", "", t); b.type = "button"; b.setAttribute("aria-pressed", v === acKind); b.addEventListener("click", () => { acKind = v; paintActivity(); }); seg.append(b); });
     const ul = acEl("ul", "ac-list"), recs = (await recKeys()).map(String); ul.style.marginTop = "10px";
-    if (!all.some((x) => acKind === "all" || x.k === acKind)) ul.append(acEl("li", "", acKind === "r" ? "لا جلسات قراءة بعد. تُسجَّل جلسة القراءة حين تقرأ بصوتك وزر «تسميع» على القراءة دون إخفاء." : acKind === "h" ? "لا جلسات تسميع بعد." : "لا جلسات بعد."));
-    all.filter((x) => acKind === "all" || x.k === acKind).slice(0, 300).forEach((x) => {
+    // «التسجيلات»: only the sessions kept with a recording, in the order of the mushaf (where each begins, then where it ends,
+    // then the oldest first), not by date (Ahmad, 15 Dec 2026)
+    const shown = acKind === "rec" ? all.filter((x) => recs.includes(String(x.t))).sort((a, b) => a.r[0][0] - b.r[0][0] || a.r[a.r.length - 1][1] - b.r[b.r.length - 1][1] || a.t - b.t) : all.filter((x) => acKind === "all" || x.k === acKind);
+    if (acKind === "rec" && shown.length) ul.append(acEl("li", "note", "مرتّبة بترتيب المصحف: بالسورة ثم الآية التي بدأت منها الجلسة."));
+    if (!shown.length) ul.append(acEl("li", "", acKind === "rec" ? "لا تسجيلات محفوظة على هذا الجهاز بعد. فعّل «تسجيل جلساتي على هذا الجهاز» من الإعدادات ← «التسميع والتلاوة»، واقرأ في الجلسة آية كاملة على الأقل." : acKind === "r" ? "لا جلسات قراءة بعد. تُسجَّل جلسة القراءة حين تقرأ بصوتك وزر «تسميع» على القراءة دون إخفاء." : acKind === "h" ? "لا جلسات تسميع بعد." : "لا جلسات بعد."));
+    shown.slice(0, 300).forEach((x) => {
       const li = acEl("li"), top = acEl("div", "top"), acts = acEl("div", "acts"), open = acEl("button", "btn", "افتح الموضع"), del = acEl("button", "btn", "حذف"), n = spanCount(x.r);
       const when = fmtDateTime(x.t);
       top.append(acEl("strong", "", span(x.r)), acEl("span", "ac-kind", x.k === "h" ? "تسميع" : "قراءة"));
