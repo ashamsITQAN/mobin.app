@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>تجربة Quran ID – مبين</title>
+<!-- A hidden trial (Ahmad, 16 Dec 2026): can the static site sign in with Quran ID (public client, PKCE) and read the
+     reader's bookmarks straight from the browser, with no server? Nothing here touches the app's own data.
+     Query: ?env=prod for production (pre-live by default), ?scope=... to override the scopes asked. -->
+<style>
+body{font-family:system-ui,"IBM Plex Sans Arabic",sans-serif;max-width:720px;margin:24px auto;padding:0 16px;line-height:1.7;color:#1b1b1b}
+h1{font-size:22px;color:#0f6e56}button{font:inherit;padding:8px 16px;border-radius:8px;border:1px solid #0f6e56;background:#0f6e56;color:#fff;cursor:pointer;margin:4px 0 4px 8px}
+button.sec{background:#fff;color:#0f6e56}
+ol#log{padding-inline-start:22px}ol#log li{margin:6px 0}
+.ok::before{content:"✓ ";color:#0f6e56;font-weight:700}.bad::before{content:"✗ ";color:#b3261e;font-weight:700}.info::before{content:"• "}
+pre{direction:ltr;text-align:left;background:#f4f4f4;padding:8px;border-radius:6px;overflow:auto;font-size:13px;white-space:pre-wrap}
+code{direction:ltr;unicode-bidi:embed}
+</style>
+</head>
+<body>
+<h1>تجربة تسجيل الدخول بـ Quran ID</h1>
+<p>صفحة تجربة مخفية: تفحص هل يستطيع موقع مبين وحده (بلا خادم) أن يُدخل القارئ بحسابه في Quran.com ويقرأ علاماته. لا تغيّر شيئًا في بياناتك.</p>
+<p id="env"></p>
+<button id="go">الدخول بـ Quran ID</button><button id="again" class="sec" hidden>قراءة العلامات مرة أخرى</button><button id="out" class="sec" hidden>الخروج من التجربة</button>
+<ol id="log"></ol>
+<script>
+(() => {
+  const CLIENTS = { prelive: "6ea15112-7dc8-4018-a08c-54af23f6ae4a", prod: "6ea15112-7dc8-4018-a08c-54af23f6ae4a" };   // public client ids (not secrets); the console may give each environment its own
+  const q = new URLSearchParams(location.search), K = "mobin-qid-";
+  const env = q.get("env") || sessionStorage.getItem(K + "env") || "prelive";
+  const AUTH = env === "prod" ? "https://oauth2.quran.foundation" : "https://prelive-oauth2.quran.foundation";
+  const API = env === "prod" ? "https://apis.quran.foundation" : "https://apis-prelive.quran.foundation";
+  const CLIENT = q.get("client") || CLIENTS[env] || CLIENTS.prelive;
+  const SCOPE = q.get("scope") || sessionStorage.getItem(K + "scope") || "openid offline_access bookmark";
+  const REDIRECT = location.origin + "/";   // the one address registered in the console; the app's page sends the answer on to this page
+  const $ = (s) => document.querySelector(s), log = $("#log");
+  const say = (cls, text, data) => { const li = document.createElement("li"); li.className = cls; li.textContent = text; if (data !== undefined) { const p = document.createElement("pre"); p.textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2); li.append(p); } log.append(li); };
+  $("#env").textContent = "البيئة: " + (env === "prod" ? "الإنتاج" : "التجريبية (pre-live)") + " · العميل: " + CLIENT + " · الصلاحيات: " + SCOPE;
+
+  const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const rand = (n) => b64url(crypto.getRandomValues(new Uint8Array(n)));
+  const jwtBody = (t) => { try { return JSON.parse(decodeURIComponent(escape(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))))); } catch (e) { return null; } };
+
+  $("#go").onclick = async () => {
+    const verifier = rand(48), state = rand(16), nonce = rand(16);
+    const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+    Object.entries({ verifier, state, nonce, env, scope: SCOPE, client: CLIENT, pending: "1" }).forEach(([k, v]) => sessionStorage.setItem(K + k, v));
+    const u = new URL(AUTH + "/oauth2/auth");
+    Object.entries({ response_type: "code", client_id: CLIENT, redirect_uri: REDIRECT, scope: SCOPE, state, nonce, code_challenge: challenge, code_challenge_method: "S256", ui_locales: "ar" }).forEach(([k, v]) => u.searchParams.set(k, v));
+    location.assign(u);
+  };
+  $("#out").onclick = () => { Object.keys(sessionStorage).filter((k) => k.startsWith(K)).forEach((k) => sessionStorage.removeItem(k)); location.replace(location.pathname); };
+  $("#again").onclick = () => bookmarks(sessionStorage.getItem(K + "access"));
+
+  async function bookmarks(access) {
+    try {
+      const r = await fetch(API + "/auth/v1/bookmarks?mushafId=5&type=ayah&first=20", { headers: { "x-auth-token": access, "x-client-id": CLIENT } });
+      const body = await r.text(); let j; try { j = JSON.parse(body); } catch (e) { j = body; }
+      if (r.ok) say("ok", "قرأ المتصفح علاماتك مباشرة من خوادمهم (" + ((j && j.data && j.data.length) || 0) + " علامة على الآيات، مصحف مجمع الملك فهد).", j);
+      else say("bad", "ردّ الخادم برفض " + r.status + " على قراءة العلامات.", j);
+    } catch (e) { say("bad", "المتصفح منع قراءة العلامات أو انقطع الاتصال (غالبًا منع CORS: خوادمهم لا تقبل طلبات من موقع mobin.app). هنا نحتاج الخادم الوسيط.", String(e)); }
+  }
+
+  (async () => {
+    if (!q.has("code") && !q.has("error")) { if (sessionStorage.getItem(K + "access")) { say("info", "أنت داخل من قبل في هذه النافذة."); $("#again").hidden = $("#out").hidden = false; } return; }
+    history.replaceState(null, "", location.pathname);
+    sessionStorage.removeItem(K + "pending");
+    if (q.has("error")) { say("bad", "رفضت صفحة الدخول الطلب.", { error: q.get("error"), description: q.get("error_description") }); $("#out").hidden = false; return; }
+    if (q.get("state") !== sessionStorage.getItem(K + "state")) { say("bad", "رمز الحالة لا يطابق، فأُلغي الدخول احتياطًا."); return; }
+    say("ok", "عادت صفحة الدخول بالرمز.");
+    let tok;
+    try {
+      const r = await fetch(AUTH + "/oauth2/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ grant_type: "authorization_code", client_id: CLIENT, code: q.get("code"), redirect_uri: REDIRECT, code_verifier: sessionStorage.getItem(K + "verifier") }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { say("bad", "رفض الخادم تبديل الرمز بمفتاح الدخول (" + r.status + ").", j); $("#out").hidden = false; return; }
+      tok = j;
+    } catch (e) { say("bad", "المتصفح منع طلب مفتاح الدخول (غالبًا منع CORS). هنا نحتاج الخادم الوسيط.", String(e)); $("#out").hidden = false; return; }
+    const id = tok.id_token && jwtBody(tok.id_token);
+    say("ok", "حصل المتصفح على مفتاح الدخول بلا خادم ولا كلمة سر." + (tok.refresh_token ? " ومعه مفتاح تجديد، فلا يلزم الدخول كل ساعة." : " لكن بلا مفتاح تجديد."),
+      { scope: tok.scope, expires_in: tok.expires_in, refresh_token: !!tok.refresh_token, nonce_ok: id ? id.nonce === sessionStorage.getItem(K + "nonce") : null,
+        user: id && { sub: id.sub, name: [id.first_name, id.last_name].filter(Boolean).join(" ") || id.name, email: id.email } });
+    sessionStorage.setItem(K + "access", tok.access_token);   // this tab only, for the trial; never kept beyond it
+    $("#again").hidden = $("#out").hidden = false;
+    await bookmarks(tok.access_token);
+  })();
+})();
+</script>
+</body>
+</html>
