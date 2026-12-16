@@ -1,0 +1,1073 @@
+[
+  {
+    "slug": "al-jami-al-wajeez-tafsir",
+    "name": "Al-Jami' Al-Wajeez fi Tafsir Ay Al-Kitab Al-Aziz",
+    "category": "text",
+    "tags": [
+      "tafsir"
+    ],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "miqra",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": true
+      }
+    ]
+  },
+  {
+    "slug": "al-mokhtasar",
+    "name": "Al Mokhtasar - Seventh Edition",
+    "category": "text",
+    "tags": [
+      "tafsir"
+    ],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "Dar Almukhtasar",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "7.1.0",
+        "in_manifest": true
+      },
+      {
+        "language": "en",
+        "is_source": false,
+        "latest_version": "1.1.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ja",
+        "is_source": false,
+        "latest_version": "1.1.0",
+        "in_manifest": true
+      }
+    ]
+  },
+  {
+    "slug": "azhari-mushaf-shamerly",
+    "name": "The Azhari Mushaf (Conforming to the Shamerly Mushaf)",
+    "category": "mushaf",
+    "tags": [],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "King Fahd Glorious Qur'an Printing Complex",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "benefits-of-the-verses-from-al-mukhtasar",
+    "name": "Benefits of the verses From Al Mukhtasar",
+    "category": "text",
+    "tags": [],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "Dar Almukhtasar",
+    "languages": [
+      {
+        "language": "Arabic",
+        "is_source": true,
+        "latest_version": "7.0.0",
+        "in_manifest": true
+      },
+      {
+        "language": "en",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ja",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "english-translation",
+    "name": "English Translation",
+    "category": "text",
+    "tags": [
+      "translation"
+    ],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "IslamHouse",
+    "languages": [
+      {
+        "language": "en",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "french-translation",
+    "name": "French Translation",
+    "category": "text",
+    "tags": [
+      "translation"
+    ],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "IslamHouse",
+    "languages": [
+      {
+        "language": "fr",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "madinah-mushaf-duri",
+    "name": "Madinah Noble Quran for Printing Works according to the Narration of Al-Duri from Abi 'Amr",
+    "category": "mushaf",
+    "tags": [],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "King Fahd Glorious Qur'an Printing Complex",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "madinah-mushaf-hafs-1421",
+    "name": "Madinah Noble Quran for Printing Works according to the Narration of Hafs from 'Asim 1421 AH",
+    "category": "mushaf",
+    "tags": [],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "King Fahd Glorious Qur'an Printing Complex",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "madinah-mushaf-hafs-1441",
+    "name": "Madinah Noble Quran for Printing Works according to the Narration of Hafs from 'Asim 1441 AH",
+    "category": "mushaf",
+    "tags": [],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "King Fahd Glorious Qur'an Printing Complex",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "madinah-mushaf-qalun",
+    "name": "Madinah Noble Quran for Printing Works according to the Narration of Qalun from Nafi'",
+    "category": "mushaf",
+    "tags": [],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "King Fahd Glorious Qur'an Printing Complex",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "madinah-mushaf-shubah",
+    "name": "Madinah Noble Quran for Printing Works according to the Narration of Shu'bah from 'Asim",
+    "category": "mushaf",
+    "tags": [],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "King Fahd Glorious Qur'an Printing Complex",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "madinah-mushaf-warsh",
+    "name": "Madinah Noble Quran for Printing Works according to the Narration of Warsh from Nafi'",
+    "category": "mushaf",
+    "tags": [],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "King Fahd Glorious Qur'an Printing Complex",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "muyassar-of-ghareeb-al-quran",
+    "name": "Muyassar of Ghareeb Al-Quran",
+    "category": "text",
+    "tags": [
+      "tafsir"
+    ],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "King Fahd Glorious Qur'an Printing Complex",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.2.0",
+        "in_manifest": true
+      }
+    ]
+  },
+  {
+    "slug": "page-by-page-benefits-from-al-mukhtasar",
+    "name": "Page-by-page benefits from Al-Mukhtasar",
+    "category": "text",
+    "tags": [
+      "tafsir"
+    ],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "Dar Almukhtasar",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "7.1.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "surah-objectives-al-mukhtasar",
+    "name": "Objectives of the Surahs from Al-Mukhtasar",
+    "category": "text",
+    "tags": [
+      "tafsir"
+    ],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "Dar Almukhtasar",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "7.0.0",
+        "in_manifest": true
+      },
+      {
+        "language": "as",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "bs",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "en",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "es",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "fr",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ha",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "id",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ja",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": true
+      },
+      {
+        "language": "km",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ko",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ku",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ky",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "mg",
+        "is_source": false,
+        "latest_version": "1.1.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ml",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ne",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "pt",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "sw",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "th",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "tl",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ur",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "yo",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "zh",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "surah-sciences-al-jami-al-wajeez",
+    "name": "Sciences of the Surahs from Al-Jami' Al-Wajeez",
+    "category": "text",
+    "tags": [
+      "tafsir"
+    ],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "miqra",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.1.0",
+        "in_manifest": true
+      }
+    ]
+  },
+  {
+    "slug": "tafseer-muyassar",
+    "name": "Tafseer Muyassar",
+    "category": "text",
+    "tags": [
+      "tafsir"
+    ],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "King Fahd Glorious Qur'an Printing Complex",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.1.0",
+        "in_manifest": true
+      }
+    ]
+  },
+  {
+    "slug": "tafsir-ahkam-tajweed-kalimat-aziz",
+    "name": "Tajweed Rulings on the Words of the Qur’an",
+    "category": "text",
+    "tags": [
+      "tafsir"
+    ],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "Dar Al-Qiblatayn for Publishing and Distribution",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.1.0",
+        "in_manifest": true
+      }
+    ]
+  },
+  {
+    "slug": "tafsir-albaghawi",
+    "name": "Tafsir Al-Baghawi",
+    "category": "text",
+    "tags": [
+      "tafsir"
+    ],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "Tafsir Center",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": true
+      }
+    ]
+  },
+  {
+    "slug": "tafsir-alsaadi",
+    "name": "Tafsir Alsa'adi",
+    "category": "text",
+    "tags": [
+      "tafsir"
+    ],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "Tafsir Center",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": true
+      }
+    ]
+  },
+  {
+    "slug": "tafsir-altabari",
+    "name": "Tafsir Altabari",
+    "category": "text",
+    "tags": [
+      "tafsir"
+    ],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "Tafsir Center",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.1.0",
+        "in_manifest": true
+      }
+    ]
+  },
+  {
+    "slug": "tafsir-asbab-nuzul-al-wajeez",
+    "name": "Occasions of Revelation from Al-Jami' Al-Wajeez",
+    "category": "text",
+    "tags": [
+      "tafsir"
+    ],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "miqra",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "tafsir-ayah-benefits-sixth-edition",
+    "name": "Benefits of the verses From Al Mukhtasar - Sixth Edition",
+    "category": "text",
+    "tags": [
+      "tafsir"
+    ],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "Dar Almukhtasar",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "6.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "as",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "bs",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "es",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "fr",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ha",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "id",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "km",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ko",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ku",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ky",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "mg",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ml",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ne",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "pt",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "sw",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "th",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "tl",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ur",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "yo",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "zh",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "tafsir-ibn-katheer",
+    "name": "Tafsir Ibn Katheer",
+    "category": "text",
+    "tags": [
+      "tafsir"
+    ],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "Tafsir Center",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "2.1.0",
+        "in_manifest": true
+      }
+    ]
+  },
+  {
+    "slug": "tafsir-mokhtasar-sixth-edition",
+    "name": "Al Mokhtasar - Sixth Edition",
+    "category": "text",
+    "tags": [
+      "tafsir"
+    ],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "Dar Almukhtasar",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "6.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "as",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "bs",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "es",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "fil",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "fr",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ha",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "id",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "km",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ko",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ku",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ky",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "mg",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ml",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ne",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "pt",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "sw",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "th",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "ur",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "yo",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      },
+      {
+        "language": "zh",
+        "is_source": false,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "tajweed-muyassar",
+    "name": "Tajweed Muyassar",
+    "category": "tajweed",
+    "tags": [],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "King Fahd Glorious Qur'an Printing Complex",
+    "languages": []
+  },
+  {
+    "slug": "unicode-uthmanic-font-duri-narration",
+    "name": "Unicode Uthmanic Font for Developers (Duri Narration)",
+    "category": "font",
+    "tags": [],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "King Fahd Glorious Qur'an Printing Complex",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "unicode-uthmanic-font-hafs-narration",
+    "name": "Unicode Uthmanic Font for Developers (Hafs Narration)",
+    "category": "font",
+    "tags": [],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "King Fahd Glorious Qur'an Printing Complex",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "unicode-uthmanic-font-hafs-narration-smart-devices",
+    "name": "Unicode Uthmanic Font for Developers (Hafs Narration) for Smart Devices",
+    "category": "font",
+    "tags": [],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "King Fahd Glorious Qur'an Printing Complex",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "unicode-uthmanic-font-qaloun-narration",
+    "name": "Unicode Uthmanic Font for Developers (Qaloun Narration)",
+    "category": "font",
+    "tags": [],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "King Fahd Glorious Qur'an Printing Complex",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "unicode-uthmanic-font-shubah-narration",
+    "name": "Unicode Uthmanic Font for Developers (Shubah Narration)",
+    "category": "font",
+    "tags": [],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "King Fahd Glorious Qur'an Printing Complex",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "unicode-uthmanic-font-susi-narration",
+    "name": "Unicode Uthmanic Font for Developers (Susi Narration)",
+    "category": "font",
+    "tags": [],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "King Fahd Glorious Qur'an Printing Complex",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "unicode-uthmanic-font-warsh-narration",
+    "name": "Unicode Uthmanic Font for Developers (Warsh Narration)",
+    "category": "font",
+    "tags": [],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "King Fahd Glorious Qur'an Printing Complex",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": false
+      }
+    ]
+  },
+  {
+    "slug": "word-by-word-quran-meanings",
+    "name": "Word-by-Word Meanings of the Holy Quran's Vocabulary",
+    "category": "text",
+    "tags": [
+      "tafsir"
+    ],
+    "timing_level": null,
+    "is_open_access": true,
+    "access": "open",
+    "access_request_url": null,
+    "publisher_name": "Dar Alnafais",
+    "languages": [
+      {
+        "language": "ar",
+        "is_source": true,
+        "latest_version": "1.0.0",
+        "in_manifest": true
+      }
+    ]
+  }
+]
