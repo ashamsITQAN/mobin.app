@@ -26,12 +26,12 @@ code{direction:ltr;unicode-bidi:embed}
 <ol id="log"></ol>
 <script>
 (() => {
-  const CLIENTS = { prelive: "6ea15112-7dc8-4018-a08c-54af23f6ae4a", prod: "6ea15112-7dc8-4018-a08c-54af23f6ae4a" };   // public client ids (not secrets); the console may give each environment its own
+  const CLIENTS = { prelive: "656b1ac4-e0f8-4f96-aaa6-24a146301e70", prod: "" };   // the public app "mobin web" (no client secret); its production id is still to come
   const q = new URLSearchParams(location.search), K = "mobin-qid-";
   const env = q.get("env") || sessionStorage.getItem(K + "env") || "prelive";
   const AUTH = env === "prod" ? "https://oauth2.quran.foundation" : "https://prelive-oauth2.quran.foundation";
   const API = env === "prod" ? "https://apis.quran.foundation" : "https://apis-prelive.quran.foundation";
-  const PROXY = (q.get("proxy") || sessionStorage.getItem(K + "proxy") || "").replace(/\/$/, "");   // the Cloudflare Worker (worker/quran-id-proxy.js), when the browser cannot reach them itself
+  const PROXY = (q.get("proxy") ?? sessionStorage.getItem(K + "proxy") ?? "https://mobin-quran-id.a-shams.workers.dev").replace(/\/$/, "");   // the Cloudflare Worker (worker/quran-id-proxy.js), when the browser cannot reach them itself
   const TOKEN = PROXY ? PROXY + "/" + env + "/token" : AUTH + "/oauth2/token", APIX = PROXY ? PROXY + "/" + env : API;
   const CLIENT = q.get("client") || CLIENTS[env] || CLIENTS.prelive;
   const SCOPE = q.get("scope") || sessionStorage.getItem(K + "scope") || "openid offline_access bookmark";
