@@ -18,16 +18,8 @@ jobs:
           mkdir -p probe
           H="X-API-Key: $ITQAN_API_KEY"
           A=https://api.cms.itqan.dev
-          curl -s -H "$H" "$A/packages/?page_size=200" > probe/packages-key.json || true
-          curl -s "$A/packages/?page_size=200" > probe/packages-anon.json || true
-          curl -s -H "$H" "$A/packages/?category=recitation&page_size=200" > probe/packages-rec.json || true
-          curl -s "$A/openapi.json" > probe/openapi.json || true
-          curl -s "$A/recitations/?page_size=200" > probe/recitations.json || true
-          curl -s -H "$H" "$A/recitations/11/?page_size=3" > probe/r11-key.json || true
-          curl -s "$A/recitations/11/?page_size=3" > probe/r11.json || true
-          pipx install quran-pm >/dev/null 2>&1 || true
-          (quran-pm browse --json > probe/browse.json 2> probe/browse.err) || true
-          (quran-pm browse --json --category recitation > probe/browse-rec.json 2>> probe/browse.err) || true
-          ls -la probe; head -c 3000 probe/packages-rec.json
+          rm -rf probe; mkdir -p probe
+          curl -s "$A/recitations/11/?page_size=114" > probe/r11-all.json
+          ls -la probe; head -c 300 probe/r11-all.json
           git config user.name probe; git config user.email probe@users.noreply.github.com
           git add probe; git commit -qm "probe output" && git push origin HEAD:claude/project-thread-n7a6kl
