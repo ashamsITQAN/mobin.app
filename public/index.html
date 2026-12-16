@@ -461,6 +461,8 @@ body:not(.by-ayah) .art svg g.word:hover .hit,.art svg g.word:is(.sel,.prs) .hit
 .pl-pick .opt{flex-wrap:nowrap;justify-content:flex-start;gap:8px;min-width:0;padding:2px 0}
 .pl-pick{flex-wrap:nowrap}.pl-pick .opt:first-child{flex:1 1 0}.pl-pick .opt:last-child{flex:none}#card-speed{padding-inline:6px}.pl-pick .opt:first-child select{flex:1;min-width:0}
 .pl-pick label{white-space:nowrap;font-size:13px;color:var(--muted)}
+.pl-pick:has(.pl-rep){flex-wrap:wrap}.pl-pick:has(.pl-rep) .opt:first-child{flex:1 1 100%}.pl-pick .opt:not(:first-child){flex:none}
+.pl-rep #card-times{width:40px;height:30px;font-size:15px;border-radius:8px}.pl-rep #card-times[hidden]{display:none}.pl-rep .sw{width:40px;height:24px}
 .proj p.warn{color:var(--gharib);border:1px solid var(--gharib);border-radius:8px;padding:8px 10px;font-size:13px}
 .movecard{position:fixed;z-index:40;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 24px));background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 8px 28px rgba(0,0,0,.25);font-family:var(--ui)}
 .movecard p{margin:6px 0 12px;font-size:14px;line-height:1.7;color:var(--muted)}.movecard .row{display:flex;gap:8px;flex-wrap:wrap}
@@ -3895,17 +3897,25 @@ async function recitationCard(p) {
   nx.className = "pl-cont"; ntx.className = "tx"; ncb.type = "checkbox"; ncb.className = "sw"; ncb.checked = store.get("lnext", "0") === "1";
   nb.textContent = "استمرار التلاوة"; ns.textContent = "عند نهاية السورة تبدأ السورة التالية تلقائيًّا، حتى آخر المصحف."; ntx.append(nb, ns);
   ncb.addEventListener("change", () => store.set("lnext", ncb.checked ? "1" : "0")); nx.append(ntx, ncb);
-  // how many times to hear what is chosen, the ayah, the page or the surah, one after the other (Ahmad, 8 Dec 2026)
-  const rx = document.createElement("div"), rtx = document.createElement("span"), rb = document.createElement("label"), rs = document.createElement("small"), rin = document.createElement("input");
-  rx.className = "pl-cont pl-times"; rtx.className = "tx"; rin.id = "card-times"; rb.htmlFor = rin.id; rb.textContent = "تكرار السماع";
-  rs.textContent = "عدد مرات سماع ما تختاره: الآية أو الصفحة أو السورة."; rtx.append(rb, rs);
-  rin.type = "text"; rin.inputMode = "numeric"; rin.maxLength = 2; rin.autocomplete = "off"; rin.value = ar(listenTimes()); rin.setAttribute("aria-label", "عدد مرات التكرار");
+  // how many times to hear what is chosen, the ayah, the page or the surah, one after the other (Ahmad, 8 Dec 2026). Small, beside
+  // the speed (Ahmad, 16 Dec 2026): a switch, and when it is on a box for the count beside it. Off is once.
+  const rx = document.createElement("div"), rl = document.createElement("label"), ron = document.createElement("input"), rin = document.createElement("input");
+  rx.className = "opt pl-rep"; ron.type = "checkbox"; ron.className = "sw"; ron.id = "card-rep"; rl.htmlFor = ron.id; rl.textContent = "التكرار";
+  ron.title = "كرّر السماع: الآية أو الصفحة أو السورة";
+  rin.id = "card-times"; rin.type = "text"; rin.inputMode = "numeric"; rin.maxLength = 2; rin.autocomplete = "off"; rin.setAttribute("aria-label", "عدد مرات التكرار"); rin.title = "عدد مرات السماع";
+  const repSet = (on) => {
+    ron.checked = on; rin.hidden = !on; ron.setAttribute("aria-label", on ? "التكرار مفعّل" : "التكرار متوقف");
+    store.set("lrep", on ? String(Math.max(2, timesOf(store.get("lrepn", "2")))) : "1"); rin.value = ar(listenTimes());
+  };
+  ron.addEventListener("change", () => { repSet(ron.checked); if (ron.checked) { rin.focus(); rin.select(); } });
   rin.addEventListener("focus", () => rin.select());
-  rin.addEventListener("change", () => { store.set("lrep", String(timesOf(rin.value))); rin.value = ar(listenTimes()); });
-  rx.append(rtx, rin);
+  const repCount = () => { if (!ron.checked) return; const v = timesOf(rin.value); if (v < 2) return repSet(false); store.set("lrepn", String(v)); store.set("lrep", String(v)); rin.value = ar(v); };
+  rin.addEventListener("change", repCount);
+  if (listenTimes() > 1) store.set("lrepn", String(listenTimes()));
+  rx.append(rl, ron, rin); repSet(listenTimes() > 1);
   const btn = (label, fn, main, off, why) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn" + (main ? " main" : ""); b.textContent = label; b.disabled = !!off; if (why) b.title = why; b.addEventListener("click", fn); row.append(b); };
   const s = ctx.surah, n = meta.surahs[s].ayahs, off = !recTimed(rec, s);   // timed or not, surah by surah
-  const listenIn = (su, from, to) => { store.set("lrep", String(timesOf(rin.value))); close(); startSession({ ...hz, surah: su, from, to, mode: "listen", hide: false, listen: true, times: listenTimes(), run: 1 }); };
+  const listenIn = (su, from, to) => { repCount(); close(); startSession({ ...hz, surah: su, from, to, mode: "listen", hide: false, listen: true, times: listenTimes(), run: 1 }); };
   const listen = (from, to) => listenIn(s, from, to);
   // The page: its ayat, surah by surah (a page may hold the end of one surah and the start of the next)
   const pieces = new Map();
@@ -3918,8 +3928,8 @@ async function recitationCard(p) {
       btn("استمع من أول الصفحة إلى آخر السورة", () => listenIn(su, a, m), false, offS || end, end ? "الصفحة تنتهي بآخر السورة." : "");
       btn("استمع إلى السورة كاملة", () => listenIn(su, 1, m), offS);
     } else all.forEach(([su, [a, b]], i) => { const offS = !recTimed(rec, su); btn(a === 1 && b >= meta.surahs[su].ayahs ? `استمع إلى ${surahName(su)}` : `استمع إلى ما في الصفحة من ${surahName(su)}`, () => listenIn(su, a, b), i === 0 && !offS, offS); });
-    const top = document.createElement("div"); top.className = "pl-pick"; top.append(pick, pace);
-    el.append(top, row, rx, nx);
+    const top = document.createElement("div"); top.className = "pl-pick"; top.append(pick, pace, rx);
+    el.append(top, row, nx);
     if (untimed) { const w = para(UNTIMED); w.className = "warn"; el.append(w); }
     return el;
   }
@@ -3935,8 +3945,8 @@ async function recitationCard(p) {
     btn("استمع إلى السورة", () => listen(1, n), true);
     btn("احفظ من هذه السورة", () => openHifz({ surah: s, from: 1, to: Math.min(n, 5) }), false, off);
   }
-  const top = document.createElement("div"); top.className = "pl-pick"; top.append(pick, pace);
-  el.append(top, row, rx, nx);
+  const top = document.createElement("div"); top.className = "pl-pick"; top.append(pick, pace, rx);
+  el.append(top, row, nx);
   if (off) { const w = para(UNTIMED); w.className = "warn"; el.append(w); }
   return el;
 }
@@ -6468,7 +6478,7 @@ const NEWS = [
     ["ختمة التسميع", "اختر «ختمة تسميع» ومقدار الورد: صفحة أو ربع حزب أو ربعين أو حزب أو جزء، كل يوم أو كل يومين أو كل أسبوع. «سمّع الورد من حفظك» يفتح بدايته والآيات مخفية، ثم تؤشّر «أنهيت الورد»."],
   ] },
   { n: 28, d: "٨ ديسمبر ٢٠٢٦", items: [
-    ["تكرار السماع", "اكتب في نافذة «استماع» عدد مرات السماع، فتُعاد الآية أو الصفحة أو السورة بعدد ما كتبت، ويظهر في المشغّل رقم المرة."],
+    ["تكرار السماع", "في نافذة «استماع» بجوار السرعة مفتاح «التكرار»: فعّله واكتب في الخانة التي تظهر بجانبه عدد مرات السماع، فتُعاد الآية أو الصفحة أو السورة بعدد ما كتبت، ويظهر في المشغّل رقم المرة."],
   ] },
   { n: 25, d: "٨ ديسمبر ٢٠٢٦", items: [
     ["مصحف ١٤٠٥", "تستطيع الآن القراءة في طبعة مصحف المدينة القديمة (١٤٠٥) بدل الحالية: من الإعدادات ← عرض المصحف ← «المصحف». صفحاته متجهية واضحة عند أي تكبير، وتعمل عليها كل المزايا."],
