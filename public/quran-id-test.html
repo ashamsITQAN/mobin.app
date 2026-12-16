@@ -7,7 +7,7 @@
 <title>تجربة Quran ID – مبين</title>
 <!-- A hidden trial (Ahmad, 16 Dec 2026): can the static site sign in with Quran ID (public client, PKCE) and read the
      reader's bookmarks straight from the browser, with no server? Nothing here touches the app's own data.
-     Query: ?env=prod for production (pre-live by default), ?scope=... to override the scopes asked. -->
+     Query: ?env=prod for production (pre-live by default), ?scope=... to override the scopes asked, ?proxy=https://… to go through the Worker. -->
 <style>
 body{font-family:system-ui,"IBM Plex Sans Arabic",sans-serif;max-width:720px;margin:24px auto;padding:0 16px;line-height:1.7;color:#1b1b1b}
 h1{font-size:22px;color:#0f6e56}button{font:inherit;padding:8px 16px;border-radius:8px;border:1px solid #0f6e56;background:#0f6e56;color:#fff;cursor:pointer;margin:4px 0 4px 8px}
@@ -31,12 +31,14 @@ code{direction:ltr;unicode-bidi:embed}
   const env = q.get("env") || sessionStorage.getItem(K + "env") || "prelive";
   const AUTH = env === "prod" ? "https://oauth2.quran.foundation" : "https://prelive-oauth2.quran.foundation";
   const API = env === "prod" ? "https://apis.quran.foundation" : "https://apis-prelive.quran.foundation";
+  const PROXY = (q.get("proxy") || sessionStorage.getItem(K + "proxy") || "").replace(/\/$/, "");   // the Cloudflare Worker (worker/quran-id-proxy.js), when the browser cannot reach them itself
+  const TOKEN = PROXY ? PROXY + "/" + env + "/token" : AUTH + "/oauth2/token", APIX = PROXY ? PROXY + "/" + env : API;
   const CLIENT = q.get("client") || CLIENTS[env] || CLIENTS.prelive;
   const SCOPE = q.get("scope") || sessionStorage.getItem(K + "scope") || "openid offline_access bookmark";
   const REDIRECT = location.origin + "/";   // the one address registered in the console; the app's page sends the answer on to this page
   const $ = (s) => document.querySelector(s), log = $("#log");
   const say = (cls, text, data) => { const li = document.createElement("li"); li.className = cls; li.textContent = text; if (data !== undefined) { const p = document.createElement("pre"); p.textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2); li.append(p); } log.append(li); };
-  $("#env").textContent = "البيئة: " + (env === "prod" ? "الإنتاج" : "التجريبية (pre-live)") + " · العميل: " + CLIENT + " · الصلاحيات: " + SCOPE;
+  $("#env").textContent = "البيئة: " + (env === "prod" ? "الإنتاج" : "التجريبية (pre-live)") + " · العميل: " + CLIENT + " · الصلاحيات: " + SCOPE + (PROXY ? " · عبر الخادم الوسيط: " + PROXY : "");
 
   const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const rand = (n) => b64url(crypto.getRandomValues(new Uint8Array(n)));
@@ -45,7 +47,7 @@ code{direction:ltr;unicode-bidi:embed}
   $("#go").onclick = async () => {
     const verifier = rand(48), state = rand(16), nonce = rand(16);
     const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
-    Object.entries({ verifier, state, nonce, env, scope: SCOPE, client: CLIENT, pending: "1" }).forEach(([k, v]) => sessionStorage.setItem(K + k, v));
+    Object.entries({ verifier, state, nonce, env, scope: SCOPE, client: CLIENT, proxy: PROXY, pending: "1" }).forEach(([k, v]) => sessionStorage.setItem(K + k, v));
     const u = new URL(AUTH + "/oauth2/auth");
     Object.entries({ response_type: "code", client_id: CLIENT, redirect_uri: REDIRECT, scope: SCOPE, state, nonce, code_challenge: challenge, code_challenge_method: "S256", ui_locales: "ar" }).forEach(([k, v]) => u.searchParams.set(k, v));
     location.assign(u);
@@ -55,7 +57,7 @@ code{direction:ltr;unicode-bidi:embed}
 
   async function bookmarks(access) {
     try {
-      const r = await fetch(API + "/auth/v1/bookmarks?mushafId=5&type=ayah&first=20", { headers: { "x-auth-token": access, "x-client-id": CLIENT } });
+      const r = await fetch(APIX + "/auth/v1/bookmarks?mushafId=5&type=ayah&first=20", { headers: { "x-auth-token": access, "x-client-id": CLIENT } });
       const body = await r.text(); let j; try { j = JSON.parse(body); } catch (e) { j = body; }
       if (r.ok) say("ok", "قرأ المتصفح علاماتك مباشرة من خوادمهم (" + ((j && j.data && j.data.length) || 0) + " علامة على الآيات، مصحف مجمع الملك فهد).", j);
       else say("bad", "ردّ الخادم برفض " + r.status + " على قراءة العلامات.", j);
@@ -71,7 +73,7 @@ code{direction:ltr;unicode-bidi:embed}
     say("ok", "عادت صفحة الدخول بالرمز.");
     let tok;
     try {
-      const r = await fetch(AUTH + "/oauth2/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      const r = await fetch(TOKEN, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ grant_type: "authorization_code", client_id: CLIENT, code: q.get("code"), redirect_uri: REDIRECT, code_verifier: sessionStorage.getItem(K + "verifier") }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { say("bad", "رفض الخادم تبديل الرمز بمفتاح الدخول (" + r.status + ").", j); $("#out").hidden = false; return; }
