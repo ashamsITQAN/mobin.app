@@ -753,6 +753,15 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .tabs button.empty,.subtabs button.empty{opacity:.45;text-decoration:line-through dotted;text-decoration-thickness:1px}
 .tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
 .proj.solo{border:0;background:none;padding:6px 0}
+.lis-panel{border:2px solid var(--accent);border-radius:12px;background:var(--paper);overflow:hidden;margin-top:4px}
+.lis-panel .lis-head{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--accent);color:var(--panel);font-weight:600;font-size:14.5px}
+.lis-panel .lis-head svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.lis-panel .lis-head small{font-weight:400;font-size:12.5px;opacity:.9;flex:1;min-width:0}
+.lis-panel .lis-x{flex:none;width:28px;height:28px;border:1px solid currentColor;border-radius:7px;background:none;color:inherit;font:inherit;font-size:15px;line-height:1;cursor:pointer}
+.lis-panel .proj.solo{padding:10px 12px}
+.lis-panel.lis-new{animation:lisIn .35s ease-out}
+@keyframes lisIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.lis-panel.lis-new{animation:none}}
 .trows{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}
 .trow{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 6px;border-radius:6px}
 .trow:hover{background:var(--tint-soft)}
@@ -2588,6 +2597,7 @@ async function paintSheet() {
   // the surah or the page (Ahmad). The page uses the surah's player choice in the settings.
   const pl = projects.find((p) => p.player && p.level === (level === "page" ? "surah" : level === "word" ? "ayah" : level) && !hidden.has(p.id));
   if (!pl) lisOn = false;
+  if (!lisOn) paintSheet.lisShown = false;
   $("#sh-listen").hidden = !pl; $("#sh-listen").setAttribute("aria-pressed", lisOn); $("#sh-listen-t").textContent = lisOn ? "استماع ✓" : "استماع";
   if (touch === "ayah" && level === "ayah") {   // word projects appear here, one row per word of the ayah
     const words = projects.filter((p) => p.level === "word" && !p.notes && !p.act && !p.tj && !hidden.has(p.id));
@@ -2632,7 +2642,19 @@ async function paintSheet() {
     shown = pl; $("#sh-report").hidden = false; $("#sh-share").hidden = !canBare();
     const el = await recitationCard({ level: level === "word" ? "ayah" : level });
     if (paintSheet.token !== token) return;
-    el.classList.add("solo"); body.replaceChildren(...(quote ? [quote, el] : [el])); body.scrollTop = 0;
+    // The settings sit in a panel that wears the pressed button's look, its icon and its name (Ahmad, 16 Dec 2026): the button
+    // above and the panel below read as one thing, opened from there. Its × closes it like the button does.
+    el.classList.add("solo");
+    const box = document.createElement("section"), head = document.createElement("div"), ttl = document.createElement("span"), hint = document.createElement("small"), x = document.createElement("button");
+    box.className = "lis-panel"; head.className = "lis-head"; box.setAttribute("aria-label", "إعدادات الاستماع");
+    ttl.textContent = "استماع"; hint.textContent = "· " + (level === "page" ? "إلى هذه الصفحة" : level === "surah" ? "إلى هذه السورة" : "إلى هذه الآية");
+    x.type = "button"; x.className = "lis-x"; x.textContent = "×"; x.title = "إغلاق الاستماع"; x.setAttribute("aria-label", "إغلاق الاستماع");
+    x.addEventListener("click", () => { lisOn = false; paintSheet(); });
+    head.append($("#sh-listen svg").cloneNode(true), ttl, hint, x); box.append(head, el);
+    const fresh = !paintSheet.lisShown; paintSheet.lisShown = true;
+    if (fresh) box.classList.add("lis-new");
+    body.replaceChildren(...(quote ? [quote, box] : [box])); body.scrollTop = 0;
+    if (fresh && quote) requestAnimationFrame(() => { if (box.getBoundingClientRect().top > innerHeight * 0.7) box.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); });
     return;
   }
   const full = (g) => g.items.some((p) => !empty.has(p));
