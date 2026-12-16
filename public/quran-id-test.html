@@ -31,7 +31,7 @@ code{direction:ltr;unicode-bidi:embed}
   const env = q.get("env") || sessionStorage.getItem(K + "env") || "prelive";
   const AUTH = env === "prod" ? "https://oauth2.quran.foundation" : "https://prelive-oauth2.quran.foundation";
   const API = env === "prod" ? "https://apis.quran.foundation" : "https://apis-prelive.quran.foundation";
-  const PROXY = (q.get("proxy") ?? sessionStorage.getItem(K + "proxy") ?? "https://mobin-quran-id.a-shams.workers.dev").replace(/\/$/, "");   // the Cloudflare Worker (worker/quran-id-proxy.js), when the browser cannot reach them itself
+  const PROXY = (q.get("proxy") ?? (sessionStorage.getItem(K + "proxy") || "https://mobin-quran-id.a-shams.workers.dev")).replace(/\/$/, "");   // the Cloudflare Worker (worker/quran-id-proxy.js), when the browser cannot reach them itself
   const TOKEN = PROXY ? PROXY + "/" + env + "/token" : AUTH + "/oauth2/token", APIX = PROXY ? PROXY + "/" + env : API;
   const CLIENT = q.get("client") || CLIENTS[env] || CLIENTS.prelive;
   const SCOPE = q.get("scope") || sessionStorage.getItem(K + "scope") || "openid offline_access bookmark";
