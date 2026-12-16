@@ -212,7 +212,7 @@ body.ts-on .art svg .tp-lines{display:none}
 .art svg .mtu{fill:var(--mut);pointer-events:none}
 .art svg text.ruku{fill:var(--mut);font-family:Amiri,serif;font-weight:700;text-anchor:middle;pointer-events:none}   /* ع over the ayah a ruku ends at */
 .art svg g.word.qr path,.ayah-block g.word.qr path{fill:var(--qir)}
-.tj-rl{margin:6px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.tj-rl{margin:6px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}   /* two columns, so the window stays short (Ahmad) */
 .tj-rl li{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:start}
 .tj-rl small{grid-column:2;color:var(--muted);font-size:13px}
 .tj-sw{width:14px;height:14px;border-radius:4px;display:inline-block;background:var(--c);margin-top:.3em}
