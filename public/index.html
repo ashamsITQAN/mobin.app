@@ -335,7 +335,7 @@ body:not(.by-ayah) .art svg g.word:hover .hit,.art svg g.word:is(.sel,.prs) .hit
 .art svg g.word.notedw .hit{fill:color-mix(in srgb,var(--nhl,#f2c200) 62%,transparent)}
 .foot button.noted{background:color-mix(in srgb,var(--nhl,#f2c200) 45%,transparent);border-color:var(--nhl,#f2c200)}
 .mynote .ntitle{width:100%;box-sizing:border-box;margin-bottom:6px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit;font-weight:600}
-.nmeta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}.nmeta small{color:var(--muted);font-size:12.5px}.nmeta input{width:8.5em;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit;font-size:13px}.nmeta .btn{padding:3px 10px;font-size:12.5px}
+.nmeta{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px}.nmeta>small{color:var(--muted);font-size:13px;font-weight:600}.ntagcell{display:flex;flex-direction:column;gap:6px;min-width:0}.ntagcell .ntags:empty{display:none}.ntagadd{display:flex;gap:6px}.nmeta input{flex:1;min-width:0;height:34px;box-sizing:border-box;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit;font-size:13.5px}.nmeta .colpick{display:flex;gap:6px}.nmeta .colpick i{width:34px;height:34px;box-sizing:border-box;border-radius:8px;flex:none}.nmeta .colpick select{flex:1;min-width:0;height:34px}.mynote .nmeta .btn{height:34px;padding:0 14px;font-size:13.5px}
 .ntags{display:inline-flex;gap:4px;flex-wrap:wrap}.ntag{border:1px solid var(--line);border-radius:999px;padding:1px 4px 1px 9px;font-size:13px;background:color-mix(in srgb,var(--nhl,transparent) 35%,transparent)}.ntag button{border:0;background:none;color:inherit;padding:0 4px;cursor:pointer;font-size:14px}
 .colpick{display:inline-flex;gap:5px;align-items:center}.colpick select{padding:3px 6px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit;font-size:13px}.colpick i{width:26px;height:18px;border-radius:5px;border:1px solid var(--line);display:inline-block}
 .idx-list li.card .btn[aria-pressed="true"]{background:var(--accent);color:var(--paper);border-color:var(--accent)}
@@ -850,7 +850,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 #set-sub{flex-wrap:wrap;gap:1px;background:var(--line)}#settings #set-sub{padding-top:0;margin-top:0;border-top:1px solid var(--line)}#set-sub button{flex:1 0 auto;border:0}   /* six kinds: they wrap to a second row on a phone, with thin lines between */
 #off-tip{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-inline-start:4px solid var(--accent);border-radius:8px;padding:8px 10px;margin:0 0 10px;background:var(--paper)}
 #off-tip[hidden]{display:none}
-.nvoice{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}.nvoice audio{width:100%;height:36px}.nvoice .live{color:var(--gharib);font-weight:600}
+.nvoice{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}.ntools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.ntools .nvoice{flex-direction:column;align-items:stretch;gap:6px;margin:0;min-width:0}.ntools .nvoice>.note:empty,.ntools .nvoice>[hidden]{display:none}.mynote .ntools .btn{width:100%;min-height:40px;padding:6px 10px;font-size:14px;line-height:1.3}.ntools .nrec:has(audio){grid-column:1/-1}.ntools .ndict:not(:has(button)){grid-column:1/-1}@media (max-width:360px){.ntools{grid-template-columns:1fr}}.nvoice audio{width:100%;height:36px}.nvoice .live{color:var(--gharib);font-weight:600}
 #set-offline .ac-list{margin:6px 0 12px}   /* the offline list inside settings speaks the panel's type, not the naskh of the activity lists */
 #set-offline .ac-list strong{font-family:inherit;font-size:14px;font-weight:600}
 #set-offline .ac-list small{font-size:12px}
@@ -4570,7 +4570,8 @@ function notesCard(lv, key) {
   const addTag = () => { const t = tg.value.replace(/^#+/, "").trim().replace(/\s+/g, " "); if (!t) { tg.focus(); return; } if (!tags.includes(t)) { tags.push(t); statEv("tg"); } tg.value = ""; paintTags(); flush(); if (!ta.value.trim() && !ti.value.trim()) toast("يُحفظ الوسم مع التعليق عند كتابة نصه أو عنوانه."); };
   tgAdd.addEventListener("click", addTag); tg.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addTag(); } });
   const lab = (t) => { const x = document.createElement("small"); x.textContent = t; return x; };
-  meta2.append(lab("لون التمييز:"), cp.el, lab("الوسوم:"), tagBox, tg, tgAdd, dl);
+  const tgRow = document.createElement("span"), tgCell = document.createElement("div"); tgRow.className = "ntagadd"; tgRow.append(tg, tgAdd); tgCell.className = "ntagcell"; tgCell.append(tagBox, tgRow, dl);
+  meta2.append(lab("لون التمييز"), cp.el, lab("الوسوم"), tgCell);
   const save = () => {
     const t = ta.value.trim(), title = ti.value.trim(), old = notes[id];
     if (t || title || voice) {
@@ -4593,7 +4594,7 @@ function notesCard(lv, key) {
   const vpaint = async () => {
     vbox.querySelectorAll("audio").forEach((a) => a.remove());
     if (vr) { vbtn.textContent = "■ إيقاف التسجيل"; vdel.hidden = true; return; }
-    vbtn.textContent = voice ? "تسجيل جديد بدل هذا" : "● تسجيل تعليق صوتي (حتى ٣ دقائق)"; vdel.hidden = !voice;
+    vbtn.textContent = voice ? "تسجيل جديد بدل هذا" : "● تعليق صوتي (٣ دقائق)"; vdel.hidden = !voice;
     vlab.classList.remove("live"); vlab.textContent = voice ? `تعليق صوتي · ${clockMs(voice.ms)}` : "";
     if (voice) { const b = await vnGet(voice.id); if (b) { const au = document.createElement("audio"); au.controls = true; au.preload = "metadata"; au.src = URL.createObjectURL(b); vbox.append(au); } else vlab.textContent += " · في Drive، يصل بالمزامنة"; }
   };
@@ -4620,7 +4621,7 @@ function notesCard(lv, key) {
   // Dictation: speak, then the words are written into the comment where the cursor is, to be read over and corrected.
   const dbox = document.createElement("div"), dbtn = document.createElement("button"), dlab = document.createElement("span"); let dr = null;
   dbox.className = "nvoice ndict"; dbtn.type = "button"; dbtn.className = "btn"; dlab.className = "note"; dlab.setAttribute("role", "status");
-  const dpaint = (t) => { dbtn.textContent = dr ? "■ أنهِ الإملاء" : "🖉 إملاء: تكلّم وأكتب ما تقول"; if (t != null) dlab.textContent = t; };
+  const dpaint = (t) => { dbtn.textContent = dr ? "■ أنهِ الإملاء" : "🖉 إملاء بصوتك"; if (t != null) dlab.textContent = t; };
   const dput = (text) => { text = text.trim(); if (!text) return; const a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a, pre = ta.value.slice(0, a), post = ta.value.slice(b); const sep = pre && !/\s$/.test(pre) ? " " : ""; ta.value = pre + sep + text + (post && !/^\s/.test(post) ? " " : "") + post; const at = (pre + sep + text).length; ta.setSelectionRange(at, at); flush(); };
   dbtn.addEventListener("click", async () => {
     if (dr) { if (dr.rec.state !== "inactive") dr.rec.stop(); return; }
@@ -4648,7 +4649,7 @@ function notesCard(lv, key) {
   });
   if (KEY_DICT) { const t = para("🎙 للإملاء بصوتك: اضغط في خانة التعليق، ثم اضغط الميكروفون في لوحة المفاتيح وتكلّم، فيُكتب كلامك وأنت تتكلم."); t.className = "note"; dbox.append(t); }
   else { dbox.append(dbtn, dlab); dpaint(); }
-  paintTags(); when(); row.append(st, acts); el.append(h, ti, ta, dbox, vbox, meta2, row);
+  paintTags(); when(); row.append(st, acts); const tools = document.createElement("div"); tools.className = "ntools"; tools.append(dbox, vbox); el.append(h, ti, ta, tools, meta2, row);
   setTimeout(() => { if (el.isConnected && el.getClientRects().length) noteTour(); }, 450);
   return el;
 }
