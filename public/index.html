@@ -1125,6 +1125,14 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
       <p class="note">تنبيه: رفع التسجيلات وتنزيلها يستغرق وقتًا ويستهلك من باقة الإنترنت (نحو ٠٫٧ ميغابايت لكل دقيقة تلاوة)، فالأفضل أن تكون المزامنة على شبكة واي فاي. والنسخة الاحتياطية في ملف لا تشمل التسجيلات.</p>
       <p class="note" id="rec-status" role="status"></p>
     </fieldset>
+    <!-- Quran ID: the reader's Quran.com account (Ahmad, 17 Dec 2026). Shown only on a device opened once with ?qid, until it is tried. -->
+    <fieldset class="mine" id="qid-box" hidden><legend>المزامنة مع حساب Quran.com</legend>
+      <p class="note" id="qid-status" role="status"></p>
+      <p class="note" id="qid-who" hidden></p>
+      <div class="acts"><button type="button" class="btn main" id="qid-link">الدخول بحساب Quran.com</button><button type="button" class="btn main" id="qid-sync" hidden>مزامنة الآن</button><button type="button" class="btn" id="qid-unlink" hidden>الخروج من الحساب</button></div>
+      <div id="qid-ask" hidden></div>
+      <p class="note">تُزامَن علامات الحفظ والقراءة والمراجعة مع «مواضع القراءة» الثلاثة في حسابك على Quran.com وتطبيقاته، فتجد موضعك فيها كما تركته هنا، وتجد هنا ما غيّرته هناك. ولا يُرسل غيرها.</p>
+    </fieldset>
     <fieldset class="mine"><legend>النسخ الاحتياطي والتصدير</legend>
       <div class="acts"><button type="button" class="btn" id="mine-save">حفظ نسخة احتياطية</button><button type="button" class="btn" id="mine-load">استرجاع من ملف</button><button type="button" class="btn" id="mine-text">تصدير نصي</button><button type="button" class="btn" id="mine-copy">نسخ الكل</button><input type="file" id="mine-file" accept="application/json,.json" hidden></div>
       <p class="note" id="mine-note" role="status"></p>
@@ -1512,6 +1520,15 @@ const LEVELS = { word: "الكلمة", ayah: "الآية", surah: "السورة"
 // What is kept on the device and in Drive keeps its old "iqra-" names, or what was saved there would be lost.
 const FILE_PRE = "mobin.app-";
 const store = { get(k, d) { try { const v = localStorage.getItem("iqra-" + k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("iqra-" + k, v); } catch (e) {} } };
+// Quran ID: the sign-in answers at the app's own address with a code. It is taken off the address at once (before anything
+// can reload the page and lose it) and kept for the sign-in to finish further down.
+const QID_BACK = (() => { try {
+  const s = sessionStorage.getItem("mobin-qid-app"), q = new URLSearchParams(location.search);
+  if (!s || !(q.has("code") || q.has("error"))) return null;
+  sessionStorage.removeItem("mobin-qid-app"); const o = JSON.parse(s);
+  history.replaceState(history.state, "", location.pathname + (o.hash || ""));
+  return { ...o, code: q.get("code"), state: q.get("state"), error: q.get("error") };
+} catch (e) { return null; } })();
 // Coming back from the old address with what this reader had saved there (see moveIn): taken off the address at once,
 // so the page links (#p49) and the version reload never see it.
 const MOVE_IN = /^#move=/.test(location.hash) ? location.hash.slice(6) : null;
@@ -4522,7 +4539,7 @@ liveViews();
 function saveMine(fromSync) {
   store.set("marks", JSON.stringify(rawMarks)); store.set("notes", JSON.stringify(rawNotes)); store.set("activity", JSON.stringify(rawAct));
   liveViews(); paintMarks();
-  if (!fromSync) queueSync();
+  if (!fromSync) { queueSync(); qidQueue(); }
 }
 function setMark(k, v) { rawMarks[k] = v ? { ...v, t: Date.now() } : { del: true, t: Date.now() }; saveMine(); }
 // The page's own mark, one only, like the ribbon sewn into a printed mushaf: the button in the page's top strip fills red, and
@@ -4590,7 +4607,7 @@ function mergeMine(d, fromFile) {
   return n;
 }
 // The settings go into the copy too (not sign-ins, keys, caches or what belongs to one device's link with Drive).
-const PREF_SKIP = /^(marks|notes|activity|api|drive.*|fanar-token|gcid|qlkey|reciters2|reciters3|recbk-sig|recentq|surah-api|page|apptour|tstour|ghtip|mttip|qrtip|notetour|news|welcome|swipefull|settour-.*|hzguide|presshint|author-asked|statq|moved|gmail)$/;
+const PREF_SKIP = /^(marks|notes|activity|api|drive.*|fanar-token|gcid|qlkey|reciters2|reciters3|recbk-sig|recentq|surah-api|page|apptour|tstour|ghtip|mttip|qrtip|notetour|news|welcome|swipefull|settour-.*|hzguide|presshint|author-asked|statq|moved|gmail|qid-.*)$/;
 function prefsOut() { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith("iqra-") && !PREF_SKIP.test(k.slice(5))) o[k.slice(5)] = localStorage.getItem(k); } } catch (e) {} return o; }
 const exportObj = () => ({ app: "iqra-quran-app", version: 1, exported: new Date().toISOString(), marks: rawMarks, notes: rawNotes, activity: rawAct, prefs: prefsOut() });
 function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
@@ -7236,6 +7253,7 @@ if (GOOGLE_CLIENT_ID && driveLinked()) setTimeout(() => syncNow(false), 1500);
 
 /* The settings tab for all of this: sync, backup, export, and the dated list of every bookmark and note. */
 function paintMine() {
+  qidPaint();
   const linked = driveLinked(), at = +store.get("drive-at", "0");
   $("#set-author").value = author; $("#dr-link").hidden = linked; $("#dr-sync").hidden = !linked; $("#dr-unlink").hidden = !linked; recBkPaint();
   $("#dr-link").disabled = !GOOGLE_CLIENT_ID;
@@ -7264,6 +7282,147 @@ function paintMine() {
 $("#dr-link").addEventListener("click", () => syncNow(true));
 $("#dr-sync").addEventListener("click", () => syncNow(true));
 $("#dr-unlink").addEventListener("click", driveUnlink);
+/* Quran ID, the reader's Quran.com account (Ahmad, 17 Dec 2026). The three marks (hifz, read, rev) are the three "reading
+   positions" of the account, so a reader finds the same place in Mobin, on Quran.com and in its apps; nothing else is sent.
+   The app is a public client (no secret) with PKCE. Quran Foundation's servers do not answer a browser from another site,
+   so every call goes through a small Cloudflare Worker of Ahmad's that only passes it on (worker/quran-id-proxy.js).
+   On the first sync, a place used on both sides is never overwritten without asking the reader. Later, the newer wins.
+   Shown only on a device opened once with ?qid (?qid=prelive for the test servers), while it is tried. */
+const QID_ON = (() => { const m = location.search.match(/[?&]qid(?:=(\w+))?/); if (m) { store.set("qid-try", "1"); if (m[1]) store.set("qid-env", m[1] === "prelive" ? "prelive" : "prod"); } return store.get("qid-try", "0") === "1"; })();
+const QID_ENV = store.get("qid-env", "prod"), QID_CLIENT = QID_ENV === "prelive" ? "656b1ac4-e0f8-4f96-aaa6-24a146301e70" : "fc7dfc80-20f8-4466-9af9-59c25f584447";
+const QID_AUTH = QID_ENV === "prelive" ? "https://prelive-oauth2.quran.foundation" : "https://oauth2.quran.foundation", QID_PX = "https://mobin-quran-id.a-shams.workers.dev/" + QID_ENV;
+const QID_MUSHAF = +store.get("qid-mushaf", "1");   // the mushaf the positions are kept under on Quran.com (1: its default, the KFGQPC Madani pages)
+const QID_SLOT = { read: 1, hifz: 2, rev: 3 };
+const qidLinked = () => !!store.get("qid-rt", "");
+const qidB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const qidRand = (n) => qidB64(crypto.getRandomValues(new Uint8Array(n)));
+let qidBusy = false, qidMsg = "", qidBad = false, qidTimer = 0, qidPulling = false, qidTokP = null;
+function qidSay(t, bad) { qidMsg = t; qidBad = !!bad; if (settings.classList.contains("open") && setSec === "mine") qidPaint(); }
+async function qidSignIn() {
+  const v = qidRand(48), st = qidRand(16), no = qidRand(16), ch = qidB64(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)));
+  sessionStorage.setItem("mobin-qid-app", JSON.stringify({ v, st, no, hash: location.hash }));
+  const u = new URL(QID_AUTH + "/oauth2/auth");
+  Object.entries({ response_type: "code", client_id: QID_CLIENT, redirect_uri: location.origin + "/", scope: "openid offline_access bookmark", state: st, nonce: no, code_challenge: ch, code_challenge_method: "S256", ui_locales: "ar" }).forEach(([k, x]) => u.searchParams.set(k, x));
+  location.assign(u);
+}
+function qidKeep(j) { store.set("qid-at", j.access_token || ""); store.set("qid-exp", String(Date.now() + (j.expires_in || 3600) * 1000)); if (j.refresh_token) store.set("qid-rt", j.refresh_token); }
+function qidForget() { ["qid-rt", "qid-at", "qid-exp", "qid-who", "qid-last", "qid-ask", "qid-sync-at"].forEach((k) => store.set(k, "")); }
+async function qidPost(path, form) {
+  const r = await fetch(QID_PX + path, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(form) });
+  return { r, j: await r.json().catch(() => ({})) };
+}
+async function qidFinish(b) {
+  if (b.error) { qidSay(b.error === "access_denied" ? "أُلغي الدخول." : "لم يتم الدخول (" + b.error + ").", b.error !== "access_denied"); return; }
+  if (b.state !== b.st) { qidSay("لم يتم الدخول: الرد لا يطابق الطلب، فأُلغي احتياطًا.", true); return; }
+  const { r, j } = await qidPost("/token", { grant_type: "authorization_code", client_id: QID_CLIENT, code: b.code, redirect_uri: location.origin + "/", code_verifier: b.v });
+  if (!r.ok) { qidSay("لم يتم الدخول (" + (j.error || r.status) + ").", true); return; }
+  let id = null; try { id = JSON.parse(decodeURIComponent(escape(atob(j.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))))); } catch (e) {}
+  if (id && id.nonce !== b.no) { qidSay("لم يتم الدخول: الرد لا يطابق الطلب، فأُلغي احتياطًا.", true); return; }
+  qidForget(); qidKeep(j);
+  store.set("qid-who", (id && ([id.first_name, id.last_name].filter(Boolean).join(" ") || id.name || id.email)) || "");
+  await qidSync(true);
+}
+async function qidToken() {
+  if (store.get("qid-at", "") && +store.get("qid-exp", "0") > Date.now() + 60000) return store.get("qid-at", "");
+  if (!qidTokP) qidTokP = (async () => {   // one refresh at a time: each one replaces the refresh token
+    const { r, j } = await qidPost("/token", { grant_type: "refresh_token", client_id: QID_CLIENT, refresh_token: store.get("qid-rt", "") });
+    if (!r.ok) { if (r.status === 400 || r.status === 401) { qidForget(); throw Object.assign(new Error("signin"), { signin: true }); } throw new Error("token " + r.status); }
+    qidKeep(j); return j.access_token;
+  })().finally(() => { qidTokP = null; });
+  return qidTokP;
+}
+async function qidApi(method, path, body) {
+  for (let tries = 0; ; tries++) {
+    const t = await qidToken();
+    const r = await fetch(QID_PX + "/auth/v1" + path, { method, headers: { "x-auth-token": t, "x-client-id": QID_CLIENT, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    if (r.status === 401 && !tries) { store.set("qid-exp", "0"); continue; }
+    if (!r.ok) throw Object.assign(new Error("Quran.com " + r.status), { status: r.status });
+    return r.status === 204 ? null : r.json().catch(() => null);
+  }
+}
+const qidPageOf = (key) => { const g = gOf(key), p = meta.pages.find((x) => gOf(x.last) >= g); return p ? p.page : 1; };
+function qidRemote(s) {   // a position of the account as a mark of the app: { key, page, t }, { del, t } when cleared, or null
+  if (!s) return null;
+  const t = Date.parse(s.clientUpdatedAt || s.updatedAt || s.createdAt) || 0;
+  if (!s.type || s.key == null) return { del: true, t };
+  let key = null;
+  if (s.type === "ayah" && s.verseNumber) key = s.key + ":" + s.verseNumber;
+  else if (s.type === "surah" && meta.surahs[s.key]) key = s.key + ":1";
+  else if (s.type === "page") { const pm = (meta1439 || meta).pages.find((x) => x.page === s.key); if (pm) key = pm.first; }
+  if (!key || !meta.surahs[key.split(":")[0]]) return null;
+  return { key, page: s.type === "page" ? s.key : qidPageOf(key), t };
+}
+const qidWhere = (key) => { const a = key.split(":"); return `${surahName(a[0])} ${ar(a[1])}`; };
+async function qidPush(k, m) {
+  const slot = QID_SLOT[k], name = KINDS.find((x) => x[0] === k)[2];
+  if (!m || m.del) { await qidApi("DELETE", "/reading-bookmarks/" + slot); return; }
+  const [s, a] = m.key.split(":").map(Number);
+  await qidApi("POST", "/reading-bookmarks", { type: "ayah", key: s, verseNumber: a, mushafId: QID_MUSHAF, slot, name, clientUpdatedAt: new Date(m.t || Date.now()).toISOString() });
+}
+function qidTake(k, rm) { rawMarks[k] = rm.del ? { del: true, t: rm.t } : { key: rm.key, page: rm.page, t: rm.t }; }
+async function qidSync(interactive) {
+  if (!QID_ON || !qidLinked() || qidBusy) return;
+  qidBusy = true; qidSay("جارٍ المزامنة مع Quran.com…");
+  try {
+    if (!meta) throw new Error("meta");
+    const got = await qidApi("GET", "/reading-bookmarks?mushafId=" + QID_MUSHAF), slots = {};
+    ((got && got.data) || []).forEach((s) => { slots[s.slot] = s; });
+    const first = !store.get("qid-last", ""), ask = [];
+    let pulled = 0, pushed = 0;
+    for (const [k, slot] of Object.entries(QID_SLOT)) {
+      const lm = rawMarks[k], rm = qidRemote(slots[slot]);
+      const lk = lm && !lm.del ? lm.key : null, rk = rm && !rm.del ? rm.key : null;
+      if (lk === rk) continue;
+      if (first && lk && rk) { ask.push({ k, here: lk, there: rk, rm }); continue; }   // both sides used: the reader chooses
+      if (!rm || (lm && (lm.t || 0) > rm.t)) { if (lm) { await qidPush(k, lm); pushed += 1; } }
+      else { qidTake(k, rm); pulled += 1; }
+    }
+    store.set("qid-last", "1"); store.set("qid-sync-at", String(Date.now()));
+    if (pulled) { qidPulling = true; saveMine(); qidPulling = false; }
+    store.set("qid-ask", ask.length ? JSON.stringify(ask) : "");
+    qidSay("آخر مزامنة مع Quran.com: الآن" + (pulled ? ` · وصلت ${ar(pulled)} من علاماتك` : "") + (pushed ? ` · أُرسلت ${ar(pushed)}` : "") + (ask.length ? " · بقي اختيارك أدناه" : ""));
+  } catch (e) {
+    qidSay(e.signin ? "انتهى الدخول إلى Quran.com، فادخل مرة أخرى." : !navigator.onLine ? "لا اتصال بالإنترنت. تُعاد المزامنة لاحقًا." : "لم تتم المزامنة مع Quran.com (" + e.message + ").", !e.signin || interactive);
+  }
+  qidBusy = false;
+  if (settings.classList.contains("open") && setSec === "mine") qidPaint();
+}
+function qidQueue() { try { if (!QID_ON || !qidLinked() || qidPulling) return; } catch (e) { return; } clearTimeout(qidTimer); qidTimer = setTimeout(() => qidSync(false), 2500); }   // (try: a change saved before this part of the script has run)
+async function qidResolve(k, keepHere) {
+  const ask = JSON.parse(store.get("qid-ask", "") || "[]"), x = ask.find((y) => y.k === k); if (!x) return;
+  try {
+    if (keepHere) { const lm = rawMarks[k]; if (lm && !lm.del) await qidPush(k, { ...lm, t: Date.now() }); }
+    else { qidTake(k, { ...x.rm, t: Date.now() }); qidPulling = true; saveMine(); qidPulling = false; }
+    store.set("qid-ask", JSON.stringify(ask.filter((y) => y.k !== k)).replace(/^\[\]$/, ""));
+  } catch (e) { qidSay("لم يُحفظ الاختيار (" + e.message + "). حاول مرة أخرى.", true); }
+  qidPaint();
+}
+async function qidUnlink() {
+  const rt = store.get("qid-rt", ""); qidForget();
+  if (rt) qidPost("/revoke", { token: rt, token_type_hint: "refresh_token", client_id: QID_CLIENT }).catch(() => {});
+  qidSay("خرجت من حسابك في Quran.com. علاماتك باقية هنا وهناك كما هي.");
+}
+function qidPaint() {
+  const box = $("#qid-box"); box.hidden = !QID_ON; if (!QID_ON) return;
+  const on = qidLinked(), at = +store.get("qid-sync-at", "0"), who = on ? store.get("qid-who", "") : "";
+  $("#qid-link").hidden = on; $("#qid-sync").hidden = !on; $("#qid-unlink").hidden = !on;
+  const st = $("#qid-status"); st.textContent = qidMsg || (on ? (at ? "آخر مزامنة مع Quran.com: " + fmtDateTime(at) : "مربوط.") : "غير مربوط."); st.classList.toggle("bad", qidBad);
+  $("#qid-who").hidden = !who; $("#qid-who").replaceChildren(...(who ? ["الحساب: ", Object.assign(document.createElement("bdi"), { textContent: who })] : []));
+  const ask = on ? JSON.parse(store.get("qid-ask", "") || "[]") : [], el = $("#qid-ask");
+  el.hidden = !ask.length;
+  el.replaceChildren(...(ask.length ? [Object.assign(document.createElement("p"), { className: "note", textContent: "هذه العلامات في موضع هنا وفي موضع آخر في Quran.com. اختر لكل منها ما يبقى في التطبيقين:" })] : []), ...ask.map((x) => {
+    const name = KINDS.find((y) => y[0] === x.k)[2], d = document.createElement("div"), p = document.createElement("p"), acts = document.createElement("div");
+    p.textContent = `علامة ${name}: هنا ${qidWhere(x.here)}، وفي Quran.com ${qidWhere(x.there)}.`; acts.className = "acts";
+    [[`أبقِ ${qidWhere(x.here)}`, true], [`خذ ${qidWhere(x.there)}`, false]].forEach(([l, keep]) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = l; b.addEventListener("click", () => qidResolve(x.k, keep)); acts.append(b); });
+    d.append(p, acts); return d;
+  }));
+}
+$("#qid-link").addEventListener("click", () => qidSignIn().catch((e) => qidSay("تعذّر بدء الدخول (" + e.message + ").", true)));
+$("#qid-sync").addEventListener("click", () => qidSync(true));
+$("#qid-unlink").addEventListener("click", qidUnlink);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && qidLinked() && Date.now() - +store.get("qid-sync-at", "0") > 3e5) qidSync(false); });
+if (QID_BACK) { const open = () => { setSec = "mine"; paintSettings(); show(settings, true); }, ready = () => new Promise((res) => { const t = () => (meta ? res() : setTimeout(t, 200)); t(); }); ready().then(() => qidFinish(QID_BACK)).then(open, open); }
+else if (QID_ON && qidLinked()) setTimeout(() => qidSync(false), 2000);
 $("#set-author").addEventListener("change", (e) => { author = e.target.value.trim(); store.set("author", author); toast(author ? "حُفظ اسمك: " + author : "أُزيل الاسم من التعليقات."); });
 $("#set-recbk").addEventListener("change", async (e) => { recBk = e.target.checked; store.set("recbk", recBk ? "1" : "0"); store.set("recbk-sig", ""); $("#rec-status").textContent = ""; await recBkPaint(); if (recBk && driveLinked() && gToken) syncNow(false); });
 // Sharing recitations with Quran Lab is the SDK's own switch and sheet: the app only gives it a place in the settings.
