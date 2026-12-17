@@ -495,6 +495,7 @@ body:not(.by-ayah) .art svg g.word:hover .hit,.art svg g.word:is(.sel,.prs) .hit
 .art svg g.ayah-fragment g.word.wd .hit{fill:var(--accent)}
 .art svg g.ayah-fragment g.word.wd path{fill:var(--paper)}
 .art svg g.ayah-fragment.hideme g.word path,.art svg g.ayah-fragment g.word.hidew path{opacity:.06}
+.art svg g.ayah-fragment.hideme g.word.qtr path,.art svg g.ayah-fragment g.word.hidew.qtr path{opacity:1}
 /* the page turner lives under the search bar now, not at the foot of the screen where the phone's own strip lies */
 .pager{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:10px;max-width:760px;width:100%;margin-inline:auto;flex:none}
 .pager button{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 14px;white-space:nowrap}
@@ -3658,13 +3659,13 @@ function qtPrep() {   // from the tap on «ابدأ الحفظ»: the model (dow
   me.catch((e) => { if (QT.prep === me) QT.prep = null; if (e && e.code === "cancelled") return; toast(qlSay(e) + " ستعمل المهلة يدويًا: ردّد ثم اضغط «التالي».", 7000); console.warn("[turns]", e && e.code, e); });
   return me;
 }
-async function qtUnits(model, s, su) {   // how many of the model's sounds the passage holds (its words only, when it is part of an ayah)
-  const ref = model.reference, bar = model.tokens.wordBar; let n = 0;
+async function qtUnits(model, s, su) {   // the model's sounds the passage holds (its words only, when it is part of an ayah), each with its word
+  const ref = model.reference, bar = model.tokens.wordBar, out = [];
   for (let a = s.a; a <= s.b; a++) {
     const u = await ref.units(su, a), row = FOL.rows ? FOL.rows.find((r) => r[0] === su && r[1] === a) : null, extra = row ? Math.max(0, u.wordCount - row[3].length) : 0;
-    u.units.forEach((id, k) => { if (id === bar) return; if (s.keys && !s.keys.includes(`${su}:${a}:${Math.max(0, u.words[k] - extra) + 1}`)) return; n += 1; });
+    u.units.forEach((id, k) => { if (id === bar) return; const key = `${su}:${a}:${Math.max(0, u.words[k] - extra) + 1}`; if (s.keys && !s.keys.includes(key)) return; out.push({ id, key }); });
   }
-  return n;
+  return out;
 }
 async function qtTurn(me) {
   const run = (QT.run += 1), step = me.steps[me.i], live = () => S === me && QT.run === run && S.phase === "wait";
@@ -3674,7 +3675,7 @@ async function qtTurn(me) {
   try { model = await qtPrep(); } catch (e) { clearInterval(shown); QT.prepping = false; if (live()) { QT.say = ""; paintPlayer(); } return; }
   clearInterval(shown); QT.prepping = false;
   if (!live()) return;
-  let need = 0; try { if (me.fine && !step.keys) step.keys = wordsIn(me.fine, me.c.surah, step.a, step.b, step.st, step.en); need = await qtUnits(model, step, me.c.surah); } catch (e) { console.warn("[turns]", e); }
+  let exp = [], need = 0; try { if (me.fine && !step.keys) step.keys = wordsIn(me.fine, me.c.surah, step.a, step.b, step.st, step.en); exp = await qtUnits(model, step, me.c.surah); need = exp.length; } catch (e) { console.warn("[turns]", e); }
   if (!live()) return;
   const m = QT.mic; if (m.ctx && m.ctx.state === "suspended") { try { await m.ctx.resume(); } catch (e) {} }
   const ses = model.session({ sampleRate: m.rate, context: QT.ctx }); QT.ses = ses;
@@ -3690,7 +3691,11 @@ async function qtTurn(me) {
     if (said && ((need && heard >= 0.8 * need && quiet >= 700) || quiet >= 6000)) { act(S.tk.resume()); return; }   // recited and fell quiet: the sheikh goes on
     if (!said && !waited && performance.now() - t0 > Math.max(15000, 3 * (step.en - step.st))) { waited = true; QT.say = "لم أسمعك بعد: اقرأ المقطع، أو اضغط «التالي»"; paintPlayer(); }
   }, 120);
-  try { for await (const chunk of ses.chunks) { const d = chunk.decoded; let n = 0; for (const t of d.tokens) if (t.id !== blank && t.id !== bar && t.id < 37) n += 1; heard = n; if (QT.ses !== ses) break; } }
+  try { for await (const chunk of ses.chunks) { const d = chunk.decoded; const H = []; for (const t of d.tokens) if (t.id !== blank && t.id !== bar && t.id < 37) H.push(t.id); heard = H.length; if (QT.ses !== ses) break;
+    // where the learner has got to, as in التسميع: each sound heard moves the place on when it is one of the next few of the
+    // passage (a sound missed or added does not stop it). Only the place is shown; nothing is judged from it.
+    let p = 0; for (const h of H) for (let j = p; j < Math.min(exp.length, p + 4); j++) if (exp[j].id === h) { p = j + 1; break; }
+    if (live()) { const keys = [...new Set(exp.slice(0, p).map((x) => x.key))], wd = keys[keys.length - 1] || ""; if (wd !== me.wd || keys.length !== me.ph.length) { me.ph = keys; me.wd = wd; paintWords(); } } } }
   catch (e) { if (!e || e.code !== "cancelled") console.warn("[turns]", e && e.code, e); }
   if (QT.ses === ses && live()) { qtStop(); QT.say = "ردّد ثم اضغط «التالي»"; paintPlayer(); }   // the model's take ended by itself (its time limit): the learner goes on by hand
 }
@@ -3803,9 +3808,10 @@ function paintNow() {
   paintWords();
 }
 function paintWords() {
-  spread.querySelectorAll(".ph,.wd").forEach((n) => n.classList.remove("ph", "wd"));
-  if (!S || S.phase !== "play") return;
-  S.ph.forEach((k) => spread.querySelectorAll(`g.word[data-word-key="${k}"]`).forEach((n) => n.classList.add("ph")));
+  spread.querySelectorAll(".ph,.wd,.qtr").forEach((n) => n.classList.remove("ph", "wd", "qtr"));
+  const turn = !!S && S.phase === "wait" && !!QT.ses;   // taking turns: the learner's own reading is followed the same way, and a hidden word shows once read
+  if (!S || (S.phase !== "play" && !turn)) return;
+  S.ph.forEach((k) => spread.querySelectorAll(`g.word[data-word-key="${k}"]`).forEach((n) => n.classList.add("ph", ...(turn ? ["qtr"] : []))));
   if (S.wd) spread.querySelectorAll(`g.word[data-word-key="${S.wd}"]`).forEach((n) => n.classList.add("wd"));
 }
 async function followAyah(a) {
