@@ -1478,21 +1478,18 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 
 <section id="report" class="modal" role="dialog" aria-label="الإبلاغ عن خطأ في المحتوى" aria-hidden="true">
   <div class="sh-top">
-    <div class="sh-title"><p class="big plain">الإبلاغ عن خطأ</p><p class="sub">يُرسل البلاغ إلى نظام فنار مقرونًا بالمشروع والموضع.</p></div>
+    <div class="sh-title"><p class="big plain">الإبلاغ عن خطأ</p><p class="sub">يُرسل البلاغ عبر فنار إلى ناشر المحتوى مقرونًا بالمشروع والموضع.</p></div>
     <button class="sh-close" id="rp-close" type="button" aria-label="إغلاق">×</button>
   </div>
   <div class="sh-body">
     <dl><dt>المشروع</dt><dd id="rp-proj"></dd><dt>الموضع</dt><dd id="rp-where"></dd></dl>
     <div id="rp-word-box" hidden><label for="rp-word">الكلمة المقصودة (اختياري)</label><select id="rp-word"></select></div>
-    <div><label for="rp-text">وصف الخطأ</label><textarea id="rp-text" placeholder="اكتب الخطأ الذي وجدته، والصواب إن عرفته…"></textarea></div>
-    <fieldset id="rp-login" hidden><legend>الدخول إلى حسابك في فنار</legend>
-      <p class="note" style="margin:0">يحتاج فنار إلى معرفة صاحب البلاغ. اكتب بريدك المسجّل فيه، فيصلك رمز دخول. مرة واحدة على هذا الجهاز.</p>
-      <div class="row"><input id="rp-email" type="email" dir="ltr" autocomplete="email" placeholder="name@example.com" aria-label="البريد الإلكتروني"><button type="button" class="btn" id="rp-send-code">أرسل الرمز</button></div>
-      <div class="row" id="rp-code-row" hidden><input id="rp-code" dir="ltr" inputmode="text" autocomplete="one-time-code" placeholder="الرمز الذي وصلك" aria-label="رمز الدخول"><button type="button" class="btn" id="rp-confirm">تأكيد</button></div>
-    </fieldset>
+    <div><label for="rp-text">وصف الخطأ</label><textarea id="rp-text" maxlength="1700" placeholder="اكتب الخطأ الذي وجدته، والصواب إن عرفته…"></textarea></div>
+    <div><label for="rp-email">بريدك لتصلك ردود الناشر (اختياري)</label><input id="rp-email" type="email" dir="ltr" autocomplete="email" placeholder="name@example.com">
+      <p class="note" style="margin:4px 0 0">لا تحتاج إلى حساب في فنار. إن كتبت بريدك أرسل إليك فنار ردّ الناشر وتغيّر حال البلاغ، ولا يراه الناشر. وبلا بريد يصل البلاغ ولا يصلك ردّ.</p></div>
     <p class="note" id="rp-msg" role="status" style="margin:0"></p>
   </div>
-  <div class="sh-nav"><button type="button" class="btn" id="rp-copy">نسخ نص البلاغ</button><button type="button" class="btn" id="rp-logout" hidden>الخروج من فنار</button><button type="button" class="btn main" id="rp-submit">إرسال البلاغ</button></div>
+  <div class="sh-nav"><button type="button" class="btn" id="rp-copy">نسخ نص البلاغ</button><button type="button" class="btn main" id="rp-submit">إرسال البلاغ</button></div>
 </section>
 
 <script>
@@ -3896,11 +3893,21 @@ let toastTimer;
 function toast(msg, ms) { const t = $("#toast"); t.textContent = msg; t.classList.toggle("hi", alertOpen()); t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms || 4200); }
 
 // Entry points from the content window: listen once, or start memorising from here.
-/* ---------- reporting a mistake in Fanar content: goes to Fanar's issue reports with the asset and the place ---------- */
-const AUTH = API + "/cms-api/auth/app/v1", R = (id) => $("#rp-" + id);
-let rp = null, pendingToken = "";
+/* ---------- reporting a mistake in Fanar content: goes to the asset's publisher through Fanar's issue reports ----------
+   Fanar's public POST /issue-reports/ (Dec 2026) takes the report from the app, not from a Fanar account: the reader needs
+   no sign-in, and the app sends its API key. The key cannot sit in this page, so the report goes through a small worker of
+   Ahmad's that adds it (worker/fanar-report.js). The place is a "context" that depends on the asset: a recitation, a tafsir
+   or a translation by ayah {surah, ayah}; a text by word {surah, ayah, word}; a mushaf by page {page}. The reader may leave
+   an address for the publisher's replies, which Fanar mails and the publisher never sees. Each device sends an opaque id of
+   its own (X-External-User-Id) so the limit of reports an hour is per reader, not one for everyone behind the worker. */
+const REPORT_URL = store.get("fanar-report-url", "") || "https://mobin-fanar-report.a-shams.workers.dev/issue-reports/", R = (id) => $("#rp-" + id);
+let rp = null;
 function rpMsg(t, bad) { R("msg").textContent = t || ""; R("msg").classList.toggle("bad", !!bad); }
-function rpAuth() { const t = store.get("fanar-token", ""); R("login").hidden = !!t; R("logout").hidden = !t; }
+function rpUid() {
+  let u = store.get("fanar-uid", "");
+  if (!/^m[0-9a-f]{20}$/.test(u)) { u = "m" + [...crypto.getRandomValues(new Uint8Array(10))].map((b) => b.toString(16).padStart(2, "0")).join(""); store.set("fanar-uid", u); }
+  return u;
+}
 async function openReport() {
   if (!ctx || !shown) return;
   const p = shown, s = ctx.surah, name = surahName(s);
@@ -3912,66 +3919,46 @@ async function openReport() {
   }
   if (level === "page" && !p.player) {
     const w = spread.querySelector(`.page[data-page="${ctx.page}"] g.word`), k = w ? w.dataset.wordKey.split(":") : [s, 1];
-    rp = { surah: +k[0], ayah: +k[1] }; where = `الصفحة ${ctx.page} (تبدأ بـ ${surahName(+k[0])} ${k[0]}:${k[1]})`;
-  } else if (!ayah) { rp = { surah: s, ayah: 1 }; where = `${name} (${s}) كاملة`; }
-  else { rp = { surah: s, ayah }; where = `${name} ${s}:${ayah} · الصفحة ${ctx.page}`; }
-  Object.assign(rp, { asset, title, where, level: LEVELS[p.level] || "" });
+    rp = { context: { surah: +k[0], ayah: +k[1] } }; where = `الصفحة ${ctx.page} (تبدأ بـ ${surahName(+k[0])} ${k[0]}:${k[1]})`;
+  } else if (!ayah) { rp = { context: { surah: s, ayah: 1 } }; where = `${name} (${s}) كاملة`; }
+  else { rp = { context: { surah: s, ayah } }; where = `${name} ${s}:${ayah} · الصفحة ${ctx.page}`; }
+  if (p.level === "page" && !p.player && ctx.page) rp.context = { page: +ctx.page };   // a mushaf by page is placed by its page
+  Object.assign(rp, { asset, title, where, byWord: !p.player && p.level === "word", level: LEVELS[p.level] || "" });
   R("proj").textContent = title; R("where").textContent = where;
   const sel = R("word"), words = p.level === "word" && ayah ? [...new Map([...spread.querySelectorAll(`g.word[data-word-key^="${s}:${ayah}:"]`)].map((g) => [g.dataset.wordKey, g.dataset.rasmUthmani])).entries()] : [];
   R("word-box").hidden = !words.length;
   sel.replaceChildren(...[["", "الآية كلها"], ...words.map(([k, t]) => [k, `${k.split(":")[2]} · ${t}`])].map(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; o.selected = v === wordKey; return o; }));
-  R("text").value = ""; R("code-row").hidden = true; R("code").value = ""; pendingToken = ""; rpMsg(""); rpAuth();
+  R("text").value = ""; R("email").value = store.get("fanar-email", ""); rpMsg("");
   show(reportBox, true); R("text").focus();
 }
+function rpWord() { const opt = R("word").selectedOptions[0]; return !R("word-box").hidden && opt && opt.value ? opt : null; }
 function reportText() {
-  const opt = R("word").selectedOptions[0], w = !R("word-box").hidden && opt && opt.value ? ` · الكلمة ${opt.textContent}` : "";
+  const opt = rpWord(), w = opt ? ` · الكلمة ${opt.textContent}` : "";
   return `[بلاغ من تطبيق مبين للقرآن الكريم]\nالمشروع: ${rp.title} (الأصل ${rp.asset})\nالمستوى: ${rp.level}\nالموضع: ${rp.where}${w}\n\n${R("text").value.trim()}`;
 }
-async function fanar(method, url, body, token) {
-  const r = await fetch(url, { method, headers: { "Content-Type": "application/json", ...(token ? { "X-Session-Token": token } : {}) }, body: body ? JSON.stringify(body) : undefined });
-  let j = null; try { j = await r.json(); } catch (e) {}
-  return { status: r.status, j };
-}
-const authErr = (x, d) => (x.j && x.j.errors && x.j.errors[0] && x.j.errors[0].message) || d;
-R("send-code").addEventListener("click", async () => {
-  const email = R("email").value.trim();
-  if (!/^\S+@\S+\.\S+$/.test(email)) return rpMsg("اكتب بريدك الإلكتروني المسجّل في فنار.", true);
-  rpMsg("جارٍ طلب الرمز…");
-  try {
-    const x = await fanar("POST", AUTH + "/auth/code/request", { email });
-    const t = x.j && x.j.meta && x.j.meta.session_token;
-    if (!t || (x.status !== 401 && x.status !== 200)) return rpMsg(authErr(x, "تعذّر طلب الرمز. تحقق من البريد."), true);
-    pendingToken = t; R("code-row").hidden = false; R("code").focus(); rpMsg("أُرسل الرمز إلى بريدك. اكتبه ثم اضغط «تأكيد».");
-  } catch (e) { rpMsg("تعذّر الاتصال بفنار. تحقق من الاتصال.", true); }
-});
-R("confirm").addEventListener("click", async () => {
-  const code = R("code").value.trim();
-  if (!code || !pendingToken) return rpMsg("اكتب الرمز الذي وصلك.", true);
-  rpMsg("جارٍ التحقق…");
-  try {
-    const x = await fanar("POST", AUTH + "/auth/code/confirm", { code }, pendingToken);
-    if (x.status !== 200 || !(x.j && x.j.meta && x.j.meta.is_authenticated)) return rpMsg(authErr(x, "الرمز غير صحيح أو انتهت مدته."), true);
-    store.set("fanar-token", x.j.meta.session_token || pendingToken); pendingToken = ""; rpAuth(); rpMsg("تم الدخول. يمكنك إرسال البلاغ الآن.");
-  } catch (e) { rpMsg("تعذّر الاتصال بفنار. تحقق من الاتصال.", true); }
-});
-R("logout").addEventListener("click", async () => {
-  const t = store.get("fanar-token", ""); store.set("fanar-token", ""); rpAuth(); rpMsg("تم الخروج من حساب فنار على هذا الجهاز.");
-  if (t) fanar("DELETE", AUTH + "/auth/session", null, t).catch(() => {});
-});
 R("copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(reportText()); rpMsg("نُسخ نص البلاغ."); } catch (e) { rpMsg("تعذّر النسخ.", true); } });
 R("submit").addEventListener("click", async () => {
   if (!rp) return;
   if (R("text").value.trim().length < 5) { R("text").focus(); return rpMsg("اكتب وصف الخطأ أولًا.", true); }
-  const token = store.get("fanar-token", "");
-  if (!token) { rpAuth(); R("email").focus(); return rpMsg("ادخل إلى حسابك في فنار أولًا، ثم أرسل البلاغ.", true); }
+  const email = R("email").value.trim();
+  if (email && !/^\S+@\S+\.\S+$/.test(email)) { R("email").focus(); return rpMsg("البريد غير صحيح. صحّحه أو اتركه فارغًا.", true); }
+  const context = { ...rp.context }, opt = rpWord();
+  if (rp.byWord && opt) context.word = +opt.value.split(":")[2];
+  const body = { asset_id: rp.asset, description: reportText(), context };
+  if (email) body.contact_email = email;
   R("submit").disabled = true; rpMsg("جارٍ إرسال البلاغ…");
   try {
-    const x = await fanar("POST", API + "/portal/issue-reports/", { asset_id: rp.asset, description: reportText(), context: { surah: rp.surah, ayah: rp.ayah } }, token);
-    if (x.status === 200 || x.status === 201) { show(reportBox, false); toast("وصل بلاغك إلى فنار. جزاك الله خيرًا."); }
-    else if (x.status === 401) { store.set("fanar-token", ""); rpAuth(); rpMsg("انتهت جلسة فنار. ادخل من جديد ثم أرسل؛ نص بلاغك باقٍ.", true); }
-    else if (x.status === 403) rpMsg("حسابك في فنار لا يملك صلاحية إرسال البلاغات. انسخ نص البلاغ وأرسله إلى فريق فنار.", true);
-    else rpMsg("لم يقبل فنار البلاغ (" + x.status + ")" + (x.j && x.j.message ? ": " + x.j.message : "") + ". يمكنك نسخ نصه.", true);
-  } catch (e) { rpMsg("تعذّر الاتصال بفنار. بلاغك لم يُرسل؛ حاول ثانية أو انسخ نصه.", true); }
+    const r = await fetch(REPORT_URL, { method: "POST", headers: { "Content-Type": "application/json", "Accept-Language": "ar", "X-External-User-Id": rpUid() }, body: JSON.stringify(body) });
+    let j = null; try { j = await r.json(); } catch (e) {}
+    const name = (j && j.error_name) || "", said = j && j.message ? ": " + j.message : "";
+    if (r.status === 200 || r.status === 201) {
+      store.set("fanar-email", email); show(reportBox, false);
+      toast(j && j.created === false ? "هذا البلاغ وصل إلى فنار من قبل، وما زال قيد النظر." : "وصل بلاغك إلى ناشر المحتوى عبر فنار" + (email ? "، وسيصلك ردّه على بريدك" : "") + ". جزاك الله خيرًا.");
+    } else if (name === "throttled") rpMsg("أُرسلت بلاغات كثيرة في ساعة واحدة. انتظر قليلًا ثم أرسل، أو انسخ نص البلاغ.", true);
+    else if (name === "invalid_contact_email") { R("email").focus(); rpMsg("لم يقبل فنار البريد" + said + ". صحّحه أو اتركه فارغًا.", true); }
+    else if (["access_denied", "asset_not_found", "authentication_required", "invalid_api_key", "no_key"].includes(name)) rpMsg("لا يقبل فنار البلاغ عن هذا المحتوى من التطبيق الآن" + said + ". انسخ نص البلاغ وأرسله إلى فريق فنار.", true);
+    else rpMsg("لم يقبل فنار البلاغ (" + r.status + ")" + said + ". يمكنك نسخ نصه.", true);
+  } catch (e) { rpMsg("تعذّر الاتصال. بلاغك لم يُرسل؛ حاول ثانية أو انسخ نصه.", true); }
   R("submit").disabled = false;
 });
 R("close").addEventListener("click", () => show(reportBox, false));
@@ -4617,7 +4604,7 @@ function mergeMine(d, fromFile) {
   return n;
 }
 // The settings go into the copy too (not sign-ins, keys, caches or what belongs to one device's link with Drive).
-const PREF_SKIP = /^(marks|notes|activity|api|drive.*|fanar-token|gcid|qlkey|reciters2|reciters3|recbk-sig|recentq|surah-api|page|apptour|tstour|ghtip|mttip|qrtip|notetour|news|welcome|swipefull|settour-.*|hzguide|presshint|author-asked|statq|moved|gmail|qid-.*)$/;
+const PREF_SKIP = /^(marks|notes|activity|api|drive.*|fanar-token|fanar-uid|fanar-email|fanar-report-url|gcid|qlkey|reciters2|reciters3|recbk-sig|recentq|surah-api|page|apptour|tstour|ghtip|mttip|qrtip|notetour|news|welcome|swipefull|settour-.*|hzguide|presshint|author-asked|statq|moved|gmail|qid-.*)$/;
 function prefsOut() { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith("iqra-") && !PREF_SKIP.test(k.slice(5))) o[k.slice(5)] = localStorage.getItem(k); } } catch (e) {} return o; }
 const exportObj = () => ({ app: "iqra-quran-app", version: 1, exported: new Date().toISOString(), marks: rawMarks, notes: rawNotes, activity: rawAct, prefs: prefsOut() });
 function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
@@ -7112,7 +7099,7 @@ $("#ct-form").addEventListener("submit", async (e) => {
    has none. Voice notes and recordings are sound files, too big for an address: they are only counted, and come back
    through Drive for whoever linked it. */
 const MOVE_FROM = location.hostname === "localhost" ? "http://localhost:8769" : "https://ashamsitqan.github.io";
-const MOVE_SKIP = /^(marks|notes|activity|hzsets|moved|drive.*|gcid|fanar-token|api|surah-api|reciters\d*|recbk-sig|sized|statq)$/;
+const MOVE_SKIP = /^(marks|notes|activity|hzsets|moved|drive.*|gcid|fanar-token|fanar-uid|fanar-email|fanar-report-url|api|surah-api|reciters\d*|recbk-sig|sized|statq)$/;
 function moveCard(title, text, buttons) {
   const c = document.createElement("div"), h = document.createElement("strong"), p = document.createElement("p"), row = document.createElement("div");
   c.className = "movecard"; c.setAttribute("role", "dialog"); c.setAttribute("aria-label", title);
