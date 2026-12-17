@@ -23,10 +23,17 @@
 //                                   every (days), start, from ("YYYY-MM-DD": not before), title, body, url}]
 //   POST /push/unsub {endpoint}
 // What is kept: the endpoint and its keys, the zone, and each reminder's time and text (a wird's place). No name, no email.
-// The sender's email is kept so the project can write to them; it is shown only to the admin page. No email is sent.
+// The sender's email is kept so the project can write to them; it is shown only to the admin page. Nothing is mailed to
+// the sender.
+// Mail to Ahmad (17 Dec 2026, Ahmad: the messages did not reach his own mailbox): a new request, and each new message from a
+// sender, is mailed to the project's own address through Cloudflare Email Routing, with Reply-To the sender. It needs, in
+// the dashboard only (no address is written in this file): a Send Email binding named MAIL (Settings, Bindings), and two
+// plain variables MAIL_FROM (an address on mobin.app, e.g. noreply@mobin.app) and MAIL_TO (a destination address already
+// verified in mobin.app's Email Routing). Without them nothing is mailed and the rest works as before.
 // Sums are capped per report so that one bad report cannot swamp a day; they are counts, not proof.
 // Deployed by hand in the Cloudflare dashboard (worker mobin-stats, D1 database mobin-stats bound as DB, Workers logs off):
 // https://mobin-stats.a-shams.workers.dev — keep this file and the deployed code the same.
+import { EmailMessage } from "cloudflare:email";
 const ORIGINS = ["https://mobin.app", "https://www.mobin.app"];
 const CAP = { n: 1, o: 50, p: 2000, s: 86400, rs: 200, rm: 86400, l: 400000 };
 const EV_KEY = /^[a-z]{1,4}$|^c[.][A-Za-z0-9_-]{1,60}$/, EV_CAP = 100000, EV_MAX = 80;
@@ -48,7 +55,25 @@ async function ensureReq(db) {
 await db.prepare("CREATE TABLE IF NOT EXISTS req (id TEXT PRIMARY KEY, k TEXT NOT NULL, t INTEGER NOT NULL, u INTEGER NOT NULL, type TEXT NOT NULL, title TEXT NOT NULL, email TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'new', env TEXT NOT NULL DEFAULT '', na INTEGER NOT NULL DEFAULT 1, nu INTEGER NOT NULL DEFAULT 0)").run();
 await db.prepare("CREATE TABLE IF NOT EXISTS msg (n INTEGER PRIMARY KEY AUTOINCREMENT, rid TEXT NOT NULL, t INTEGER NOT NULL, who TEXT NOT NULL, body TEXT NOT NULL)").run();
 }
-async function reqHandle(req, env, url) {
+const TYPE_AR = { dev: "طلب تطوير", edit: "طلب تعديل", bug: "مشكلة في التطبيق" };
+const b64 = (t) => { const u = new TextEncoder().encode(t); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
+const hdr = (t) => "=?UTF-8?B?" + b64(t.replace(/[\r\n]+/g, " ")) + "?=";
+const safeMail = (m) => (isMail(m) && !/[\r\n<>",;]/.test(m) ? m : "");
+async function mailAhmad(env, r, text, first) {   // best effort: a failure here never fails the request
+  if (!env.MAIL || !env.MAIL_FROM || !env.MAIL_TO) return;
+  try {
+    const subject = `[مبين] ${first ? "" : "رد جديد: "}${TYPE_AR[r.type] || r.type}: ${r.title}`;
+    const lines = [`النوع: ${TYPE_AR[r.type] || r.type}`, `العنوان: ${r.title}`, `من: ${r.name || "(بلا اسم)"} <${r.email}>`, `رقم الطلب: ${r.id}`];
+    if (r.env) lines.push(`الجهاز: ${r.env}`);
+    lines.push("", text, "", "للرد من صفحة الإدارة: https://mobin.app/admin.html", "(الرد على هذه الرسالة يذهب إلى بريد المرسل مباشرة، لا إلى صفحة طلبه.)");
+    const from = env.MAIL_FROM, rt = safeMail(r.email);
+    const raw = [`From: ${hdr("مبين – التواصل")} <${from}>`, `To: <${env.MAIL_TO}>`, ...(rt ? [`Reply-To: <${rt}>`] : []), `Subject: ${hdr(subject)}`,
+      `Message-ID: <${r.id}.${Date.now()}@${from.split("@")[1]}>`, `Date: ${new Date().toUTCString()}`, "MIME-Version: 1.0",
+      "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", b64(lines.join("\n")).replace(/.{76}/g, "$&\r\n")].join("\r\n");
+    await env.MAIL.send(new EmailMessage(from, env.MAIL_TO, raw));
+  } catch (e) { console.log("mail failed: " + (e && e.message)); }
+}
+async function reqHandle(req, env, url, ctx) {
 const db = env.DB, now = Date.now(), p = url.pathname;
 await ensureReq(db);
 const body = req.method === "POST" ? JSON.parse((await req.text()).slice(0, 12000) || "{}") : {};
@@ -80,6 +105,7 @@ const today = (await db.prepare("SELECT COUNT(*) AS c FROM req WHERE t > ?").bin
 if (today >= REQ_DAY) return json(req, { ok: false, why: "busy" }, 429);
 const id = rid(8), k = rid(20);
 await db.batch([db.prepare("INSERT INTO req (id, k, t, u, type, title, email, name, env) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, k, now, now, type, title, email, name, envs), db.prepare("INSERT INTO msg (rid, t, who, body) VALUES (?, ?, 'u', ?)").bind(id, now, text)]);
+ctx.waitUntil(mailAhmad(env, { id, type, title, email, name, env: envs }, text, true));
 return json(req, { ok: true, id, key: k });
 }
 const id = str(url.searchParams.get("id") || body.id, 20), key = req.headers.get("X-Key") || "";
@@ -94,6 +120,7 @@ const text = str(body.body, 8000); if (!text) return json(req, { ok: false }, 40
 const n = (await db.prepare("SELECT COUNT(*) AS c FROM msg WHERE rid = ?").bind(id).first()).c;
 if (n >= 100) return json(req, { ok: false, why: "busy" }, 429);
 await db.batch([db.prepare("INSERT INTO msg (rid, t, who, body) VALUES (?, ?, 'u', ?)").bind(id, now, text), db.prepare("UPDATE req SET u = ?, na = 1, status = CASE WHEN status = 'closed' THEN 'new' ELSE status END WHERE id = ?").bind(now, id)]);
+ctx.waitUntil(mailAhmad(env, r, text, false));
 return json(req, { ok: true });
 }
 return json(req, { ok: false }, 404);
@@ -198,11 +225,11 @@ async function ensure(db) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
     try {
-      if (url.pathname === "/req" || url.pathname.startsWith("/req/") || url.pathname.startsWith("/admin/")) return await reqHandle(req, env, url);
+      if (url.pathname === "/req" || url.pathname.startsWith("/req/") || url.pathname.startsWith("/admin/")) return await reqHandle(req, env, url, ctx);
       if (url.pathname.startsWith("/push/")) return await pushHandle(req, env, url);
       if (req.method === "POST" && url.pathname === "/hit") {
         if (!ORIGINS.includes(req.headers.get("Origin") || "")) return json(req, { ok: false }, 403);
