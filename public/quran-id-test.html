@@ -57,6 +57,16 @@ code{direction:ltr;unicode-bidi:embed}
   $("#again").onclick = () => bookmarks(sessionStorage.getItem(K + "access"));
 
   async function bookmarks(access) {
+    // which mushaf Quran.com keeps the reader's marks under, and the three reading positions (read only)
+    const H = { headers: { "x-auth-token": access, "x-client-id": CLIENT } }, seen = {};
+    for (const m of [1, 2, 4, 5]) {
+      try {
+        const [a, b] = await Promise.all([fetch(APIX + "/auth/v1/bookmarks?mushafId=" + m + "&first=20", H), fetch(APIX + "/auth/v1/reading-bookmarks?mushafId=" + m, H)]);
+        seen["mushafId " + m] = { bookmarks: a.ok ? ((await a.json()).data || []).map((x) => x.type + " " + x.key + (x.verseNumber ? ":" + x.verseNumber : "") + (x.isReading ? " (reading)" : "")) : a.status,
+          readingSlots: b.ok ? ((await b.json()).data || []).map((x) => "slot " + x.slot + (x.name ? " «" + x.name + "»" : "") + ": " + (x.type ? x.type + " " + x.key + (x.verseNumber ? ":" + x.verseNumber : "") : "cleared")) : b.status };
+      } catch (e) { seen["mushafId " + m] = String(e); }
+    }
+    say("info", "علاماتك ومواضع القراءة الثلاثة في Quran.com، لكل نوع مصحف:", seen);
     try {
       const r = await fetch(APIX + "/auth/v1/bookmarks?mushafId=5&type=ayah&first=20", { headers: { "x-auth-token": access, "x-client-id": CLIENT } });
       const body = await r.text(); let j; try { j = JSON.parse(body); } catch (e) { j = body; }
