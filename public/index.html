@@ -457,7 +457,10 @@ body:not(.by-ayah) .art svg g.word:hover .hit,.art svg g.word:is(.sel,.prs) .hit
 #pl-mic svg rect{fill:currentColor}
 #pl-mic .lv{display:flex;align-items:flex-end;gap:2px;height:10px}#pl-mic .lv i{width:3px;height:2px;border-radius:2px;background:currentColor;transition:height .1s}
 #pl-mic.prep{color:var(--muted)}#pl-mic.prep svg{animation:none;opacity:.6}
-#player.qt-live{border-width:2px;border-color:var(--gharib)}
+#pl-tip{position:fixed;z-index:6;transform:translate(-50%,-100%);background:var(--gharib);color:#fff;font-size:14px;font-weight:600;padding:6px 14px;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.2);pointer-events:none;opacity:0;transition:opacity .25s;white-space:nowrap}
+#pl-tip.on{opacity:1}
+#player.qt{border-width:2px}#player.qt-live{border-color:var(--gharib)}   /* (the same width all the session, so the player keeps its size) */
+#player.qt #pl-mic[hidden]{display:flex;visibility:hidden}   /* its place is kept between turns, so nothing moves */
 @keyframes micbeat{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--gharib) 45%,transparent)}60%{box-shadow:0 0 0 8px transparent}}
 @media (prefers-reduced-motion:reduce){#pl-mic svg{animation:none}}
 #pl-fill.gap{background:var(--gharib)}
@@ -1054,6 +1057,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 <button type="button" class="fs" id="full-prev" aria-label="الصفحة السابقة">›</button>
 <button type="button" class="fs" id="full-next" aria-label="الصفحة التالية">‹</button>
 
+<div id="pl-tip" role="status" aria-live="polite"></div>
 <div id="player" hidden>
   <div id="pl-mic" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.500 6.500 0 0 0 13 0M12 17.500V21M8.500 21h7"/></svg><span class="lv" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><b>أستمع</b></div>
   <div class="pl-info"><strong id="pl-step"></strong><div class="pl-sub"><button type="button" id="pl-rec" hidden aria-haspopup="dialog"><span></span></button><select id="pl-reciter" hidden aria-hidden="true" tabindex="-1"></select><span id="pl-phase"></span><span id="pl-rep"></span><span id="pl-left"></span></div></div>
@@ -3658,6 +3662,11 @@ function stopSession() {
    quiet, one who has not begun is waited for, and «التالي» is there all the time. While the sheikh recites, nothing of the
    microphone goes to the model (the loudspeaker would be heard as the learner). */
 const QT = { mic: null, ses: null, prep: null, ctx: null, prog: 0, say: "", timer: null, run: 0 };
+function qtTip(t) {   // a passing word above the player, so its own lines keep their length (Ahmad, 17 Dec 2026: «تلميح يختفي في نصف ثانية»)
+  const el = $("#pl-tip"), r = $("#player").getBoundingClientRect(); if (!t || !r.width) return;
+  el.textContent = t; el.style.left = r.left + r.width / 2 + "px"; el.style.top = r.top - 8 + "px"; el.classList.add("on");
+  clearTimeout(qtTip.h); qtTip.h = setTimeout(() => el.classList.remove("on"), 900);
+}
 const qtOn = (s) => !!s && !s.c.listen && s.c.mode === "turns";
 function qtPrep() {   // from the tap on «ابدأ الحفظ»: the model (downloaded once) and the microphone, ready for the first turn
   if (QT.prep) return QT.prep;
@@ -3687,7 +3696,7 @@ async function qtUnits(model, s, su) {   // the model's sounds the passage holds
 }
 async function qtTurn(me) {
   const run = (QT.run += 1), step = me.steps[me.i], live = () => S === me && QT.run === run && S.phase === "wait";
-  QT.prog = 0; QT.prepping = true; QT.say = "انتظر: يُجهَّز الاستماع إليك…"; paintPlayer();
+  QT.prog = 0; QT.prepping = true; QT.say = "انتظر قليلًا…"; paintPlayer(); if (!QT.mic) qtTip("يُجهَّز الاستماع إليك…");
   const shown = setInterval(() => { const t = $("#ts-status").textContent; if (live() && !QT.ses && /٪/.test(t)) { $("#pl-left").textContent = t; } }, 500);   // the first download's progress
   let model;
   try { model = await qtPrep(); } catch (e) { clearInterval(shown); QT.prepping = false; if (live()) { QT.say = ""; paintPlayer(); } return; }
@@ -3699,7 +3708,7 @@ async function qtTurn(me) {
   const ses = model.session({ sampleRate: m.rate, context: QT.ctx }); QT.ses = ses;
   m.queue.length = 0; m.quietMs = 0; m.spoke = false; m.sink = ses;   // (what the microphone heard while the sheikh recited is dropped)
   const t0 = performance.now(), blank = model.tokens.blank, bar = model.tokens.wordBar; let heard = 0, waited = false;
-  QT.say = me.final ? "دورك، وهي الأخيرة: اقرأ، أنا أستمع إليك" : "دورك: اقرأ المقطع، أنا أستمع إليك"; paintPlayer();
+  QT.say = "دورك"; paintPlayer(); qtTip(me.final ? "دورك، وهي الأخيرة: اقرأ وأنا أستمع" : "دورك: اقرأ وأنا أستمع");
   const bars = [...document.querySelectorAll("#pl-mic .lv i")], shape = [0.5, 0.8, 1, 0.8, 0.5];
   QT.timer = setInterval(() => {
     if (!live() || QT.ses !== ses) return;
@@ -3707,7 +3716,7 @@ async function qtTurn(me) {
     QT.prog = need ? heard / need : 0; $("#pl-fill").style.width = Math.min(100, Math.round(QT.prog * 100)) + "%";
     const said = m.spoke, quiet = m.quietMs;
     if (said && ((need && heard >= 0.8 * need && quiet >= 700) || quiet >= 6000)) { act(S.tk.resume()); return; }   // recited and fell quiet: the sheikh goes on
-    if (!said && !waited && performance.now() - t0 > Math.max(15000, 3 * (step.en - step.st))) { waited = true; QT.say = "لم أسمعك بعد: اقرأ المقطع، أو اضغط «التالي»"; paintPlayer(); }
+    if (!said && !waited && performance.now() - t0 > Math.max(15000, 3 * (step.en - step.st))) { waited = true; qtTip("لم أسمعك بعد: اقرأ، أو اضغط «التالي»"); }
   }, 120);
   try { for await (const chunk of ses.chunks) { const d = chunk.decoded; const H = []; for (const t of d.tokens) if (t.id !== blank && t.id !== bar && t.id < 37) H.push(t.id); heard = H.length; if (QT.ses !== ses) break;
     // where the learner has got to, as in التسميع: each sound heard moves the place on when it is one of the next few of the
@@ -3802,13 +3811,13 @@ function paintPlayer() {
   $("#pl-step").textContent = `${KIND[s.kind]} · ${s.label}`;
   plRecPaint();
   $("#pl-rep").textContent = S.c.listen && S.c.times > 1 ? `المرة ${ar(S.c.run)} من ${ar(S.c.times)}` : s.reps > 1 ? `المرة ${ar(S.rep + 1)} من ${ar(s.reps)}` : "";
-  $("#pl-phase").textContent = S.paused ? "متوقف مؤقتًا" : S.phase === "play" ? "استمع" : S.phase === "wait" && QT.say ? QT.say : S.phase === "gap" ? (S.final ? "ردّد الآن، وهي الأخيرة" : "ردّد الآن") : S.final ? "ردّد ثم اضغط «تم»" : "ردّد ثم اضغط «التالي»";
+  $("#pl-phase").textContent = S.paused ? "متوقف مؤقتًا" : S.phase === "play" ? "استمع" : S.phase === "wait" && QT.say ? (QT.ses ? "دورك" : "انتظر") : S.phase === "gap" ? (S.final ? "ردّد الآن، وهي الأخيرة" : "ردّد الآن") : S.final ? "ردّد ثم اضغط «تم»" : "ردّد ثم اضغط «التالي»";
   $("#pl-phase").classList.toggle("say", reciting && !S.paused);
   $("#pl-left").textContent = !S.t.at ? "تلاوة غير مزمّنة" : S.c.listen ? `الباقي ${clock(planMs(S.T, S.c, S.steps, S.i, S.rep))}` : `الخطوة ${ar(S.i + 1)} من ${ar(S.steps.length)} · الباقي ${clock(planMs(S.T, S.c, S.steps, S.i, S.rep))}`;
   S.leftMin = null;
   { const t = $("#pl-toggle"), say = S.phase === "wait" ? (S.final ? "تم" : "التالي") : S.paused ? "متابعة" : "إيقاف مؤقت"; t.classList.toggle("wait", S.phase === "wait"); t.classList.toggle("paused", S.phase !== "wait" && !!S.paused); t.setAttribute("aria-label", say); t.title = say; }
   $("#pl-fill").classList.toggle("gap", reciting);
-  { const on = S.phase === "wait" && !!QT.say && (!!QT.ses || !!QT.prepping); $("#pl-mic").hidden = !on; $("#pl-mic").classList.toggle("prep", on && !QT.ses); $("#pl-mic b").textContent = QT.ses ? "أستمع" : "يُجهَّز"; $("#player").classList.toggle("qt-live", on && !!QT.ses); }
+  { const on = S.phase === "wait" && !!QT.say && (!!QT.ses || !!QT.prepping); $("#pl-mic").hidden = !on; $("#pl-mic").classList.toggle("prep", on && !QT.ses); $("#pl-mic b").textContent = QT.ses ? "أستمع" : "يُجهَّز"; $("#player").classList.toggle("qt-live", on && !!QT.ses); $("#player").classList.toggle("qt", qtOn(S)); }
   if (S.phase === "wait") $("#pl-fill").style.width = QT.ses ? Math.min(100, Math.round(QT.prog * 100)) + "%" : "100%";
   $("#pl-prev").disabled = S.i === 0; $("#pl-next").disabled = S.i >= S.steps.length - 1;
 }
