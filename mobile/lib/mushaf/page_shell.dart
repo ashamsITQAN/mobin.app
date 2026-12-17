@@ -55,6 +55,7 @@ class PageShell extends StatelessWidget {
       width: width,
       child: FutureBuilder<MushafPage>(
         future: source.page(number),
+        initialData: source.peek(number), // read ahead by the reader: no moment of «جارٍ تحميل» on a turn
         builder: (context, snap) {
           final page = snap.data;
           final layout = page == null ? null : PageLayout.fit(page, width - 6, room);

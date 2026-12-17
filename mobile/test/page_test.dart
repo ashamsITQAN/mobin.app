@@ -101,6 +101,42 @@ void main() {
     expect(reader(tester).page, 3);
   });
 
+  testWidgets('a page that moves is the same page throughout: never made anew, never a word of loading', (tester) async {
+    await loadFonts();
+    await pumpApp(tester, page: 2);
+    const loading = 'جارٍ تحميل الصفحة…';
+    final shell = tester.element(find.byType(PageShell)), art = tester.renderObject(find.bySemanticsLabel('صفحة المصحف 2'));
+    // held by a finger, let go, and through the change to full screen and back
+    final g = await tester.startGesture(middle);
+    await g.moveBy(const Offset(40, 0), timeStamp: const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(tester.element(find.byType(PageShell)), same(shell));
+    expect(find.text(loading), findsNothing);
+    await g.up(timeStamp: const Duration(milliseconds: 800));
+    await tester.pump();
+    expect(find.text(loading), findsNothing);
+    await tester.pumpAndSettle();
+    reader(tester).setFull(true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.element(find.byType(PageShell)), same(shell));
+    expect(find.text(loading), findsNothing);
+    await tester.pumpAndSettle();
+    reader(tester).setFull(false);
+    await tester.pumpAndSettle();
+    expect(tester.element(find.byType(PageShell)), same(shell));
+    expect(tester.renderObject(find.bySemanticsLabel('صفحة المصحف 2')), same(art));
+    // the page turned to was read ahead: its first drawing is the page itself
+    reader(tester).go(1);
+    for (var i = 0; i < 30 && reader(tester).page == 2; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(reader(tester).page, 3);
+    expect(find.text(loading), findsNothing);
+    expect(find.bySemanticsLabel('صفحة المصحف 3'), findsOneWidget);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('no page before the first: the page barely gives, and stays', (tester) async {
     await loadFonts();
     await pumpApp(tester);

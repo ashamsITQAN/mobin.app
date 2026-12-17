@@ -275,21 +275,21 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                           child: AnimatedBuilder(
                             animation: Listenable.merge([_dx, _refit]),
                             builder: (context, child) {
+                              // (the same widgets always, whatever the numbers: were one added or taken away as the
+                              // page starts to move, the page under it would be made anew, and show itself loading)
                               final x = _dx.value, t = const Cubic(.2, .7, .3, 1).transform(_refit.value);
-                              Widget w = child!;
-                              if (t < 1) {
-                                w = Transform(
-                                  alignment: Alignment.topCenter,
-                                  transform: Matrix4.identity()
-                                    ..translateByDouble(0, _refitDy * (1 - t), 0, 1)
-                                    ..scaleByDouble(1, _refitScale + (1 - _refitScale) * t, 1, 1),
-                                  child: w,
-                                );
-                              }
-                              if (x == 0) return w;
                               return Transform.translate(
                                 offset: Offset(x, 0),
-                                child: Opacity(opacity: math.max(0.35, 1 - x.abs() / (_stageWidth * 1.4)), child: w),
+                                child: Opacity(
+                                  opacity: x == 0 ? 1 : math.max(0.35, 1 - x.abs() / (_stageWidth * 1.4)),
+                                  child: Transform(
+                                    alignment: Alignment.topCenter,
+                                    transform: Matrix4.identity()
+                                      ..translateByDouble(0, _refitDy * (1 - t), 0, 1)
+                                      ..scaleByDouble(1, _refitScale + (1 - _refitScale) * t, 1, 1),
+                                    child: child,
+                                  ),
+                                ),
                               );
                             },
                             child: PageShell(
