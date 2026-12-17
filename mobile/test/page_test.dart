@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' show Rect, Size;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobin/mushaf/page_data.dart';
@@ -175,6 +177,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(reader(tester).full, isFalse);
   });
+
+  // Entering and leaving full screen, the page is drawn from where it really stood to where it really stands: its first
+  // frame is the old place exactly, and no edge ever passes beyond its two ends (the jolt Ahmad saw at the foot).
+  for (final size in const [Size(390, 844), Size(390, 1500), Size(600, 700)]) {
+    testWidgets('full screen comes and goes without a jolt on a screen of ${size.width.round()} x ${size.height.round()}', (tester) async {
+      await loadFonts();
+      await pumpApp(tester, page: 2, size: size);
+      await tester.pump(const Duration(seconds: 10)); // the floating tools have stepped aside
+      final shell = find.byType(PageShell);
+      Future<void> change(bool on) async {
+        final from = tester.getRect(shell);
+        reader(tester).setFull(on);
+        await tester.pump();
+        expect(tester.getRect(shell).top, closeTo(from.top, .5));
+        expect(tester.getRect(shell).bottom, closeTo(from.bottom, .5));
+        final seen = <Rect>[tester.getRect(shell)];
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          seen.add(tester.getRect(shell));
+        }
+        await tester.pumpAndSettle();
+        final to = tester.getRect(shell);
+        expect(to.top, isNot(closeTo(from.top, 1))); // the page did take a new place
+        for (final r in seen) {
+          expect(r.top, inInclusiveRange(math.min(from.top, to.top) - .5, math.max(from.top, to.top) + .5));
+          expect(r.bottom, inInclusiveRange(math.min(from.bottom, to.bottom) - .5, math.max(from.bottom, to.bottom) + .5));
+        }
+        for (var i = 1; i < seen.length; i++) {
+          expect((seen[i].top - to.top).abs(), lessThanOrEqualTo((seen[i - 1].top - to.top).abs() + .01)); // always nearer
+        }
+      }
+
+      await change(true);
+      expect(reader(tester).dockOn, isFalse);
+      await change(false); // (with no bar showing over the page to measure by)
+      await change(true);
+      reader(tester).setDock(true);
+      await tester.pumpAndSettle();
+      await change(false);
+    });
+  }
 
   testWidgets('a tap puts the floating search away and brings it back; it steps aside by itself after nine seconds', (tester) async {
     await loadFonts();

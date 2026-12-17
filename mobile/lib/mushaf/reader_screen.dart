@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/meta.dart';
 import '../data/store.dart';
 import '../ui/colors.dart';
+import '../ui/flip.dart';
 import '../ui/icons.dart';
 import '../ui/top_bar.dart';
 import 'page_shell.dart';
@@ -55,14 +56,14 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   _Down? _down;
   bool _busy = false, _onButton = false;
   int _pointers = 0;
-  double _stageWidth = 0, _stageHeight = 0;
+  double _stageWidth = 0;
 
   // full screen and the floating tools
   bool _full = false, _dock = false;
   Timer? _dockTimer;
-  final _barKey = GlobalKey();
+  final _flipKey = GlobalKey();
   late final _refit = AnimationController(vsync: this, duration: const Duration(milliseconds: 240), value: 1);
-  double _refitDy = 0, _refitScale = 1;
+  late final _refitEase = CurvedAnimation(parent: _refit, curve: const Cubic(.2, .7, .3, 1));
 
   // two fingers
   final _zoom = TransformationController();
@@ -80,6 +81,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   void dispose() {
     _dockTimer?.cancel();
     _slide.dispose();
+    _refitEase.dispose();
     _refit.dispose();
     _zoom.dispose();
     _dx.dispose();
@@ -153,11 +155,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   void setFull(bool on) {
     if (on == _full) return;
-    // the page is drawn from where it stood to its new size, as when a bar comes or goes
-    final bar = (_barKey.currentContext?.findRenderObject() as RenderBox?)?.size.height ?? 0;
-    final before = _stageHeight - 2, after = before + (on ? bar : -bar);
-    _refitDy = on ? bar : -bar;
-    _refitScale = after > 0 ? before / after : 1;
+    // the page takes its new place at once, and is drawn from where it stood to it
+    final still = MediaQuery.disableAnimationsOf(context) || _zoomed;
+    if (!still) Flip.hold(_flipKey);
     setState(() {
       _full = on;
       if (on) {
@@ -165,7 +165,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         _dockTimer?.cancel();
       }
     });
-    if (!MediaQuery.disableAnimationsOf(context)) _refit.forward(from: 0);
+    if (!still) _refit.forward(from: 0);
   }
 
   void _pointerDown(PointerDownEvent e) {
@@ -241,7 +241,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   @override
   Widget build(BuildContext context) {
     final c = widget.colors, meta = widget.meta;
-    final bar = TopBar(key: _barKey, colors: c, onTheme: widget.onTheme, full: _full, onFull: () => setFull(false));
+    final bar = TopBar(colors: c, onTheme: widget.onTheme, full: _full, onFull: () => setFull(false));
     return Scaffold(
       backgroundColor: c.paper,
       body: SafeArea(
@@ -251,62 +251,49 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
               children: [
                 if (!_full) bar,
                 Expanded(
-                  child: LayoutBuilder(builder: (context, box) {
-                    // the page reaches the edges of the screen: 4 points on each side, and 2 spare under its head and foot
-                    _stageWidth = box.maxWidth;
-                    _stageHeight = box.maxHeight;
-                    final width = box.maxWidth - 8, room = box.maxHeight - headHeight - footHeight - 2;
-                    return Listener(
-                      behavior: HitTestBehavior.opaque,
-                      onPointerDown: _pointerDown,
-                      onPointerMove: _pointerMove,
-                      onPointerUp: _pointerUp,
-                      onPointerCancel: _pointerCancel,
-                      child: InteractiveViewer(
-                        transformationController: _zoom,
-                        minScale: 1,
-                        maxScale: 5,
-                        panEnabled: _zoomed,
-                        onInteractionUpdate: (_) {
-                          if (!_zoomed && _zoom.value.getMaxScaleOnAxis() > 1.001) setState(() => _zoomed = true);
-                        },
-                        onInteractionEnd: (_) => _zoomEnd(),
-                        child: Center(
-                          child: AnimatedBuilder(
-                            animation: Listenable.merge([_dx, _refit]),
-                            builder: (context, child) {
-                              // (the same widgets always, whatever the numbers: were one added or taken away as the
-                              // page starts to move, the page under it would be made anew, and show itself loading)
-                              final x = _dx.value, t = const Cubic(.2, .7, .3, 1).transform(_refit.value);
-                              return Transform.translate(
-                                offset: Offset(x, 0),
-                                child: Opacity(
-                                  opacity: x == 0 ? 1 : math.max(0.35, 1 - x.abs() / (_stageWidth * 1.4)),
-                                  child: Transform(
-                                    alignment: Alignment.topCenter,
-                                    transform: Matrix4.identity()
-                                      ..translateByDouble(0, _refitDy * (1 - t), 0, 1)
-                                      ..scaleByDouble(1, _refitScale + (1 - _refitScale) * t, 1, 1),
-                                    child: child,
-                                  ),
-                                ),
-                              );
-                            },
-                            child: PageShell(
-                              key: ValueKey(_page),
-                              number: _page,
-                              meta: meta,
-                              source: widget.source,
-                              colors: c,
-                              width: width,
-                              room: room,
-                              onButtonDown: () => _onButton = true,
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      // the page reaches the edges of the screen: 4 points on each side, and 2 spare under its head and foot
+                      _stageWidth = box.maxWidth;
+                        final width = box.maxWidth - 8, room = box.maxHeight - headHeight - footHeight - 2;
+                      return Listener(
+                        behavior: HitTestBehavior.opaque,
+                        onPointerDown: _pointerDown,
+                        onPointerMove: _pointerMove,
+                        onPointerUp: _pointerUp,
+                        onPointerCancel: _pointerCancel,
+                        child: InteractiveViewer(
+                          transformationController: _zoom,
+                          minScale: 1,
+                          maxScale: 5,
+                          panEnabled: _zoomed,
+                          onInteractionUpdate: (_) {
+                            if (!_zoomed && _zoom.value.getMaxScaleOnAxis() > 1.001) setState(() => _zoomed = true);
+                          },
+                          onInteractionEnd: (_) => _zoomEnd(),
+                          child: Center(
+                            child: AnimatedBuilder(
+                              animation: _dx,
+                              builder: (context, child) {
+                                // (the same widgets always, whatever the numbers: were one added or taken away as the
+                                // page starts to move, the page under it would be made anew, and show itself loading)
+                                final x = _dx.value;
+                                return Transform.translate(
+                                  offset: Offset(x, 0),
+                                  child: Opacity(opacity: x == 0 ? 1 : math.max(0.35, 1 - x.abs() / (_stageWidth * 1.4)), child: child),
+                                );
+                              },
+                              child: Flip(
+                                key: _flipKey,
+                                progress: _refitEase,
+                                child: PageShell(key: ValueKey(_page), number: _page, meta: meta, source: widget.source, colors: c, width: width, room: room, onButtonDown: () => _onButton = true),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  }),
+                      );
+                    },
+                  ),
                 ),
               ],
             ),
@@ -320,9 +307,14 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                   tween: Tween(begin: 0, end: 1),
                   duration: const Duration(milliseconds: 200),
                   curve: Curves.easeOut,
-                  builder: (context, t, child) => Opacity(opacity: t, child: Transform.translate(offset: Offset(0, -12 * (1 - t)), child: child)),
+                  builder: (context, t, child) => Opacity(
+                    opacity: t,
+                    child: Transform.translate(offset: Offset(0, -12 * (1 - t)), child: child),
+                  ),
                   child: DecoratedBox(
-                    decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Color.fromRGBO(0, 0, 0, .18), offset: Offset(0, 6), blurRadius: 18)]),
+                    decoration: const BoxDecoration(
+                      boxShadow: [BoxShadow(color: Color.fromRGBO(0, 0, 0, .18), offset: Offset(0, 6), blurRadius: 18)],
+                    ),
                     child: bar,
                   ),
                 ),
@@ -333,7 +325,11 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
               bottom: 46,
               child: IgnorePointer(
                 ignoring: !_dock,
-                child: AnimatedOpacity(opacity: _dock ? 1 : 0, duration: const Duration(milliseconds: 160), child: _SearchButton(colors: c)),
+                child: AnimatedOpacity(
+                  opacity: _dock ? 1 : 0,
+                  duration: const Duration(milliseconds: 160),
+                  child: _SearchButton(colors: c),
+                ),
               ),
             ),
           ],
