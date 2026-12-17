@@ -34,9 +34,9 @@ PageSource fixturePages() =>
 AyatSource fixtureAyat() => AyatSource(() async => File('test/fixtures/search.json').readAsStringSync());
 
 /// The app on a phone of 390 x 844 points, at [page], as the web screens in docs/native/screens were taken.
-Future<void> pumpApp(WidgetTester tester, {int page = 1, Brightness brightness = Brightness.light, Size size = const Size(390, 844)}) async {
-  tester.view.devicePixelRatio = 2;
-  tester.view.physicalSize = size * 2;
+Future<void> pumpApp(WidgetTester tester, {int page = 1, Brightness brightness = Brightness.light, Size size = const Size(390, 844), double pixelRatio = 2}) async {
+  tester.view.devicePixelRatio = pixelRatio;
+  tester.view.physicalSize = size * pixelRatio;
   tester.platformDispatcher.platformBrightnessTestValue = brightness;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);

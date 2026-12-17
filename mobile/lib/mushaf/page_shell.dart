@@ -13,14 +13,33 @@ import 'page_source.dart';
 const headHeight = 34.0, footHeight = 30.0;
 
 class PageShell extends StatelessWidget {
-  const PageShell({super.key, required this.number, required this.meta, required this.source, required this.colors, required this.width, required this.room, this.marked = false, this.onMark, this.onButtonDown});
+  const PageShell({
+    super.key,
+    required this.number,
+    required this.meta,
+    required this.source,
+    required this.colors,
+    required this.side,
+    required this.top,
+    required this.bottom,
+    required this.room,
+    this.marked = false,
+    this.onMark,
+    this.onButtonDown,
+  });
   final int number;
   final Meta meta;
   final PageSource source;
   final MobinColors colors;
 
-  /// The page's width and the greatest height of its drawing's frame.
-  final double width, room;
+  /// The page lies in the whole of the space given to it, this far in from its sides, its top and its bottom; [room] is
+  /// the height that leaves for its drawing's frame.
+  ///
+  /// The head and the drawing are placed from the top, the lower gold line and the foot from the bottom. So when [top]
+  /// changes step by step (the bar's room opening or closing), what is at the foot is set by nothing that changes, and
+  /// is drawn the same to the last dot: placed from the top like the rest, the foot's edges came out a shade different
+  /// in some frames, their place being a sum that is not always the same in its last digit.
+  final double side, top, bottom, room;
   final bool marked;
   final VoidCallback? onMark;
 
@@ -33,70 +52,107 @@ class PageShell extends StatelessWidget {
     Widget own(Widget child) => Listener(onPointerDown: (_) => onButtonDown?.call(), child: child);
     final head = TextStyle(fontFamily: 'Amiri', fontSize: 18, color: colors.headInk);
     // (the browser sets this writing one point lower in its line than Flutter does: the 2 points above even it out)
-    final surah = own(Padding(padding: const EdgeInsets.only(left: 8, right: 8, top: 2), child: Text(meta.surahName(pm.surahs.first), style: head)));
-    final juz = Padding(padding: const EdgeInsets.only(top: 2), child: Text('الجزء ${ar(pm.juz)}', style: head));
+    final surah = own(
+      Padding(
+        padding: const EdgeInsets.only(left: 8, right: 8, top: 2),
+        child: Text(meta.surahName(pm.surahs.first), style: head),
+      ),
+    );
+    final juz = Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Text('الجزء ${ar(pm.juz)}', style: head),
+    );
     // The page's bookmark sits by the spine: beside the juz on a right-hand page, beside the surah's name on a left-hand one
-    final mark = own(Semantics(
-      button: true,
-      toggled: marked,
-      label: 'علامة على الصفحة',
-      excludeSemantics: true,
-      child: InkResponse(
-        onTap: onMark,
-        radius: 18,
-        child: SizedBox(
-          width: 28,
-          height: 28,
-          child: Center(child: MobinIcon.bookmark.draw(21, marked ? const Color(0xFFC0392B) : colors.headInk, stroke: 1.7, fill: marked ? const Color(0xFFC0392B) : null)),
+    final mark = own(
+      Semantics(
+        button: true,
+        toggled: marked,
+        label: 'علامة على الصفحة',
+        excludeSemantics: true,
+        child: InkResponse(
+          onTap: onMark,
+          radius: 18,
+          child: SizedBox(
+            width: 28,
+            height: 28,
+            child: Center(child: MobinIcon.bookmark.draw(21, marked ? const Color(0xFFC0392B) : colors.headInk, stroke: 1.7, fill: marked ? const Color(0xFFC0392B) : null)),
+          ),
         ),
       ),
-    ));
-    return SizedBox(
-      width: width,
-      child: FutureBuilder<MushafPage>(
-        future: source.page(number),
-        initialData: source.peek(number), // read ahead by the reader: no moment of «جارٍ تحميل» on a turn
-        builder: (context, snap) {
+    );
+    return FutureBuilder<MushafPage>(
+      future: source.page(number),
+      initialData: source.peek(number), // read ahead by the reader: no moment of «جارٍ تحميل» on a turn
+      builder: (context, snap) => LayoutBuilder(
+        builder: (context, box) {
           final page = snap.data;
-          final layout = page == null ? null : PageLayout.fit(page, width - 6, room);
-          final artHeight = layout?.height ?? room;
-          return Column(
-            mainAxisSize: MainAxisSize.min,
+          final layout = page == null ? null : PageLayout.fit(page, box.maxWidth - 2 * side - 6, room);
+          return Stack(
             children: [
-              SizedBox(
+              Positioned(
+                key: const ValueKey('page-head'),
+                top: top,
+                left: side,
+                right: side,
                 height: headHeight,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: right
-                        ? [surah, Row(mainAxisSize: MainAxisSize.min, children: [juz, const SizedBox(width: 4), mark])]
-                        : [Row(mainAxisSize: MainAxisSize.min, children: [mark, const SizedBox(width: 4), surah]), juz],
+                        ? [
+                            surah,
+                            Row(mainAxisSize: MainAxisSize.min, children: [juz, const SizedBox(width: 4), mark]),
+                          ]
+                        : [
+                            Row(mainAxisSize: MainAxisSize.min, children: [mark, const SizedBox(width: 4), surah]),
+                            juz,
+                          ],
                   ),
                 ),
               ),
-              Container(
-                height: artHeight,
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                padding: const EdgeInsets.only(bottom: 6),
-                decoration: BoxDecoration(
-                  border: Border(
-                    top: BorderSide(color: layout != null && layout.opensWithBanner ? const Color(0x00000000) : colors.mark),
-                    bottom: BorderSide(color: colors.mark),
+              // the drawing's frame: a gold line above (none over a surah's banner), and 6 points clear above the lower one
+              Positioned(
+                top: top + headHeight,
+                bottom: bottom + footHeight,
+                left: side + 3,
+                right: side + 3,
+                child: Container(
+                  padding: const EdgeInsets.only(bottom: 7),
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: layout != null && layout.opensWithBanner ? const Color(0x00000000) : colors.mark)),
                   ),
+                  child: page == null
+                      ? Center(
+                          child: Text(snap.hasError ? 'تعذّر تحميل الصفحة. أعد المحاولة.' : 'جارٍ تحميل الصفحة…', style: TextStyle(color: colors.muted, fontSize: 15)),
+                        )
+                      : Semantics(
+                          container: true,
+                          image: true,
+                          label: 'صفحة المصحف $number',
+                          child: RepaintBoundary(
+                            child: CustomPaint(painter: PagePainter(page, layout!, colors), size: Size.infinite),
+                          ),
+                        ),
                 ),
-                child: page == null
-                    ? Center(
-                        child: Text(snap.hasError ? 'تعذّر تحميل الصفحة. أعد المحاولة.' : 'جارٍ تحميل الصفحة…', style: TextStyle(color: colors.muted, fontSize: 15)),
-                      )
-                    : Semantics(
-                        container: true,
-                        image: true,
-                        label: 'صفحة المصحف $number',
-                        child: RepaintBoundary(child: CustomPaint(painter: PagePainter(page, layout!, colors), size: Size.infinite)),
-                      ),
               ),
-              SizedBox(height: footHeight, child: Center(child: own(_PageNumber(number: number, right: right, colors: colors)))),
+              Positioned(
+                bottom: bottom + footHeight,
+                left: side + 3,
+                right: side + 3,
+                height: 1,
+                child: ColoredBox(color: colors.mark),
+              ),
+              Positioned(
+                key: const ValueKey('page-foot'),
+                bottom: bottom,
+                left: side,
+                right: side,
+                height: footHeight,
+                child: Center(
+                  child: own(_PageNumber(number: number, right: right, colors: colors)),
+                ),
+              ),
             ],
           );
         },
@@ -131,7 +187,13 @@ class _PageNumber extends StatelessWidget {
               borderRadius: BorderRadius.circular(6),
               boxShadow: [BoxShadow(color: const Color.fromRGBO(0, 0, 0, .10), offset: Offset(right ? 2 : -2, 2), blurRadius: 5)],
             ),
-            child: Center(widthFactor: 1, child: Text(ar(number), style: TextStyle(fontFamily: 'Amiri', fontSize: 14, height: 1, color: colors.ink))),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                ar(number),
+                style: TextStyle(fontFamily: 'Amiri', fontSize: 14, height: 1, color: colors.ink),
+              ),
+            ),
           ),
           Positioned(
             top: 7,
