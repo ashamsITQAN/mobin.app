@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobin/mushaf/page_data.dart';
 import 'package:mobin/mushaf/page_layout.dart';
+import 'package:mobin/mushaf/page_shell.dart';
+import 'package:mobin/mushaf/reader_screen.dart';
 import 'package:mobin/ui/colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -54,20 +56,127 @@ void main() {
 
   test('digits are written in Arabic', () => expect(ar('الصفحة 604'), 'الصفحة ٦٠٤'));
 
+  ReaderScreenState reader(WidgetTester tester) => tester.state<ReaderScreenState>(find.byType(ReaderScreen));
+  const middle = Offset(195, 450);
+
   testWidgets('later pages lie to the left, and the app opens where the reading was', (tester) async {
     await loadFonts();
     await pumpApp(tester, page: 2);
     expect(find.text('سورة البقرة'), findsOneWidget);
-    expect(find.text('٢'), findsOneWidget);
-    await tester.drag(find.text('سورة البقرة'), const Offset(300, 0)); // the finger goes right: the next page comes from the left
+    expect(reader(tester).page, 2);
+    await tester.dragFrom(middle, const Offset(150, 0)); // the finger goes right: the next page comes from the left
     await tester.pumpAndSettle();
-    expect(find.text('٣'), findsOneWidget);
+    expect(reader(tester).page, 3);
+    expect(find.bySemanticsLabel('الصفحة 3'), findsOneWidget);
     expect((await SharedPreferences.getInstance()).getString('iqra-page'), '3');
-    await tester.drag(find.text('٣'), const Offset(-300, 0));
+    await tester.dragFrom(middle, const Offset(-150, 0));
     await tester.pumpAndSettle();
-    await tester.drag(find.text('٢'), const Offset(-300, 0));
+    await tester.dragFrom(middle, const Offset(-150, 0));
     await tester.pumpAndSettle();
+    expect(reader(tester).page, 1);
     expect(find.text('سورة الفاتحة'), findsOneWidget);
+  });
+
+  testWidgets('the page follows the finger; let go short of a quarter of the way and it settles back', (tester) async {
+    await loadFonts();
+    await pumpApp(tester, page: 2);
+    const slow = Duration(milliseconds: 400); // the touch's own clock: a slow pull, not a flick
+    final g = await tester.startGesture(middle);
+    await tester.pump(slow);
+    await g.moveBy(const Offset(30, 0), timeStamp: slow);
+    await g.moveBy(const Offset(30, 0), timeStamp: slow);
+    await tester.pump();
+    expect(tester.getTopLeft(find.byType(PageShell)).dx, closeTo(4 + 60, .01));
+    await g.up(timeStamp: slow);
+    await tester.pumpAndSettle();
+    expect(reader(tester).page, 2);
+    expect(tester.getTopLeft(find.byType(PageShell)).dx, 4);
+    // past a quarter (97.5 of 390) it turns, however slowly
+    final g2 = await tester.startGesture(middle);
+    await tester.pump(const Duration(milliseconds: 400));
+    await g2.moveBy(const Offset(50, 0), timeStamp: slow);
+    await g2.moveBy(const Offset(50, 0), timeStamp: slow);
+    await g2.up(timeStamp: slow);
+    await tester.pumpAndSettle();
+    expect(reader(tester).page, 3);
+  });
+
+  testWidgets('no page before the first: the page barely gives, and stays', (tester) async {
+    await loadFonts();
+    await pumpApp(tester);
+    final g = await tester.startGesture(middle);
+    await g.moveBy(const Offset(-50, 0));
+    await g.moveBy(const Offset(-50, 0));
+    await tester.pump();
+    expect(tester.getTopLeft(find.byType(PageShell)).dx, closeTo(4 - 25, .01));
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(reader(tester).page, 1);
+  });
+
+  testWidgets('a quick swipe up enters full screen and a swipe down leaves it', (tester) async {
+    await loadFonts();
+    await pumpApp(tester);
+    final tall = tester.getSize(find.byType(PageShell)).height;
+    await tester.dragFrom(middle, const Offset(0, -120));
+    await tester.pumpAndSettle();
+    expect(reader(tester).full, isTrue);
+    expect(find.bySemanticsLabel('الإعدادات'), findsNothing);
+    expect(tester.getSize(find.byType(PageShell)).height, tall + 59); // the page takes the bar's room
+    // a tap brings the bar over the page, with the way out in the index's place
+    await tester.tapAt(middle);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('الخروج من ملء الشاشة'), findsOneWidget);
+    expect(find.bySemanticsLabel('الفهرس'), findsNothing);
+    await tester.dragFrom(middle, const Offset(0, 120));
+    await tester.pumpAndSettle();
+    expect(reader(tester).full, isFalse);
+    expect(find.bySemanticsLabel('الفهرس'), findsOneWidget);
+    expect(tester.getSize(find.byType(PageShell)).height, tall);
+    // from the screen's top edge the swipe is the system's
+    await tester.dragFrom(const Offset(195, 800), const Offset(0, -20));
+    await tester.dragFrom(const Offset(195, 830), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(reader(tester).full, isFalse);
+  });
+
+  testWidgets('a tap puts the floating search away and brings it back; it steps aside by itself after nine seconds', (tester) async {
+    await loadFonts();
+    await pumpApp(tester);
+    expect(reader(tester).dockOn, isTrue); // shown once at the start
+    await tester.pump(const Duration(seconds: 10));
+    expect(reader(tester).dockOn, isFalse);
+    await tester.tapAt(middle);
+    await tester.pump();
+    expect(reader(tester).dockOn, isTrue);
+    await tester.tapAt(middle);
+    await tester.pump();
+    expect(reader(tester).dockOn, isFalse);
+    // a tap on the page's own buttons is theirs
+    await tester.tap(find.bySemanticsLabel('علامة على الصفحة'));
+    await tester.pump();
+    expect(reader(tester).dockOn, isFalse);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('two fingers enlarge the page, and an enlarged page is moved, not turned', (tester) async {
+    await loadFonts();
+    await pumpApp(tester);
+    final a = await tester.startGesture(const Offset(150, 450), pointer: 1), b = await tester.startGesture(const Offset(240, 450), pointer: 2);
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      await a.moveBy(const Offset(-15, 0));
+      await b.moveBy(const Offset(15, 0));
+      await tester.pump();
+    }
+    await a.up();
+    await b.up();
+    await tester.pumpAndSettle();
+    expect(reader(tester).zoom, greaterThan(1.5));
+    expect(reader(tester).page, 1);
+    await tester.dragFrom(middle, const Offset(150, 0));
+    await tester.pumpAndSettle();
+    expect(reader(tester).page, 1);
   });
 
   testWidgets('the bar\'s button turns the night on and off, and the choice is kept', (tester) async {

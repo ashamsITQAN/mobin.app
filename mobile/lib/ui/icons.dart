@@ -8,6 +8,8 @@ class MobinIcon {
   final String viewBox, body;
 
   static const index = MobinIcon('0.69 0.64 22.73 22.73', '<path d="M4 6h11M4 12h11M4 18h11"/><circle cx="19.5" cy="6" r=".6"/><circle cx="19.5" cy="12" r=".6"/><circle cx="19.5" cy="18" r=".6"/>');
+  static const fullEnter = MobinIcon('0.71 0.71 22.59 22.59', '<path d="M4 9.5V4h5.5M20 9.5V4h-5.5M4 14.5V20h5.5M20 14.5V20h-5.5"/>');
+  static const fullExit = MobinIcon('0.71 0.71 22.59 22.59', '<path d="M9.5 4v5.5H4M14.5 4v5.5H20M9.5 20v-5.5H4M14.5 20v-5.5H20"/>');
   static const search = MobinIcon('0.5 0.5 24 24', '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/>');
   static const moon = MobinIcon('1.43 0.83 21.74 21.74', '<path d="M20 14.500A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"/>');
   static const sun = MobinIcon('1.43 0.83 21.74 21.74',

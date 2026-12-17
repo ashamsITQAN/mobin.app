@@ -38,7 +38,6 @@ Future<void> pumpApp(WidgetTester tester, {int page = 1, Brightness brightness =
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
   SharedPreferences.setMockInitialValues({'iqra-page': '$page'});
   final store = await Store.open(), source = fixturePages();
-  await tester.runAsync(() => source.page(page));
   await tester.pumpWidget(MobinApp(meta: fixtureMeta(), source: source, store: store));
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));   // the icons are read off the frame
   await tester.pumpAndSettle();

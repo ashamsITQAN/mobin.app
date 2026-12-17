@@ -5,10 +5,14 @@ import 'icons.dart';
 
 /// The bar at the top of a phone: one square size for every tool, all on one line.
 class TopBar extends StatelessWidget {
-  const TopBar({super.key, required this.colors, required this.onTheme, this.onIndex, this.onMySpace, this.onHifz, this.onRecite, this.onSettings});
+  const TopBar({super.key, required this.colors, required this.onTheme, this.full = false, this.onFull, this.onIndex, this.onMySpace, this.onHifz, this.onRecite, this.onSettings});
   final MobinColors colors;
   final VoidCallback onTheme;
   final VoidCallback? onIndex, onMySpace, onHifz, onRecite, onSettings;
+
+  /// In full screen, when a tap brings the bar, the index's place holds the way out.
+  final bool full;
+  final VoidCallback? onFull;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +37,7 @@ class TopBar extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          tool('الفهرس', MobinIcon.index, onIndex),
+          full ? tool('الخروج من ملء الشاشة', MobinIcon.fullExit, onFull) : tool('الفهرس', MobinIcon.index, onIndex),
           tool('مساحتي: خططي وأهدافي ونشاطي وعلاماتي وتعليقاتي', MobinIcon.mySpace, onMySpace),
           tool('الحفظ', MobinIcon.hifz, onHifz),
           tool('تسميع', MobinIcon.recite, onRecite),

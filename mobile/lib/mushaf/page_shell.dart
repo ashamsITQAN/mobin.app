@@ -13,7 +13,7 @@ import 'page_source.dart';
 const headHeight = 34.0, footHeight = 30.0;
 
 class PageShell extends StatelessWidget {
-  const PageShell({super.key, required this.number, required this.meta, required this.source, required this.colors, required this.width, required this.room, this.marked = false, this.onMark});
+  const PageShell({super.key, required this.number, required this.meta, required this.source, required this.colors, required this.width, required this.room, this.marked = false, this.onMark, this.onButtonDown});
   final int number;
   final Meta meta;
   final PageSource source;
@@ -24,15 +24,19 @@ class PageShell extends StatelessWidget {
   final bool marked;
   final VoidCallback? onMark;
 
+  /// A finger came down on one of the page's own buttons (its tap is the button's, not the page's).
+  final VoidCallback? onButtonDown;
+
   @override
   Widget build(BuildContext context) {
     final pm = meta.page(number), right = number.isOdd; // odd pages sit on the right of the open mushaf
+    Widget own(Widget child) => Listener(onPointerDown: (_) => onButtonDown?.call(), child: child);
     final head = TextStyle(fontFamily: 'Amiri', fontSize: 18, color: colors.headInk);
     // (the browser sets this writing one point lower in its line than Flutter does: the 2 points above even it out)
-    final surah = Padding(padding: const EdgeInsets.only(left: 8, right: 8, top: 2), child: Text(meta.surahName(pm.surahs.first), style: head));
+    final surah = own(Padding(padding: const EdgeInsets.only(left: 8, right: 8, top: 2), child: Text(meta.surahName(pm.surahs.first), style: head)));
     final juz = Padding(padding: const EdgeInsets.only(top: 2), child: Text('الجزء ${ar(pm.juz)}', style: head));
     // The page's bookmark sits by the spine: beside the juz on a right-hand page, beside the surah's name on a left-hand one
-    final mark = Semantics(
+    final mark = own(Semantics(
       button: true,
       toggled: marked,
       label: 'علامة على الصفحة',
@@ -46,7 +50,7 @@ class PageShell extends StatelessWidget {
           child: Center(child: MobinIcon.bookmark.draw(21, marked ? const Color(0xFFC0392B) : colors.headInk, stroke: 1.7, fill: marked ? const Color(0xFFC0392B) : null)),
         ),
       ),
-    );
+    ));
     return SizedBox(
       width: width,
       child: FutureBuilder<MushafPage>(
@@ -91,7 +95,7 @@ class PageShell extends StatelessWidget {
                         child: RepaintBoundary(child: CustomPaint(painter: PagePainter(page, layout!, colors), size: Size.infinite)),
                       ),
               ),
-              SizedBox(height: footHeight, child: Center(child: _PageNumber(number: number, right: right, colors: colors))),
+              SizedBox(height: footHeight, child: Center(child: own(_PageNumber(number: number, right: right, colors: colors)))),
             ],
           );
         },
