@@ -1,0 +1,45 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mobin/app.dart';
+import 'package:mobin/data/meta.dart';
+import 'package:mobin/data/store.dart';
+import 'package:mobin/mushaf/page_source.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// The app's own typefaces, so a golden shows the writing the phone shows.
+Future<void> loadFonts() async {
+  Future<void> family(String name, List<String> files) async {
+    final l = FontLoader(name);
+    for (final f in files) {
+      l.addFont(Future.value(ByteData.sublistView(File('assets/fonts/$f').readAsBytesSync())));
+    }
+    await l.load();
+  }
+
+  await family('IBM Plex Sans Arabic', ['IBMPlexSansArabic-Regular.ttf', 'IBMPlexSansArabic-Medium.ttf', 'IBMPlexSansArabic-SemiBold.ttf']);
+  await family('Amiri', ['Amiri-Regular.ttf', 'Amiri-Bold.ttf']);
+  await family('Amiri Quran', ['AmiriQuran-Regular.ttf']);
+}
+
+Meta fixtureMeta() => Meta.parse(File('test/fixtures/meta.json').readAsStringSync());
+
+/// The pages kept with the tests (001, 002, 003, 176, 604), read as the app reads its own.
+PageSource fixturePages() =>
+    PageSource((n) async => ByteData.sublistView(File('test/fixtures/${n.toString().padLeft(3, '0')}.mbn').readAsBytesSync()));
+
+/// The app on a phone of 390 x 844 points, at [page], as the web screens in docs/native/screens were taken.
+Future<void> pumpApp(WidgetTester tester, {int page = 1, Brightness brightness = Brightness.light, Size size = const Size(390, 844)}) async {
+  tester.view.devicePixelRatio = 2;
+  tester.view.physicalSize = size * 2;
+  tester.platformDispatcher.platformBrightnessTestValue = brightness;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+  SharedPreferences.setMockInitialValues({'iqra-page': '$page'});
+  final store = await Store.open(), source = fixturePages();
+  await tester.runAsync(() => source.page(page));
+  await tester.pumpWidget(MobinApp(meta: fixtureMeta(), source: source, store: store));
+  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));   // the icons are read off the frame
+  await tester.pumpAndSettle();
+}

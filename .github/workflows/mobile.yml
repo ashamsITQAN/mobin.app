@@ -1,0 +1,42 @@
+name: Mobile app (Flutter)
+# The native twin of the web app, in mobile/: checks it, runs its tests (with the pictures of its screens), and builds an
+# Android trial that installs beside the published app. Nothing here publishes to a store.
+on:
+  push:
+    paths: ["mobile/**", ".github/workflows/mobile.yml"]
+  workflow_dispatch:
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "3.50.3", channel: stable, cache: true }
+      - name: Pages and index (the web app's own download and script)
+        run: mobile/tool/assets.sh
+      - name: Analyze and test
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+      - name: What the tests drew, when a picture differs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: test-failures, path: mobile/test/failures, if-no-files-found: ignore }
+      - name: Android trial (installs beside the published app)
+        working-directory: mobile
+        env:
+          MOBIN_ID_SUFFIX: .preview
+          MOBIN_APP_NAME: "مبين (تجربة)"
+        run: flutter build apk --release --target-platform android-arm64,android-arm
+      - uses: actions/upload-artifact@v4
+        with: { name: mobin-android-preview, path: mobile/build/app/outputs/flutter-apk/app-release.apk, retention-days: 30 }

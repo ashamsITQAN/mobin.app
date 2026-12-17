@@ -1,0 +1,46 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'colors.dart';
+import 'icons.dart';
+
+/// The bar at the top of a phone: one square size for every tool, all on one line.
+class TopBar extends StatelessWidget {
+  const TopBar({super.key, required this.colors, required this.onTheme, this.onIndex, this.onMySpace, this.onHifz, this.onRecite, this.onSettings});
+  final MobinColors colors;
+  final VoidCallback onTheme;
+  final VoidCallback? onIndex, onMySpace, onHifz, onRecite, onSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width <= 366;
+    Widget tool(String label, MobinIcon icon, VoidCallback? onTap) => Semantics(
+          button: true,
+          label: label,
+          excludeSemantics: true,
+          child: Material(
+            color: colors.paper,
+            shape: RoundedRectangleBorder(side: BorderSide(color: colors.line), borderRadius: BorderRadius.circular(8)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: SizedBox(width: narrow ? 40 : 46, height: narrow ? 38 : 42, child: Center(child: icon.draw(narrow ? 26 : 30, colors.ink))),
+            ),
+          ),
+        );
+    return Container(
+      decoration: BoxDecoration(color: colors.panel, border: Border(bottom: BorderSide(color: colors.line))),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          tool('الفهرس', MobinIcon.index, onIndex),
+          tool('مساحتي: خططي وأهدافي ونشاطي وعلاماتي وتعليقاتي', MobinIcon.mySpace, onMySpace),
+          tool('الحفظ', MobinIcon.hifz, onHifz),
+          tool('تسميع', MobinIcon.recite, onRecite),
+          tool(colors.dark ? 'الوضع النهاري' : 'الوضع الليلي', colors.dark ? MobinIcon.sun : MobinIcon.moon, onTheme),
+          tool('الإعدادات', MobinIcon.settings, onSettings),
+        ],
+      ),
+    );
+  }
+}
