@@ -1257,7 +1257,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     </fieldset>
     <fieldset><legend>الترديد</legend>
       <label for="hz-mode">الطريقة</label><select id="hz-mode"><option value="repeat">أستمع ثم أردّد</option><option value="listen">أستمع فقط</option></select>
-      <label for="hz-gap">مهلة الترديد بعد كل مرة</label><select id="hz-gap"><option value="0.5">نصف طول المقطع</option><option value="1">بطول المقطع</option><option value="1.5">مرة ونصف</option><option value="2">ضعف طول المقطع</option><option value="manual">يدوية: أضغط «التالي»</option></select>
+      <label for="hz-gap">مهلة الترديد بعد كل مرة</label><select id="hz-gap"><option value="0.5">نصف طول المقطع</option><option value="1">بطول المقطع</option><option value="1.5">مرة ونصف</option><option value="2">ضعف طول المقطع</option><option value="manual">يدوية: أضغط «التالي»</option><option value="ql">بالتناوب: أقرأ والتطبيق يسمعني (قرآن لاب)</option></select>
       <label for="hz-hide">إخفاء الآيات وقت الترديد</label><input id="hz-hide" type="checkbox">
       <label for="hz-speed">سرعة التلاوة في الحفظ</label><select id="hz-speed"><option value="0.75">أبطأ ٠٫٧٥</option><option value="1">عادية</option><option value="1.25">أسرع ١٫٢٥</option><option value="1.5">أسرع ١٫٥</option></select>
     </fieldset>
@@ -1368,7 +1368,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
       <li><b>حدّد مقدار التلقين:</b> آية آية للمبتدئ أو للآيات الطويلة، وآيتان أو أكثر للآيات القصيرة.</li>
       <li><b>اضبط عدد المرات</b> لكل مرحلة: التلقين منفردًا، الوصل بما قبله، سرد الكل. زدها إن كان الحفظ جديدًا عليك، وضع صفرًا لمرحلة لا تريدها.</li>
       <li><b>اختر نوع التكرار:</b> «اعتيادي» يكرّر كل مقطع ثم ينتقل إلى التالي دون عودة. «تراكمي» يفعل ذلك ثم يجمع المقاطع كلها في الختام. «بالوصل» يوصل كل مقطع جديد من أول المقطع (١، ٢، ١–٢، ٣، ١–٣). «عميق» يوصل الجديد بما قبله خطوة خطوة حتى أول المقطع (٣، ثم ٢–٣، ثم ١–٣): أطولها وقتًا وأمتنها ربطًا. ويظهر تحت القائمة مثال لما يختار.</li>
-      <li><b>اختر «أستمع ثم أردّد»:</b> يتلو القارئ ثم يترك لك مهلة لتردّد بصوتك. فعّل «إخفاء الآيات وقت الترديد» لتختبر نفسك من غير نظر.</li>
+      <li><b>اختر «أستمع ثم أردّد»:</b> يتلو القارئ ثم يترك لك مهلة لتردّد بصوتك. وإن اخترت في «مهلة الترديد» «بالتناوب» سمعك التطبيق بنموذج قرآن لاب على جهازك، فإذا قرأت المقطع وسكتّ أكمل الشيخ، فتتناوبان القراءة. فعّل «إخفاء الآيات وقت الترديد» لتختبر نفسك من غير نظر.</li>
       <li><b>اضغط «ابدأ الحفظ»</b> وتابع؛ المدة التقديرية للجلسة تظهر بجانب الزر.</li>
     </ol>
     <p class="note" style="margin:10px 0 0">نصائح: ابدأ بمقطع قصير (خمس آيات مثلًا)، وردّد بصوت مسموع لا في نفسك، ولا تنتقل إلى مقطع جديد حتى تسرد الحالي من غير نظر، وأعد جلسة الأمس قبل البدء بجديد اليوم.</p>
@@ -3374,7 +3374,7 @@ function wordsIn(fine, surah, a, b, st, en) {
    only finds the units in the recitation's timings, plays the audio and follows it on the page. */
 let tikrarLib = null;
 const tikrar = () => tikrarLib || (tikrarLib = import("./tikrar.js" + VQ).catch((e) => { tikrarLib = null; throw e; }));
-const tkOpts = (c) => ({ talqin: c.r1, wasl: c.r2, sard: c.r3, kind: HZ_KINDS[c.link] ? c.link : "linked", mode: c.mode, gap: c.gap === "manual" ? "manual" : +c.gap, speed: +c.speed });
+const tkOpts = (c) => ({ talqin: c.r1, wasl: c.r2, sard: c.r3, kind: HZ_KINDS[c.link] ? c.link : "linked", mode: c.mode, gap: c.gap === "manual" || c.gap === "ql" ? "manual" : +c.gap, speed: +c.speed });
 const tkSteps = (steps) => steps.map((s) => ({ start: s.st, end: s.en, reps: s.reps }));
 /* The plan: a list of steps, each a run of ayahs repeated some number of times. */
 const KIND = { talqin: "تلقين", wasl: "وصل", sard: "سرد", listen: "استماع" };
@@ -3461,7 +3461,7 @@ async function estimate() {
   let T; try { T = await tikrar(); } catch (e) { out.textContent = "تعذّر تحميل مكوّن التكرار. تحقق من الاتصال."; return; }
   const steps = buildPlan(T, hz, t, fine);
   if (!steps.length) { out.textContent = "اجعل أحد أعداد التكرار أكبر من صفر."; return; }
-  const reps = steps.reduce((n, s) => n + s.reps, 0), manual = hz.mode === "repeat" && hz.gap === "manual";
+  const reps = steps.reduce((n, s) => n + s.reps, 0), manual = hz.mode === "repeat" && (hz.gap === "manual" || hz.gap === "ql");
   out.textContent = `${ar(steps.length)} خطوة · ${ar(reps)} مرة · نحو ${clock(planMs(T, hz, steps))}${manual ? " غير زمن ترديدك" : ""}`;
   go.disabled = false;
 }
@@ -3520,7 +3520,8 @@ async function startSession(c) {
   else { const U = hzUnits(c, t, fine); tk = new T.Session(U.tk, tkOpts(c)); steps = tk.steps.map(U.step); }
   if (!steps.length) { toast("لا توجد خطوات في هذه الجلسة."); return; }
   S = { c, t, fine, steps, T, tk, ph: [], wd: "", i: 0, rep: 0, phase: "play", paused: false, gapLeft: 0, gapAll: 0, last: 0, now: 0 };
-  if (!c.listen && !c.swap) statEv("rp");   // (a reciter changed in the player goes on with the same session)
+  if (!c.listen && !c.swap) statEv("rp");
+  if (qtOn(S)) qtPrep();   // (a reciter changed in the player goes on with the same session)
   playerBar.hidden = false; refit();
   if (!wake) { wake = true; holdAwake(true); }
   act(S.tk.start());
@@ -3532,6 +3533,7 @@ const listenTimes = () => timesOf(store.get("lrep", "1"));
 function listenSession(T, c, s) { return new T.Session([{ start: s.st, end: s.en }], { talqin: 1, wasl: 0, sard: 0, mode: "listen", speed: +c.speed }); }
 // Do what the component says comes next.
 function act(a) {
+  qtStop();
   if (!S || !a) return;
   S.i = S.tk.step; S.rep = S.tk.rep;
   if (a.type === "play") { playSeg(); return; }
@@ -3553,6 +3555,7 @@ function act(a) {
   else if (a.type === "await") { S.phase = "wait"; clearInterval(ticker); }   // the learner recites, then presses "next"
   else { S.phase = "gap"; S.final = lastOne; S.gapAll = S.gapLeft = a.ms; S.last = performance.now(); }   // the pause in which the learner recites
   S.now = 0; S.ph = []; S.wd = ""; S.phKey = ""; paintPlayer(); paintNow();
+  if (a.type === "await" && qtOn(S)) qtTurn(S);   // taking turns: the app listens, and goes on when the learner has recited
 }
 // The listening khatma (Ahmad, 8 Dec 2026): an ayah counts as heard when it played in «استماع» to (nearly) its end. It is
 // read from audio.played, the parts of the file the browser really played: they are kept while a locked screen holds the
@@ -3610,13 +3613,84 @@ function lisEnd() {
 }
 audio.addEventListener("timeupdate", lisEnd); audio.addEventListener("ended", lisEnd);
 function stopSession() {
-  lkFlush();
+  lkFlush(); qtStop(); qtClose();
   clearInterval(ticker); ticker = null;
   audio.pause();
   if (wake) { wake = null; holdAwake(false); }
   if (!S) return;
   S = null; playerBar.hidden = true;
   paintNow(); refit();
+}
+/* Taking turns with the sheikh (Ahmad, 17 Dec 2026): «مهلة الترديد» ← «بالتناوب». After each hearing the microphone goes
+   to the Quran Lab model (in the reader's browser, as in التسميع) and the learner recites the same passage; once the model has
+   heard about as many of its sounds as the passage holds and the learner falls quiet, the sheikh goes on. This only says
+   when the learner's turn is over: it judges nothing and marks no word. A learner who stops short goes on after a long
+   quiet, one who has not begun is waited for, and «التالي» is there all the time. While the sheikh recites, nothing of the
+   microphone goes to the model (the loudspeaker would be heard as the learner). */
+const QT = { mic: null, ses: null, prep: null, ctx: null, prog: 0, say: "", timer: null, run: 0 };
+const qtOn = (s) => !!s && !s.c.listen && s.c.mode === "repeat" && s.c.gap === "ql";
+function qtPrep() {   // from the tap on «ابدأ الحفظ»: the model (downloaded once) and the microphone, ready for the first turn
+  if (QT.prep) return QT.prep;
+  if (FOL.on) folStop();   // one listener at a time
+  const me = QT.prep = (async () => {
+    const model = await qlReady(); $("#ts-prog").hidden = true;
+    const ref = model.reference; if (!ref) throw Object.assign(new Error("no reference"), { code: "reference_missing" });
+    if (!ref.isDownloaded) await ref.fetch();
+    if (!QT.ctx) QT.ctx = (await qlClient.diagnose()).context || model.defaultContext;
+    if (!QT.mic) {
+      const m = await micOpen(); if (m.rec) { try { m.rec.stop(); } catch (e) {} m.rec = null; m.parts = []; }   // (no recording is kept of these turns)
+      if (QT.prep !== me) { await qtDrop(m); throw Object.assign(new Error("ended"), { code: "cancelled" }); }   // the session ended meanwhile
+      QT.mic = m;
+    }
+    return model;
+  })();
+  me.catch((e) => { if (QT.prep === me) QT.prep = null; if (e && e.code === "cancelled") return; toast(qlSay(e) + " ستعمل المهلة يدويًا: ردّد ثم اضغط «التالي».", 7000); console.warn("[turns]", e && e.code, e); });
+  return me;
+}
+async function qtUnits(model, s, su) {   // how many of the model's sounds the passage holds (its words only, when it is part of an ayah)
+  const ref = model.reference, bar = model.tokens.wordBar; let n = 0;
+  for (let a = s.a; a <= s.b; a++) {
+    const u = await ref.units(su, a), row = FOL.rows ? FOL.rows.find((r) => r[0] === su && r[1] === a) : null, extra = row ? Math.max(0, u.wordCount - row[3].length) : 0;
+    u.units.forEach((id, k) => { if (id === bar) return; if (s.keys && !s.keys.includes(`${su}:${a}:${Math.max(0, u.words[k] - extra) + 1}`)) return; n += 1; });
+  }
+  return n;
+}
+async function qtTurn(me) {
+  const run = (QT.run += 1), step = me.steps[me.i], live = () => S === me && QT.run === run && S.phase === "wait";
+  QT.prog = 0; QT.say = "انتظر: يُجهَّز الاستماع إليك…"; paintPlayer();
+  const shown = setInterval(() => { const t = $("#ts-status").textContent; if (live() && !QT.ses && /٪/.test(t)) { $("#pl-left").textContent = t; } }, 500);   // the first download's progress
+  let model;
+  try { model = await qtPrep(); } catch (e) { clearInterval(shown); if (live()) { QT.say = ""; paintPlayer(); } return; }
+  clearInterval(shown);
+  if (!live()) return;
+  let need = 0; try { if (me.fine && !step.keys) step.keys = wordsIn(me.fine, me.c.surah, step.a, step.b, step.st, step.en); need = await qtUnits(model, step, me.c.surah); } catch (e) { console.warn("[turns]", e); }
+  if (!live()) return;
+  const m = QT.mic; if (m.ctx && m.ctx.state === "suspended") { try { await m.ctx.resume(); } catch (e) {} }
+  const ses = model.session({ sampleRate: m.rate, context: QT.ctx }); QT.ses = ses;
+  m.queue.length = 0; m.quietMs = 0; m.spoke = false; m.sink = ses;   // (what the microphone heard while the sheikh recited is dropped)
+  const t0 = performance.now(), blank = model.tokens.blank, bar = model.tokens.wordBar; let heard = 0, waited = false;
+  QT.say = me.final ? "دورك، وهي الأخيرة: اقرأ وأنا أسمعك" : "دورك: اقرأ المقطع وأنا أسمعك"; paintPlayer();
+  QT.timer = setInterval(() => {
+    if (!live() || QT.ses !== ses) return;
+    QT.prog = need ? heard / need : 0; $("#pl-fill").style.width = Math.min(100, Math.round(QT.prog * 100)) + "%";
+    const said = m.spoke, quiet = m.quietMs;
+    if (said && ((need && heard >= 0.8 * need && quiet >= 700) || quiet >= 6000)) { act(S.tk.resume()); return; }   // recited and fell quiet: the sheikh goes on
+    if (!said && !waited && performance.now() - t0 > Math.max(15000, 3 * (step.en - step.st))) { waited = true; QT.say = "لم أسمعك بعد: اقرأ المقطع، أو اضغط «التالي»"; paintPlayer(); }
+  }, 120);
+  try { for await (const chunk of ses.chunks) { const d = chunk.decoded; let n = 0; for (const t of d.tokens) if (t.id !== blank && t.id !== bar && t.id < 37) n += 1; heard = n; if (QT.ses !== ses) break; } }
+  catch (e) { if (!e || e.code !== "cancelled") console.warn("[turns]", e && e.code, e); }
+  if (QT.ses === ses && live()) { qtStop(); QT.say = "ردّد ثم اضغط «التالي»"; paintPlayer(); }   // the model's take ended by itself (its time limit): the learner goes on by hand
+}
+function qtStop() {   // end the learner's turn, if one is running
+  clearInterval(QT.timer); QT.timer = null; QT.say = ""; QT.prog = 0; QT.run += 1;
+  const ses = QT.ses; QT.ses = null; if (QT.mic) { QT.mic.sink = null; QT.mic.queue.length = 0; }
+  if (ses) { try { const p = ses.cancel(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+}
+function qtClose() { const m = QT.mic; QT.mic = null; QT.prep = null; return qtDrop(m); }   // the session is over: the microphone is let go
+async function qtDrop(m) {
+  if (!m) return;
+  if (m.timer) clearInterval(m.timer);
+  try { m.node.disconnect(); m.stream.getTracks().forEach((t) => t.stop()); await m.ctx.close(); } catch (e) {}
 }
 const once = (el, ev) => new Promise((res, rej) => { const ok = () => { off(); res(); }, bad = () => { off(); rej(new Error("audio")); }, off = () => { el.removeEventListener(ev, ok); el.removeEventListener("error", bad); }; el.addEventListener(ev, ok); el.addEventListener("error", bad); });
 async function playSeg() {
@@ -3692,13 +3766,13 @@ function paintPlayer() {
   $("#pl-step").textContent = `${KIND[s.kind]} · ${s.label}`;
   plRecPaint();
   $("#pl-rep").textContent = S.c.listen && S.c.times > 1 ? `المرة ${ar(S.c.run)} من ${ar(S.c.times)}` : s.reps > 1 ? `المرة ${ar(S.rep + 1)} من ${ar(s.reps)}` : "";
-  $("#pl-phase").textContent = S.paused ? "متوقف مؤقتًا" : S.phase === "play" ? "استمع" : S.phase === "gap" ? (S.final ? "ردّد الآن، وهي الأخيرة" : "ردّد الآن") : S.final ? "ردّد ثم اضغط «تم»" : "ردّد ثم اضغط «التالي»";
+  $("#pl-phase").textContent = S.paused ? "متوقف مؤقتًا" : S.phase === "play" ? "استمع" : S.phase === "wait" && QT.say ? QT.say : S.phase === "gap" ? (S.final ? "ردّد الآن، وهي الأخيرة" : "ردّد الآن") : S.final ? "ردّد ثم اضغط «تم»" : "ردّد ثم اضغط «التالي»";
   $("#pl-phase").classList.toggle("say", reciting && !S.paused);
   $("#pl-left").textContent = !S.t.at ? "تلاوة غير مزمّنة" : S.c.listen ? `الباقي ${clock(planMs(S.T, S.c, S.steps, S.i, S.rep))}` : `الخطوة ${ar(S.i + 1)} من ${ar(S.steps.length)} · الباقي ${clock(planMs(S.T, S.c, S.steps, S.i, S.rep))}`;
   S.leftMin = null;
   { const t = $("#pl-toggle"), say = S.phase === "wait" ? (S.final ? "تم" : "التالي") : S.paused ? "متابعة" : "إيقاف مؤقت"; t.classList.toggle("wait", S.phase === "wait"); t.classList.toggle("paused", S.phase !== "wait" && !!S.paused); t.setAttribute("aria-label", say); t.title = say; }
   $("#pl-fill").classList.toggle("gap", reciting);
-  if (S.phase === "wait") $("#pl-fill").style.width = "100%";
+  if (S.phase === "wait") $("#pl-fill").style.width = QT.ses ? Math.min(100, Math.round(QT.prog * 100)) + "%" : "100%";
   $("#pl-prev").disabled = S.i === 0; $("#pl-next").disabled = S.i >= S.steps.length - 1;
 }
 // Colour the passage being worked on and, more strongly, the ayah being recited; turn the page to follow it.
@@ -6452,6 +6526,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 39, d: "١٧ ديسمبر ٢٠٢٦", items: [
+    ["الحفظ بالتناوب مع الشيخ", "في نافذة الحفظ ← «الترديد» ← «مهلة الترديد بعد كل مرة» اختر «بالتناوب: أقرأ والتطبيق يسمعني». يتلو الشيخ المقطع، ثم يسمعك التطبيق بنموذج قرآن لاب على جهازك وأنت تردّده، فإذا أتممته وسكتّ أكمل الشيخ. ويبقى زر «التالي» متاحًا متى شئت. لا يحكم على قراءتك في هذا الوضع؛ للمراجعة استعمل التسميع."],
+  ] },
   { n: 38, d: "١٥ ديسمبر ٢٠٢٦", items: [
     ["تلوين أحكام التجويد في صفحة المصحف", "تتلوّن حروف الأحكام نفسها في صفحة المصحف المطبوع، ولا يتغيّر شيء في رسمها. شغّله من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات» ← «التجويد»، واختر تحته الأحكام الملوّنة، أو حكمًا واحدًا لتتدرّب عليه. وأسماء الألوان في نافذة الآية ← تبويب «التجويد» ← «ألوان التجويد»."],
   ] },
