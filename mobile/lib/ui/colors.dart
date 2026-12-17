@@ -14,9 +14,10 @@ class MobinColors {
     required this.panel,
     required this.banner,
     required this.tint,
+    required this.tintStrong,
   });
   final bool dark;
-  final Color bg, paper, ink, muted, line, accent, mark, panel, banner, tint;
+  final Color bg, paper, ink, muted, line, accent, mark, panel, banner, tint, tintStrong;
 
   /// The surah and juz at the head of a page: color-mix(in srgb, ink 60%, muted).
   Color get headInk => Color.lerp(muted, ink, 0.6)!;
@@ -33,6 +34,7 @@ class MobinColors {
     panel: Color(0xFFFFFFFF),
     banner: Color.fromRGBO(161, 122, 34, .10),
     tint: Color.fromRGBO(13, 104, 88, .13),
+    tintStrong: Color.fromRGBO(13, 104, 88, .26),
   );
   static const night = MobinColors(
     dark: true,
@@ -46,6 +48,7 @@ class MobinColors {
     panel: Color(0xFF1C2624),
     banner: Color.fromRGBO(211, 176, 103, .12),
     tint: Color.fromRGBO(98, 205, 182, .16),
+    tintStrong: Color.fromRGBO(98, 205, 182, .32),
   );
 }
 

@@ -6,11 +6,43 @@ import '../data/meta.dart';
 import '../ui/colors.dart';
 import '../ui/icons.dart';
 import 'page_data.dart';
+import 'page_hits.dart';
 import 'page_layout.dart';
 import 'page_painter.dart';
 import 'page_source.dart';
 
 const headHeight = 34.0, footHeight = 30.0;
+
+/// The page as it is on the screen at this moment: which page, how it is set out, and the box it is drawn in.
+class PageFace {
+  final key = GlobalKey();
+  MushafPage? page;
+  PageLayout? layout;
+
+  void show(MushafPage? page, PageLayout? layout) {
+    this.page = page;
+    this.layout = layout;
+  }
+
+  PageHits? get hits => page == null || layout == null ? null : PageHits.of(page!, layout!);
+
+  /// Where a point of the drawing is on the screen.
+  Offset? onScreen(Offset drawing) {
+    final box = key.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || layout == null) return null;
+    final origin = PagePainter.toDrawing(Offset.zero, box.size, layout!), one = PagePainter.toDrawing(const Offset(1, 1), box.size, layout!);
+    return box.localToGlobal(Offset((drawing.dx - origin.dx) / (one.dx - origin.dx), (drawing.dy - origin.dy) / (one.dy - origin.dy)));
+  }
+
+  /// What of the page lies under a point of the screen: a [Hit] (a word, an ayah's number), a [SurahBanner], or nothing.
+  Object? at(Offset global) {
+    final box = key.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || page == null || layout == null) return null;
+    final local = box.globalToLocal(global);
+    if (!(Offset.zero & box.size).contains(local)) return null;
+    return PageHits.of(page!, layout!).at(PagePainter.toDrawing(local, box.size, layout!));
+  }
+}
 
 class PageShell extends StatelessWidget {
   const PageShell({
@@ -23,8 +55,12 @@ class PageShell extends StatelessWidget {
     required this.top,
     required this.bottom,
     required this.room,
+    this.lit = PageLit.none,
+    this.face,
     this.marked = false,
     this.onMark,
+    this.onSurah,
+    this.onNumber,
     this.onButtonDown,
   });
   final int number;
@@ -43,6 +79,15 @@ class PageShell extends StatelessWidget {
   final bool marked;
   final VoidCallback? onMark;
 
+  /// What is shaded on the page.
+  final PageLit lit;
+
+  /// Told what the page shows, so a touch on the screen can be read as a place on the page.
+  final PageFace? face;
+
+  /// The surah's name at the head and the page's number at the foot are buttons: a plain tap opens them.
+  final VoidCallback? onSurah, onNumber;
+
   /// A finger came down on one of the page's own buttons (its tap is the button's, not the page's).
   final VoidCallback? onButtonDown;
 
@@ -52,10 +97,18 @@ class PageShell extends StatelessWidget {
     Widget own(Widget child) => Listener(onPointerDown: (_) => onButtonDown?.call(), child: child);
     final head = TextStyle(fontFamily: 'Amiri', fontSize: 18, color: colors.headInk);
     // (the browser sets this writing one point lower in its line than Flutter does: the 2 points above even it out)
+    // (open in the window, the name stands on the accent's tint, in the accent colour: .head button.sel)
     final surah = own(
-      Padding(
-        padding: const EdgeInsets.only(left: 8, right: 8, top: 2),
-        child: Text(meta.surahName(pm.surahs.first), style: head),
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onSurah,
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: lit.head ? colors.tintStrong : null, borderRadius: BorderRadius.circular(6)),
+          child: Padding(
+            padding: const EdgeInsets.only(left: 8, right: 8, top: 2),
+            child: Text(meta.surahName(pm.surahs.first), style: lit.head ? head.copyWith(color: colors.accent) : head),
+          ),
+        ),
       ),
     );
     final juz = Padding(
@@ -87,6 +140,7 @@ class PageShell extends StatelessWidget {
         builder: (context, box) {
           final page = snap.data;
           final layout = page == null ? null : PageLayout.fit(page, box.maxWidth - 2 * side - 6, room);
+          face?.show(page, layout);
           return Stack(
             children: [
               Positioned(
@@ -131,7 +185,7 @@ class PageShell extends StatelessWidget {
                           image: true,
                           label: 'صفحة المصحف $number',
                           child: RepaintBoundary(
-                            child: CustomPaint(painter: PagePainter(page, layout!, colors), size: Size.infinite),
+                            child: CustomPaint(key: face?.key, painter: PagePainter(page, layout!, colors, lit), size: Size.infinite),
                           ),
                         ),
                 ),
@@ -150,7 +204,12 @@ class PageShell extends StatelessWidget {
                 right: side,
                 height: footHeight,
                 child: Center(
-                  child: own(_PageNumber(number: number, right: right, colors: colors)),
+                  child: own(
+                    GestureDetector(
+                      onTap: onNumber,
+                      child: _PageNumber(number: number, right: right, colors: colors, open: lit.foot),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -164,9 +223,9 @@ class PageShell extends StatelessWidget {
 /// The number sits in the middle of the foot, and a small arrow beside its box points to the page's own side of the
 /// spread, with the box's shadow falling the same way.
 class _PageNumber extends StatelessWidget {
-  const _PageNumber({required this.number, required this.right, required this.colors});
+  const _PageNumber({required this.number, required this.right, required this.colors, this.open = false});
   final int number;
-  final bool right;
+  final bool right, open; // (open in the window: .page.sel .foot button)
   final MobinColors colors;
 
   @override
@@ -182,8 +241,8 @@ class _PageNumber extends StatelessWidget {
             constraints: const BoxConstraints(minWidth: 44, maxHeight: 24, minHeight: 24),
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: colors.paper,
-              border: Border.all(color: colors.line),
+              color: open ? Color.alphaBlend(colors.tintStrong, colors.paper) : colors.paper,
+              border: Border.all(color: open ? colors.accent : colors.line),
               borderRadius: BorderRadius.circular(6),
               boxShadow: [BoxShadow(color: const Color.fromRGBO(0, 0, 0, .10), offset: Offset(right ? 2 : -2, 2), blurRadius: 5)],
             ),
@@ -191,7 +250,7 @@ class _PageNumber extends StatelessWidget {
               widthFactor: 1,
               child: Text(
                 ar(number),
-                style: TextStyle(fontFamily: 'Amiri', fontSize: 14, height: 1, color: colors.ink),
+                style: TextStyle(fontFamily: 'Amiri', fontSize: 14, height: 1, color: open ? colors.accent : colors.ink),
               ),
             ),
           ),

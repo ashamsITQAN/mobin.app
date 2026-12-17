@@ -10,6 +10,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/ayat.dart';
@@ -18,7 +19,11 @@ import '../index/index_sheet.dart';
 import '../data/store.dart';
 import '../ui/colors.dart';
 import '../ui/icons.dart';
+import '../sheet/place_sheet.dart';
 import '../ui/top_bar.dart';
+import 'page_hits.dart';
+import 'page_layout.dart';
+import 'page_painter.dart';
 import 'page_shell.dart';
 import 'page_source.dart';
 
@@ -42,6 +47,14 @@ class _Down {
   bool drag = false;
 }
 
+/// A finger that came down on the writing: what is under it, and the two moments that follow if it stays.
+class _Press {
+  _Press(this.at, this.target);
+  final Offset at;
+  final Object target; // a Hit or a SurahBanner
+  Timer? mark, open;
+}
+
 class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixin {
   late int _page = (int.tryParse(widget.store.get('page', '1')) ?? 1).clamp(widget.meta.first, widget.meta.last);
 
@@ -51,6 +64,31 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   bool get dockOn => _dock;
   double get zoom => _zoom.value.getMaxScaleOnAxis();
   bool get indexOpen => _index;
+
+  /// The place open in the window (none: the window is closed), and at which level.
+  Place? get place => _place;
+  Level get level => _level;
+
+  /// What is shaded on the page at this moment.
+  PageLit get lit => _lit();
+
+  /// Where on the screen the middle of a word ("2:7:3"), of an ayah's number ("2:7") or of a surah's banner (its
+  /// number) is, on the page shown.
+  Offset? whereIs(Object what) {
+    final hits = _face.hits;
+    if (hits == null) return null;
+    Rect? r;
+    if (what is int) {
+      for (final b in hits.banners) {
+        if (b.surah == what) r = b.rect;
+      }
+    } else {
+      for (final h in '$what'.split(':').length == 3 ? hits.words : hits.marks) {
+        if ((h.word ?? h.ayah) == what) r = h.rect;
+      }
+    }
+    return r == null ? null : _face.onScreen(r.center);
+  }
 
   // turning
   final _dx = ValueNotifier<double>(0);
@@ -84,6 +122,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   @override
   void dispose() {
     _dockTimer?.cancel();
+    _press?.mark?.cancel();
+    _press?.open?.cancel();
     _slide.dispose();
     _refitEase.dispose();
     _refit.dispose();
@@ -143,7 +183,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       // the page says so itself
     }
     if (!mounted) return;
-    setState(() => _page += dir);
+    setState(() {
+      _page += dir;
+      _gone = null;
+    });
     widget.store.set('page', '$_page'); // the app opens next time where the reading was
     _warm();
     await _slideTo(-dir * w * 0.45, 0);
@@ -153,8 +196,15 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   /// Goes straight to [page], from the index: the window closes and the page comes in with a short step from its side,
   /// a cue that the page has changed (the web app's turnNext and turnPrev).
   Future<void> jumpTo(int page, [String? ayah]) async {
-    if (_index) setState(() => _index = false);
+    if (_index || _place != null || _gone != null) {
+      setState(() {
+        _index = false;
+        _place = null;
+        _gone = null;
+      });
+    }
     FocusManager.instance.primaryFocus?.unfocus();
+    if (page == _page && ayah != null && !_busy) setState(() => _gone = ayah); // already on its page: only shaded
     if (page == _page || page < widget.meta.first || page > widget.meta.last || _busy) return;
     _busy = true;
     try {
@@ -172,6 +222,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       });
       widget.store.set('page', '$_page');
       _warm();
+      if (ayah != null) setState(() => _gone = ayah); // the ayah gone to is shaded (the web app's jump())
       _cue = true;
       await _slideTo(-dir * 42, 0);
       await _slideTo(0, 320);
@@ -179,6 +230,216 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       _cue = false;
       _busy = false;
     }
+  }
+
+  // ---------- touching the writing ----------
+  // A finger opens a place on the page by a long press, so that resting or sliding a finger on the writing does
+  // nothing: after 0.3 s what the press will open is shaded (the whole ayah, or the one word), after 0.45 s it opens.
+  // A finger that moves 6 points before that is turning the page, not pressing.
+  final _face = PageFace();
+  _Press? _press;
+  Object? _pressShown; // the target, once it is shaded
+  Place? _place;
+  Level _level = Level.ayah;
+  String? _gone; // the ayah gone to from the index: shaded until the reader does something else
+  bool _stepping = false;
+
+  /// What one touch selects: the whole ayah (the web app's own default), or a single word.
+  bool get _byAyah => widget.store.get('touch', 'ayah') == 'ayah';
+
+  void _pressStart(Offset at) {
+    _pressEnd();
+    final target = _face.at(at);
+    if (target == null) return;
+    final p = _press = _Press(at, target);
+    p.mark = Timer(const Duration(milliseconds: 300), () {
+      if (mounted && identical(_press, p)) setState(() => _pressShown = target);
+    });
+    p.open = Timer(const Duration(milliseconds: 450), () {
+      if (!mounted || !identical(_press, p)) return;
+      _pressEnd();
+      _giveUp(); // the lifting of this finger is nothing more: no tap, no turn
+      HapticFeedback.lightImpact();
+      openAt(target);
+    });
+  }
+
+  void _pressEnd() {
+    final p = _press;
+    _press = null;
+    p?.mark?.cancel();
+    p?.open?.cancel();
+    if (_pressShown != null && mounted) setState(() => _pressShown = null);
+  }
+
+  /// The place of the first writing on the page shown (of [surah], when one is named).
+  Place _placeOf(int page, [int? surah]) {
+    final words = page == _page ? _face.hits?.words : null;
+    Hit? w;
+    for (final h in words ?? const <Hit>[]) {
+      if (surah == null || h.ayah.startsWith('$surah:')) {
+        w = h;
+        break;
+      }
+    }
+    if (w == null) return Place(page: page, surah: surah ?? widget.meta.page(page).surahs.first, only: surah != null ? Level.surah : Level.page);
+    return Place(page: page, surah: int.parse(w.ayah.split(':')[0]), ayah: w.ayah);
+  }
+
+  /// Opens the window for what was pressed: an ayah's number or (touching by ayah) a word opens the ayah, a word
+  /// (touching by word) opens the word, a surah's banner opens the surah.
+  void openAt(Object target) {
+    if (target is SurahBanner) return open(_placeOf(_page, target.surah), Level.surah);
+    if (target is! Hit) return;
+    final surah = int.parse(target.ayah.split(':')[0]);
+    if (target.isMark || _byAyah) return open(Place(page: _page, surah: surah, ayah: target.ayah), Level.ayah);
+    open(Place(page: _page, surah: surah, ayah: target.ayah, word: target.word, text: target.node['data-rasm-uthmani']), Level.word);
+  }
+
+  void open(Place place, Level level) {
+    setState(() {
+      _index = false;
+      _gone = null;
+      _place = place;
+      _level = place.levels.contains(level) ? level : place.levels.first;
+    });
+  }
+
+  void close() {
+    if (_place == null && _gone == null && !_index) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _place = null;
+      _gone = null;
+      _index = false;
+    });
+  }
+
+  void setLevel(Level l) {
+    if (_place != null && _place!.levels.contains(l)) setState(() => _level = l);
+  }
+
+  /// The page an ayah is on.
+  int _pageOf(int surah, int ayah) {
+    int ord(String k) {
+      final p = k.split(':');
+      return int.parse(p[0]) * 1000 + int.parse(p[1]);
+    }
+
+    final at = surah * 1000 + ayah;
+    return widget.meta.pages.firstWhere((p) => ord(p.first) <= at && at <= ord(p.last), orElse: () => widget.meta.pages.last).page;
+  }
+
+  /// To the next or the previous of what the window shows: page, surah, ayah or word (the web app's step()).
+  Future<void> step(int dir) async {
+    final at = _place;
+    if (at == null || _stepping) return;
+    _stepping = true;
+    try {
+      final meta = widget.meta;
+      Place? to;
+      if (_level == Level.page) {
+        final page = at.page + dir;
+        if (page < meta.first || page > meta.last) return;
+        final first = meta.page(page).first;
+        to = Place(page: page, surah: int.parse(first.split(':')[0]), ayah: first);
+      } else if (_level == Level.surah) {
+        final sn = at.surah + dir;
+        if (!meta.surahs.containsKey(sn)) return;
+        to = Place(page: meta.pages.firstWhere((p) => p.surahs.contains(sn)).page, surah: sn, ayah: '$sn:1');
+      } else {
+        final k = at.ayah!.split(':').map(int.parse).toList();
+        var s = k[0], a = k[1];
+        // the ayah before or after, across the surahs
+        bool move(int d) {
+          a += d;
+          if (a < 1) {
+            if (!meta.surahs.containsKey(s - 1)) return false;
+            s--;
+            a = meta.surahs[s]!.ayahs;
+          } else if (a > meta.surahs[s]!.ayahs) {
+            if (!meta.surahs.containsKey(s + 1)) return false;
+            s++;
+            a = 1;
+          }
+          return true;
+        }
+
+        Future<List<Hit>> wordsOf(int s, int a) async {
+          final page = await widget.source.page(_pageOf(s, a));
+          final layout = PageLayout.fit(page, 300, 600); // (any: only the words are asked for)
+          return PageHits.of(page, layout).words.where((h) => h.ayah == '$s:$a').toList();
+        }
+
+        if (_level == Level.ayah) {
+          if (!move(dir)) return;
+          to = Place(page: _pageOf(s, a), surah: s, ayah: '$s:$a');
+        } else {
+          var w = int.parse(at.word!.split(':')[2]) + dir;
+          var words = await wordsOf(s, a);
+          if (w < 1 || w > words.length) {
+            if (!move(dir)) return;
+            words = await wordsOf(s, a);
+            w = dir < 0 ? words.length : 1;
+          }
+          final hit = words.cast<Hit?>().firstWhere((h) => h!.word == '$s:$a:$w', orElse: () => null);
+          to = Place(page: _pageOf(s, a), surah: s, ayah: '$s:$a', word: '$s:$a:$w', text: hit?.node['data-rasm-uthmani'] ?? '');
+        }
+      }
+      final target = to;
+      if (target.page != _page) {
+        try {
+          await widget.source.page(target.page);
+        } catch (_) {
+          // the page says so itself
+        }
+      }
+      if (!mounted || _place == null) return;
+      // (the page comes with no turning: the window stands over it)
+      if (target.page != _page) _zoom.value = Matrix4.identity();
+      setState(() {
+        if (target.page != _page) {
+          _page = target.page;
+          _zoomed = false;
+        }
+        _place = target;
+      });
+      widget.store.set('page', '$_page');
+      _warm();
+    } finally {
+      _stepping = false;
+    }
+  }
+
+  PageLit _lit() {
+    final ayahs = <String>{?_gone};
+    String? word, pressedWord;
+    int? surah, pressedSurah;
+    var head = false, foot = false;
+    final shown = _pressShown;
+    if (shown is SurahBanner) pressedSurah = shown.surah;
+    if (shown is Hit) {
+      if (!shown.isMark && !_byAyah) {
+        pressedWord = shown.word;
+      } else {
+        ayahs.add(shown.ayah);
+      }
+    }
+    final at = _place;
+    if (at != null) {
+      switch (_level) {
+        case Level.word:
+          word = at.word;
+        case Level.ayah:
+          if (at.ayah != null) ayahs.add(at.ayah!);
+        case Level.surah:
+          surah = at.surah;
+          head = widget.meta.page(_page).surahs.first == at.surah;
+        case Level.page:
+          foot = at.page == _page;
+      }
+    }
+    return PageLit(ayahs: ayahs, word: word, pressedWord: pressedWord, surah: surah, pressedSurah: pressedSurah, head: head, foot: foot);
   }
 
   // the index window, and the list it was last left on
@@ -238,12 +499,15 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     _pointers++;
     if (_pointers == 1 && !_busy) {
       _down = _Down(e.position, e.timeStamp);
+      if (!_onButton) _pressStart(e.position);
     } else {
+      _pressEnd();
       _giveUp(); // a second finger: the two enlarge the page, they do not turn it
     }
   }
 
   void _pointerMove(PointerMoveEvent e) {
+    if (_press != null && (e.position - _press!.at).distance > 6) _pressEnd();
     final d = _down;
     if (d == null || _busy || _zoomed || _pointers != 1) return;
     final dx = e.position.dx - d.at.dx, dy = e.position.dy - d.at.dy;
@@ -256,6 +520,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   Future<void> _pointerUp(PointerUpEvent e) async {
     _pointers = math.max(0, _pointers - 1);
+    _pressEnd();
     final d = _down, onButton = _onButton;
     _down = null;
     _onButton = false;
@@ -264,7 +529,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     if (!d.drag) {
       if (_zoomed) return;
       // a finger's quick tap, on nothing that answers a tap of its own
-      if (!onButton && dx.abs() < 10 && dy.abs() < 10 && ms < 400) setDock(!_dock);
+      if (!onButton && dx.abs() < 10 && dy.abs() < 10 && ms < 400) {
+        if (_gone != null && _face.at(e.position) == null) setState(() => _gone = null); // a tap off the writing lets the shaded ayah go
+        setDock(!_dock);
+      }
       // a quick swipe up or down, not from the screen's edges (the system's own gestures)
       final h = MediaQuery.sizeOf(context).height;
       if (ms <= 700 && dy.abs() >= 70 && dy.abs() >= dx.abs() * 1.5 && d.at.dy >= 40 && d.at.dy <= h - 40) {
@@ -288,6 +556,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   void _pointerCancel(PointerCancelEvent e) {
     _pointers = math.max(0, _pointers - 1);
+    _pressEnd();
     _giveUp();
   }
 
@@ -310,9 +579,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     final bar = TopBar(colors: c, onTheme: widget.onTheme, onIndex: () => setIndex(true));
     final barInFull = TopBar(colors: c, onTheme: widget.onTheme, full: true, onFull: () => setFull(false));
     return PopScope(
-      canPop: !_index, // the device's back closes an open window first
+      canPop: !_index && _place == null, // the device's back closes an open window first
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setIndex(false);
+        if (!didPop) close();
       },
       child: Scaffold(
         resizeToAvoidBottomInset: false, // the keyboard comes over the page; the page is not fitted again for it
@@ -374,6 +643,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                 top: barRoom + spare,
                                 bottom: spare,
                                 room: whole - barRoom,
+                                lit: _lit(),
+                                face: _face,
+                                onSurah: () => open(_placeOf(_page, meta.page(_page).surahs.first), Level.surah),
+                                onNumber: () => open(_placeOf(_page), Level.page),
                                 onButtonDown: () => _onButton = true,
                               );
                             },
@@ -460,6 +733,27 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                               onJump: jumpTo,
                               onClose: () => setIndex(false),
                             ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  // The window of a place on the page (a word, an ayah, a surah, the page): the same veil and frame.
+                  if (_place != null) ...[
+                    Positioned.fill(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: close,
+                        child: const ColoredBox(color: Color.fromRGBO(0, 0, 0, .38)),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: LayoutBuilder(
+                        builder: (context, box) => Center(
+                          child: SizedBox(
+                            width: math.min(520, box.maxWidth - 24),
+                            height: math.min(box.maxHeight * .84, 780),
+                            child: PlaceSheet(place: _place!, level: _level, meta: meta, colors: c, onLevel: setLevel, onStep: step, onClose: close),
                           ),
                         ),
                       ),
