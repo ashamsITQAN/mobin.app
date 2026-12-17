@@ -450,6 +450,16 @@ body:not(.by-ayah) .art svg g.word:hover .hit,.art svg g.word:is(.sel,.prs) .hit
 #pl-toggle.paused .i-play,#pl-toggle.wait .i-go{display:inline}
 .pl-bar{position:absolute;inset-inline:0;bottom:0;height:3px;background:var(--line)}
 #pl-fill{height:100%;width:0;background:var(--accent)}
+/* taking turns: while the app listens to the learner, a microphone that beats, the sound it hears as bars, and the word «أستمع» (Ahmad, 17 Dec 2026) */
+#pl-mic{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--gharib);font-size:11px;line-height:1}
+#pl-mic[hidden]{display:none}
+#pl-mic svg{width:30px;height:30px;padding:5px;border-radius:50%;background:color-mix(in srgb,var(--gharib) 16%,transparent);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;animation:micbeat 1.3s ease-in-out infinite}
+#pl-mic svg rect{fill:currentColor}
+#pl-mic .lv{display:flex;align-items:flex-end;gap:2px;height:10px}#pl-mic .lv i{width:3px;height:2px;border-radius:2px;background:currentColor;transition:height .1s}
+#pl-mic.prep{color:var(--muted)}#pl-mic.prep svg{animation:none;opacity:.6}
+#player.qt-live{border-width:2px;border-color:var(--gharib)}
+@keyframes micbeat{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--gharib) 45%,transparent)}60%{box-shadow:0 0 0 8px transparent}}
+@media (prefers-reduced-motion:reduce){#pl-mic svg{animation:none}}
 #pl-fill.gap{background:var(--gharib)}
 @media (max-width:380px){.pl-ctl .pli{width:32px;height:32px}.pl-ctl #pl-toggle{width:40px;height:40px}}
 .pl-entry{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 8px}
@@ -1044,6 +1054,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 <button type="button" class="fs" id="full-next" aria-label="الصفحة التالية">‹</button>
 
 <div id="player" hidden>
+  <div id="pl-mic" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.500 6.500 0 0 0 13 0M12 17.500V21M8.500 21h7"/></svg><span class="lv" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><b>أستمع</b></div>
   <div class="pl-info"><strong id="pl-step"></strong><div class="pl-sub"><button type="button" id="pl-rec" hidden aria-haspopup="dialog"><span></span></button><select id="pl-reciter" hidden aria-hidden="true" tabindex="-1"></select><span id="pl-phase"></span><span id="pl-rep"></span><span id="pl-left"></span></div></div>
   <div class="pl-ctl" dir="ltr">   <!-- media controls keep their usual order everywhere: back, again, play, forward, stop -->
     <button type="button" id="pl-prev" class="btn pli" aria-label="الخطوة السابقة" title="السابقة"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M17 6v12l-8.500-6z"/><path d="M7 6v12"/></svg></button>
@@ -3657,11 +3668,11 @@ async function qtUnits(model, s, su) {   // how many of the model's sounds the p
 }
 async function qtTurn(me) {
   const run = (QT.run += 1), step = me.steps[me.i], live = () => S === me && QT.run === run && S.phase === "wait";
-  QT.prog = 0; QT.say = "انتظر: يُجهَّز الاستماع إليك…"; paintPlayer();
+  QT.prog = 0; QT.prepping = true; QT.say = "انتظر: يُجهَّز الاستماع إليك…"; paintPlayer();
   const shown = setInterval(() => { const t = $("#ts-status").textContent; if (live() && !QT.ses && /٪/.test(t)) { $("#pl-left").textContent = t; } }, 500);   // the first download's progress
   let model;
-  try { model = await qtPrep(); } catch (e) { clearInterval(shown); if (live()) { QT.say = ""; paintPlayer(); } return; }
-  clearInterval(shown);
+  try { model = await qtPrep(); } catch (e) { clearInterval(shown); QT.prepping = false; if (live()) { QT.say = ""; paintPlayer(); } return; }
+  clearInterval(shown); QT.prepping = false;
   if (!live()) return;
   let need = 0; try { if (me.fine && !step.keys) step.keys = wordsIn(me.fine, me.c.surah, step.a, step.b, step.st, step.en); need = await qtUnits(model, step, me.c.surah); } catch (e) { console.warn("[turns]", e); }
   if (!live()) return;
@@ -3669,9 +3680,11 @@ async function qtTurn(me) {
   const ses = model.session({ sampleRate: m.rate, context: QT.ctx }); QT.ses = ses;
   m.queue.length = 0; m.quietMs = 0; m.spoke = false; m.sink = ses;   // (what the microphone heard while the sheikh recited is dropped)
   const t0 = performance.now(), blank = model.tokens.blank, bar = model.tokens.wordBar; let heard = 0, waited = false;
-  QT.say = me.final ? "دورك، وهي الأخيرة: اقرأ وأنا أسمعك" : "دورك: اقرأ المقطع وأنا أسمعك"; paintPlayer();
+  QT.say = me.final ? "دورك، وهي الأخيرة: اقرأ، أنا أستمع إليك" : "دورك: اقرأ المقطع، أنا أستمع إليك"; paintPlayer();
+  const bars = [...document.querySelectorAll("#pl-mic .lv i")], shape = [0.5, 0.8, 1, 0.8, 0.5];
   QT.timer = setInterval(() => {
     if (!live() || QT.ses !== ses) return;
+    { const v = Math.min(1, (m.rms || 0) / Math.max(0.02, m.level || 0)); bars.forEach((b, i) => { b.style.height = Math.max(2, Math.round(10 * v * shape[i])) + "px"; }); }   // what the microphone hears, as it hears it
     QT.prog = need ? heard / need : 0; $("#pl-fill").style.width = Math.min(100, Math.round(QT.prog * 100)) + "%";
     const said = m.spoke, quiet = m.quietMs;
     if (said && ((need && heard >= 0.8 * need && quiet >= 700) || quiet >= 6000)) { act(S.tk.resume()); return; }   // recited and fell quiet: the sheikh goes on
@@ -3682,7 +3695,7 @@ async function qtTurn(me) {
   if (QT.ses === ses && live()) { qtStop(); QT.say = "ردّد ثم اضغط «التالي»"; paintPlayer(); }   // the model's take ended by itself (its time limit): the learner goes on by hand
 }
 function qtStop() {   // end the learner's turn, if one is running
-  clearInterval(QT.timer); QT.timer = null; QT.say = ""; QT.prog = 0; QT.run += 1;
+  clearInterval(QT.timer); QT.timer = null; QT.say = ""; QT.prog = 0; QT.prepping = false; QT.run += 1;
   const ses = QT.ses; QT.ses = null; if (QT.mic) { QT.mic.sink = null; QT.mic.queue.length = 0; }
   if (ses) { try { const p = ses.cancel(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
 }
@@ -3772,6 +3785,7 @@ function paintPlayer() {
   S.leftMin = null;
   { const t = $("#pl-toggle"), say = S.phase === "wait" ? (S.final ? "تم" : "التالي") : S.paused ? "متابعة" : "إيقاف مؤقت"; t.classList.toggle("wait", S.phase === "wait"); t.classList.toggle("paused", S.phase !== "wait" && !!S.paused); t.setAttribute("aria-label", say); t.title = say; }
   $("#pl-fill").classList.toggle("gap", reciting);
+  { const on = S.phase === "wait" && !!QT.say && (!!QT.ses || !!QT.prepping); $("#pl-mic").hidden = !on; $("#pl-mic").classList.toggle("prep", on && !QT.ses); $("#pl-mic b").textContent = QT.ses ? "أستمع" : "يُجهَّز"; $("#player").classList.toggle("qt-live", on && !!QT.ses); }
   if (S.phase === "wait") $("#pl-fill").style.width = QT.ses ? Math.min(100, Math.round(QT.prog * 100)) + "%" : "100%";
   $("#pl-prev").disabled = S.i === 0; $("#pl-next").disabled = S.i >= S.steps.length - 1;
 }
@@ -6090,7 +6104,7 @@ function recStart(m) {
 }
 function micTap(m, b) {   // one block of 2048 samples from the microphone
   let sum = 0; for (let k = 0; k < b.length; k++) sum += b[k] * b[k];
-  const rms = Math.sqrt(sum / b.length); m.level = Math.max(m.level * 0.997, rms);
+  const rms = Math.sqrt(sum / b.length); m.rms = rms; m.level = Math.max(m.level * 0.997, rms);
   if (rms < Math.max(0.004, m.level * 0.1)) m.quietMs += (b.length / m.rate) * 1000; else { m.quietMs = 0; m.spoke = true; m.loudAt = performance.now(); }
   if (m.sink) m.sink.push(b); else if (m.queue.length < 400) m.queue.push(b);
 }
