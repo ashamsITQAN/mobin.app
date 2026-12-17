@@ -185,17 +185,25 @@ void main() {
       await loadFonts();
       await pumpApp(tester, page: 2, size: size);
       await tester.pump(const Duration(seconds: 10)); // the floating tools have stepped aside
-      final shell = find.byType(PageShell);
+      // (the page's drawing, and the box of its number at the foot: nothing inside the page may be stretched or
+      // shifted on the way either. Ahmad's second video: the head rose by 2 and the last line fell by 4 in the first
+      // frame, when the whole page was stretched as one picture.)
+      final shell = find.byType(PageShell), art = find.bySemanticsLabel('صفحة المصحف 2'), foot = find.bySemanticsLabel('الصفحة 2');
       Future<void> change(bool on) async {
-        final from = tester.getRect(shell);
+        final from = tester.getRect(shell), artFrom = tester.getRect(art), footFrom = tester.getRect(foot);
         reader(tester).setFull(on);
         await tester.pump();
         expect(tester.getRect(shell).top, closeTo(from.top, .5));
         expect(tester.getRect(shell).bottom, closeTo(from.bottom, .5));
+        expect(tester.getRect(art).top, closeTo(artFrom.top, .5));
+        expect(tester.getRect(art).bottom, closeTo(artFrom.bottom, .5));
+        expect(tester.getRect(foot).top, closeTo(footFrom.top, .5));
         final seen = <Rect>[tester.getRect(shell)];
         for (var i = 0; i < 20; i++) {
           await tester.pump(const Duration(milliseconds: 16));
           seen.add(tester.getRect(shell));
+          expect(tester.getRect(foot).size, footFrom.size); // its own size throughout
+          expect(tester.getRect(art).top - tester.getRect(shell).top, closeTo(artFrom.top - from.top, .01)); // and the head its own height
         }
         await tester.pumpAndSettle();
         final to = tester.getRect(shell);

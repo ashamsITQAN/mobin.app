@@ -51,3 +51,4 @@ app.*.map.json
 /assets/pages/*
 !/assets/pages/.gitkeep
 /assets/data/meta.json
+/assets/data/search.json

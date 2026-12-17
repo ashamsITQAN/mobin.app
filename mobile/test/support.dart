@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobin/app.dart';
+import 'package:mobin/data/ayat.dart';
 import 'package:mobin/data/meta.dart';
 import 'package:mobin/data/store.dart';
 import 'package:mobin/mushaf/page_source.dart';
@@ -29,6 +30,9 @@ Meta fixtureMeta() => Meta.parse(File('test/fixtures/meta.json').readAsStringSyn
 PageSource fixturePages() =>
     PageSource((n) async => ByteData.sublistView(File('test/fixtures/${n.toString().padLeft(3, '0')}.mbn').readAsBytesSync()));
 
+/// The opening words of the juz, hizb and quarters (the first six of each ayah), cut from the web app's data/search.json.
+AyatSource fixtureAyat() => AyatSource(() async => File('test/fixtures/search.json').readAsStringSync());
+
 /// The app on a phone of 390 x 844 points, at [page], as the web screens in docs/native/screens were taken.
 Future<void> pumpApp(WidgetTester tester, {int page = 1, Brightness brightness = Brightness.light, Size size = const Size(390, 844)}) async {
   tester.view.devicePixelRatio = 2;
@@ -38,7 +42,7 @@ Future<void> pumpApp(WidgetTester tester, {int page = 1, Brightness brightness =
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
   SharedPreferences.setMockInitialValues({'iqra-page': '$page'});
   final store = await Store.open(), source = fixturePages();
-  await tester.pumpWidget(MobinApp(meta: fixtureMeta(), source: source, store: store));
+  await tester.pumpWidget(MobinApp(meta: fixtureMeta(), source: source, ayat: fixtureAyat(), store: store));
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));   // the icons are read off the frame
   await tester.pumpAndSettle();
 }

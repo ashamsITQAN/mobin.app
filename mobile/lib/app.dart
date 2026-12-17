@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'data/ayat.dart';
 import 'data/meta.dart';
 import 'data/store.dart';
 import 'mushaf/page_source.dart';
@@ -7,9 +8,10 @@ import 'mushaf/reader_screen.dart';
 import 'ui/colors.dart';
 
 class MobinApp extends StatefulWidget {
-  const MobinApp({super.key, required this.meta, required this.source, required this.store});
+  const MobinApp({super.key, required this.meta, required this.source, required this.ayat, required this.store});
   final Meta meta;
   final PageSource source;
+  final AyatSource ayat;
   final Store store;
 
   @override
@@ -29,24 +31,41 @@ class _MobinAppState extends State<MobinApp> {
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(fontFamily: 'IBM Plex Sans Arabic', useMaterial3: true),
+      // The colours are chosen above the app's one screen and handed down to it, so the screen (which holds the windows
+      // and a box to write in) lives inside the app's own navigator.
       builder: (context, child) {
         final dark = _theme == 'dark' || (_theme == 'auto' && MediaQuery.platformBrightnessOf(context) == Brightness.dark);
         final colors = dark ? MobinColors.night : MobinColors.light;
-        return DefaultTextStyle(
-          style: TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 15, color: colors.ink),
-          child: ReaderScreen(
-            meta: widget.meta,
-            source: widget.source,
-            store: widget.store,
-            colors: colors,
-            onTheme: () => setState(() {
-              _theme = dark ? 'light' : 'dark';
-              widget.store.set('theme', _theme);
-            }),
+        return _Look(
+          colors: colors,
+          toggle: () => setState(() {
+            _theme = dark ? 'light' : 'dark';
+            widget.store.set('theme', _theme);
+          }),
+          child: DefaultTextStyle(
+            style: TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 15, color: colors.ink),
+            child: child!,
           ),
         );
       },
-      home: const SizedBox.shrink(),
+      home: Builder(
+        builder: (context) {
+          final look = context.dependOnInheritedWidgetOfExactType<_Look>()!;
+          return DefaultTextStyle(
+            style: TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 15, color: look.colors.ink),
+            child: ReaderScreen(meta: widget.meta, source: widget.source, ayat: widget.ayat, store: widget.store, colors: look.colors, onTheme: look.toggle),
+          );
+        },
+      ),
     );
   }
+}
+
+class _Look extends InheritedWidget {
+  const _Look({required this.colors, required this.toggle, required super.child});
+  final MobinColors colors;
+  final VoidCallback toggle;
+
+  @override
+  bool updateShouldNotify(_Look old) => old.colors != colors;
 }

@@ -2,40 +2,43 @@
 import 'dart:convert';
 
 class PageMeta {
-  PageMeta(Map<String, dynamic> j)
-      : page = j['page'],
-        surahs = List<int>.from(j['surahs']),
-        first = j['first'],
-        last = j['last'],
-        juz = j['juz'],
-        hizb = j['hizb'],
-        rub = j['rub'];
+  PageMeta(Map<String, dynamic> j) : page = j['page'], surahs = List<int>.from(j['surahs']), first = j['first'], last = j['last'], juz = j['juz'], hizb = j['hizb'], rub = j['rub'];
   final int page, juz, hizb, rub;
   final List<int> surahs;
   final String first, last;
 }
 
 class SurahMeta {
-  SurahMeta(this.number, Map<String, dynamic> j)
-      : name = j['name'],
-        ayahs = j['ayahs'],
-        place = j['place'],
-        page = j['page'];
+  SurahMeta(this.number, Map<String, dynamic> j) : name = j['name'], ayahs = j['ayahs'], place = j['place'], page = j['page'];
   final int number, ayahs, page;
   final String name, place;
 }
 
+/// Where a juz, a hizb or a quarter of a hizb begins: its number, its first ayah ("2:142") and that ayah's page.
+/// A quarter also says which hizb it is of ([n] is then 1 to 4 within it).
+class Division {
+  Division(Map<String, dynamic> j) : n = j['n'], ayah = j['ayah'], page = j['page'], hizb = j['hizb'] ?? 0;
+  final int n, page, hizb;
+  final String ayah;
+  int get surah => int.parse(ayah.split(':')[0]);
+  int get verse => int.parse(ayah.split(':')[1]);
+}
+
 class Meta {
   Meta(Map<String, dynamic> j)
-      : first = j['first'],
-        last = j['last'],
-        pages = [for (final p in j['pages']) PageMeta(p)],
-        surahs = {for (final e in (j['surahs'] as Map<String, dynamic>).entries) int.parse(e.key): SurahMeta(int.parse(e.key), e.value)};
+    : first = j['first'],
+      last = j['last'],
+      pages = [for (final p in j['pages']) PageMeta(p)],
+      surahs = {for (final e in (j['surahs'] as Map<String, dynamic>).entries) int.parse(e.key): SurahMeta(int.parse(e.key), e.value)},
+      juz = [for (final d in j['juz'] ?? const []) Division(d)],
+      hizb = [for (final d in j['hizb'] ?? const []) Division(d)],
+      rub = [for (final d in j['rub'] ?? const []) Division(d)];
   factory Meta.parse(String text) => Meta(jsonDecode(text));
 
   final int first, last;
   final List<PageMeta> pages;
   final Map<int, SurahMeta> surahs;
+  final List<Division> juz, hizb, rub;
 
   PageMeta page(int n) => pages.firstWhere((p) => p.page == n);
   String surahName(int s) => 'سورة ${surahs[s]!.name}';

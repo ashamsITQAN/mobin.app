@@ -13,9 +13,10 @@ class MobinColors {
     required this.mark,
     required this.panel,
     required this.banner,
+    required this.tint,
   });
   final bool dark;
-  final Color bg, paper, ink, muted, line, accent, mark, panel, banner;
+  final Color bg, paper, ink, muted, line, accent, mark, panel, banner, tint;
 
   /// The surah and juz at the head of a page: color-mix(in srgb, ink 60%, muted).
   Color get headInk => Color.lerp(muted, ink, 0.6)!;
@@ -31,6 +32,7 @@ class MobinColors {
     mark: Color(0xFFA17A22),
     panel: Color(0xFFFFFFFF),
     banner: Color.fromRGBO(161, 122, 34, .10),
+    tint: Color.fromRGBO(13, 104, 88, .13),
   );
   static const night = MobinColors(
     dark: true,
@@ -43,8 +45,13 @@ class MobinColors {
     mark: Color(0xFFD3B067),
     panel: Color(0xFF1C2624),
     banner: Color.fromRGBO(211, 176, 103, .12),
+    tint: Color.fromRGBO(98, 205, 182, .16),
   );
 }
 
 /// Western digits written as the Arabic-Indic ones the app shows everywhere.
 String ar(Object v) => v.toString().replaceAllMapped(RegExp(r'\d'), (m) => '٠١٢٣٤٥٦٧٨٩'[int.parse(m[0]!)]);
+
+/// Digits as a reader may type them (Arabic-Indic or Persian) made Western, and anything that is not a digit dropped.
+String westernDigits(String v) =>
+    v.replaceAllMapped(RegExp('[٠-٩]'), (m) => '${m[0]!.codeUnitAt(0) - 0x660}').replaceAllMapped(RegExp('[۰-۹]'), (m) => '${m[0]!.codeUnitAt(0) - 0x6f0}').replaceAll(RegExp('[^0-9]'), '');

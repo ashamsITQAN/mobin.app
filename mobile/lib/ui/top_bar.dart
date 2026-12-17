@@ -14,6 +14,9 @@ class TopBar extends StatelessWidget {
   final bool full;
   final VoidCallback? onFull;
 
+  /// The bar's height on a screen of this width: its tools (42, or 38 on a narrow phone), 8 above and below, and its line.
+  static double heightFor(double screenWidth) => (screenWidth <= 366 ? 38 : 42) + 16 + 1;
+
   @override
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width <= 366;
