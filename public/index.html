@@ -1129,7 +1129,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
       <p class="note">تنبيه: رفع التسجيلات وتنزيلها يستغرق وقتًا ويستهلك من باقة الإنترنت (نحو ٠٫٧ ميغابايت لكل دقيقة تلاوة)، فالأفضل أن تكون المزامنة على شبكة واي فاي. والنسخة الاحتياطية في ملف لا تشمل التسجيلات.</p>
       <p class="note" id="rec-status" role="status"></p>
     </fieldset>
-    <!-- Quran ID: the reader's Quran.com account (Ahmad, 17 Dec 2026). Shown only on a device opened once with ?qid, until it is tried. -->
+    <!-- Quran ID: the reader's Quran.com account (Ahmad, 17-18 Dec 2026). -->
     <fieldset class="mine" id="qid-box" hidden><legend>المزامنة مع حساب Quran.com</legend>
       <p class="note" id="qid-status" role="status"></p>
       <p class="note" id="qid-who" hidden></p>
@@ -6560,6 +6560,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 40, d: "١٨ ديسمبر ٢٠٢٦", items: [
+    ["علاماتك مع حسابك في Quran.com", "من الإعدادات ← «بياناتي» ← «الدخول بحساب Quran.com» تدخل بحسابك في Quran.com (Quran ID). فتصير علامات الحفظ والقراءة والمراجعة هي «مواضع القراءة» الثلاثة في حسابك، فتجد موضعك في Quran.com وتطبيقاته كما تركته هنا، وتجد هنا ما غيّرته هناك. وإن كان موضع مستعملًا في الجهتين عند أول ربط سألك مبين أيّهما يبقى. ولا يُرسل غير هذه العلامات الثلاث."],
+  ] },
   { n: 39, d: "١٧ ديسمبر ٢٠٢٦", items: [
     ["الحفظ بالتناوب مع الشيخ", "في نافذة الحفظ ← «الترديد» ← «الطريقة» اختر «بالتناوب: أستمع ثم أقرأ والتطبيق يسمعني». يتلو الشيخ المقطع، ثم يسمعك التطبيق بنموذج قرآن لاب على جهازك وأنت تردّده، فإذا أتممته وسكتّ أكمل الشيخ. ويبقى زر «التالي» متاحًا متى شئت. لا يحكم على قراءتك في هذا الوضع؛ للمراجعة استعمل التسميع."],
   ] },
@@ -7284,8 +7287,8 @@ $("#dr-unlink").addEventListener("click", driveUnlink);
    The app is a public client (no secret) with PKCE. Quran Foundation's servers do not answer a browser from another site,
    so every call goes through a small Cloudflare Worker of Ahmad's that only passes it on (worker/quran-id-proxy.js).
    On the first sync, a place used on both sides is never overwritten without asking the reader. Later, the newer wins.
-   Shown only on a device opened once with ?qid (?qid=prelive for the test servers), while it is tried. */
-const QID_ON = (() => { const m = location.search.match(/[?&]qid(?:=(\w+))?/); if (m) { store.set("qid-try", "1"); if (m[1]) store.set("qid-env", m[1] === "prelive" ? "prelive" : "prod"); } return store.get("qid-try", "0") === "1"; })();
+   Shown to every reader (Ahmad, 18 Dec 2026). A device opened with ?qid=prelive talks to the test servers, ?qid to the real ones. */
+const QID_ON = (() => { const m = location.search.match(/[?&]qid(?:=(\w+))?/); if (m) store.set("qid-env", m[1] === "prelive" ? "prelive" : "prod"); return true; })();   // shown to every reader since 18 Dec 2026 (Ahmad); ?qid=prelive switches a device to the test servers, ?qid back
 const QID_ENV = store.get("qid-env", "prod"), QID_CLIENT = QID_ENV === "prelive" ? "656b1ac4-e0f8-4f96-aaa6-24a146301e70" : "fc7dfc80-20f8-4466-9af9-59c25f584447";
 const QID_AUTH = QID_ENV === "prelive" ? "https://prelive-oauth2.quran.foundation" : "https://oauth2.quran.foundation", QID_PX = "https://mobin-quran-id.a-shams.workers.dev/" + QID_ENV;
 const QID_MUSHAF = +store.get("qid-mushaf", "1");   // the mushaf the positions are kept under on Quran.com (1: its default, the KFGQPC Madani pages)
