@@ -42,4 +42,13 @@ class Meta {
 
   PageMeta page(int n) => pages.firstWhere((p) => p.page == n);
   String surahName(int s) => 'سورة ${surahs[s]!.name}';
+
+  /// The surah a page belongs to: the last one that begins on it or before it.
+  String pageSurah(int p) {
+    SurahMeta? at;
+    for (final s in surahs.values) {
+      if (s.page <= p && (at == null || s.number > at.number)) at = s;
+    }
+    return at?.name ?? '';
+  }
 }

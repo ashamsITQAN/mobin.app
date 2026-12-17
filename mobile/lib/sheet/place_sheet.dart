@@ -132,7 +132,7 @@ class PlaceSheet extends StatelessWidget {
           color: c.panel,
           border: Border.all(color: c.line),
           borderRadius: BorderRadius.circular(14),
-          boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, .28), offset: Offset(0, 12), blurRadius: 40)],
+          boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, .28), offset: Offset(0, 12), blurRadius: 33.77)],
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(

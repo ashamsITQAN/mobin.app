@@ -52,6 +52,10 @@ class MobinColors {
   );
 }
 
+// A shadow's softness: the web app's CSS gives a blur of N, which a browser draws with a spread (sigma) of N / 2; here
+// the same shadow is asked for with blurRadius (N / 2 - .5) / .57735. So 40 is written 33.77, 24 is 19.92, 18 is
+// 14.72, 12 is 9.53 and 5 is 3.46 (the panel's shadow, so written, is the web app's to the dot).
+
 /// Western digits written as the Arabic-Indic ones the app shows everywhere.
 String ar(Object v) => v.toString().replaceAllMapped(RegExp(r'\d'), (m) => '٠١٢٣٤٥٦٧٨٩'[int.parse(m[0]!)]);
 

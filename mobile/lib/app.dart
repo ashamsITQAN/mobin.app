@@ -42,9 +42,13 @@ class _MobinAppState extends State<MobinApp> {
             _theme = dark ? 'light' : 'dark';
             widget.store.set('theme', _theme);
           }),
-          child: DefaultTextStyle(
-            style: TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 15, color: colors.ink),
-            child: child!,
+          // (where the reader writes: the marker and what is selected in the app's own colours)
+          child: TextSelectionTheme(
+            data: TextSelectionThemeData(cursorColor: colors.ink, selectionColor: colors.tintStrong, selectionHandleColor: colors.accent),
+            child: DefaultTextStyle(
+              style: TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 15, color: colors.ink),
+              child: child!,
+            ),
           ),
         );
       },

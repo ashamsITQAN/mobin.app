@@ -12,10 +12,14 @@ import 'page_layout.dart';
 /// each of their lines), a word, a surah's banner; and whether the page's own surah name or number is the thing open.
 @immutable
 class PageLit {
-  const PageLit({this.ayahs = const {}, this.word, this.pressedWord, this.surah, this.pressedSurah, this.head = false, this.foot = false});
+  const PageLit({this.ayahs = const {}, this.found = const {}, this.word, this.pressedWord, this.surah, this.pressedSurah, this.head = false, this.foot = false});
   static const none = PageLit();
 
   final Set<String> ayahs;
+
+  /// The words a search found ("2:7:1"), on the ayah gone to from its results: a band with square corners under
+  /// each, and their ink in the accent colour.
+  final Set<String> found;
 
   /// The word open in the window ("2:7:3"): a stronger band, and its ink in the accent colour.
   final String? word;
@@ -27,12 +31,13 @@ class PageLit {
   final int? surah, pressedSurah;
   final bool head, foot;
 
-  bool get nothingDrawn => ayahs.isEmpty && word == null && pressedWord == null && surah == null && pressedSurah == null;
+  bool get nothingDrawn => ayahs.isEmpty && found.isEmpty && word == null && pressedWord == null && surah == null && pressedSurah == null;
 
   @override
   bool operator ==(Object other) =>
       other is PageLit &&
       setEquals(other.ayahs, ayahs) &&
+      setEquals(other.found, found) &&
       other.word == word &&
       other.pressedWord == pressedWord &&
       other.surah == surah &&
@@ -41,7 +46,7 @@ class PageLit {
       other.foot == foot;
 
   @override
-  int get hashCode => Object.hash(Object.hashAllUnordered(ayahs), word, pressedWord, surah, pressedSurah, head, foot);
+  int get hashCode => Object.hash(Object.hashAllUnordered(ayahs), Object.hashAllUnordered(found), word, pressedWord, surah, pressedSurah, head, foot);
 }
 
 /// Draws the printed page inside its frame the way the browser draws the SVG: the shown part of the page is fitted
@@ -67,7 +72,7 @@ class PagePainter extends CustomPainter {
     canvas.scale(k);
     canvas.translate(-vb.left, -vb.top);
     final ink = Paint()..color = colors.ink, gold = Paint()..color = colors.mark, accent = Paint()..color = colors.accent;
-    MNode? chosen; // the word whose ink is drawn in the accent colour
+    final chosen = Set<MNode>.identity(); // the words whose ink is drawn in the accent colour
     if (!lit.nothingDrawn) {
       // the shading lies under the writing
       final hits = PageHits.of(page, layout), tint = Paint()..color = colors.tint, strong = Paint()..color = colors.tintStrong;
@@ -80,7 +85,14 @@ class PagePainter extends CustomPainter {
       if (pressed != null && pressed != open) canvas.drawRRect(PageHits.wordBand(pressed), tint);
       if (open != null) {
         canvas.drawRRect(PageHits.wordBand(open), strong);
-        chosen = open.node;
+        chosen.add(open.node);
+      }
+      for (final key in lit.found) {
+        final w = hits.word(key);
+        if (w == null) continue;
+        // (inside a shaded ayah the ayah's own band is the shading: the word keeps only its ink)
+        if (w != open && !lit.ayahs.contains(w.ayah)) canvas.drawRect(w.rect, strong);
+        chosen.add(w.node);
       }
     }
     final content = page.content?.box;
@@ -90,7 +102,7 @@ class PagePainter extends CustomPainter {
         canvas.save();
         canvas.translate(0, dy);
       }
-      if (identical(n, chosen)) ink = accent;
+      if (chosen.isNotEmpty && chosen.contains(n)) ink = accent;
       if (n.path != null) {
         canvas.drawPath(n.path!, !identical(ink, accent) && n['data-kind'] == 'ayah_mark_ornament' ? gold : ink);
       } else {

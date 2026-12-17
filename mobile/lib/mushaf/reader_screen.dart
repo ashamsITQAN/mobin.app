@@ -7,6 +7,7 @@
 //  - a short tap brings the floating search (and, in full screen, the bar) and puts them away; they step aside again
 //    on their own after nine seconds;
 //  - two fingers enlarge the page, as the browser's own pinch does for the web app.
+// Over the page stand the windows: the index, the place touched, and the panel «بحث وتنقّل» rising from the foot.
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -17,6 +18,7 @@ import '../data/ayat.dart';
 import '../data/meta.dart';
 import '../index/index_sheet.dart';
 import '../data/store.dart';
+import '../find/find_panel.dart';
 import '../ui/colors.dart';
 import '../ui/icons.dart';
 import '../sheet/place_sheet.dart';
@@ -64,6 +66,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   bool get dockOn => _dock;
   double get zoom => _zoom.value.getMaxScaleOnAxis();
   bool get indexOpen => _index;
+  bool get findOpen => _find;
 
   /// The place open in the window (none: the window is closed), and at which level.
   Place? get place => _place;
@@ -186,6 +189,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     setState(() {
       _page += dir;
       _gone = null;
+      _found = const {};
     });
     widget.store.set('page', '$_page'); // the app opens next time where the reading was
     _warm();
@@ -193,14 +197,18 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     await _slideTo(0, 150);
   }
 
-  /// Goes straight to [page], from the index: the window closes and the page comes in with a short step from its side,
-  /// a cue that the page has changed (the web app's turnNext and turnPrev).
-  Future<void> jumpTo(int page, [String? ayah]) async {
-    if (_index || _place != null || _gone != null) {
+  /// Goes straight to [page], from the index or from what a search found: the windows close and the page comes in
+  /// with a short step from its side, a cue that the page has changed (the web app's turnNext and turnPrev). The
+  /// [ayah] gone to is shaded; the words a search [found] are marked.
+  Future<void> jumpTo(int page, [String? ayah, Set<String> found = const {}]) async {
+    _slides++; // (a page the slider was still bringing is not waited for)
+    if (_index || _place != null || _find || _gone != null || _found.isNotEmpty || found.isNotEmpty) {
       setState(() {
         _index = false;
         _place = null;
+        _find = false;
         _gone = null;
+        _found = found;
       });
     }
     FocusManager.instance.primaryFocus?.unfocus();
@@ -229,6 +237,62 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     } finally {
       _cue = false;
       _busy = false;
+    }
+  }
+
+  // ---------- «بحث وتنقّل» ----------
+  bool _find = false;
+  final _findKey = GlobalKey<FindPanelState>();
+  Set<String> _found = const {}; // the words a search found, on the ayah gone to from its results
+  int _slides = 0;
+
+  void setFind(bool on) {
+    if (on == _find) return;
+    if (!on) FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _find = on);
+  }
+
+  /// A touch anywhere outside the panel puts it away, so it never stands in the way of the page; the touch itself
+  /// goes on to what is under it.
+  void _touched(PointerDownEvent e) {
+    if (!_find) return;
+    final box = _findKey.currentContext?.findRenderObject();
+    if (box is RenderBox && box.attached && (box.localToGlobal(Offset.zero) & box.size).contains(e.position)) return;
+    setFind(false);
+  }
+
+  /// The slider's knob moved to [page]: the page follows it with the same short step, each one overtaking the one
+  /// before it. The pages beside it are read ahead only once the finger lets go ([last]).
+  Future<void> slideToPage(int page, {required bool last}) async {
+    final step = ++_slides;
+    if (page < widget.meta.first || page > widget.meta.last || _busy) return;
+    if (_gone != null || _found.isNotEmpty) {
+      setState(() {
+        _gone = null;
+        _found = const {};
+      });
+    }
+    if (page != _page) {
+      try {
+        await widget.source.page(page);
+      } catch (_) {
+        // the page says so itself
+      }
+      if (!mounted || step != _slides || _busy) return;
+      final dir = page > _page ? 1 : -1;
+      _zoom.value = Matrix4.identity();
+      setState(() {
+        _page = page;
+        _zoomed = false;
+      });
+      widget.store.set('page', '$_page');
+      _cue = true;
+      await _slideTo(-dir * 42, 0);
+      if (last) _warm();
+      await _slideTo(0, 320);
+      if (step == _slides && !_busy) _cue = false;
+    } else if (last) {
+      _warm();
     }
   }
 
@@ -306,11 +370,12 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   }
 
   void close() {
-    if (_place == null && _gone == null && !_index) return;
+    if (_place == null && _gone == null && !_index && _found.isEmpty) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _place = null;
       _gone = null;
+      _found = const {};
       _index = false;
     });
   }
@@ -439,7 +504,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           foot = at.page == _page;
       }
     }
-    return PageLit(ayahs: ayahs, word: word, pressedWord: pressedWord, surah: surah, pressedSurah: pressedSurah, head: head, foot: foot);
+    return PageLit(ayahs: ayahs, found: _found, word: word, pressedWord: pressedWord, surah: surah, pressedSurah: pressedSurah, head: head, foot: foot);
   }
 
   // the index window, and the list it was last left on
@@ -447,9 +512,15 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   IndexTab _indexTab = IndexTab.surah;
 
   void setIndex(bool on) {
-    if (on == _index) return;
+    if (on == _index && !(on && _find)) return;
     if (!on) FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _index = on);
+    setState(() {
+      _index = on;
+      if (on) {
+        _find = false; // the index takes the panel's place
+        _gone = null;
+      }
+    });
   }
 
   void setDock(bool on) {
@@ -578,188 +649,232 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     final c = widget.colors, meta = widget.meta;
     final bar = TopBar(colors: c, onTheme: widget.onTheme, onIndex: () => setIndex(true));
     final barInFull = TopBar(colors: c, onTheme: widget.onTheme, full: true, onFull: () => setFull(false));
+    final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
     return PopScope(
-      canPop: !_index && _place == null, // the device's back closes an open window first
+      canPop: !_index && _place == null && !_find, // the device's back closes an open window first
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) close();
+        if (didPop) return;
+        if (_find) return setFind(false);
+        close();
       },
       child: Scaffold(
         resizeToAvoidBottomInset: false, // the keyboard comes over the page; the page is not fitted again for it
         backgroundColor: c.paper,
         body: SafeArea(
+          maintainBottomViewPadding: true, // the keyboard comes over the foot of the screen: the page stays as it stands
           child: ClipRect(
             child: LayoutBuilder(
-              builder: (context, stage) => Stack(
-                children: [
-                  // The page has the whole screen under it, less the room the bar takes; and that room opens and closes
-                  // smoothly, the page being set out anew at every step (its lines draw apart or together: nothing is
-                  // stretched). Its foot is the fixed point: the page's number and the gold line above it are placed
-                  // from the bottom of the screen, by nothing that changes on the way, so they stand where they stood
-                  // to the last dot at every step (Ahmad, 18 Dec: «الشاشة تهتز من الأسفل»).
-                  Positioned.fill(
-                    child: Listener(
-                      behavior: HitTestBehavior.opaque,
-                      onPointerDown: _pointerDown,
-                      onPointerMove: _pointerMove,
-                      onPointerUp: _pointerUp,
-                      onPointerCancel: _pointerCancel,
-                      child: InteractiveViewer(
-                        transformationController: _zoom,
-                        minScale: 1,
-                        maxScale: 5,
-                        panEnabled: _zoomed,
-                        onInteractionUpdate: (_) {
-                          if (!_zoomed && _zoom.value.getMaxScaleOnAxis() > 1.001) setState(() => _zoomed = true);
-                        },
-                        onInteractionEnd: (_) => _zoomEnd(),
-                        // (the same widgets always, whatever the numbers: were one added or taken away as the page
-                        // starts to move, the page under it would be made anew, and show itself loading)
-                        child: AnimatedBuilder(
-                          animation: _dx,
-                          builder: (context, child) {
-                            final x = _dx.value;
-                            return Transform.translate(
-                              offset: Offset(x, 0),
-                              child: Opacity(opacity: x == 0 ? 1 : (_cue ? 1 - .85 * math.min(1, x.abs() / 42) : math.max(0.35, 1 - x.abs() / (_stageWidth * 1.4))), child: child),
-                            );
+              builder: (context, stage) => Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: _touched,
+                child: Stack(
+                  children: [
+                    // The page has the whole screen under it, less the room the bar takes; and that room opens and closes
+                    // smoothly, the page being set out anew at every step (its lines draw apart or together: nothing is
+                    // stretched). Its foot is the fixed point: the page's number and the gold line above it are placed
+                    // from the bottom of the screen, by nothing that changes on the way, so they stand where they stood
+                    // to the last dot at every step (Ahmad, 18 Dec: «الشاشة تهتز من الأسفل»).
+                    Positioned.fill(
+                      child: Listener(
+                        behavior: HitTestBehavior.opaque,
+                        onPointerDown: _pointerDown,
+                        onPointerMove: _pointerMove,
+                        onPointerUp: _pointerUp,
+                        onPointerCancel: _pointerCancel,
+                        child: InteractiveViewer(
+                          transformationController: _zoom,
+                          minScale: 1,
+                          maxScale: 5,
+                          panEnabled: _zoomed,
+                          onInteractionUpdate: (_) {
+                            if (!_zoomed && _zoom.value.getMaxScaleOnAxis() > 1.001) setState(() => _zoomed = true);
                           },
+                          onInteractionEnd: (_) => _zoomEnd(),
+                          // (the same widgets always, whatever the numbers: were one added or taken away as the page
+                          // starts to move, the page under it would be made anew, and show itself loading)
                           child: AnimatedBuilder(
-                            animation: _refitEase,
-                            builder: (context, _) {
-                              // The page reaches the edges of the screen: 4 points on each side, and 2 spare shared
-                              // above its head and under its foot. The drawing's height is rounded once, for the whole
-                              // screen, and the bar's room taken from it: rounded anew at every step, it would shift
-                              // the foot half a point back and forth.
-                              _stageWidth = stage.maxWidth;
-                              final whole = (stage.maxHeight - headHeight - footHeight - 2).roundToDouble();
-                              final spare = (stage.maxHeight - headHeight - footHeight - whole) / 2, barRoom = _barRoom;
-                              return PageShell(
-                                key: ValueKey(_page),
-                                number: _page,
-                                meta: meta,
-                                source: widget.source,
-                                colors: c,
-                                side: 4,
-                                top: barRoom + spare,
-                                bottom: spare,
-                                room: whole - barRoom,
-                                lit: _lit(),
-                                face: _face,
-                                onSurah: () => open(_placeOf(_page, meta.page(_page).surahs.first), Level.surah),
-                                onNumber: () => open(_placeOf(_page), Level.page),
-                                onButtonDown: () => _onButton = true,
+                            animation: _dx,
+                            builder: (context, child) {
+                              final x = _dx.value;
+                              return Transform.translate(
+                                offset: Offset(x, 0),
+                                child: Opacity(opacity: x == 0 ? 1 : (_cue ? 1 - .85 * math.min(1, x.abs() / 42) : math.max(0.35, 1 - x.abs() / (_stageWidth * 1.4))), child: child),
                               );
                             },
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  // The bar goes up out of the screen and comes down into it with the page's head, as one piece.
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: AnimatedBuilder(
-                      animation: _refitEase,
-                      builder: (context, _) {
-                        final lift = _barLift;
-                        if (lift >= _barHeight) return const SizedBox.shrink();
-                        return IgnorePointer(
-                          ignoring: _full,
-                          child: Transform.translate(offset: Offset(0, -lift), child: bar),
-                        );
-                      },
-                    ),
-                  ),
-                  // In full screen a tap brings the bar back over the page for a while, with the floating search.
-                  if (_full && _dock)
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: 1),
-                        duration: const Duration(milliseconds: 200),
-                        curve: Curves.easeOut,
-                        builder: (context, t, child) => Opacity(
-                          opacity: t,
-                          child: Transform.translate(offset: Offset(0, -12 * (1 - t)), child: child),
-                        ),
-                        child: DecoratedBox(
-                          decoration: const BoxDecoration(
-                            boxShadow: [BoxShadow(color: Color.fromRGBO(0, 0, 0, .18), offset: Offset(0, 6), blurRadius: 18)],
-                          ),
-                          child: barInFull,
-                        ),
-                      ),
-                    ),
-                  // above the lower gold line and the page number
-                  Positioned(
-                    key: const ValueKey('search'),
-                    right: 10,
-                    bottom: 46,
-                    child: IgnorePointer(
-                      ignoring: !_dock,
-                      child: AnimatedOpacity(
-                        opacity: _dock ? 1 : 0,
-                        duration: const Duration(milliseconds: 160),
-                        child: _SearchButton(colors: c),
-                      ),
-                    ),
-                  ),
-                  // The index: a veil over everything, and the window in the middle of it (the web app's .modal and #veil).
-                  if (_index) ...[
-                    Positioned.fill(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setIndex(false),
-                        child: const ColoredBox(color: Color.fromRGBO(0, 0, 0, .38)),
-                      ),
-                    ),
-                    Positioned.fill(
-                      child: LayoutBuilder(
-                        builder: (context, box) => Center(
-                          child: SizedBox(
-                            width: math.min(520, box.maxWidth - 24),
-                            height: math.min(box.maxHeight * .84, 780),
-                            child: IndexSheet(
-                              meta: meta,
-                              ayat: widget.ayat,
-                              colors: c,
-                              page: _page,
-                              tab: _indexTab,
-                              onTab: (t) => setState(() => _indexTab = t),
-                              onJump: jumpTo,
-                              onClose: () => setIndex(false),
+                            child: AnimatedBuilder(
+                              animation: _refitEase,
+                              builder: (context, _) {
+                                // The page reaches the edges of the screen: 4 points on each side, and 2 spare shared
+                                // above its head and under its foot. The drawing's height is rounded once, for the whole
+                                // screen, and the bar's room taken from it: rounded anew at every step, it would shift
+                                // the foot half a point back and forth.
+                                _stageWidth = stage.maxWidth;
+                                final whole = (stage.maxHeight - headHeight - footHeight - 2).roundToDouble();
+                                final spare = (stage.maxHeight - headHeight - footHeight - whole) / 2, barRoom = _barRoom;
+                                return PageShell(
+                                  key: ValueKey(_page),
+                                  number: _page,
+                                  meta: meta,
+                                  source: widget.source,
+                                  colors: c,
+                                  side: 4,
+                                  top: barRoom + spare,
+                                  bottom: spare,
+                                  room: whole - barRoom,
+                                  lit: _lit(),
+                                  face: _face,
+                                  onSurah: () => open(_placeOf(_page, meta.page(_page).surahs.first), Level.surah),
+                                  onNumber: () => open(_placeOf(_page), Level.page),
+                                  onButtonDown: () => _onButton = true,
+                                );
+                              },
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ],
-                  // The window of a place on the page (a word, an ayah, a surah, the page): the same veil and frame.
-                  if (_place != null) ...[
-                    Positioned.fill(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: close,
-                        child: const ColoredBox(color: Color.fromRGBO(0, 0, 0, .38)),
+                    // The bar goes up out of the screen and comes down into it with the page's head, as one piece.
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: AnimatedBuilder(
+                        animation: _refitEase,
+                        builder: (context, _) {
+                          final lift = _barLift;
+                          if (lift >= _barHeight) return const SizedBox.shrink();
+                          return IgnorePointer(
+                            ignoring: _full,
+                            child: Transform.translate(offset: Offset(0, -lift), child: bar),
+                          );
+                        },
                       ),
                     ),
-                    Positioned.fill(
-                      child: LayoutBuilder(
-                        builder: (context, box) => Center(
-                          child: SizedBox(
-                            width: math.min(520, box.maxWidth - 24),
-                            height: math.min(box.maxHeight * .84, 780),
-                            child: PlaceSheet(place: _place!, level: _level, meta: meta, colors: c, onLevel: setLevel, onStep: step, onClose: close),
+                    // In full screen a tap brings the bar back over the page for a while, with the floating search.
+                    if (_full && _dock)
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: 1),
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOut,
+                          builder: (context, t, child) => Opacity(
+                            opacity: t,
+                            child: Transform.translate(offset: Offset(0, -12 * (1 - t)), child: child),
                           ),
+                          child: DecoratedBox(
+                            decoration: const BoxDecoration(
+                              boxShadow: [BoxShadow(color: Color.fromRGBO(0, 0, 0, .18), offset: Offset(0, 6), blurRadius: 14.72)],
+                            ),
+                            child: barInFull,
+                          ),
+                        ),
+                      ),
+                    // above the lower gold line and the page number
+                    Positioned(
+                      key: const ValueKey('search'),
+                      right: 10,
+                      bottom: 46,
+                      child: IgnorePointer(
+                        ignoring: !_dock,
+                        child: AnimatedOpacity(
+                          opacity: _dock ? 1 : 0,
+                          duration: const Duration(milliseconds: 160),
+                          child: _SearchButton(colors: c, onTap: () => setFind(true)),
+                        ),
+                      ),
+                    ),
+                    // The index: a veil over everything, and the window in the middle of it (the web app's .modal and #veil).
+                    if (_index) ...[
+                      Positioned.fill(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => setIndex(false),
+                          child: const ColoredBox(color: Color.fromRGBO(0, 0, 0, .38)),
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: LayoutBuilder(
+                          builder: (context, box) => Center(
+                            child: SizedBox(
+                              width: math.min(520, box.maxWidth - 24),
+                              height: math.min(box.maxHeight * .84, 780),
+                              child: IndexSheet(
+                                meta: meta,
+                                ayat: widget.ayat,
+                                colors: c,
+                                page: _page,
+                                tab: _indexTab,
+                                onTab: (t) => setState(() => _indexTab = t),
+                                onJump: jumpTo,
+                                onClose: () => setIndex(false),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    // The window of a place on the page (a word, an ayah, a surah, the page): the same veil and frame.
+                    if (_place != null) ...[
+                      Positioned.fill(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: close,
+                          child: const ColoredBox(color: Color.fromRGBO(0, 0, 0, .38)),
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: LayoutBuilder(
+                          builder: (context, box) => Center(
+                            child: SizedBox(
+                              width: math.min(520, box.maxWidth - 24),
+                              height: math.min(box.maxHeight * .84, 780),
+                              child: PlaceSheet(place: _place!, level: _level, meta: meta, colors: c, onLevel: setLevel, onStep: step, onClose: close),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    // «بحث وتنقّل» rises from the foot of the screen, above the keyboard when there is one, and never
+                    // taller than what is left over it less 40. Put away it stays as it was left (what was written,
+                    // what was found), out of sight.
+                    Positioned.fill(
+                      child: Offstage(
+                        offstage: !_find,
+                        child: Builder(
+                          builder: (context) {
+                            final lift = math.max(0.0, MediaQuery.viewInsetsOf(context).bottom - safeBottom);
+                            return Padding(
+                              padding: EdgeInsets.only(bottom: lift),
+                              child: Align(
+                                alignment: Alignment.bottomCenter,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(maxHeight: math.max(0, stage.maxHeight - lift - 40)),
+                                  child: FindPanel(
+                                    key: _findKey,
+                                    meta: meta,
+                                    ayat: widget.ayat,
+                                    store: widget.store,
+                                    colors: c,
+                                    page: _page,
+                                    open: _find,
+                                    onPage: slideToPage,
+                                    onIndex: () => setIndex(true),
+                                    onPlace: (p) => jumpTo(p.page, p.ayah),
+                                    onAyah: (h) => jumpTo(h.row.page, null, {for (final i in h.words) '${h.row.key}:${i + 1}'}),
+                                    onClose: () => setFind(false),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ),
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -770,8 +885,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 }
 
 class _SearchButton extends StatelessWidget {
-  const _SearchButton({required this.colors});
+  const _SearchButton({required this.colors, required this.onTap});
   final MobinColors colors;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -779,21 +895,27 @@ class _SearchButton extends StatelessWidget {
       button: true,
       label: 'البحث والتنقل',
       excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(
-          color: colors.accent,
-          border: Border.all(color: colors.accent),
-          borderRadius: BorderRadius.circular(999),
-          boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, .18), offset: Offset(0, 3), blurRadius: 12)],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            MobinIcon.search.draw(21, colors.paper),
-            const SizedBox(width: 7),
-            Text('بحث وتنقّل', style: TextStyle(fontSize: 14, height: 1, color: colors.paper)),
-          ],
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            color: colors.accent,
+            border: Border.all(color: colors.accent),
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, .18), offset: Offset(0, 3), blurRadius: 9.53)],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              MobinIcon.search.draw(21, colors.paper),
+              const SizedBox(width: 7),
+              Text('بحث وتنقّل', style: TextStyle(fontSize: 14, height: 1, color: colors.paper)),
+            ],
+          ),
         ),
       ),
     );

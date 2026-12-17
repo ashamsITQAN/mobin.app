@@ -244,7 +244,7 @@ class _PageNumber extends StatelessWidget {
               color: open ? Color.alphaBlend(colors.tintStrong, colors.paper) : colors.paper,
               border: Border.all(color: open ? colors.accent : colors.line),
               borderRadius: BorderRadius.circular(6),
-              boxShadow: [BoxShadow(color: const Color.fromRGBO(0, 0, 0, .10), offset: Offset(right ? 2 : -2, 2), blurRadius: 5)],
+              boxShadow: [BoxShadow(color: const Color.fromRGBO(0, 0, 0, .10), offset: Offset(right ? 2 : -2, 2), blurRadius: 3.46)],
             ),
             child: Center(
               widthFactor: 1,
