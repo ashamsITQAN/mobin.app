@@ -1276,8 +1276,8 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
       <p class="hz-eg" id="hz-kind-eg" aria-live="polite"></p>
     </fieldset>
     <fieldset><legend>الترديد</legend>
-      <label for="hz-mode">الطريقة</label><select id="hz-mode"><option value="repeat">أستمع ثم أردّد</option><option value="listen">أستمع فقط</option></select>
-      <label for="hz-gap">مهلة الترديد بعد كل مرة</label><select id="hz-gap"><option value="0.5">نصف طول المقطع</option><option value="1">بطول المقطع</option><option value="1.5">مرة ونصف</option><option value="2">ضعف طول المقطع</option><option value="manual">يدوية: أضغط «التالي»</option><option value="ql">بالتناوب: أقرأ والتطبيق يسمعني (قرآن لاب)</option></select>
+      <label for="hz-mode">الطريقة</label><select id="hz-mode"><option value="repeat">أستمع ثم أردّد</option><option value="turns">بالتناوب: أستمع ثم أقرأ والتطبيق يسمعني (قرآن لاب)</option><option value="listen">أستمع فقط</option></select>
+      <label for="hz-gap">مهلة الترديد بعد كل مرة</label><select id="hz-gap"><option value="0.5">نصف طول المقطع</option><option value="1">بطول المقطع</option><option value="1.5">مرة ونصف</option><option value="2">ضعف طول المقطع</option><option value="manual">يدوية: أضغط «التالي»</option></select>
       <label for="hz-hide">إخفاء الآيات وقت الترديد</label><input id="hz-hide" type="checkbox">
       <label for="hz-speed">سرعة التلاوة في الحفظ</label><select id="hz-speed"><option value="0.75">أبطأ ٠٫٧٥</option><option value="1">عادية</option><option value="1.25">أسرع ١٫٢٥</option><option value="1.5">أسرع ١٫٥</option></select>
     </fieldset>
@@ -1388,7 +1388,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
       <li><b>حدّد مقدار التلقين:</b> آية آية للمبتدئ أو للآيات الطويلة، وآيتان أو أكثر للآيات القصيرة.</li>
       <li><b>اضبط عدد المرات</b> لكل مرحلة: التلقين منفردًا، الوصل بما قبله، سرد الكل. زدها إن كان الحفظ جديدًا عليك، وضع صفرًا لمرحلة لا تريدها.</li>
       <li><b>اختر نوع التكرار:</b> «اعتيادي» يكرّر كل مقطع ثم ينتقل إلى التالي دون عودة. «تراكمي» يفعل ذلك ثم يجمع المقاطع كلها في الختام. «بالوصل» يوصل كل مقطع جديد من أول المقطع (١، ٢، ١–٢، ٣، ١–٣). «عميق» يوصل الجديد بما قبله خطوة خطوة حتى أول المقطع (٣، ثم ٢–٣، ثم ١–٣): أطولها وقتًا وأمتنها ربطًا. ويظهر تحت القائمة مثال لما يختار.</li>
-      <li><b>اختر «أستمع ثم أردّد»:</b> يتلو القارئ ثم يترك لك مهلة لتردّد بصوتك. وإن اخترت في «مهلة الترديد» «بالتناوب» سمعك التطبيق بنموذج قرآن لاب على جهازك، فإذا قرأت المقطع وسكتّ أكمل الشيخ، فتتناوبان القراءة. فعّل «إخفاء الآيات وقت الترديد» لتختبر نفسك من غير نظر.</li>
+      <li><b>اختر «أستمع ثم أردّد»:</b> يتلو القارئ ثم يترك لك مهلة لتردّد بصوتك. وإن اخترت في «الطريقة» «بالتناوب» سمعك التطبيق بنموذج قرآن لاب على جهازك، فإذا قرأت المقطع وسكتّ أكمل الشيخ، فتتناوبان القراءة. فعّل «إخفاء الآيات وقت الترديد» لتختبر نفسك من غير نظر.</li>
       <li><b>اضغط «ابدأ الحفظ»</b> وتابع؛ المدة التقديرية للجلسة تظهر بجانب الزر.</li>
     </ol>
     <p class="note" style="margin:10px 0 0">نصائح: ابدأ بمقطع قصير (خمس آيات مثلًا)، وردّد بصوت مسموع لا في نفسك، ولا تنتقل إلى مقطع جديد حتى تسرد الحالي من غير نظر، وأعد جلسة الأمس قبل البدء بجديد اليوم.</p>
@@ -3238,6 +3238,7 @@ const API = store.get("api", "https://api.cms.itqan.dev");
 const HZ_DEFAULT = { surah: 1, from: 1, to: 7, reciter: "", unit: 1, r1: 5, r2: 5, r3: 3, link: "linked", mode: "repeat", gap: "1", speed: "1", hide: false };
 let hz = { ...HZ_DEFAULT };
 try { hz = { ...HZ_DEFAULT, ...JSON.parse(store.get("hifz", "{}")) }; } catch (e) {}
+if (hz.gap === "ql") { hz.mode = "turns"; hz.gap = "1"; }   // (taking turns was first a choice of the pause, for a few hours on 17 Dec 2026; it is now a way of its own, in «الطريقة»)
 // The four kinds of repetition, in Ahmad's order (Tikrar 2: plain, cumulative, linked, deep), with what each does to three passages
 const HZ_KINDS = { plain: "١، ٢، ٣", cumulative: "١، ٢، ٣، ثم ١–٣", linked: "١، ٢، ١–٢، ٣، ١–٣، ثم ١–٣", deep: "١، ٢، ١–٢، ٣، ٢–٣، ١–٣، ثم ١–٣" };   // (commas: a middle dot looks like the Arabic zero)
 const hzKind = (v) => (HZ_KINDS[v] ? v : { none: "plain", prev: "linked", cum: "linked" }[v] || "linked");   // the names saved before Tikrar 2
@@ -3403,7 +3404,7 @@ function wordsIn(fine, surah, a, b, st, en) {
    only finds the units in the recitation's timings, plays the audio and follows it on the page. */
 let tikrarLib = null;
 const tikrar = () => tikrarLib || (tikrarLib = import("./tikrar.js" + VQ).catch((e) => { tikrarLib = null; throw e; }));
-const tkOpts = (c) => ({ talqin: c.r1, wasl: c.r2, sard: c.r3, kind: HZ_KINDS[c.link] ? c.link : "linked", mode: c.mode, gap: c.gap === "manual" || c.gap === "ql" ? "manual" : +c.gap, speed: +c.speed });
+const tkOpts = (c) => ({ talqin: c.r1, wasl: c.r2, sard: c.r3, kind: HZ_KINDS[c.link] ? c.link : "linked", mode: c.mode === "turns" ? "repeat" : c.mode, gap: c.mode === "turns" || c.gap === "manual" ? "manual" : +c.gap, speed: +c.speed });
 const tkSteps = (steps) => steps.map((s) => ({ start: s.st, end: s.en, reps: s.reps }));
 /* The plan: a list of steps, each a run of ayahs repeated some number of times. */
 const KIND = { talqin: "تلقين", wasl: "وصل", sard: "سرد", listen: "استماع" };
@@ -3447,7 +3448,7 @@ function writeForm() {
   if (hz.reciter) F("reciter").value = hz.reciter;
   F("unit").value = hz.unit; F("r1").value = hz.r1; F("r2").value = hz.r2; F("r3").value = hz.r3;
   F("link").value = hz.link; F("mode").value = hz.mode; F("gap").value = hz.gap; F("speed").value = hz.speed; F("hide").checked = hz.hide;
-  F("gap").disabled = F("hide").disabled = hz.mode !== "repeat";
+  F("gap").disabled = hz.mode !== "repeat"; F("hide").disabled = hz.mode === "listen";   // (taking turns has no timed pause: the turn ends when the learner has recited)
   F("r2").disabled = hz.link === "plain" || hz.link === "cumulative";   // these two join nothing
   F("r3").disabled = hz.link === "plain";   // and the plain kind does not gather the whole at the end
   $("#hz-kind-eg").replaceChildren("مثال بثلاثة مقاطع: ", Object.assign(document.createElement("b"), { textContent: HZ_KINDS[hz.link] || HZ_KINDS.linked }));
@@ -3463,7 +3464,7 @@ function paintSets(sel) {
 $("#hz-set").addEventListener("change", (e) => {
   const x = hzSets[+e.target.value]; $("#hz-set-del").hidden = e.target.value === ""; if (e.target.value === "" || !x) return;
   HZ_SET.forEach((k) => { if (x[k] !== undefined && (k !== "reciter" || [...F("reciter").options].some((o) => o.value === x[k]))) hz[k] = x[k]; });
-  hz.link = hzKind(hz.link);
+  hz.link = hzKind(hz.link); if (hz.gap === "ql") { hz.mode = "turns"; hz.gap = "1"; }
   $("#hz-set-name").value = x.name; writeForm(); saveHz(); F("r1").dispatchEvent(new Event("change", { bubbles: true })); toast(`طُبّق إعداد «${x.name}».`);
 });
 $("#hz-set-save").addEventListener("click", () => {
@@ -3490,7 +3491,7 @@ async function estimate() {
   let T; try { T = await tikrar(); } catch (e) { out.textContent = "تعذّر تحميل مكوّن التكرار. تحقق من الاتصال."; return; }
   const steps = buildPlan(T, hz, t, fine);
   if (!steps.length) { out.textContent = "اجعل أحد أعداد التكرار أكبر من صفر."; return; }
-  const reps = steps.reduce((n, s) => n + s.reps, 0), manual = hz.mode === "repeat" && (hz.gap === "manual" || hz.gap === "ql");
+  const reps = steps.reduce((n, s) => n + s.reps, 0), manual = hz.mode === "turns" || (hz.mode === "repeat" && hz.gap === "manual");
   out.textContent = `${ar(steps.length)} خطوة · ${ar(reps)} مرة · نحو ${clock(planMs(T, hz, steps))}${manual ? " غير زمن ترديدك" : ""}`;
   go.disabled = false;
 }
@@ -3657,7 +3658,7 @@ function stopSession() {
    quiet, one who has not begun is waited for, and «التالي» is there all the time. While the sheikh recites, nothing of the
    microphone goes to the model (the loudspeaker would be heard as the learner). */
 const QT = { mic: null, ses: null, prep: null, ctx: null, prog: 0, say: "", timer: null, run: 0 };
-const qtOn = (s) => !!s && !s.c.listen && s.c.mode === "repeat" && s.c.gap === "ql";
+const qtOn = (s) => !!s && !s.c.listen && s.c.mode === "turns";
 function qtPrep() {   // from the tap on «ابدأ الحفظ»: the model (downloaded once) and the microphone, ready for the first turn
   if (QT.prep) return QT.prep;
   if (FOL.on) folStop();   // one listener at a time
@@ -6564,7 +6565,7 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
   { n: 39, d: "١٧ ديسمبر ٢٠٢٦", items: [
-    ["الحفظ بالتناوب مع الشيخ", "في نافذة الحفظ ← «الترديد» ← «مهلة الترديد بعد كل مرة» اختر «بالتناوب: أقرأ والتطبيق يسمعني». يتلو الشيخ المقطع، ثم يسمعك التطبيق بنموذج قرآن لاب على جهازك وأنت تردّده، فإذا أتممته وسكتّ أكمل الشيخ. ويبقى زر «التالي» متاحًا متى شئت. لا يحكم على قراءتك في هذا الوضع؛ للمراجعة استعمل التسميع."],
+    ["الحفظ بالتناوب مع الشيخ", "في نافذة الحفظ ← «الترديد» ← «الطريقة» اختر «بالتناوب: أستمع ثم أقرأ والتطبيق يسمعني». يتلو الشيخ المقطع، ثم يسمعك التطبيق بنموذج قرآن لاب على جهازك وأنت تردّده، فإذا أتممته وسكتّ أكمل الشيخ. ويبقى زر «التالي» متاحًا متى شئت. لا يحكم على قراءتك في هذا الوضع؛ للمراجعة استعمل التسميع."],
   ] },
   { n: 38, d: "١٥ ديسمبر ٢٠٢٦", items: [
     ["تلوين أحكام التجويد في صفحة المصحف", "تتلوّن حروف الأحكام نفسها في صفحة المصحف المطبوع، ولا يتغيّر شيء في رسمها. شغّله من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات» ← «التجويد»، واختر تحته الأحكام الملوّنة، أو حكمًا واحدًا لتتدرّب عليه. وأسماء الألوان في نافذة الآية ← تبويب «التجويد» ← «ألوان التجويد»."],
