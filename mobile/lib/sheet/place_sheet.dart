@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/ayat.dart';
 import '../data/content.dart';
 import '../data/meta.dart';
+import '../data/mine.dart';
 import '../data/place.dart';
 import '../data/projects.dart';
 import '../data/store.dart';
@@ -17,12 +18,14 @@ import '../data/topics.dart';
 import '../mushaf/page_data.dart';
 import '../mushaf/page_painter.dart' show PageMarks;
 import '../ui/colors.dart';
+import '../ui/dot.dart';
 import '../ui/exact_text.dart';
 import '../ui/icons.dart';
 import '../ui/on_point.dart';
 import 'ayah_block.dart';
 import 'content_card.dart';
 import 'mut_card.dart';
+import 'note_card.dart';
 import 'topics_card.dart';
 import 'word_rows.dart';
 
@@ -45,6 +48,7 @@ class PlaceSheet extends StatefulWidget {
     required this.content,
     required this.store,
     required this.memory,
+    required this.mine,
     required this.pageOf,
     required this.ayat,
     this.marks = PageMarks.none,
@@ -57,6 +61,8 @@ class PlaceSheet extends StatefulWidget {
     required this.onJump,
     required this.onRules,
     required this.onShow,
+    required this.onNoted,
+    this.onName,
   });
   final Place place;
   final Level level;
@@ -66,6 +72,9 @@ class PlaceSheet extends StatefulWidget {
   final ContentSource content;
   final Store store;
   final SheetMemory memory;
+
+  /// The reader's notes.
+  final Mine mine;
 
   /// A page of the mushaf if it has been read already (the ayah's printed copy is taken from it).
   final MushafPage? Function(int page) pageOf;
@@ -98,6 +107,12 @@ class PlaceSheet extends StatefulWidget {
 
   /// A touch on one of the page's subjects: the window closes and the subject's ayat are shaded on the page.
   final ValueChanged<Set<String>> onShow;
+
+  /// A note was kept, changed or taken away: the page shades its place anew.
+  final VoidCallback onNoted;
+
+  /// Asks whose name signs the notes, the first time one is about to be written; says whether it asked.
+  final bool Function(VoidCallback then)? onName;
 
   /// What is said of a part of the window this trial does not have yet.
   static const later = 'يأتي في مرحلة قادمة من نسخة التجربة.';
@@ -273,8 +288,7 @@ class PlaceSheetState extends State<PlaceSheet> {
 
   /// The entry of [p] for the place, or the line that stands for it.
   Future<CardBody> _card(Project p, Level level, Place at) async {
-    // (a service this trial does not show yet: the reader's notes)
-    if (p.notes) return CardWord.later;
+    if (p.notes) return const CardNote();
     if (p.topics) {
       // The subjects that fall on the page (the web app's topicsCard()): of each surah on it, those that hold any of
       // its ayat here.
@@ -400,7 +414,8 @@ class PlaceSheetState extends State<PlaceSheet> {
     final left = tab.localToGlobal(Offset.zero, ancestor: view).dx, right = left + tab.size.width;
     final shift = left < 0 ? left : (right > view.size.width ? right - view.size.width : 0.0);
     final p = _tabs.position;
-    if (shift != 0) _tabs.jumpTo((p.pixels - shift).clamp(p.minScrollExtent, p.maxScrollExtent));
+    // (a browser moves the row by whole points)
+    if (shift != 0) _tabs.jumpTo((p.pixels - shift).roundToDouble().clamp(p.minScrollExtent, p.maxScrollExtent));
   });
 
   void _nothing() => widget.onToast('لا يوجد محتوى متعلق بهذه ${levelNames[widget.level]}.');
@@ -506,12 +521,15 @@ class PlaceSheetState extends State<PlaceSheet> {
     );
     Widget tab(ProjectGroup g) {
       final on = identical(g, _group), dim = !on && !g.items.any((p) => !_empty.contains(p));
+      // (the notes' tab wears a dot while this place has a note)
+      final noted = !dim && g.items.first.notes && widget.mine.note(NoteCard.idOf(level, place)) != null, colour = on ? c.accent : c.muted;
+      final name = g.name + (noted ? '، فيها تعليق لك' : '');
       return Semantics(
         key: on ? _onKey : null,
         button: true,
         selected: on,
         enabled: !dim,
-        label: g.name,
+        label: name,
         hint: dim ? 'لا يوجد محتوى هنا' : null,
         excludeSemantics: true,
         child: GestureDetector(
@@ -525,12 +543,17 @@ class PlaceSheetState extends State<PlaceSheet> {
               decoration: BoxDecoration(
                 border: Border(bottom: BorderSide(color: on ? c.accent : const Color(0x00000000), width: 2)),
               ),
-              child: Text(
-                g.name,
+              child: Text.rich(
+                TextSpan(
+                  text: g.name,
+                  children: [
+                    if (noted) ...[const TextSpan(text: ' '), dot(13.5, colour)],
+                  ],
+                ),
                 style: ui.copyWith(
                   fontSize: 13.5,
                   height: 21 / 13.5,
-                  color: on ? c.accent : c.muted,
+                  color: colour,
                   fontWeight: on ? FontWeight.w600 : FontWeight.w400,
                   decoration: dim ? TextDecoration.lineThrough : null,
                   decorationStyle: TextDecorationStyle.dotted,
@@ -575,7 +598,12 @@ class PlaceSheetState extends State<PlaceSheet> {
     final shown = _shown, on = shown?.project;
     // (as the web app: a service fed by Fanar can be reported; all but the colours of tajweed can be shared, and an
     // ayah or a surah can always be shared as printed)
-    final report = on != null && on.asset != null, share = on == null ? level != Level.page : (!on.tj && !on.notes) || level != Level.page;
+    final report = on != null && on.asset != null;
+    final share = on == null
+        ? level != Level.page
+        : on.notes
+        ? widget.mine.note(NoteCard.idOf(shown!.level, shown.place)) != null
+        : !on.tj || level != Level.page;
 
     // the body: the ayah as printed (with the reader's marks under it), then the service's entry
     final rows = <Widget>[];
@@ -623,6 +651,27 @@ class PlaceSheetState extends State<PlaceSheet> {
       }
       if (shown.project == null) {
         rows.add(ExactText('لا توجد مشروعات معروضة لهذا المستوى. يمكنك إظهارها من الإعدادات.', style: ui.copyWith(fontSize: 15), lineHeight: 22));
+      } else if (shown.body is CardNote) {
+        rows.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: NoteCard(
+              key: ValueKey('note-${NoteCard.idOf(shown.level, at)}'),
+              level: shown.level,
+              place: at,
+              mine: widget.mine,
+              colors: c,
+              onChanged: () {
+                setState(() {}); // (the tab's dot and the foot's «مشاركة» follow the note)
+                widget.onNoted();
+              },
+              onToast: widget.onToast,
+              ayahText: widget.content.ayahPlain,
+              surahName: meta.surahName,
+              onName: widget.onName,
+            ),
+          ),
+        );
       } else {
         rows.add(
           ContentCard(

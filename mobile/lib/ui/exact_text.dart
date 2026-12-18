@@ -24,6 +24,13 @@ class ExactText extends StatelessWidget {
   /// the app's own face of writing (IBM Plex Sans Arabic) only: its reach over and under the line is counted here.
   final bool onPoint;
 
+  /// How far over the line the app's own face reaches, as a browser counts it: a whole number of points.
+  static double over(double size) => (1.085 * size).roundToDouble();
+
+  /// How far under a line's top the letters' room begins in a browser (see [onPoint]): over it when the line is lower
+  /// than the room.
+  static double rise(double size, double lineHeight) => (((lineHeight * 64).floorToDouble() / 64 - over(size) - (.415 * size).roundToDouble()) / 2).floorToDouble();
+
   @override
   Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context), size = style.fontSize ?? 14;

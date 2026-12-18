@@ -425,8 +425,6 @@ void main() {
 
     testWidgets('the parts this trial does not have yet say so', (tester) async {
       await open(tester);
-      await press(tester, 'tab-my-notes-ayah');
-      expect(find.text(CardWord.later.words), findsOneWidget);
       await press(tester, 'sheet-listen');
       expect(reader(tester).toastNow, PlaceSheet.later);
     });

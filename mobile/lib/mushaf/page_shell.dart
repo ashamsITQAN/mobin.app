@@ -207,7 +207,7 @@ class PageShell extends StatelessWidget {
                   child: own(
                     GestureDetector(
                       onTap: onNumber,
-                      child: _PageNumber(number: number, right: right, colors: colors, open: lit.foot),
+                      child: _PageNumber(number: number, right: right, colors: colors, open: lit.foot, noted: lit.ground.page(number)),
                     ),
                   ),
                 ),
@@ -223,9 +223,12 @@ class PageShell extends StatelessWidget {
 /// The number sits in the middle of the foot, and a small arrow beside its box points to the page's own side of the
 /// spread, with the box's shadow falling the same way.
 class _PageNumber extends StatelessWidget {
-  const _PageNumber({required this.number, required this.right, required this.colors, this.open = false});
+  const _PageNumber({required this.number, required this.right, required this.colors, this.open = false, this.noted});
   final int number;
   final bool right, open; // (open in the window: .page.sel .foot button)
+
+  /// The colour of the reader's note on this page: the number stands on it, in a frame of it (.foot button.noted).
+  final Color? noted;
   final MobinColors colors;
 
   @override
@@ -241,8 +244,12 @@ class _PageNumber extends StatelessWidget {
             constraints: const BoxConstraints(minWidth: 44, maxHeight: 24, minHeight: 24),
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: open ? Color.alphaBlend(colors.tintStrong, colors.paper) : colors.paper,
-              border: Border.all(color: open ? colors.accent : colors.line),
+              color: open
+                  ? Color.alphaBlend(colors.tintStrong, colors.paper)
+                  : noted != null
+                  ? Color.alphaBlend(noted!.withValues(alpha: .45), colors.paper)
+                  : colors.paper,
+              border: Border.all(color: open ? colors.accent : noted ?? colors.line),
               borderRadius: BorderRadius.circular(6),
               boxShadow: [BoxShadow(color: const Color.fromRGBO(0, 0, 0, .10), offset: Offset(right ? 2 : -2, 2), blurRadius: 3.46)],
             ),

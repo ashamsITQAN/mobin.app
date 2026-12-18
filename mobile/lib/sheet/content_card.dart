@@ -54,6 +54,11 @@ class CardTopics extends CardBody {
   final bool proposed;
 }
 
+/// The reader's own note on the place (drawn by the window itself: see NoteCard).
+class CardNote extends CardBody {
+  const CardNote();
+}
+
 /// A line said in place of an entry.
 class CardWord extends CardBody {
   const CardWord(this.words, {this.unlinked = false});
@@ -67,7 +72,6 @@ class CardWord extends CardBody {
   static const none = CardWord('لا يوجد محتوى لهذا الموضع.');
   static const notLinked = CardWord('لم يُربط بعد. يُضاف هذا المشروع من فنار.', unlinked: true);
 
-  /// A service this trial does not show yet.
   static const mutFailed = CardWord('تعذّر تحميل بيانات المتشابهات.');
   static const mutNone = CardWord('لا متشابهات مسجّلة لهذه الآية.');
   static const tajweedFailed = CardWord('تعذّر تحميل بيانات التجويد. تحقق من الاتصال ثم أعد فتح النافذة.');

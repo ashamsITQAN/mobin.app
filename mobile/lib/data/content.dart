@@ -136,6 +136,16 @@ class ContentSource {
     return Future<Topics>.error(e, s);
   });
 
+  /// An ayah as commonly written (the site's content/ayah-text), for what is copied or shared; nothing when it
+  /// cannot be read.
+  Future<String> ayahPlain(int page, String ayah) async {
+    try {
+      return '${((await json('content/ayah-text/${_pad(page)}.json')) as Map<String, dynamic>)[ayah]['النص'] ?? ''}';
+    } catch (_) {
+      return '';
+    }
+  }
+
   Future<Map<String, List<double>>>? _gaps;
 
   /// Where the line under a word of a recurring phrase is broken, by the word (the app's own

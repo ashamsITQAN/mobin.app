@@ -12,6 +12,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,12 +20,14 @@ import '../data/ayat.dart';
 import '../data/content.dart';
 import '../data/projects.dart';
 import '../data/meta.dart';
+import '../data/mine.dart';
 import '../index/index_sheet.dart';
 import '../data/store.dart';
 import '../data/topics.dart';
 import '../find/find_panel.dart';
 import '../ui/colors.dart';
 import '../ui/icons.dart';
+import '../sheet/name_window.dart';
 import '../sheet/place_sheet.dart';
 import '../ui/top_bar.dart';
 import 'page_hits.dart';
@@ -185,6 +188,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   Topics? _topics;
   PageGround _ground = PageGround.none;
 
+  /// The reader's notes: what carries one is shaded on the page in the note's colour while «تمييز ما علّقت عليه» is
+  /// on (the web app's paintNoted()).
+  late final mine = Mine(widget.store);
+
   /// What the page wears now (for the tests).
   PageGround get ground => _ground;
 
@@ -207,8 +214,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       '3' => .52,
       _ => .32,
     };
-    final topics = on ? _topics : null;
-    if (!identical(topics, _ground.topics) || strength != _ground.strength) _ground = PageGround(topics: topics, strength: strength, noted: _ground.noted);
+    final topics = on ? _topics : null, noted = widget.store.get('nhl', '1') == '1' ? mine.noted : const <String, Color>{};
+    if (!identical(topics, _ground.topics) || strength != _ground.strength || !mapEquals(noted, _ground.noted)) _ground = PageGround(topics: topics, strength: strength, noted: noted);
   }
 
   /// The ayat of a subject chosen among the page's subjects: the window closes and they are shaded on the page.
@@ -615,10 +622,57 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     });
   }
 
+  // ---------- whose name signs the notes ----------
+  bool _naming = false;
+  VoidCallback? _afterName;
+
+  bool get naming => _naming;
+
+  /// Asks, once, whose name signs the reader's notes, when none is kept and it was not asked before; [then] is done
+  /// once the question is answered or put off. Says whether it asked.
+  bool askName([VoidCallback? then]) {
+    if (_naming || mine.author.isNotEmpty || mine.authorAsked) return false;
+    mine.askedAuthor();
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _naming = true;
+      _afterName = then;
+    });
+    return true;
+  }
+
+  void _named(String? name) {
+    if (name != null) {
+      mine.author = name;
+      toast(NameWindow.kept(name));
+    }
+    final then = _afterName;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _naming = false;
+      _afterName = null;
+    });
+    then?.call();
+  }
+
+  /// A window in the middle of the screen; while the keyboard is up, in the middle of what the keyboard leaves and
+  /// never taller than that less 10 (the web app's body.kb .modal). [window] is given the height it may take.
+  Widget _overKeyboard(BuildContext context, double safeBottom, Widget Function(double room) window) {
+    final under = math.max(0.0, MediaQuery.viewInsetsOf(context).bottom - safeBottom), up = under > 120;
+    return LayoutBuilder(
+      builder: (context, box) => Padding(
+        padding: EdgeInsets.only(bottom: up ? under : 0),
+        child: Center(child: window(up ? math.max(0, box.maxHeight - under - 10) : double.infinity)),
+      ),
+    );
+  }
+
   void close() {
     if (_place == null && _gone.isEmpty && !_index && !_settings && _found.isEmpty) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
+      _naming = false;
+      _afterName = null;
       _place = null;
       _gone = const {};
       _found = const {};
@@ -949,6 +1003,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       canPop: !_index && !_settings && _place == null && !_find, // the device's back closes an open window first
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
+        if (_naming) return _named(null);
         if (_find) return setFind(false);
         close();
       },
@@ -1187,10 +1242,12 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                       ),
                       Positioned.fill(
                         child: LayoutBuilder(
-                          builder: (context, box) => Center(
-                            child: SizedBox(
+                          builder: (context, box) => _overKeyboard(
+                            context,
+                            safeBottom,
+                            (room) => SizedBox(
                               width: math.min(520, box.maxWidth - 24),
-                              height: math.min(box.maxHeight * .84, 780),
+                              height: math.min(math.min(box.maxHeight * .84, 780), room),
                               child: PlaceSheet(
                                 place: _place!,
                                 level: _level,
@@ -1211,6 +1268,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                 onJump: jumpTo,
                                 onRules: openRules,
                                 onShow: showAyat,
+                                mine: mine,
+                                onNoted: () => setState(_reground),
+                                onName: askName,
                                 onWord: (word, text) {
                                   final at = _place;
                                   if (at != null) setState(() => _place = Place(page: at.page, surah: at.surah, ayah: at.ayah, word: word, text: text));
@@ -1220,6 +1280,25 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                           ),
                         ),
                       ),
+                      // «اسمك في تعليقاتك», asked over the window the first time a note is about to be written
+                      if (_naming) ...[
+                        // (what is under it waits for the answer)
+                        Positioned.fill(
+                          child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () {}),
+                        ),
+                        Positioned.fill(
+                          child: LayoutBuilder(
+                            builder: (context, box) => _overKeyboard(
+                              context,
+                              safeBottom,
+                              (room) => ConstrainedBox(
+                                constraints: BoxConstraints(maxWidth: math.min(720, box.maxWidth - 24), maxHeight: math.min(math.min(box.maxHeight * .84, 780), room)),
+                                child: NameWindow(colors: c, onDone: _named),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                     // «بحث وتنقّل» rises from the foot of the screen, above the keyboard when there is one, and never
                     // taller than what is left over it less 40. Put away it stays as it was left (what was written,

@@ -1,0 +1,111 @@
+// What the reader makes in the mushaf, kept as the web app keeps it (its rawNotes and rawAct, under the same keys and
+// in the same shape, so a backup file, the Drive copy and Quran ID mean the same in both): the notes, each under the
+// name of its place ("ayah:2:7", "word:2:7:3", "surah:2", "page:3"), a note taken away left as a mark with its time
+// so the taking away reaches the reader's other devices; and the colours of the tags.
+import 'dart:convert';
+import 'dart:ui' show Color;
+
+import 'store.dart';
+
+/// The colours a note or a tag can be highlighted in, with their names (the web app's NOTE_COLS).
+const noteColours = [('#f2c200', 'أصفر'), ('#3fae5a', 'أخضر'), ('#3b8fe0', 'أزرق'), ('#e0569b', 'وردي'), ('#f08a24', 'برتقالي'), ('#9a6be0', 'بنفسجي')];
+
+/// The colour of a note that has none of its own and no tag with one.
+const noteYellow = '#f2c200';
+
+/// "#3fae5a" as a colour.
+Color? colourOf(String? hex) {
+  final m = hex == null ? null : RegExp(r'^#([0-9a-fA-F]{6})$').firstMatch(hex);
+  return m == null ? null : Color(0xFF000000 | int.parse(m[1]!, radix: 16));
+}
+
+class Mine {
+  Mine(this.store) : _notes = _read(store, 'notes'), _act = _read(store, 'activity');
+  final Store store;
+  final Map<String, dynamic> _notes, _act;
+
+  static Map<String, dynamic> _read(Store store, String key) {
+    try {
+      final j = jsonDecode(store.get(key, '{}'));
+      return j is Map<String, dynamic> ? j : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// The notes there are now: every one kept that was not taken away.
+  Map<String, Map<String, dynamic>> get notes => {
+    for (final e in _notes.entries)
+      if (e.value case final Map<String, dynamic> v when v['del'] != true && v['t'] is String) e.key: v,
+  };
+
+  Map<String, dynamic>? note(String id) => switch (_notes[id]) {
+    final Map<String, dynamic> v when v['del'] != true && v['t'] is String => v,
+    _ => null,
+  };
+
+  /// Keeps a note under its place's name with the time of this change (and of its first writing), or takes it away.
+  void setNote(String id, Map<String, dynamic>? v, {int? now}) {
+    final at = now ?? DateTime.now().millisecondsSinceEpoch, old = note(id);
+    _notes[id] = v == null ? {'del': true, 'u': at} : {...v, 'u': at, 'c': old?['c'] ?? old?['u'] ?? at};
+    store.set('notes', jsonEncode(_notes));
+  }
+
+  /// The colour the reader gave each tag (chosen in «بياناتي»).
+  Map<String, String> get tagColours => switch (_act['tagc']) {
+    final Map<String, dynamic> m => {
+      for (final e in m.entries)
+        if (e.value is String) e.key: e.value as String,
+    },
+    _ => const {},
+  };
+
+  /// A note is highlighted in its own colour; else in the colour of the first of its tags that has one; else in yellow.
+  String colourOfNote(Map<String, dynamic> v) {
+    if (v['col'] case final String c when c.isNotEmpty) return c;
+    final tags = tagColours;
+    for (final t in tagsOf(v)) {
+      if (tags[t] case final c?) return c;
+    }
+    return noteYellow;
+  }
+
+  static List<String> tagsOf(Map<String, dynamic>? v) => [
+    if (v?['tags'] case final List l)
+      for (final t in l)
+        if (t is String) t,
+  ];
+
+  /// Every tag in use, the most used first.
+  List<String> get allTags {
+    final count = <String, int>{};
+    for (final v in notes.values) {
+      for (final t in tagsOf(v)) {
+        count[t] = (count[t] ?? 0) + 1;
+      }
+    }
+    return count.keys.toList()..sort((a, b) => count[b] != count[a] ? count[b]! - count[a]! : a.compareTo(b));
+  }
+
+  /// What the page shades for the notes, by each note's place: an ayah, a word, a surah's banner, a page's number.
+  Map<String, Color> get noted {
+    final out = <String, Color>{};
+    notes.forEach((id, v) {
+      final c = colourOf(colourOfNote(v));
+      if (c == null) return;
+      final at = switch (id.split(':')) {
+        ['surah', final s, ...] => 'surah:${v['surah'] ?? s}',
+        ['page', final p, ...] => 'page:${v['page'] ?? p}',
+        _ => id,
+      };
+      out[at] = c;
+    });
+    return out;
+  }
+
+  /// The name the reader signs notes with (asked for the first time a note is about to be written).
+  String get author => store.get('author', '');
+  set author(String name) => store.set('author', name);
+  bool get authorAsked => store.get('author-asked', '0') == '1';
+  void askedAuthor() => store.set('author-asked', '1');
+}
