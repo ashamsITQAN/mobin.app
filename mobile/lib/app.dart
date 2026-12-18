@@ -124,8 +124,11 @@ class _MobinAppState extends State<MobinApp> {
         // not reach a web page of this kind, and every box here is measured for the writing it holds (on a phone set
         // to larger letters the chips wrapped, a line of the source fell over the text under it, and the writing of
         // the small tags was cut: Ahmad's phone, 18 Dec 2026). The reader's own enlargement is the app's «حجم النص».
+        // So is its weight: the phone's «bold text» does not reach a web page either, and with it every word grew
+        // wider than its box (names cut to «إعداداتي المحف…», the choice of a select gone, the lines of a list over
+        // each other, the recitation bar's words missing: Ahmad's phone, 19 Dec 2026).
         return MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling, boldText: false),
           child: _Look(
             colors: colors,
             theme: _theme,

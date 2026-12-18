@@ -89,6 +89,17 @@ void main() {
     });
   }
 
+  // The phone's «bold text» does not reach the app (as it does not reach the web page): with it every word grew wider
+  // than its box (Ahmad's phone, 19 Dec 2026). The window is the same picture as without it.
+  testWidgets('hifz-001-dark, the phone set to bold text', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(boldText: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await start(tester, brightness: Brightness.dark, more: {'iqra-hifz': '{"reciter":"11","surah":1,"from":1,"to":7}'});
+    reader(tester).openHifz();
+    await settle(tester);
+    await shot(tester, 'hifz-001-dark');
+  });
+
   testWidgets('hifz-001-end', (tester) async {
     await start(tester, more: {'iqra-hifz': '{"reciter":"11","surah":1,"from":1,"to":7}'});
     reader(tester).openHifz();
