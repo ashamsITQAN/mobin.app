@@ -701,25 +701,22 @@ class RichLines extends StatelessWidget {
   final bool gharib;
   final InlineSpan Function(NoteRef ref)? ref;
 
+  /// One line of the source: a paragraph of the text.
+  static Widget line(List<Piece> l, MobinColors colors, TextDirection direction, {bool gharib = false, InlineSpan Function(NoteRef ref)? ref}) => l.isEmpty
+      ? const SizedBox(height: 36) // a line left empty in the text
+      : Para(
+          spans: spansOf(l, colors, gharib: gharib, ref: ref),
+          style: textStyle(colors),
+          strut: strutOf(),
+          direction: direction,
+          sink: drawnSink(18, 2),
+        );
+
   @override
-  Widget build(BuildContext context) {
-    final lines = linesOf(pieces);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final l in lines)
-          l.isEmpty
-              ? const SizedBox(height: 36) // a line left empty in the text
-              : Para(
-                  spans: spansOf(l, colors, gharib: gharib, ref: ref),
-                  style: textStyle(colors),
-                  strut: strutOf(),
-                  direction: direction,
-                  sink: drawnSink(18, 2),
-                ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [for (final l in linesOf(pieces)) line(l, colors, direction, gharib: gharib, ref: ref)],
+  );
 }
 
 /// Lays its child out [k] times as large and shows it [k] times smaller. A line of writing here stands on a whole
@@ -771,21 +768,60 @@ class RichTextView extends StatefulWidget {
 class RichTextViewState extends State<RichTextView> {
   late final String? _short = shortOf(widget.text);
   bool _whole = false;
-  late RichDoc _doc = _read();
+  late RichDoc _doc;
+  late List<List<Piece>> _lines;
   final _refs = <int, GlobalKey>{}, _notes = <int, GlobalKey>{};
   int? _hotRef, _hotNote;
   Timer? _cool;
+
+  /// A whole text can be very long (at-Tabari's on one ayah reaches 65,000 letters, over a thousand lines), and
+  /// setting it all in one go would hold the screen still for a second or more. So after «عرض النص كاملًا» the first
+  /// screens of it are set at once and the rest a few paragraphs with every frame, below what is being read: how many
+  /// of its parts (the paragraphs, then the notes) are set so far; none when all are.
+  int? _set;
+  bool _growing = false;
+
+  /// What is already built of the text, kept while nothing it shows changes (so a frame that adds paragraphs builds
+  /// only those).
+  final _built = <int, Widget>{};
+  Object? _builtFor;
+
+  static const firstLetters = 2400, moreLetters = 1200;
 
   /// Whether the text is shown cut.
   bool get cut => _short != null && !_whole;
   RichDoc get doc => _doc;
 
-  RichDoc _read() => parseRich(cut ? _short! : widget.text, extraNotes: widget.extraNotes, quotes: widget.gharib || widget.ayat, noteQuotes: widget.ayat);
+  /// Whether all of the text is set on the screen (see [_set]).
+  bool get complete => _set == null;
+
+  @override
+  void initState() {
+    super.initState();
+    _read();
+  }
+
+  void _read() {
+    _doc = parseRich(cut ? _short! : widget.text, extraNotes: widget.extraNotes, quotes: widget.gharib || widget.ayat, noteQuotes: widget.ayat);
+    _lines = linesOf(_doc.text);
+    _built.clear();
+  }
+
+  int get _parts => _lines.length + _doc.notes.length;
+
+  /// The part after those that hold the next [letters] letters from part [from] on.
+  int? _upTo(int from, int letters) {
+    var i = from;
+    for (var sum = 0; i < _parts && sum < letters; i++) {
+      sum += plainOf(i < _lines.length ? _lines[i] : _doc.notes[i - _lines.length].body).length;
+    }
+    return i >= _parts ? null : i;
+  }
 
   @override
   void didUpdateWidget(RichTextView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.ayat != widget.ayat || oldWidget.gharib != widget.gharib) _doc = _read();
+    if (oldWidget.ayat != widget.ayat || oldWidget.gharib != widget.gharib) _read();
   }
 
   @override
@@ -796,10 +832,22 @@ class RichTextViewState extends State<RichTextView> {
 
   /// To a footnote from its number in the text, or back: the place comes to the middle and is lit for 3 seconds.
   void _flash({int? ref, int? note}) {
-    final at = (ref != null ? _refs[ref] : _notes[note])?.currentContext;
-    if (at != null) Scrollable.ensureVisible(at, alignment: .5, duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 300), curve: Curves.easeInOut);
+    void go() {
+      final at = (ref != null ? _refs[ref] : _notes[note])?.currentContext;
+      if (at != null) Scrollable.ensureVisible(at, alignment: .5, duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 300), curve: Curves.easeInOut);
+    }
+
+    // (a note not set yet: all of the text is set now, and the way to it taken once it stands)
+    if (_set == null) {
+      go();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) go();
+      });
+    }
     _cool?.cancel();
     setState(() {
+      _set = null;
       _hotRef = ref;
       _hotNote = note;
     });
@@ -907,10 +955,21 @@ class RichTextViewState extends State<RichTextView> {
       );
     }
 
+    final direction = directionOf(widget.text), upTo = _set ?? _parts;
+    final now = (c, _hotRef, _hotNote, still, direction, widget.gharib);
+    if (now != _builtFor) _built.clear();
+    _builtFor = now;
+    if (upTo < _parts && !_growing) {
+      _growing = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _growing = false;
+        if (mounted && _set != null) setState(() => _set = _upTo(_set!, moreLetters));
+      });
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RichLines(_doc.text, colors: c, direction: directionOf(widget.text), gharib: widget.gharib, ref: ref),
+        for (var i = 0; i < _lines.length && i < upTo; i++) _built[i] ??= RichLines.line(_lines[i], c, direction, gharib: widget.gharib, ref: ref),
         if (cut)
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -925,7 +984,8 @@ class RichTextViewState extends State<RichTextView> {
                   behavior: HitTestBehavior.opaque,
                   onTap: () => setState(() {
                     _whole = true;
-                    _doc = _read();
+                    _read();
+                    _set = _upTo(0, firstLetters);
                   }),
                   child: Container(
                     height: 24,
@@ -946,14 +1006,14 @@ class RichTextViewState extends State<RichTextView> {
               ),
             ),
           ),
-        if (_doc.notes.isNotEmpty)
+        if (_doc.notes.isNotEmpty && upTo >= _lines.length)
           Container(
             margin: const EdgeInsets.only(top: 10, bottom: 4),
             padding: const EdgeInsets.only(top: 8),
             decoration: BoxDecoration(
               border: Border(top: BorderSide(color: c.line)),
             ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final r in _doc.notes) note(r)]),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (var i = _lines.length; i < upTo; i++) _built[i] ??= note(_doc.notes[i - _lines.length])]),
           ),
       ],
     );

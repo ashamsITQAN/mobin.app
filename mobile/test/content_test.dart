@@ -184,6 +184,38 @@ void main() {
       await tester.pump(const Duration(seconds: 4)); // (the light goes out)
     });
 
+    testWidgets('a whole text is set a few paragraphs with every frame, its top at once; a touch on a footnote\'s number does not wait for the rest', (tester) async {
+      await open(tester);
+      await press(tester, 'sub-tafsir-ibn-katheer');
+      await tester.ensureVisible(find.byKey(const ValueKey('more')));
+      await tester.pumpAndSettle();
+      final body = tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('sheet-body')), matching: find.byType(Scrollable)).first).position;
+      final from = body.pixels, cutExtent = body.maxScrollExtent;
+      await tester.tap(find.byKey(const ValueKey('more')));
+      await tester.pump();
+      // the first frame: the button is gone, some screens of the text stand, the reader's place has not moved
+      expect(find.byKey(const ValueKey('more')), findsNothing);
+      expect(text(tester).complete, isFalse);
+      final first = body.maxScrollExtent;
+      expect(first, greaterThan(cutExtent + 844));
+      expect(body.pixels, from);
+      await tester.pump();
+      expect(body.maxScrollExtent, greaterThan(first));
+      expect(text(tester).complete, isFalse);
+      expect(find.byKey(const ValueKey('back-1')), findsNothing); // (the notes come after the text)
+      // a touch on a number whose note is not set yet: all is set, and the note comes to the middle
+      Scrollable.ensureVisible(tester.element(find.byKey(const ValueKey('ref-1'))), alignment: .5);
+      await tester.pump();
+      expect(text(tester).complete, isFalse);
+      await tester.tap(find.byKey(const ValueKey('ref-1')));
+      await tester.pump();
+      expect(text(tester).complete, isTrue);
+      await tester.pumpAndSettle();
+      expect(body.maxScrollExtent, 6496);
+      expect(tester.getRect(find.byKey(const ValueKey('back-1'))).center.dy, inInclusiveRange(250, 760));
+      await tester.pump(const Duration(seconds: 4));
+    });
+
     testWidgets('a finger that lands beside a footnote\'s small number still touches it; one farther off does not', (tester) async {
       await open(tester);
       await press(tester, 'sub-tafsir-ibn-katheer');
