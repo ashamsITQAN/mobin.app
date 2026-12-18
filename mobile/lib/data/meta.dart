@@ -17,8 +17,11 @@ class SurahMeta {
 /// Where a juz, a hizb or a quarter of a hizb begins: its number, its first ayah ("2:142") and that ayah's page.
 /// A quarter also says which hizb it is of ([n] is then 1 to 4 within it).
 class Division {
-  Division(Map<String, dynamic> j) : n = j['n'], ayah = j['ayah'], page = j['page'], hizb = j['hizb'] ?? 0;
+  Division(Map<String, dynamic> j) : n = j['n'], ayah = j['ayah'], page = j['page'], hizb = j['hizb'] ?? 0, juz = j['juz'];
   final int n, page, hizb;
+
+  /// The juz that begins here (a quarter's list names it on the first quarter of a juz only).
+  final int? juz;
   final String ayah;
   int get surah => int.parse(ayah.split(':')[0]);
   int get verse => int.parse(ayah.split(':')[1]);

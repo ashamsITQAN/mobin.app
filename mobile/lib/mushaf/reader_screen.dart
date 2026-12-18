@@ -40,6 +40,7 @@ import '../data/meta.dart';
 import '../data/mine.dart';
 import '../space/space_window.dart';
 import '../index/index_sheet.dart';
+import 'margin_tabs.dart';
 import '../recite/ear.dart';
 import '../recite/engine.dart' show EngineResult;
 import '../recite/recite_bar.dart';
@@ -202,6 +203,12 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   // turning
   final _dx = ValueNotifier<double>(0);
+
+  /// A finger holds the page aside: the squares of its margin are seen in the strip that opens beside it (gapShow).
+  final _gap = ValueNotifier<bool>(false);
+
+  /// Where the page stands in the stage on a phone held upright: its top and its foot (the web app's .page box).
+  double _shellTop = 0, _shellBottom = 0;
   late final _slide = AnimationController(vsync: this);
   VoidCallback? _slideTick;
   _Down? _down;
@@ -278,6 +285,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     _refit.dispose();
     _zoom.dispose();
     _dx.dispose();
+    _gap.dispose();
     super.dispose();
   }
 
@@ -1704,6 +1712,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     if (!d.drag) {
       if (dx.abs() < 10 || dx.abs() < dy.abs() * 1.2) return;
       d.drag = true;
+      _gap.value = true;
     }
     _slideTo(_canGo(dx > 0 ? 1 : -1) ? dx : dx * 0.25, 0); // no page on that side: the page barely gives
   }
@@ -1711,6 +1720,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   Future<void> _pointerUp(PointerUpEvent e) async {
     _pointers = math.max(0, _pointers - 1);
     _pressEnd();
+    _gap.value = false;
     final d = _down, onButton = _onButton;
     _down = null;
     _onButton = false;
@@ -1751,6 +1761,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   }
 
   void _giveUp() {
+    _gap.value = false;
     final d = _down;
     _down = null;
     if (d != null && d.drag && !_busy) _slideTo(0, 120);
@@ -1896,6 +1907,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   final spare = (stage.maxHeight - headHeight - footHeight - whole) / 2, room = whole - barRoom - foot;
                                   final dots = MediaQuery.devicePixelRatioOf(context);
                                   final top = atRest ? ((barRoom + spare) * dots).roundToDouble() / dots : barRoom + spare;
+                                  final bottom = atRest ? stage.maxHeight - top - headHeight - footHeight - room : spare + foot;
+                                  _shellTop = top;
+                                  _shellBottom = bottom;
                                   return PageShell(
                                     key: ValueKey(_page),
                                     number: _page,
@@ -1904,7 +1918,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     colors: c,
                                     side: 4,
                                     top: top,
-                                    bottom: atRest ? stage.maxHeight - top - headHeight - footHeight - room : spare + foot,
+                                    bottom: bottom,
                                     room: room,
                                     headShift: atRest ? (barRoom + spare + 1.5).roundToDouble() - 2 - top : 0,
                                     lit: _lit(),
@@ -1919,6 +1933,13 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                               ),
                             ),
                           ),
+                        ),
+                      ),
+                      // the margin's squares, in the strip a finger opens beside the page: drawn over the screen, outside
+                      // the moving (and fading) page, and moved with it
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: AnimatedBuilder(animation: Listenable.merge([_dx, _gap]), builder: (context, _) => _gapTabs(context, stage, c)),
                         ),
                       ),
                       // «شكل الكتاب»: the page darkens toward the spine, as an open book does. On a phone the shade lies
@@ -2568,6 +2589,32 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   /// pages stand in the middle of the stage, which scrolls when they are taller (a phone held sideways). The stage's
   /// padding is 10 16 (6 16 on a phone held sideways, 7 9 in full screen); the two pages are 6 apart, and touch when
   /// «شكل الكتاب» is on.
+  /// The squares of the page's margin while a finger holds the page aside (gapShow), level with their lines on the
+  /// page (its head and its foot included, as the web's .page), 4 in from the screen's sides; a right-hand page has
+  /// them on its right.
+  Widget _gapTabs(BuildContext context, BoxConstraints stage, MobinColors c) {
+    final x = _dx.value, page = _face.page, layout = _face.layout;
+    if (!_gap.value || x == 0 || !_fits(stage) || page == null || layout == null) return const SizedBox.shrink();
+    final art = _face.key.currentContext?.findRenderObject(), here = context.findRenderObject();
+    if (art is! RenderBox || !art.hasSize || !art.attached || here is! RenderBox || !here.hasSize) return const SizedBox.shrink();
+    final vb = layout.viewBox, k = math.min(art.size.width / vb.width, art.size.height / vb.height), oy = (art.size.height - vb.height * k) / 2;
+    // (where the drawing is on the screen, the page's move left out: it moves only sideways)
+    final top = here.globalToLocal(art.localToGlobal(Offset.zero)).dy - _shellTop, h = stage.maxHeight - _shellTop - _shellBottom;
+    final onPage = [for (final t in marginItems(page, widget.meta, layout)) t.at(top + oy + (t.y - vb.top) * k)];
+    final right = page.number.isOdd;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        for (final t in placeTabs(onPage, h))
+          Positioned(
+            top: _shellTop + t.y - 25,
+            left: right ? stage.maxWidth - 4 + x + 14 : 4 + x - 14 - 50,
+            child: MarginSquare(tab: t, colors: c),
+          ),
+      ],
+    );
+  }
+
   Widget _boxedStage(BoxConstraints stage, MobinColors c) {
     final screen = MediaQuery.sizeOf(context), short = TopBar.shortFor(screen);
     final top = _barRoom, foot = _foot, room = stage.maxHeight - top - foot;
@@ -2588,8 +2635,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     final pad = _full ? const EdgeInsets.symmetric(horizontal: 9, vertical: 7) : EdgeInsets.symmetric(horizontal: 16, vertical: short ? 6 : 10);
     // the book's look joins the two pages at the spine (not on a phone: the web app's bookOn())
     final joined = _cols == 2 && spine && screen.shortestSide >= 600;
+    double? tabs; // (the squares beside the pages, once the room beside them is known)
     Widget page(int n) => BoxedPage(
       key: ValueKey(n),
+      tabs: tabs,
       number: n,
       meta: widget.meta,
       source: widget.source,
@@ -2618,6 +2667,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         if (mounted) setState(() {});
       });
     }
+    final left = math.max(0, (stage.maxWidth - pad.horizontal - (frame - 28)) / 2).roundToDouble();
+    tabs = tabSize(pad.left + left);
     return Padding(
       padding: EdgeInsets.only(top: top, bottom: foot),
       child: ColoredBox(
@@ -2630,10 +2681,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           child: Container(
             width: stage.maxWidth - pad.horizontal,
             alignment: Alignment.topLeft,
-            padding: EdgeInsets.only(
-              left: math.max(0, (stage.maxWidth - pad.horizontal - (frame - 28)) / 2).roundToDouble(),
-              top: math.max(0, (room - pad.vertical - BoxedPage.heightFor(art)) / 2).roundToDouble(),
-            ),
+            padding: EdgeInsets.only(left: left, top: math.max(0, (room - pad.vertical - BoxedPage.heightFor(art)) / 2).roundToDouble()),
             child: shown.length == 1
                 ? page(shown.single)
                 : Row(

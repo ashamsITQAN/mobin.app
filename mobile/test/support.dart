@@ -39,7 +39,7 @@ Future<void> loadFonts() async {
 
 Meta fixtureMeta() => Meta.parse(File('test/fixtures/meta.json').readAsStringSync());
 
-/// The pages kept with the tests (001, 002, 003, 004, 176, 604), read as the app reads its own.
+/// The pages kept with the tests (001, 002, 003, 004, 176, 186, 293, 443, 567, 604), read as the app reads its own.
 PageSource fixturePages() => PageSource((n) async => ByteData.sublistView(File('test/fixtures/${n.toString().padLeft(3, '0')}.mbn').readAsBytesSync()));
 
 /// The opening words of the juz, hizb and quarters (the first six of each ayah), cut from the web app's data/search.json.

@@ -8,6 +8,7 @@ import '../data/meta.dart';
 import '../ui/colors.dart';
 import '../ui/icons.dart';
 import 'page_data.dart';
+import 'margin_tabs.dart';
 import 'page_hits.dart';
 import 'page_layout.dart';
 import 'page_painter.dart';
@@ -254,6 +255,7 @@ class BoxedPage extends StatelessWidget {
     this.lit = PageLit.none,
     this.face,
     this.spine = false,
+    this.tabs,
     this.joined = false,
     this.marked = false,
     this.onMark,
@@ -266,6 +268,9 @@ class BoxedPage extends StatelessWidget {
   final PageSource source;
   final MobinColors colors;
   final double artHeight;
+
+  /// The size of the squares beside the page ([MarginSquare]), or null where the screen has no room for them.
+  final double? tabs;
   final PageLit lit;
   final PageFace? face;
 
@@ -366,8 +371,29 @@ class BoxedPage extends StatelessWidget {
               final page = snap.data;
               final layout = page == null ? null : PageLayout.printed(page, art - 2);
               face?.show(page, layout);
+              // the squares beside the page: the drawing is 59 down (the line round the box and the head), inside the
+              // gold lines, 6 in from the sides
+              final width = widthFor(artHeight), size = tabs;
+              final squares = <Widget>[];
+              if (page != null && size != null) {
+                final w = width - 2 - 12, h = art - 2, vb = layout!.viewBox, k = math.min(w / vb.width, h / vb.height);
+                final onPage = [for (final t in marginItems(page, meta, layout)) t.at(59 + (h - vb.height * k) / 2 + (t.y - vb.top) * k)];
+                // (placed as the browser places them: by a share of the height inside the line round the box, from its
+                // top, and 14 from that line's inner edge)
+                final height = heightFor(artHeight);
+                for (final t in placeTabs(onPage, height)) {
+                  squares.add(
+                    Positioned(
+                      top: 1 + t.y * (height - 2) / height - size / 2,
+                      left: right ? width - 1 + 14 : 1 - 14 - size,
+                      child: MarginSquare(tab: t, colors: colors, size: size),
+                    ),
+                  );
+                }
+              }
               // (inside the line round the box: a decoration's line does not push what is in it)
               return Stack(
+                clipBehavior: Clip.none,
                 children: [
                   Padding(
                     padding: const EdgeInsets.all(1),
@@ -449,6 +475,7 @@ class BoxedPage extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ...squares,
                 ],
               );
             },
