@@ -488,7 +488,7 @@ class SettingsSheetState extends State<SettingsSheet> {
           'mode',
           'عرض الصفحات',
           chosen: store.get('mode', 'auto'),
-          choices: const [_Choice('auto', 'تلقائي'), _Choice('1', 'صفحة'), _Choice('2', 'صفحتان', later: true)],
+          choices: const [_Choice('auto', 'تلقائي'), _Choice('1', 'صفحة'), _Choice('2', 'صفحتان')],
           onPick: (v) => _change(() => store.set('mode', v)),
           info: const ['«تلقائي»: صفحتان متقابلتان إذا اتسعت الشاشة، وصفحة واحدة على الجوال. أو اختر صفحة أو صفحتين دائمًا.'],
         ),

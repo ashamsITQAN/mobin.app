@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'colors.dart';
@@ -18,6 +20,7 @@ class TopBar extends StatelessWidget {
     this.onSettings,
     this.reciting = false,
     this.onFind,
+    this.frame,
   });
   final MobinColors colors;
   final VoidCallback onTheme;
@@ -32,6 +35,10 @@ class TopBar extends StatelessWidget {
 
   /// On a wide screen the bar holds the search box «بحث وتنقّل» (on a phone held upright it floats over the page).
   final VoidCallback? onFind;
+
+  /// The width of the pages shown and 28 more (the web app's --frame): on a screen 521 high or more, the bar's tools
+  /// keep within it, as wide as 600 at least (`.bar{padding-inline:max(16px,calc((100% - var(--frame)) / 2))}`).
+  final double? frame;
 
   /// A screen wider than a phone held upright (the web app's bar past 520 points): the app's name at the start, then
   /// the tools in the web app's order, the search box among them, and the full-screen button.
@@ -150,6 +157,18 @@ class TopBar extends StatelessWidget {
         ),
       ),
     );
+    final title = Text('مبين – القرآن الكريم', key: const ValueKey('bar-title'), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: ui);
+    final chip = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      decoration: BoxDecoration(
+        border: Border.all(color: colors.line),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        'نسخة تجريبية',
+        style: ui.copyWith(fontSize: 12, fontWeight: FontWeight.w400, color: colors.muted),
+      ),
+    );
     final tools = <Widget>[
       if (full) tool('الخروج من ملء الشاشة', MobinIcon.fullExit, onFull) else tool('ملء الشاشة', MobinIcon.fullEnter, onFull),
       tool('مساحتي: خططي وأهدافي ونشاطي وعلاماتي وتعليقاتي', MobinIcon.mySpace, onMySpace),
@@ -170,27 +189,32 @@ class TopBar extends StatelessWidget {
         color: colors.panel,
         border: Border(bottom: BorderSide(color: colors.line)),
       ),
-      padding: EdgeInsets.symmetric(horizontal: short ? 12 : (small ? 10 : 16), vertical: short ? 4 : 8),
+      padding: EdgeInsets.symmetric(
+        horizontal: screen.height >= 521 ? math.max(16, (screen.width - math.max(600, frame ?? screen.width)) / 2) : (short ? 12 : (small ? 10 : 16)),
+        vertical: short ? 4 : 8,
+      ),
+      // (the name gives way only when the tools need its room, as the browser's h1 shrinks and its .grow does not;
+      // past 700 the tools stand at the far end, the room between them going to nothing)
       child: Row(
         children: [
-          Flexible(
-            child: Text('مبين – القرآن الكريم', key: const ValueKey('bar-title'), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: ui),
-          ),
-          if (!short && !small) ...[
-            SizedBox(width: gap),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-              decoration: BoxDecoration(
-                border: Border.all(color: colors.line),
-                borderRadius: BorderRadius.circular(999),
+          if (screen.width > 700 && !short)
+            Expanded(
+              // (the chip is left out when the name has no room beside it: one page on a tablet keeps the tools
+              // within 600 points)
+              child: LayoutBuilder(
+                builder: (context, room) => Row(
+                  children: [
+                    Flexible(child: title),
+                    if (!small && room.maxWidth >= 270) ...[SizedBox(width: gap), chip],
+                  ],
+                ),
               ),
-              child: Text(
-                'نسخة تجريبية',
-                style: ui.copyWith(fontSize: 12, fontWeight: FontWeight.w400, color: colors.muted),
-              ),
-            ),
+            )
+          else ...[
+            if (short) Flexible(child: title) else title,
+            if (!short && !small) ...[SizedBox(width: gap), chip],
+            if (!short) const Spacer(),
           ],
-          if (!short) const Spacer(),
           for (final t in tools) ...[SizedBox(width: gap), t],
         ],
       ),

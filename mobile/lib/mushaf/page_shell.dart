@@ -246,6 +246,7 @@ class BoxedPage extends StatelessWidget {
     this.lit = PageLit.none,
     this.face,
     this.spine = false,
+    this.joined = false,
     this.onSurah,
     this.onNumber,
     this.onButtonDown,
@@ -260,6 +261,9 @@ class BoxedPage extends StatelessWidget {
 
   /// «شكل الكتاب»: the page darkens toward the spine (body.spine .page::after).
   final bool spine;
+
+  /// Two pages joined at the spine (body.book on a tablet): the corners by the spine are square.
+  final bool joined;
   final VoidCallback? onSurah, onNumber, onButtonDown;
 
   /// The printed page's width to its height (RATIO).
@@ -291,7 +295,10 @@ class BoxedPage extends StatelessWidget {
       ),
     );
     // (the browser's line of these words is 4 points longer at its end, past the number)
-    final juz = Padding(padding: const EdgeInsets.only(top: 1, left: 4), child: Text('الجزء ${ar(pm.juz)}', style: head));
+    final juz = Padding(
+      padding: EdgeInsets.only(top: 1, left: right ? 4 : 0), // (on a left-hand page nothing follows it)
+      child: Text('الجزء ${ar(pm.juz)}', style: head),
+    );
     final mark = SizedBox(width: 34, height: 34, child: Center(child: MobinIcon.bookmark.draw(21, colors.headInk, stroke: 1.7)));
     final line = colors.line, paper = colors.paper, side = right ? 1.0 : -1.0;
     final art = artHeight.roundToDouble();
@@ -302,7 +309,11 @@ class BoxedPage extends StatelessWidget {
         decoration: BoxDecoration(
           color: paper,
           border: Border.all(color: line),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: !joined
+              ? BorderRadius.circular(10)
+              : right
+              ? const BorderRadius.horizontal(right: Radius.circular(10))
+              : const BorderRadius.horizontal(left: Radius.circular(10)),
           // the leaves under it, their edges on the outer side, and its shadow (.page.rt / .page.lt; the browser draws
           // the first of its list on top, Flutter the last)
           boxShadow: [
@@ -341,7 +352,7 @@ class BoxedPage extends StatelessWidget {
                                     Row(mainAxisSize: MainAxisSize.min, children: [juz, mark]),
                                   ]
                                 : [
-                                    Row(mainAxisSize: MainAxisSize.min, children: [mark, surah]),
+                                    Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [mark, surah]),
                                     juz,
                                   ],
                           ),

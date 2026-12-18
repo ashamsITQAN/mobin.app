@@ -116,9 +116,10 @@ class _Down {
 
 /// A finger that came down on the writing: what is under it, and the two moments that follow if it stays.
 class _Press {
-  _Press(this.at, this.target);
+  _Press(this.at, this.target, this.page);
   final Offset at;
   final Object target; // a Hit or a SurahBanner
+  final int page; // the page it is on (of the two side by side)
   Timer? mark, open;
 }
 
@@ -143,21 +144,24 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   PageLit get lit => _lit();
 
   /// Where on the screen the middle of a word ("2:7:3"), of an ayah's number ("2:7") or of a surah's banner (its
-  /// number) is, on the page shown.
+  /// number) is, on the page shown (or the other of the two pages shown).
   Offset? whereIs(Object what) {
-    final hits = _face.hits;
-    if (hits == null) return null;
-    Rect? r;
-    if (what is int) {
-      for (final b in hits.banners) {
-        if (b.surah == what) r = b.rect;
+    for (final n in [_page, ..._shown.where((n) => n != _page)]) {
+      final face = _faceOf(n), hits = face.hits;
+      if (hits == null) continue;
+      Rect? r;
+      if (what is int) {
+        for (final b in hits.banners) {
+          if (b.surah == what) r = b.rect;
+        }
+      } else {
+        for (final h in '$what'.split(':').length == 3 ? hits.words : hits.marks) {
+          if ((h.word ?? h.ayah) == what) r = h.rect;
+        }
       }
-    } else {
-      for (final h in '$what'.split(':').length == 3 ? hits.words : hits.marks) {
-        if ((h.word ?? h.ayah) == what) r = h.rect;
-      }
+      if (r != null) return face.onScreen(r.center);
     }
-    return r == null ? null : _face.onScreen(r.center);
+    return null;
   }
 
   // turning
@@ -214,14 +218,36 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     super.dispose();
   }
 
-  bool _canGo(int dir) => _page + dir >= widget.meta.first && _page + dir <= widget.meta.last;
+  bool _canGo(int dir) {
+    final next = _start + dir * _cols;
+    return !(next > widget.meta.last || next + _cols - 1 < widget.meta.first);
+  }
+
+  // ---------- two pages side by side (a tablet, a wide screen: the web app's measure()) ----------
+  int _cols = 1; // set as the stage is laid out
+  double? _frame; // the width of the pages shown and 28 more, for the bar (set as the stage is laid out)
+
+  /// The first page of the two shown (the right-hand one, odd), or the page shown.
+  int get _start => _cols == 2 && _page.isEven ? _page - 1 : _page;
+
+  /// The pages shown.
+  List<int> get _shown => [
+    for (var n = _start; n < _start + _cols; n++)
+      if (n >= widget.meta.first && n <= widget.meta.last) n,
+  ];
+  bool _onSpread(int page) => page >= _start && page < _start + _cols;
+  final _faceB = PageFace();
+  PageFace _faceOf(int page) => _cols == 2 && page == _start + 1 ? _faceB : _face;
 
   /// The pages beside this one are read ahead, so a turn never waits.
   void _warm() {
-    for (final n in [_page - 1, _page + 1, _page + 2]) {
+    final s = _start;
+    for (final n in [s - 1, s - 2, s + _cols, s + _cols + 1]) {
       if (n >= widget.meta.first && n <= widget.meta.last) widget.source.page(n).ignore();
     }
-    _mark(_page);
+    for (final n in _shown) {
+      _mark(n);
+    }
     _reground();
   }
 
@@ -282,7 +308,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   }
 
   /// The marks of the page shown.
-  PageMarks get marks => _marksOf == _marksNow ? (_marks[_page] ?? PageMarks.none) : PageMarks.none;
+  PageMarks get marks => _marksFor(_page);
+  PageMarks _marksFor(int page) => _marksOf == _marksNow ? (_marks[page] ?? PageMarks.none) : PageMarks.none;
 
   Future<void> _mark(int page) async {
     final now = _marksNow, kind = widget.store.wordMark;
@@ -305,7 +332,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     }
     if (made == null || now != _marksNow || now != _marksOf) return;
     _marks[page] = made;
-    if (mounted && page == _page && !made.isEmpty) setState(() {});
+    if (mounted && _onSpread(page) && !made.isEmpty) setState(() {});
   }
 
   /// The words of the ayat printed on [page], by their ayah.
@@ -445,14 +472,15 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   Future<void> _turn(int dir) async {
     final w = _stageWidth;
     await _slideTo(dir * w, 100);
+    final next = math.max(widget.meta.first, _start + dir * _cols);
     try {
-      await widget.source.page(_page + dir);
+      await widget.source.page(next);
     } catch (_) {
       // the page says so itself
     }
     if (!mounted) return;
     setState(() {
-      _page += dir;
+      _page = next;
       _gone = const {};
       _found = const {};
     });
@@ -477,6 +505,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       });
     }
     FocusManager.instance.primaryFocus?.unfocus();
+    if (_onSpread(page) && page != _page && !_busy) {
+      setState(() => _page = page); // the other of the two pages shown: nothing turns
+      widget.store.set('page', '$_page');
+    }
     if (page == _page && ayah != null && !_busy) setState(() => _gone = {ayah}); // already on its page: only shaded
     if (page == _page || page < widget.meta.first || page > widget.meta.last || _busy) return;
     _busy = true;
@@ -578,9 +610,14 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   void _pressStart(Offset at) {
     _pressEnd();
-    final target = _face.at(at);
-    if (target == null) return;
-    final p = _press = _Press(at, target);
+    var page = _start, found = _face.at(at);
+    if (found == null && _cols == 2) {
+      page = _start + 1;
+      found = _faceB.at(at);
+    }
+    if (found == null) return;
+    final target = found;
+    final p = _press = _Press(at, target, page);
     p.mark = Timer(const Duration(milliseconds: 300), () {
       if (mounted && identical(_press, p)) setState(() => _pressShown = target);
     });
@@ -589,6 +626,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       _pressEnd();
       _giveUp(); // the lifting of this finger is nothing more: no tap, no turn
       HapticFeedback.lightImpact();
+      if (p.page != _page) setState(() => _page = p.page); // the other of the two pages shown: it is the page now
       openAt(target);
     });
   }
@@ -603,7 +641,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   /// The place of the first writing on the page shown (of [surah], when one is named).
   Place _placeOf(int page, [int? surah]) {
-    final words = page == _page ? _face.hits?.words : null;
+    final words = _onSpread(page) ? _faceOf(page).hits?.words : null;
     Hit? w;
     for (final h in words ?? const <Hit>[]) {
       if (surah == null || h.ayah.startsWith('$surah:')) {
@@ -1168,7 +1206,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     }
   }
 
-  PageLit _lit() {
+  PageLit _lit([int? of]) {
+    final page = of ?? _page;
     final ayahs = <String>{..._gone};
     String? word, pressedWord;
     int? surah, pressedSurah;
@@ -1191,15 +1230,15 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           if (at.ayah != null) ayahs.add(at.ayah!);
         case Level.surah:
           surah = at.surah;
-          head = widget.meta.page(_page).surahs.first == at.surah;
+          head = widget.meta.page(page).surahs.first == at.surah && (_cols == 1 || at.page == page);
         case Level.page:
-          foot = at.page == _page;
+          foot = at.page == page;
       }
     }
     return PageLit(
       ayahs: ayahs,
       found: _found,
-      marks: marks,
+      marks: _marksFor(page),
       ground: _ground,
       follow: recital.following.value,
       recite: tasmee.lit,
@@ -1306,7 +1345,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       if (_zoomed) return;
       // a finger's quick tap, on nothing that answers a tap of its own
       if (!onButton && dx.abs() < 10 && dy.abs() < 10 && ms < 400) {
-        if (_gone.isNotEmpty && _face.at(e.position) == null) setState(() => _gone = const {}); // a tap off the writing lets the shaded ayah go
+        if (_gone.isNotEmpty && _face.at(e.position) == null && _faceB.at(e.position) == null) setState(() => _gone = const {}); // a tap off the writing lets the shaded ayah go
         setDock(!_dock);
       }
       // a quick swipe up or down, not from the screen's edges (the system's own gestures)
@@ -1362,6 +1401,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       onHifz: () => openHifz(first: true),
       onRecite: tasmee.toggle,
       reciting: _reciting,
+      frame: _frame,
     );
     final barInFull = TopBar(
       colors: c,
@@ -1374,6 +1414,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       onHifz: () => openHifz(first: true),
       onRecite: tasmee.toggle,
       reciting: _reciting,
+      frame: _frame,
     );
     final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
     final wide = TopBar.wideFor(MediaQuery.sizeOf(context));
@@ -1399,6 +1440,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
             child: LayoutBuilder(
               builder: (context, stage) {
                 final boxed = !_fits(stage);
+                if (!boxed) {
+                  _cols = 1;
+                  _frame = null;
+                }
                 return Listener(
                   behavior: HitTestBehavior.translucent,
                   onPointerDown: _touched,
@@ -2023,17 +2068,60 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     return w < 700 && h > w * 1.25;
   }
 
-  /// One page on a wide screen (the web app's measure(), one column): as wide as 620 at most, as tall as that makes it,
-  /// and never taller than the screen when the screen leaves it room enough; in the middle of the stage, which scrolls
-  /// when the page is taller (a phone held sideways). The stage's padding is 10 16 (6 16 on a phone held sideways, 7 9
-  /// in full screen).
+  /// A wide screen (the web app's measure()): two pages side by side when the screen is 700 wide and the two are 360
+  /// tall at least («عرض الصفحات»: «تلقائي»), or when «صفحتان» is chosen and they are 400 tall; else one page as wide as
+  /// 620 at most, as tall as that makes it, and never taller than the screen when the screen leaves it room enough. The
+  /// pages stand in the middle of the stage, which scrolls when they are taller (a phone held sideways). The stage's
+  /// padding is 10 16 (6 16 on a phone held sideways, 7 9 in full screen); the two pages are 6 apart, and touch when
+  /// «شكل الكتاب» is on.
   Widget _boxedStage(BoxConstraints stage, MobinColors c) {
     final screen = MediaQuery.sizeOf(context), short = TopBar.shortFor(screen);
     final top = _barRoom, foot = _foot, room = stage.maxHeight - top - foot;
     final w = stage.maxWidth - (_full ? 18 : 32), h = room - (_full ? 14 : 20);
-    var art = (math.min(w, 620) - 14) / BoxedPage.ratio;
-    if (h - 99 >= 460 || (w >= 700 && h - 99 >= 300)) art = math.min(art, h - 99); // on a wide screen a page is never cut by the screen's foot
+    final mode = widget.store.get('mode', 'auto'), fitTwo = ((w - 6) / 2 - 14) / BoxedPage.ratio, two = math.min(h - 99, fitTwo);
+    double art;
+    if (mode == '2' && w >= 700 && h - 99 >= 400) {
+      _cols = 2;
+      art = math.min(fitTwo, h - 99);
+    } else if (mode == 'auto' && w >= 700 && two >= 360) {
+      _cols = 2;
+      art = two;
+    } else {
+      _cols = 1;
+      art = (math.min(w, 620) - 14) / BoxedPage.ratio;
+      if (h - 99 >= 460 || (w >= 700 && h - 99 >= 300)) art = math.min(art, h - 99); // on a wide screen a page is never cut by the screen's foot
+    }
     final pad = _full ? const EdgeInsets.symmetric(horizontal: 9, vertical: 7) : EdgeInsets.symmetric(horizontal: 16, vertical: short ? 6 : 10);
+    // the book's look joins the two pages at the spine (not on a phone: the web app's bookOn())
+    final joined = _cols == 2 && spine && screen.shortestSide >= 600;
+    Widget page(int n) => BoxedPage(
+      key: ValueKey(n),
+      number: n,
+      meta: widget.meta,
+      source: widget.source,
+      colors: c,
+      artHeight: art,
+      spine: spine,
+      joined: joined,
+      lit: _lit(n),
+      face: _faceOf(n),
+      onSurah: () {
+        _page = n;
+        open(_placeOf(n, widget.meta.page(n).surahs.first), Level.surah);
+      },
+      onNumber: () {
+        _page = n;
+        open(_placeOf(n), Level.page);
+      },
+      onButtonDown: () => _onButton = true,
+    );
+    final shown = _shown, frame = BoxedPage.widthFor(art) * shown.length + (shown.length - 1) * (spine ? 0 : 6) + 28;
+    if (frame != _frame) {
+      _frame = frame; // (the bar was built before the stage: it is built again)
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    }
     return Padding(
       padding: EdgeInsets.only(top: top, bottom: foot),
       child: ColoredBox(
@@ -2041,24 +2129,25 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         child: SingleChildScrollView(
           key: const ValueKey('stage-scroll'),
           padding: pad,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: math.max(0, room - pad.vertical), minWidth: stage.maxWidth - pad.horizontal),
-            child: Center(
-              child: BoxedPage(
-                key: ValueKey(_page),
-                number: _page,
-                meta: widget.meta,
-                source: widget.source,
-                colors: c,
-                artHeight: art,
-                spine: spine,
-                lit: _lit(),
-                face: _face,
-                onSurah: () => open(_placeOf(_page, widget.meta.page(_page).surahs.first), Level.surah),
-                onNumber: () => open(_placeOf(_page), Level.page),
-                onButtonDown: () => _onButton = true,
-              ),
+          // (in the middle of the stage on whole points, as the browser sets the pages by their margins, auto: half
+          // of what is left on each side, rounded)
+          child: Container(
+            width: stage.maxWidth - pad.horizontal,
+            alignment: Alignment.topLeft,
+            padding: EdgeInsets.only(
+              left: math.max(0, (stage.maxWidth - pad.horizontal - (frame - 28)) / 2).roundToDouble(),
+              top: math.max(0, (room - pad.vertical - BoxedPage.heightFor(art)) / 2).roundToDouble(),
             ),
+            child: shown.length == 1
+                ? page(shown.single)
+                : Row(
+                    key: const ValueKey('spread'),
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    textDirection: TextDirection.rtl, // the odd page on the right of the open mushaf
+                    spacing: spine ? 0 : 6,
+                    children: [for (final n in shown) page(n)],
+                  ),
           ),
         ),
       ),
