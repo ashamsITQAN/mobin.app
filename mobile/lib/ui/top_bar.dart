@@ -17,6 +17,7 @@ class TopBar extends StatelessWidget {
     this.onRecite,
     this.onSettings,
     this.reciting = false,
+    this.onFind,
   });
   final MobinColors colors;
   final VoidCallback onTheme;
@@ -29,8 +30,20 @@ class TopBar extends StatelessWidget {
   /// «تسميع» is on: its tool is pressed (filled in the accent, its sign in the panel's colour).
   final bool reciting;
 
-  /// The bar's height on a screen of this width: its tools (42, or 38 on a narrow phone), 8 above and below, and its line.
-  static double heightFor(double screenWidth) => (screenWidth <= 366 ? 38 : 42) + 16 + 1;
+  /// On a wide screen the bar holds the search box «بحث وتنقّل» (on a phone held upright it floats over the page).
+  final VoidCallback? onFind;
+
+  /// A screen wider than a phone held upright (the web app's bar past 520 points): the app's name at the start, then
+  /// the tools in the web app's order, the search box among them, and the full-screen button.
+  static bool wideFor(Size screen) => screen.width > 520;
+
+  /// A wide screen of little height (a phone held sideways): one slim bar (the web app's
+  /// `(orientation:landscape) and (max-height:520px)`).
+  static bool shortFor(Size screen) => screen.width > screen.height && screen.height <= 520;
+
+  /// The bar's height on a screen of this size: its tools (42, or 38 on a narrow phone), 8 above and below (4 on a
+  /// phone held sideways), and its line.
+  static double heightFor(Size screen) => (screen.width <= 366 ? 38 : 42) + (wideFor(screen) && shortFor(screen) ? 8 : 16) + 1;
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +70,8 @@ class TopBar extends StatelessWidget {
         ),
       ),
     );
+    final screen = MediaQuery.sizeOf(context);
+    if (wideFor(screen)) return _wide(context, screen, tool);
     return Container(
       decoration: BoxDecoration(
         color: colors.panel,
@@ -88,6 +103,96 @@ class TopBar extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+
+  // The web app's .bar past 520 points: padding 8 16 and gaps of 10; up to 640 gaps of 6, sides of 10, the name at 15
+  // and no «نسخة تجريبية»; a phone held sideways: padding 4 12, gaps of 6, the name at 14, nothing stretched between
+  // the name and the tools. Past 700 the search box is 128 wide; below, it takes the room left, up to 320.
+  Widget _wide(BuildContext context, Size screen, Widget Function(String, MobinIcon, VoidCallback?, {bool pressed}) tool) {
+    final short = shortFor(screen), small = screen.width <= 640;
+    final gap = short || small ? 6.0 : 10.0;
+    final ui = TextStyle(fontFamily: 'IBM Plex Sans Arabic', color: colors.ink, fontSize: short ? 14 : (small ? 15 : 17), fontWeight: FontWeight.w600);
+    final find = Semantics(
+      button: true,
+      label: 'البحث والتنقل',
+      excludeSemantics: true,
+      child: Material(
+        color: colors.paper,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: colors.line),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const ValueKey('bar-find'),
+          onTap: onFind,
+          child: Container(
+            height: 42,
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                MobinIcon.search.draw(30, colors.ink),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    'بحث وتنقّل',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ui.copyWith(fontSize: 14, fontWeight: FontWeight.w400, color: colors.muted),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final tools = <Widget>[
+      if (full) tool('الخروج من ملء الشاشة', MobinIcon.fullExit, onFull) else tool('ملء الشاشة', MobinIcon.fullEnter, onFull),
+      tool('مساحتي: خططي وأهدافي ونشاطي وعلاماتي وتعليقاتي', MobinIcon.mySpace, onMySpace),
+      tool('الحفظ', MobinIcon.hifz, onHifz),
+      tool('تسميع', MobinIcon.recite, onRecite, pressed: reciting),
+      tool('الفهرس', MobinIcon.index, onIndex),
+      if (screen.width > 700)
+        SizedBox(width: 128, child: find)
+      else
+        Flexible(
+          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 320), child: find),
+        ),
+      tool(colors.dark ? 'الوضع النهاري' : 'الوضع الليلي', colors.dark ? MobinIcon.sun : MobinIcon.moon, onTheme),
+      tool('الإعدادات', MobinIcon.settings, onSettings),
+    ];
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.panel,
+        border: Border(bottom: BorderSide(color: colors.line)),
+      ),
+      padding: EdgeInsets.symmetric(horizontal: short ? 12 : (small ? 10 : 16), vertical: short ? 4 : 8),
+      child: Row(
+        children: [
+          Flexible(
+            child: Text('مبين – القرآن الكريم', key: const ValueKey('bar-title'), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: ui),
+          ),
+          if (!short && !small) ...[
+            SizedBox(width: gap),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+              decoration: BoxDecoration(
+                border: Border.all(color: colors.line),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                'نسخة تجريبية',
+                style: ui.copyWith(fontSize: 12, fontWeight: FontWeight.w400, color: colors.muted),
+              ),
+            ),
+          ],
+          if (!short) const Spacer(),
+          for (final t in tools) ...[SizedBox(width: gap), t],
+        ],
       ),
     );
   }

@@ -183,8 +183,9 @@ void main() {
   });
 
   // Entering and leaving full screen, the page is drawn from where it really stood to where it really stands: its first
-  // frame is the old place exactly, and no edge ever passes beyond its two ends (the jolt Ahmad saw at the foot).
-  for (final size in const [Size(390, 844), Size(390, 1500), Size(600, 700), Size(392.7, 786.5)]) {
+  // frame is the old place exactly, and no edge ever passes beyond its two ends (the jolt Ahmad saw at the foot). (Each
+  // size is a page fitted to the screen; past 520 wide and not tall enough, the page is a box of its own.)
+  for (final size in const [Size(390, 844), Size(390, 1500), Size(500, 700), Size(392.7, 786.5)]) {
     testWidgets('full screen comes and goes without a jolt on a screen of ${size.width} x ${size.height}', (tester) async {
       await loadFonts();
       await pumpApp(tester, page: 2, size: size);

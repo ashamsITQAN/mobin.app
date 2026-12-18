@@ -1,4 +1,4 @@
-// One page of the mushaf on a phone held upright: the surah and juz at its head, the printed page between two gold
+// One page of the mushaf on a phone held upright (and [BoxedPage] on a wider screen): the surah and juz at its head, the printed page between two gold
 // lines, and its number at the foot. The sizes are the web app's (body.fit .head, .art, .foot).
 import 'package:material_ui/material_ui.dart';
 
@@ -232,11 +232,195 @@ class PageShell extends StatelessWidget {
   }
 }
 
+/// The page on a screen wider than a phone held upright (the web app's .page): a box with a line round it and round
+/// corners, its leaves' edges showing on its outer side; a head of 57 with the surah and the juz; the printed page whole
+/// between two gold lines, [artHeight] high (the lines included); and a foot of 38 with the page's number.
+class BoxedPage extends StatelessWidget {
+  const BoxedPage({
+    super.key,
+    required this.number,
+    required this.meta,
+    required this.source,
+    required this.colors,
+    required this.artHeight,
+    this.lit = PageLit.none,
+    this.face,
+    this.spine = false,
+    this.onSurah,
+    this.onNumber,
+    this.onButtonDown,
+  });
+  final int number;
+  final Meta meta;
+  final PageSource source;
+  final MobinColors colors;
+  final double artHeight;
+  final PageLit lit;
+  final PageFace? face;
+
+  /// «شكل الكتاب»: the page darkens toward the spine (body.spine .page::after).
+  final bool spine;
+  final VoidCallback? onSurah, onNumber, onButtonDown;
+
+  /// The printed page's width to its height (RATIO).
+  static const ratio = 345 / 550;
+
+  /// The page's width for a drawing [artHeight] high: Math.round(artH * RATIO + 14).
+  static double widthFor(double artHeight) => (artHeight * ratio + 14).roundToDouble();
+
+  /// Its height: the head, the drawing, the foot and the line round it.
+  static double heightFor(double artHeight) => 57 + artHeight.roundToDouble() + 38 + 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final pm = meta.page(number), right = number.isOdd;
+    Widget own(Widget child) => Listener(onPointerDown: (_) => onButtonDown?.call(), child: child);
+    final head = TextStyle(fontFamily: 'Amiri', fontSize: 17, color: colors.headInk);
+    final surah = own(
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onSurah,
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: lit.head ? colors.tintStrong : null, borderRadius: BorderRadius.circular(6)),
+          child: Padding(
+            // (the browser sets this writing half a point lower in its line than Flutter does)
+            padding: const EdgeInsets.fromLTRB(8, 5, 8, 4),
+            child: Text(meta.surahName(pm.surahs.first), style: lit.head ? head.copyWith(color: colors.accent) : head),
+          ),
+        ),
+      ),
+    );
+    // (the browser's line of these words is 4 points longer at its end, past the number)
+    final juz = Padding(padding: const EdgeInsets.only(top: 1, left: 4), child: Text('الجزء ${ar(pm.juz)}', style: head));
+    final mark = SizedBox(width: 34, height: 34, child: Center(child: MobinIcon.bookmark.draw(21, colors.headInk, stroke: 1.7)));
+    final line = colors.line, paper = colors.paper, side = right ? 1.0 : -1.0;
+    final art = artHeight.roundToDouble();
+    return SizedBox(
+      width: widthFor(artHeight),
+      height: heightFor(artHeight),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: paper,
+          border: Border.all(color: line),
+          borderRadius: BorderRadius.circular(10),
+          // the leaves under it, their edges on the outer side, and its shadow (.page.rt / .page.lt; the browser draws
+          // the first of its list on top, Flutter the last)
+          boxShadow: [
+            BoxShadow(color: const Color.fromRGBO(0, 0, 0, .22), offset: Offset(13 * side, 3), blurRadius: 11.26),
+            BoxShadow(color: line, offset: Offset(7 * side, 0)),
+            BoxShadow(color: paper, offset: Offset(6 * side, 0)),
+            BoxShadow(color: line, offset: Offset(4 * side, 0)),
+            BoxShadow(color: paper, offset: Offset(3 * side, 0)),
+            BoxShadow(color: line, offset: Offset(1 * side, 0)),
+          ],
+        ),
+        child: FutureBuilder<MushafPage>(
+          future: source.page(number),
+          initialData: source.peek(number),
+          builder: (context, snap) {
+            final page = snap.data;
+            final layout = page == null ? null : PageLayout.printed(page, art - 2);
+            face?.show(page, layout);
+            // (inside the line round the box: a decoration's line does not push what is in it)
+            return Stack(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(1),
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        key: const ValueKey('page-head'),
+                        height: 57,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: right
+                                ? [
+                                    surah,
+                                    Row(mainAxisSize: MainAxisSize.min, children: [juz, mark]),
+                                  ]
+                                : [
+                                    Row(mainAxisSize: MainAxisSize.min, children: [mark, surah]),
+                                    juz,
+                                  ],
+                          ),
+                        ),
+                      ),
+                      Container(
+                        height: art,
+                        margin: const EdgeInsets.symmetric(horizontal: 6),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            top: BorderSide(color: layout != null && layout.opensWithBanner ? const Color(0x00000000) : colors.mark),
+                            bottom: BorderSide(color: colors.mark),
+                          ),
+                        ),
+                        child: page == null
+                            ? Center(
+                                child: Text(snap.hasError ? 'تعذّر تحميل الصفحة. أعد المحاولة.' : 'جارٍ تحميل الصفحة…', style: TextStyle(color: colors.muted, fontSize: 15)),
+                              )
+                            : Semantics(
+                                container: true,
+                                image: true,
+                                label: 'صفحة المصحف $number',
+                                child: RepaintBoundary(
+                                  child: CustomPaint(key: face?.key, painter: PagePainter(page, layout!, colors, lit), size: Size.infinite),
+                                ),
+                              ),
+                      ),
+                      SizedBox(
+                        key: const ValueKey('page-foot'),
+                        height: 38,
+                        child: Center(
+                          child: own(
+                            GestureDetector(
+                              onTap: onNumber,
+                              child: _PageNumber(number: number, right: right, colors: colors, open: lit.foot, noted: lit.ground.page(number), big: true),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (spine)
+                  Positioned(
+                    top: 0,
+                    bottom: 0,
+                    left: right ? 0 : null,
+                    right: right ? null : 0,
+                    width: (widthFor(artHeight) - 2) * .09,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: right ? Alignment.centerLeft : Alignment.centerRight,
+                            end: right ? Alignment.centerRight : Alignment.centerLeft,
+                            colors: const [Color.fromRGBO(0, 0, 0, .22), Color.fromRGBO(0, 0, 0, .07), Color.fromRGBO(0, 0, 0, 0)],
+                            stops: const [0, .3, 1],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
 /// The number sits in the middle of the foot, and a small arrow beside its box points to the page's own side of the
 /// spread, with the box's shadow falling the same way.
 class _PageNumber extends StatelessWidget {
-  const _PageNumber({required this.number, required this.right, required this.colors, this.open = false, this.noted});
+  const _PageNumber({required this.number, required this.right, required this.colors, this.open = false, this.noted, this.big = false});
   final int number;
+
+  /// On a wide screen (.foot button): 16 points, at least 48 wide, its padding 4 8, as high as the foot (38).
+  final bool big;
   final bool right, open; // (open in the window: .page.sel .foot button)
 
   /// The colour of the reader's note on this page: the number stands on it, in a frame of it (.foot button.noted).
@@ -253,8 +437,8 @@ class _PageNumber extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           Container(
-            constraints: const BoxConstraints(minWidth: 44, maxHeight: 24, minHeight: 24),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            constraints: big ? const BoxConstraints(minWidth: 48, maxHeight: 38, minHeight: 38) : const BoxConstraints(minWidth: 44, maxHeight: 24, minHeight: 24),
+            padding: EdgeInsets.symmetric(horizontal: big ? 8 : 10),
             decoration: BoxDecoration(
               color: open
                   ? Color.alphaBlend(colors.tintStrong, colors.paper)
@@ -269,12 +453,12 @@ class _PageNumber extends StatelessWidget {
               widthFactor: 1,
               child: Text(
                 ar(number),
-                style: TextStyle(fontFamily: 'Amiri', fontSize: 14, height: 1, color: open ? colors.accent : colors.ink),
+                style: TextStyle(fontFamily: 'Amiri', fontSize: big ? 16 : 14, height: 1, color: open ? colors.accent : colors.ink),
               ),
             ),
           ),
           Positioned(
-            top: 7,
+            top: big ? 14 : 7,
             left: right ? null : -7,
             right: right ? -7 : null,
             child: CustomPaint(size: const Size(5, 10), painter: _Arrow(colors.mark, right)),
