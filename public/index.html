@@ -3747,7 +3747,7 @@ async function qtTurn(me) {
     let p = 0; for (const h of H) for (let j = p; j < Math.min(exp.length, p + 4); j++) if (exp[j].id === h) { p = j + 1; break; }
     if (live()) { const keys = [...new Set(exp.slice(0, p).map((x) => x.key))], wd = keys[keys.length - 1] || ""; if (wd !== me.wd || keys.length !== me.ph.length) { me.ph = keys; me.wd = wd; paintWords(); } } } }
   catch (e) { if (!e || e.code !== "cancelled") console.warn("[turns]", e && e.code, e); }
-  if (QT.ses === ses && live()) { qtStop(); QT.say = "ردّد ثم اضغط «التالي»"; paintPlayer(); }   // the model's take ended by itself (its time limit): the learner goes on by hand
+  if (QT.ses === ses && live()) { qtStop(); paintPlayer(); }   // the model's take ended by itself (its time limit): the learner goes on by hand, and the player says so («ردّد ثم اضغط «التالي»»; it said «انتظر» while nothing was awaited)
 }
 function qtStop() {   // end the learner's turn, if one is running
   clearInterval(QT.timer); QT.timer = null; QT.say = ""; QT.prog = 0; QT.prepping = false; QT.run += 1;
