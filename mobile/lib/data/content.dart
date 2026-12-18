@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import 'place.dart';
 import 'projects.dart';
+import 'tajweed.dart';
 
 /// Reads a file of the site by its path there ("content/al-mokhtasar/003.json"), or a whole address.
 typedef ReadText = Future<String> Function(String path);
@@ -51,16 +52,21 @@ class Mutashabihat {
   final Map<String, MutPhrase> phrases;
   final by = <String, List<({String id, int from, int to})>>{};
 
-  /// The phrases of [ayah], each once, by where they begin in it.
-  List<({String id, int from, int to})> of(String ayah) {
+  /// The phrases of [ayah], each once, by where they begin in it; those that hold the word [focus] first.
+  List<({String id, int from, int to})> of(String ayah, {int focus = 0}) {
     final once = <String, ({String id, int from, int to})>{};
     for (final r in by[ayah] ?? const <({String id, int from, int to})>[]) {
       once[r.id] = r;
     }
     final out = once.values.toList();
+    bool before(({String id, int from, int to}) a, ({String id, int from, int to}) b) {
+      final fa = focus >= a.from && focus <= a.to, fb = focus >= b.from && focus <= b.to;
+      return fa != fb ? fa : a.from < b.from;
+    }
+
     // (a stable sort, as a browser's: phrases that begin at one word keep their order)
     for (var i = 1; i < out.length; i++) {
-      for (var j = i; j > 0 && out[j - 1].from > out[j].from; j--) {
+      for (var j = i; j > 0 && before(out[j], out[j - 1]); j--) {
         final t = out[j];
         out[j] = out[j - 1];
         out[j - 1] = t;
@@ -90,6 +96,36 @@ class ContentSource {
     _mut = null;
     return Future<Mutashabihat>.error(e, s);
   });
+
+  Future<({Map<String, List<int>> words, Set<String> missing})?>? _qir;
+
+  /// The words the readers differ on, ayah by ayah (the site's data/qiraat.json, made with the site); [missing]: the
+  /// ayat it could not be made for, which are asked of the service itself. Nothing when it cannot be read (asked for
+  /// again the next time).
+  Future<({Map<String, List<int>> words, Set<String> missing})?> qiraatIndex() => _qir ??= json('data/qiraat.json')
+      .then<({Map<String, List<int>> words, Set<String> missing})?>(
+        (j) => (
+          words: {
+            for (final e in ((j['w'] ?? const {}) as Map<String, dynamic>).entries) e.key: [for (final n in e.value as List) (n as num).toInt()],
+          },
+          missing: {...((j['missing'] ?? const []) as List).cast<String>()},
+        ),
+      )
+      .onError<Object>((_, _) {
+        _qir = null;
+        return null;
+      });
+
+  Future<TajweedRules>? _tj;
+
+  /// The hukums of tajweed, their categories and topics (the site's data/tajweed-rules.json), read once.
+  Future<TajweedRules> tajweedRules() => _tj ??= json('data/tajweed-rules.json').then(TajweedRules.parse).onError<Object>((e, s) {
+    _tj = null;
+    return Future<TajweedRules>.error(e, s);
+  });
+
+  /// The hukums on each character of each word of a page: {"2:6:1": [[place, hukum, ...], ...]}.
+  Future<Map<String, dynamic>> tajweedPage(int page) async => (await json('content/tajweed/${_pad(page)}.json')) as Map<String, dynamic>;
 
   Future<Map<String, List<double>>>? _gaps;
 

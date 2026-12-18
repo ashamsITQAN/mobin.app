@@ -2,6 +2,7 @@
 // what the page shows of it at once (feature «الإعدادات» of docs/native/ACCEPTANCE.md).
 import 'dart:convert';
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobin/index/index_sheet.dart';
@@ -9,6 +10,7 @@ import 'package:mobin/mushaf/reader_screen.dart';
 import 'package:mobin/sheet/place_sheet.dart';
 import 'package:mobin/settings/settings_sheet.dart';
 import 'package:mobin/ui/colors.dart';
+import 'package:mobin/ui/exact_text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support.dart';
@@ -19,6 +21,8 @@ void main() {
   SettingsSheetState sheet(WidgetTester tester) => tester.state<SettingsSheetState>(find.byType(SettingsSheet, skipOffstage: false));
   Future<String?> kept(String key) async => (await SharedPreferences.getInstance()).getString('iqra-$key');
   Finder key(String k) => find.byKey(ValueKey(k));
+  // (an explanation is drawn line by line: it is found by the whole of what it says)
+  Finder written(String words) => find.byWidgetPredicate((w) => w is ExactText && w.text == words);
   String said(WidgetTester tester, String k) => tester.widget<Text>(key(k)).data!;
 
   Future<void> open(WidgetTester tester, {int page = 3, Map<String, Object> more = const {}, SettingsTab? tab, Future<void> Function(bool on)? keepAwake}) async {
@@ -125,18 +129,39 @@ void main() {
   testWidgets('«i» shows a setting\'s explanation and hides it again, and is not a press on the row', (tester) async {
     await open(tester);
     const words = 'لا تنطفئ الشاشة ما دام التطبيق ظاهرًا أمامك. قد يزيد استهلاك البطارية.';
-    expect(find.text(words), findsNothing);
+    expect(written(words), findsNothing);
     final before = tester.getSize(key('opt-awake')).height;
     expect(before, 52);
     await press(tester, 'i-awake');
-    expect(find.text(words), findsOneWidget);
+    expect(written(words), findsOneWidget);
     expect(said(tester, 'st-awake'), 'مفعّل');
     expect(tester.getSize(key('opt-awake')).height, greaterThan(before));
-    await tester.tap(find.text(words)); // a press on the explanation is not a press on the row either
+    await tester.tap(written(words)); // a press on the explanation is not a press on the row either
     await tester.pumpAndSettle();
     expect(said(tester, 'st-awake'), 'مفعّل');
     await press(tester, 'i-awake');
-    expect(find.text(words), findsNothing);
+    expect(written(words), findsNothing);
+  });
+
+  testWidgets('the five kinds of words coloured: each as wide as its word and an equal share of the rest, so the long one is whole on a narrow phone', (tester) async {
+    await loadFonts();
+    await pumpApp(tester, page: 3, size: const Size(360, 800));
+    reader(tester).setSettings(true);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(settingsTabNames[SettingsTab.look]!));
+    await tester.pumpAndSettle();
+    await press(tester, 'opt-wmark');
+    final names = ['بلا', 'الغريب', 'المتشابهات', 'القراءات', 'التجويد'];
+    final written = [for (final n in names) find.descendant(of: key('seg-wmark'), matching: find.text(n))];
+    final room = [for (final f in written) tester.getSize(f).width], needs = [for (final f in written) tester.renderObject<RenderParagraph>(f).getMaxIntrinsicWidth(double.infinity)];
+    for (var i = 0; i < names.length; i++) {
+      expect(room[i], greaterThanOrEqualTo(needs[i]), reason: '${names[i]} is whole');
+      // what is left of each choice's room after its word is the same for all
+      expect(room[i] - needs[i], moreOrLessEquals(room[0] - needs[0], epsilon: .01));
+    }
+    expect(room[2], greaterThan(room[1])); // (in equal shares «المتشابهات» ran 7 points past its own)
+    // all five fill the frame: 2 of its line, 4 of the lines between them, 12 of room round each word
+    expect(room.reduce((a, b) => a + b) + 2 + 4 + 60, moreOrLessEquals(tester.getSize(key('seg-wmark')).width, epsilon: .01));
   });
 
   testWidgets('a choice: the row shows what is chosen, a press opens the choices, and choosing keeps it and folds them away', (tester) async {

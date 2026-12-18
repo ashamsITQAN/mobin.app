@@ -174,27 +174,66 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     for (final n in [_page - 1, _page + 1, _page + 2]) {
       if (n >= widget.meta.first && n <= widget.meta.last) widget.source.page(n).ignore();
     }
-    _markGharib(_page);
+    _mark(_page);
   }
 
-  // ---------- the words of the ghareeb ----------
-  // The ghareeb's entries name, for each ayah, the words they explain («الكلمات»: one line for each entry, the place
-  // of its word or words in the ayah, "3" or "3-5"). Those words are written in red on the page while «تمييز
-  // الكلمات» is on the ghareeb (the web app's markGharib()).
-  final _gharib = <int, Set<String>>{};
+  // ---------- the words and letters coloured on the page («تمييز الكلمات») ----------
+  // One kind at a time (the web app's markGharib, markMut, markQir, markTajweed): the ghareeb's words in red, the
+  // words of a phrase that recurs elsewhere in blue, the words the readers differ on in purple, or the letters of
+  // the hukums of tajweed the reader chose, each in its category's colour.
+  final _marks = <int, PageMarks>{};
+  String _marksOf = '';
 
-  /// The red words of the page shown.
-  Set<String> get gharibWords => widget.store.wordMark == 'gharib' ? (_gharib[_page] ?? const {}) : const {};
+  /// What the marks kept are of: the kind, the services hidden and, for tajweed, the hukums chosen. Marks made for
+  /// another choice are thrown away.
+  String get _marksNow {
+    final kind = widget.store.wordMark;
+    return kind.isEmpty ? '' : '$kind|${widget.store.get('hidden', '[]')}|${kind == 'tj' ? widget.store.get('tjrules', 'null') : ''}';
+  }
 
-  Future<void> _markGharib(int page) async {
-    final gp = widget.projects.gharib;
-    if (gp == null || _gharib.containsKey(page) || widget.store.wordMark != 'gharib' || _hiddenServices.contains(gp.id)) return;
-    final Map<String, dynamic> data;
+  /// The marks of the page shown.
+  PageMarks get marks => _marksOf == _marksNow ? (_marks[_page] ?? PageMarks.none) : PageMarks.none;
+
+  Future<void> _mark(int page) async {
+    final now = _marksNow, kind = widget.store.wordMark;
+    if (now != _marksOf) {
+      _marks.clear();
+      _marksOf = now;
+    }
+    if (kind.isEmpty || _marks.containsKey(page)) return;
+    final PageMarks? made;
     try {
-      data = (await widget.content.json(gp.file!.replaceAll('{page}', page.toString().padLeft(3, '0')))) as Map<String, dynamic>;
+      made = await switch (kind) {
+        'gharib' => _gharibOf(page),
+        'mut' => _mutOf(page),
+        'qir' => _qirOf(page),
+        'tj' => _tajweedOf(page),
+        _ => Future<PageMarks?>.value(),
+      };
     } catch (_) {
       return; // (asked for again the next time the page is shown)
     }
+    if (made == null || now != _marksNow || now != _marksOf) return;
+    _marks[page] = made;
+    if (mounted && page == _page && !made.isEmpty) setState(() {});
+  }
+
+  /// The words of the ayat printed on [page], by their ayah.
+  Future<Map<String, List<int>>> _wordsOn(int page) async {
+    final out = <String, List<int>>{};
+    for (final w in (await widget.source.page(page)).root.byClass('word')) {
+      final k = w['data-word-key'], cut = k?.lastIndexOf(':') ?? -1;
+      if (cut > 0) (out[k!.substring(0, cut)] ??= []).add(int.parse(k.substring(cut + 1)));
+    }
+    return out;
+  }
+
+  // The ghareeb's entries name, for each ayah, the words they explain («الكلمات»: one line for each entry, the place
+  // of its word or words in the ayah, "3" or "3-5").
+  Future<PageMarks?> _gharibOf(int page) async {
+    final gp = widget.projects.gharib;
+    if (gp == null || _hiddenServices.contains(gp.id)) return null;
+    final data = (await widget.content.json(gp.file!.replaceAll('{page}', page.toString().padLeft(3, '0')))) as Map<String, dynamic>;
     final words = <String>{};
     for (final e in data.entries) {
       final lines = e.value is Map ? '${e.value['الكلمات'] ?? ''}' : '';
@@ -206,8 +245,67 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         }
       }
     }
-    _gharib[page] = words;
-    if (mounted && page == _page && words.isNotEmpty) setState(() {});
+    return PageMarks(kind: 'gharib', words: words);
+  }
+
+  // Every word of the page that lies in a phrase which recurs elsewhere in the mushaf.
+  Future<PageMarks?> _mutOf(int page) async {
+    final d = await widget.content.mut(), words = <String>{};
+    (await _wordsOn(page)).forEach((ayah, ns) {
+      final ranges = d.by[ayah];
+      if (ranges == null) return;
+      for (final n in ns) {
+        if (ranges.any((r) => n >= r.from && n <= r.to)) words.add('$ayah:$n');
+      }
+    });
+    return PageMarks(kind: 'mut', words: words);
+  }
+
+  // The words the readers differ on: from the list made with the site; an ayah the list lacks is asked of the
+  // service itself, and the words that have a reading there are taken.
+  Future<PageMarks?> _qirOf(int page) async {
+    Project? p;
+    for (final x in widget.projects.all) {
+      if (x.qiraat) {
+        p = x;
+        break;
+      }
+    }
+    if (p == null || _hiddenServices.contains(p.id)) return null;
+    final index = await widget.content.qiraatIndex(), words = <String>{};
+    await Future.wait([
+      for (final e in (await _wordsOn(page)).entries)
+        () async {
+          final ayah = e.key;
+          if (index != null && !index.missing.contains(ayah)) {
+            for (final n in index.words[ayah] ?? const <int>[]) {
+              if (e.value.contains(n)) words.add('$ayah:$n');
+            }
+            return;
+          }
+          final Map<String, dynamic> data;
+          try {
+            data = await widget.content.entries(p!, Place(page: page, surah: int.parse(ayah.split(':')[0]), ayah: ayah));
+          } catch (_) {
+            return;
+          }
+          data.forEach((word, entry) {
+            if (entry is Map && ContentSource.readings(entry['النص']).isNotEmpty) words.add(word);
+          });
+        }(),
+    ]);
+    return PageMarks(kind: 'qir', words: words);
+  }
+
+  // The letters of the hukums of tajweed the reader chose (the suggested ones until then).
+  Future<PageMarks?> _tajweedOf(int page) async {
+    final (rules, rows) = await (widget.content.tajweedRules(), widget.content.tajweedPage(page)).wait;
+    final chosen = rules.chosen(widget.store.get('tjrules', 'null')), letters = <String, Map<int, String>>{};
+    rows.forEach((word, chars) {
+      final at = chars is List ? rules.letters(chars, chosen) : const <int, String>{};
+      if (at.isNotEmpty) letters[word] = at;
+    });
+    return PageMarks(kind: 'tj', letters: letters);
   }
 
   Set<String> get _hiddenServices {
@@ -427,14 +525,45 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     return Place(page: page, surah: int.parse(w.ayah.split(':')[0]), ayah: w.ayah);
   }
 
+  /// The kind of colour a word wears on the page now ("gharib", "mut", "qir"), if any.
+  String? _coloured(Hit h) => !h.isMark && marks.words.contains(h.word) ? marks.kind : null;
+
+  /// Whether a press on [h] opens the word by itself: touching by word, or a word the readers differ on while those
+  /// are coloured; never a coloured word of the ghareeb or of a recurring phrase, which open their ayah.
+  bool _opensWord(Hit h) {
+    final kind = _coloured(h);
+    return !h.isMark && (!_byAyah || kind == 'qir') && kind != 'gharib' && kind != 'mut';
+  }
+
+  /// The word of a recurring phrase last pressed while those were coloured: its phrases come first in its ayah's list.
+  String mutFocus = '';
+
   /// Opens the window for what was pressed: an ayah's number or (touching by ayah) a word opens the ayah, a word
-  /// (touching by word) opens the word, a surah's banner opens the surah.
+  /// (touching by word) opens the word, a surah's banner opens the surah. A coloured word opens what its colour
+  /// stands for, whatever tab was open last: the readings of the word, the phrases of its ayah that recur, or the
+  /// ghareeb of its ayah.
   void openAt(Object target) {
     if (target is SurahBanner) return open(_placeOf(_page, target.surah), Level.surah);
     if (target is! Hit) return;
-    final surah = int.parse(target.ayah.split(':')[0]);
-    if (target.isMark || _byAyah) return open(Place(page: _page, surah: surah, ayah: target.ayah), Level.ayah);
-    open(Place(page: _page, surah: surah, ayah: target.ayah, word: target.word, text: target.node['data-rasm-uthmani']), Level.word);
+    final surah = int.parse(target.ayah.split(':')[0]), ayah = Place(page: _page, surah: surah, ayah: target.ayah);
+    final word = Place(page: _page, surah: surah, ayah: target.ayah, word: target.word, text: target.node['data-rasm-uthmani']);
+    switch (_coloured(target)) {
+      case 'qir':
+        _sheetMemory.tab[Level.word] = 'qiraat-word';
+        return open(word, Level.word);
+      case 'mut':
+        mutFocus = target.word!;
+        _sheetMemory.tab[Level.ayah] = 'mutashabihat';
+        return open(ayah, Level.ayah);
+      case 'gharib':
+        if (widget.projects.gharib case final gp?) {
+          _sheetMemory.tab[Level.ayah] = gp.group ?? gp.id;
+          if (gp.group != null) _sheetMemory.sub[gp.group!] = gp.id;
+          return open(ayah, Level.ayah);
+        }
+    }
+    if (target.isMark || _byAyah) return open(ayah, Level.ayah);
+    open(word, Level.word);
   }
 
   void open(Place place, Level level) {
@@ -472,6 +601,18 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       _gone = null;
       _find = false;
     });
+  }
+
+  /// «اختيار الأحكام الملوّنة» (under the colours of tajweed in a place's window): the settings open on «المظهر
+  /// والتلوين», at the hukums coloured when the page is coloured by tajweed.
+  int _rulesAsked = 0;
+  void openRules() {
+    close();
+    setState(() {
+      _settingsTab = SettingsTab.look;
+      _rulesAsked++;
+    });
+    setSettings(true);
   }
 
   /// The screen stays lit while the app is in front of the reader, unless the reader turned that off.
@@ -598,7 +739,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     final shown = _pressShown;
     if (shown is SurahBanner) pressedSurah = shown.surah;
     if (shown is Hit) {
-      if (!shown.isMark && !_byAyah) {
+      if (_opensWord(shown)) {
         pressedWord = shown.word;
       } else {
         ayahs.add(shown.ayah);
@@ -618,7 +759,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           foot = at.page == _page;
       }
     }
-    return PageLit(ayahs: ayahs, found: _found, gharib: gharibWords, word: word, pressedWord: pressedWord, surah: surah, pressedSurah: pressedSurah, head: head, foot: foot);
+    return PageLit(ayahs: ayahs, found: _found, marks: marks, word: word, pressedWord: pressedWord, surah: surah, pressedSurah: pressedSurah, head: head, foot: foot);
   }
 
   // the index window, and the list it was last left on
@@ -975,15 +1116,17 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                               height: math.min(box.maxHeight * .84, 780),
                               child: SettingsSheet(
                                 store: widget.store,
+                                content: widget.content,
                                 colors: c,
                                 tab: _settingsTab,
+                                rules: _rulesAsked,
                                 onTab: (t) => setState(() => _settingsTab = t),
                                 theme: widget.theme,
                                 onTheme: (v) => widget.onThemeChoice?.call(v),
                                 onChanged: () {
                                   _wake();
-                                  _markGharib(_page);
                                   setState(() {});
+                                  _mark(_page);
                                 },
                                 onToast: toast,
                                 onClose: close,
@@ -1019,12 +1162,14 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                 memory: _sheetMemory,
                                 pageOf: widget.source.peek,
                                 ayat: widget.ayat,
-                                gharib: gharibWords,
+                                marks: marks,
+                                mutFocus: mutFocus,
                                 onLevel: setLevel,
                                 onStep: step,
                                 onClose: close,
                                 onToast: toast,
                                 onJump: jumpTo,
+                                onRules: openRules,
                                 onWord: (word, text) {
                                   final at = _place;
                                   if (at != null) setState(() => _place = Place(page: at.page, surah: at.surah, ayah: at.ayah, word: word, text: text));

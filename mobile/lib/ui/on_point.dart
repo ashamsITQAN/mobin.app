@@ -74,15 +74,22 @@ class RenderPointOrigin extends RenderProxyBox {
 /// Draws its child from the nearest whole point of its place under the [PointOrigin] above it: down the window, and
 /// with [across] from side to side too (a browser sets a drawing, such as a strip of the printed page, on a whole
 /// point both ways; a line of writing only down).
+///
+/// [at] is how far under the child's top the place that is set on a whole point lies: a browser rounds the top of a
+/// line's letters (the room between the face's highest and lowest reach), which stands under or over the line's own
+/// top when the line is higher or lower than that room.
 class OnPoint extends SingleChildRenderObjectWidget {
-  const OnPoint({super.key, this.across = false, super.child});
+  const OnPoint({super.key, this.across = false, this.at = 0, super.child});
   final bool across;
+  final double at;
 
   @override
-  RenderObject createRenderObject(BuildContext context) => RenderOnPoint(across);
+  RenderObject createRenderObject(BuildContext context) => RenderOnPoint(across, at);
 
   @override
-  void updateRenderObject(BuildContext context, RenderOnPoint renderObject) => renderObject.across = across;
+  void updateRenderObject(BuildContext context, RenderOnPoint renderObject) => renderObject
+    ..across = across
+    ..at = at;
 }
 
 /// Where [box]'s top stands under the [PointOrigin] above it, in the origin's measure, and how many of the origin's
@@ -105,7 +112,7 @@ class OnPoint extends SingleChildRenderObjectWidget {
 }
 
 class RenderOnPoint extends RenderProxyBox {
-  RenderOnPoint(this._across);
+  RenderOnPoint(this._across, [this._at = 0]);
 
   bool _across;
   set across(bool v) {
@@ -114,12 +121,20 @@ class RenderOnPoint extends RenderProxyBox {
     markNeedsPaint();
   }
 
+  double _at;
+  set at(double v) {
+    if (v == _at) return;
+    _at = v;
+    markNeedsPaint();
+  }
+
   /// How far the child is drawn from where it was laid.
   Offset get shift {
     final at = _under(this);
     if (at == null) return Offset.zero;
     final (place, scale) = at;
-    return Offset(_across ? ((place.dx + .5).floorToDouble() - place.dx) / scale : 0, ((place.dy + .5).floorToDouble() - place.dy) / scale);
+    final y = place.dy + _at * scale;
+    return Offset(_across ? ((place.dx + .5).floorToDouble() - place.dx) / scale : 0, ((y + .5).floorToDouble() - y) / scale);
   }
 
   @override

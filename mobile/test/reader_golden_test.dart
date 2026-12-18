@@ -11,17 +11,24 @@ import 'support.dart';
 void main() {
   setUpAll(loadFonts);
 
-  for (final (name, page, brightness) in [
-    ('page-001', 1, Brightness.light),
-    ('page-001-dark', 1, Brightness.dark),
-    ('page-002', 2, Brightness.light),
-    ('page-003', 3, Brightness.light),
-    ('page-176', 176, Brightness.light),
-    ('page-604', 604, Brightness.light),
+  // («تمييز الكلمات»: the ghareeb until the reader chooses; then the recurring phrases, the words the readers differ
+  // on, and the hukums of tajweed letter by letter, each held against the web app's page in the same colours)
+  for (final (name, page, brightness, mark) in [
+    ('page-001', 1, Brightness.light, null),
+    ('page-001-dark', 1, Brightness.dark, null),
+    ('page-002', 2, Brightness.light, null),
+    ('page-003', 3, Brightness.light, null),
+    ('page-176', 176, Brightness.light, null),
+    ('page-604', 604, Brightness.light, null),
+    ('page-003-mut', 3, Brightness.light, 'mut'),
+    ('page-003-qir', 3, Brightness.light, 'qir'),
+    ('page-003-tajweed', 3, Brightness.light, 'tj'),
+    ('page-003-tajweed-dark', 3, Brightness.dark, 'tj'),
+    ('page-001-tajweed', 1, Brightness.light, 'tj'),
   ]) {
     testWidgets(name, (tester) async {
       debugDisableShadows = false; // the page number and the search button carry real shadows
-      await pumpApp(tester, page: page, brightness: brightness);
+      await pumpApp(tester, page: page, brightness: brightness, more: {'iqra-wmark': ?mark});
       await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/$name.png'));
       debugDisableShadows = true;
     });

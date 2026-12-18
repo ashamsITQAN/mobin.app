@@ -4,7 +4,7 @@ import 'dart:ui' show Brightness;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show ValueKey;
+import 'package:material_ui/material_ui.dart' show Scrollable, ScrollableState, ValueKey;
 import 'package:mobin/app.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
 import 'package:mobin/sheet/place_sheet.dart';
@@ -83,5 +83,48 @@ void main() {
     await pumpApp(tester, page: 3, brightness: Brightness.dark);
     await open(tester, ayah, Level.ayah);
     await shot(tester, 'sheet-ayah-003-dark');
+  });
+
+  // «ألوان التجويد»: the hukums on the ayah and on a word with their colours, the page coloured by tajweed and not
+  // (held against the web app's window in the same four states: the same bands of the picture).
+  testWidgets('sheet-tajweed-003', (tester) async {
+    await pumpApp(tester, page: 3, more: const {'iqra-wmark': 'tj'});
+    await open(tester, ayah, Level.ayah);
+    await press(tester, 'tab-tajweed');
+    await press(tester, 'sub-tajweed-colors');
+    await shot(tester, 'sheet-tajweed-003');
+  });
+
+  testWidgets('sheet-tajweed-end-003', (tester) async {
+    await pumpApp(tester, page: 3, more: const {'iqra-wmark': 'tj'});
+    await open(tester, ayah, Level.ayah);
+    await press(tester, 'tab-tajweed');
+    await press(tester, 'sub-tajweed-colors');
+    final body = tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('sheet-body')), matching: find.byType(Scrollable)).first).position;
+    body.jumpTo(body.maxScrollExtent);
+    await shot(tester, 'sheet-tajweed-end-003');
+  });
+
+  testWidgets('sheet-tajweed-003-dark', (tester) async {
+    await pumpApp(tester, page: 3, brightness: Brightness.dark, more: const {'iqra-wmark': 'tj'});
+    await open(tester, ayah, Level.ayah);
+    await press(tester, 'tab-tajweed');
+    await press(tester, 'sub-tajweed-colors');
+    await shot(tester, 'sheet-tajweed-003-dark');
+  });
+
+  testWidgets('sheet-tajweed-off-003', (tester) async {
+    await pumpApp(tester, page: 3);
+    await open(tester, ayah, Level.ayah);
+    await press(tester, 'tab-tajweed');
+    await press(tester, 'sub-tajweed-colors');
+    await shot(tester, 'sheet-tajweed-off-003');
+  });
+
+  testWidgets('sheet-tajweed-word-003', (tester) async {
+    await pumpApp(tester, page: 3, more: const {'iqra-wmark': 'tj', 'iqra-touch': 'word'});
+    await open(tester, const Place(page: 3, surah: 2, ayah: '2:7', word: '2:7:3', text: 'عَلَىٰ'), Level.word);
+    await press(tester, 'tab-tajweed');
+    await shot(tester, 'sheet-tajweed-word-003');
   });
 }

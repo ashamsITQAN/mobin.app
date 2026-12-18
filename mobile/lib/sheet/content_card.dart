@@ -3,12 +3,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/projects.dart';
+import '../data/tajweed.dart';
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
 import '../ui/on_point.dart';
 import '../ui/start_box.dart';
 import 'mut_card.dart';
 import 'rich_text.dart';
+import 'tajweed_card.dart';
 import 'word_rows.dart';
 
 /// What a card has to show.
@@ -37,6 +39,13 @@ class CardMut extends CardBody {
   final Map<String, List<double>> gaps;
 }
 
+/// The hukums of tajweed found on the ayah or the word, by category; whether the page is coloured by them now.
+class CardTajweed extends CardBody {
+  const CardTajweed(this.lines, {required this.word, required this.marking});
+  final List<TjLine> lines;
+  final bool word, marking;
+}
+
 /// A line said in place of an entry.
 class CardWord extends CardBody {
   const CardWord(this.words, {this.unlinked = false});
@@ -53,13 +62,26 @@ class CardWord extends CardBody {
   /// A service this trial does not show yet.
   static const mutFailed = CardWord('تعذّر تحميل بيانات المتشابهات.');
   static const mutNone = CardWord('لا متشابهات مسجّلة لهذه الآية.');
+  static const tajweedFailed = CardWord('تعذّر تحميل بيانات التجويد. تحقق من الاتصال ثم أعد فتح النافذة.');
   static const later = CardWord('تأتي هذه الخدمة في مرحلة قادمة من نسخة التجربة.');
 }
 
 const _ui = 'IBM Plex Sans Arabic';
 
 class ContentCard extends StatelessWidget {
-  const ContentCard({super.key, required this.project, required this.body, required this.colors, required this.ayat, required this.rabt, this.picked, this.reveal = 0, this.onPick, this.onJump});
+  const ContentCard({
+    super.key,
+    required this.project,
+    required this.body,
+    required this.colors,
+    required this.ayat,
+    required this.rabt,
+    this.picked,
+    this.reveal = 0,
+    this.onPick,
+    this.onJump,
+    this.onRules,
+  });
   final Project project;
   final CardBody body;
   final MobinColors colors;
@@ -74,6 +96,9 @@ class ContentCard extends StatelessWidget {
 
   /// A touch on an ayah listed in the card: its page, and the ayah.
   final void Function(int page, String ayah)? onJump;
+
+  /// «اختيار الأحكام الملوّنة» under the colours of tajweed.
+  final VoidCallback? onRules;
 
   @override
   Widget build(BuildContext context) {
@@ -93,6 +118,8 @@ class ContentCard extends StatelessWidget {
     } else if (b is CardMut) {
       rows.add(MutList(groups: b.groups, gaps: b.gaps, colors: c, onJump: onJump ?? (_, _) {}));
       if (p.sourceLine case final line?) rows.add(para(line));
+    } else if (b is CardTajweed) {
+      rows.add(TajweedCard(lines: b.lines, word: b.word, marking: b.marking, colors: c, onRules: onRules ?? () {}, under: p.sourceLine != null));
     } else if (b is CardWords) {
       if (b.rows.isEmpty) {
         rows.add(para(b.qiraat ? 'لا خلاف بين القراء في كلمات هذه الآية.' : 'لا يوجد محتوى لهذه الآية.'));

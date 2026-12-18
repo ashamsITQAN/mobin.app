@@ -14,6 +14,7 @@ import '../data/place.dart';
 import '../data/projects.dart';
 import '../data/store.dart';
 import '../mushaf/page_data.dart';
+import '../mushaf/page_painter.dart' show PageMarks;
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
 import '../ui/icons.dart';
@@ -44,13 +45,15 @@ class PlaceSheet extends StatefulWidget {
     required this.memory,
     required this.pageOf,
     required this.ayat,
-    this.gharib = const {},
+    this.marks = PageMarks.none,
+    this.mutFocus = '',
     required this.onLevel,
     required this.onStep,
     required this.onClose,
     required this.onToast,
     required this.onWord,
     required this.onJump,
+    required this.onRules,
   });
   final Place place;
   final Level level;
@@ -67,8 +70,12 @@ class PlaceSheet extends StatefulWidget {
   /// The words of every ayah as commonly written (for the rows of an ayah's words).
   final AyatSource ayat;
 
-  /// The words the page colours as ghareeb.
-  final Set<String> gharib;
+  /// What the page colours («تمييز الكلمات»): the ayah's printed copy wears the same.
+  final PageMarks marks;
+
+  /// The word of a recurring phrase last pressed on the page ("2:7:10"): in its ayah's list of phrases, those that
+  /// hold it come first.
+  final String mutFocus;
   final ValueChanged<Level> onLevel;
 
   /// To the next (1) or the previous (-1) of the same kind.
@@ -82,6 +89,9 @@ class PlaceSheet extends StatefulWidget {
   /// A touch on an ayah listed in a card (one that holds a phrase of this ayah): the window closes and the mushaf
   /// goes to its page, the ayah shaded.
   final void Function(int page, String ayah) onJump;
+
+  /// «اختيار الأحكام الملوّنة»: the window closes and the settings open where the hukums coloured are chosen.
+  final VoidCallback onRules;
 
   /// What is said of a part of the window this trial does not have yet.
   static const later = 'يأتي في مرحلة قادمة من نسخة التجربة.';
@@ -237,14 +247,28 @@ class PlaceSheetState extends State<PlaceSheet> {
 
   /// The entry of [p] for the place, or the line that stands for it.
   Future<CardBody> _card(Project p, Level level, Place at) async {
-    // (services this trial does not show yet: the reader's notes, the topics, the colours of tajweed)
-    if (p.notes || p.topics || p.tj) return CardWord.later;
+    // (services this trial does not show yet: the reader's notes, the topics)
+    if (p.notes || p.topics) return CardWord.later;
+    if (p.tj) {
+      // The hukums of tajweed on the ayah or the word, with their colours (the web app's tajweedCard()).
+      try {
+        final (rules, rows) = await (widget.content.tajweedRules(), widget.content.tajweedPage(at.page)).wait;
+        final word = p.level == Level.word;
+        return CardTajweed(
+          rules.here(rows, (word ? at.word : at.ayah)!, word: word, chosen: rules.chosen(widget.store.get('tjrules', 'null'))),
+          word: word,
+          marking: widget.marks.kind == 'tj',
+        );
+      } catch (_) {
+        return CardWord.tajweedFailed;
+      }
+    }
     if (p.mut) {
       // The phrases of the ayah that recur (the web app's mutCard()): each with every ayah that holds it, in the
       // order of the mushaf, the phrase's words marked.
       try {
         final d = await widget.content.mut(), all = await widget.ayat.load(), key = at.ayah!, own = all.row(key);
-        final here = d.of(key);
+        final here = d.of(key, focus: widget.mutFocus.startsWith('$key:') ? int.tryParse(widget.mutFocus.substring(key.length + 1)) ?? 0 : 0);
         if (here.isEmpty || own == null) return CardWord.mutNone;
         final gaps = await widget.content.markGaps();
         int place(String k, int part) => int.parse(k.split(':')[part]);
@@ -494,7 +518,7 @@ class PlaceSheetState extends State<PlaceSheet> {
               ink: ink,
               colors: c,
               word: shown.level == Level.word ? at.word : _picked,
-              gharib: widget.gharib,
+              marks: widget.marks,
               maxHeight: MediaQuery.sizeOf(context).height * .46,
               onWord: shown.level == Level.word
                   ? (w) {
@@ -542,6 +566,7 @@ class PlaceSheetState extends State<PlaceSheet> {
             reveal: _reveal,
             onPick: (k) => setState(() => _picked = k),
             onJump: widget.onJump,
+            onRules: widget.onRules,
           ),
         );
       }

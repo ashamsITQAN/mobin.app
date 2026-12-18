@@ -10,9 +10,14 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/content.dart';
 import '../data/store.dart';
+import '../data/tajweed.dart';
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
+import '../ui/on_point.dart';
+
+part 'tajweed_rules.dart';
 
 enum SettingsTab { mushaf, look, recite, content, mine, news, contact }
 
@@ -37,8 +42,10 @@ class SettingsSheet extends StatefulWidget {
   const SettingsSheet({
     super.key,
     required this.store,
+    required this.content,
     required this.colors,
     required this.tab,
+    this.rules = 0,
     required this.onTab,
     required this.theme,
     required this.onTheme,
@@ -47,8 +54,15 @@ class SettingsSheet extends StatefulWidget {
     required this.onClose,
   });
   final Store store;
+
+  /// The site's files (the hukums of tajweed are named there).
+  final ContentSource content;
   final MobinColors colors;
   final SettingsTab tab;
+
+  /// Counts the times the hukums coloured were asked for from a place's window: each time, «أحكام التجويد
+  /// الملوّنة» is brought to the top of what scrolls.
+  final int rules;
   final ValueChanged<SettingsTab> onTab;
 
   /// «المظهر»: "auto" (the device's own), "light" or "dark".
@@ -73,6 +87,10 @@ class SettingsSheet extends StatefulWidget {
 
 class SettingsSheetState extends State<SettingsSheet> {
   final _info = <String>{}, _picks = <String>{};
+
+  // «أحكام التجويد الملوّنة»: the topics and the kinds left open, and the hukums once read
+  final _tjOpen = <String>{};
+  Future<TajweedRules>? _tjRules;
   final _tabs = ScrollController(), _tabsKey = GlobalKey();
   final _tabKeys = {for (final t in SettingsTab.values) t: GlobalKey()};
   final _closing = <Timer>[];
@@ -109,6 +127,24 @@ class SettingsSheetState extends State<SettingsSheet> {
   void didUpdateWidget(SettingsSheet oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.tab != widget.tab) _showTab();
+    if (oldWidget.rules != widget.rules) _showRules();
+  }
+
+  /// Brings «أحكام التجويد الملوّنة» to the top of what scrolls (as far as there is to scroll), once it is laid out
+  /// with its list. Nothing when the page is not coloured by tajweed: the card is not there.
+  final _rulesKey = GlobalKey();
+  Future<void> _showRules() async {
+    try {
+      await (_tjRules ??= widget.content.tajweedRules());
+    } catch (_) {
+      // (shown as it is, without its list)
+    }
+    if (!mounted) return;
+    setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final card = _rulesKey.currentContext;
+      if (card != null && mounted) Scrollable.ensureVisible(card);
+    });
   }
 
   @override
@@ -175,14 +211,19 @@ class SettingsSheetState extends State<SettingsSheet> {
     );
   }
 
-  /// A setting's name with «i» after it (a long name takes a second line; «i» stays beside it).
+  /// A setting's name with «i» after it (a long name takes a second line; «i» stays beside it). The name's line is as
+  /// high as the «i», which stands about the middle of the small letters: the name is drawn two thirds of a point
+  /// higher than the middle of that line.
   Widget _name(String id, String name, {double room = 32, bool said = true}) => Row(
     children: [
       Flexible(
         // (a row that is itself a switch or a choice says its name once, with its state)
         child: ExcludeSemantics(
           excluding: said,
-          child: ExactText(name, style: _ui.copyWith(fontSize: 14, fontWeight: FontWeight.w600), lineHeight: 20.3, hug: true),
+          child: Transform.translate(
+            offset: const Offset(0, -.65),
+            child: ExactText(name, style: _ui.copyWith(fontSize: 14, fontWeight: FontWeight.w600), lineHeight: 20.3, hug: true, onPoint: true),
+          ),
         ),
       ),
       const SizedBox(width: 6),
@@ -204,7 +245,7 @@ class SettingsSheetState extends State<SettingsSheet> {
             for (final l in lines)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
-                child: ExactText(l, style: _ui.copyWith(fontSize: 12.5, color: c.muted), lineHeight: 21.25),
+                child: ExactText(l, style: _ui.copyWith(fontSize: 12.5, color: c.muted), lineHeight: 21.25, onPoint: true),
               ),
           ],
         ),
@@ -217,14 +258,10 @@ class SettingsSheetState extends State<SettingsSheet> {
     key: ValueKey('opt-$id'),
     behavior: HitTestBehavior.opaque,
     onTap: onTap,
-    child: Container(
-      constraints: const BoxConstraints(minHeight: 52),
+    child: _card(
+      c,
+      minHeight: 52,
       padding: EdgeInsets.fromLTRB(12, first ? 6 : 12, 12, 6),
-      decoration: BoxDecoration(
-        color: c.panel,
-        border: Border.all(color: c.line),
-        borderRadius: BorderRadius.circular(12),
-      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -338,6 +375,7 @@ class SettingsSheetState extends State<SettingsSheet> {
           if (open)
             _Segments(
               key: ValueKey('seg-$id'),
+              byWord: id == 'wmark',
               colors: c,
               names: [for (final x in choices) x.name],
               pressed: choices.indexWhere((x) => x.value == chosen),
@@ -555,6 +593,32 @@ class SettingsSheetState extends State<SettingsSheet> {
         onPick: (v) => _change(() => store.set('wmark', v)),
         info: [_markHelp[mark] ?? ''],
       ),
+      if (mark == 'tj')
+        FutureBuilder<TajweedRules>(
+          key: _rulesKey,
+          future: _tjRules ??= widget.content.tajweedRules(),
+          builder: (context, rules) {
+            // (not read: asked for again the next time the settings are painted)
+            if (rules.hasError) _tjRules = null;
+            return _TajweedRules(
+              rules: rules,
+              colors: c,
+              chosen: rules.data?.chosen(store.get('tjrules', 'null')) ?? const {},
+              openTopics: {
+                for (final k in _tjOpen)
+                  if (k.startsWith('t:')) k.substring(2),
+              },
+              openKinds: {
+                for (final k in _tjOpen)
+                  if (k.startsWith('c:')) k.substring(2),
+              },
+              title: _name('tjrules', 'أحكام التجويد الملوّنة', room: 22, said: false),
+              info: _info.contains('tjrules') ? _TajweedRules.explanation : null,
+              onChosen: (now) => _change(() => store.set('tjrules', TajweedRules.keep(now))),
+              onOpen: (k) => setState(() => _tjOpen.contains(k) ? _tjOpen.remove(k) : _tjOpen.add(k)),
+            );
+          },
+        ),
       _tile(
         'waqf',
         'مرشد',
@@ -790,11 +854,16 @@ class SettingsSheetState extends State<SettingsSheet> {
               child: SingleChildScrollView(
                 key: PageStorageKey('settings-${widget.tab.name}'),
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final (n, w) in rows.indexed) ...[if (n > 0) const SizedBox(height: 6), w],
-                  ],
+                // (what a browser sets on a whole point of what scrolls is counted from here)
+                child: PointOrigin(
+                  pixelRatio: MediaQuery.devicePixelRatioOf(context),
+                  viewport: double.infinity,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (n, w) in rows.indexed) ...[if (n > 0) const SizedBox(height: 6), w],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -804,6 +873,27 @@ class SettingsSheetState extends State<SettingsSheet> {
     );
   }
 }
+
+/// A setting's card: a white ground with a line round it. A browser sets its upper and lower edges each on a whole
+/// point of what scrolls, so a card under an explanation of a broken height (lines 21.25 apart) is as sharp as the
+/// first. (What is in the card is set on whole points piece by piece, each from its own place: never the whole content
+/// at once, which would move a piece twice.)
+Widget _card(MobinColors c, {Key? key, required EdgeInsets padding, double minHeight = 0, required Widget child}) => EdgesOnPoint(
+  key: key,
+  ground: (canvas, box) {
+    final edge = RRect.fromRectAndRadius(box, const Radius.circular(12));
+    canvas.drawRRect(edge, Paint()..color = c.panel);
+    canvas.drawDRRect(edge, edge.deflate(1), Paint()..color = c.line);
+  },
+  child: ConstrainedBox(
+    constraints: BoxConstraints(minHeight: minHeight),
+    child: Padding(
+      // (the line round the card takes a point of every side)
+      padding: padding + const EdgeInsets.all(1),
+      child: child,
+    ),
+  ),
+);
 
 /// A switch one slides, in place of a tick box: 44 by 26, its knob at the start when off and at the end when on.
 class _Switch extends StatelessWidget {
@@ -928,10 +1018,10 @@ class _TickBox extends CustomPainter {
   bool shouldRepaint(_TickBox old) => old.on != on || old.dark != dark;
 }
 
-/// The choices of a setting side by side in one frame, each the same width; the chosen one is filled. A name too long
+/// The choices of a setting side by side in one frame, each the same width (or [byWord]); the chosen one is filled. A name too long
 /// for its share takes a second line; a single word too long for it runs past its own edge, as in the web app.
 class _Segments extends StatelessWidget {
-  const _Segments({super.key, required this.colors, required this.names, required this.pressed, required this.onPress, this.dim = const {}, this.rounded = false});
+  const _Segments({super.key, required this.colors, required this.names, required this.pressed, required this.onPress, this.dim = const {}, this.rounded = false, this.byWord = false});
   final MobinColors colors;
   final List<String> names;
   final int pressed;
@@ -941,10 +1031,19 @@ class _Segments extends StatelessWidget {
   /// Buttons of their own (the hints): each keeps its rounded corners inside the frame.
   final bool rounded;
 
+  /// Each choice as wide as its word, with an equal share of what is left over (the five kinds of words coloured: in
+  /// equal shares «المتشابهات» was cut on a phone 360 points wide).
+  final bool byWord;
+
+  static Widget _share(double? width, Widget child) => width == null ? Expanded(child: child) : SizedBox(width: width, child: child);
+
   @override
   Widget build(BuildContext context) {
     final c = colors, scaler = MediaQuery.textScalerOf(context);
     TextStyle style(bool on) => TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 13, height: 1.3, color: on ? c.panel : c.ink);
+    // (measured in the very style it is drawn in, the leading shared evenly over and under: the engine keeps what it
+    // laid out first for a piece of writing, so a measure in another leading would set the drawn line by its own)
+    final measured = DefaultTextStyle.of(context).style.merge(style(false));
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {}, // (a press between the choices is not a press on the row)
@@ -956,21 +1055,37 @@ class _Segments extends StatelessWidget {
             final line = 16.9 * scaler.scale(13) / 13;
             var lines = 1;
             final wide = <bool>[];
-            for (final name in names) {
+            // (by their words: every name on one line, when all of them fit so)
+            List<double>? own;
+            if (byWord) {
+              own = [];
+              for (final name in names) {
+                final p = TextPainter(
+                  text: TextSpan(text: name, style: measured),
+                  textDirection: TextDirection.rtl,
+                  textScaler: scaler,
+                )..layout();
+                own.add(p.width + 12);
+                p.dispose();
+              }
+              final left = box.maxWidth - 2 - (n - 1) - own.fold(0.0, (a, b) => a + b);
+              own = left < 0 ? null : [for (final w in own) w + left / n];
+            }
+            for (final name in own == null ? names : const <String>[]) {
               final p = TextPainter(
-                text: TextSpan(text: name, style: style(false)),
+                text: TextSpan(text: name, style: measured),
                 textDirection: TextDirection.rtl,
                 textScaler: scaler,
               );
               var longest = 0.0;
               for (final w in name.split(' ')) {
                 p
-                  ..text = TextSpan(text: w, style: style(false))
+                  ..text = TextSpan(text: w, style: measured)
                   ..layout();
                 if (p.width > longest) longest = p.width;
               }
               p
-                ..text = TextSpan(text: name, style: style(false))
+                ..text = TextSpan(text: name, style: measured)
                 ..layout(maxWidth: longest > room ? double.infinity : room);
               wide.add(longest > room);
               final count = p.computeLineMetrics().length;
@@ -988,8 +1103,9 @@ class _Segments extends StatelessWidget {
                 children: [
                   for (var k = 0; k < n; k++) ...[
                     if (k > 0) Container(width: 1, height: height, color: c.line),
-                    Expanded(
-                      child: Semantics(
+                    _share(
+                      k == n - 1 ? null : own?[k], // (the last takes what is left, to the last fraction)
+                      Semantics(
                         button: true,
                         selected: k == pressed,
                         enabled: !dim.contains(k),
@@ -1005,13 +1121,13 @@ class _Segments extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(horizontal: 6),
                               decoration: BoxDecoration(color: k == pressed ? c.accent : c.paper, borderRadius: rounded ? BorderRadius.circular(8) : null),
                               alignment: Alignment.center,
-                              child: wide[k]
+                              child: own == null && wide[k]
                                   ? OverflowBox(
                                       maxWidth: double.infinity,
                                       alignment: AlignmentDirectional.centerStart,
                                       child: Text(names[k], softWrap: false, style: style(k == pressed)),
                                     )
-                                  : ExactText(names[k], style: style(k == pressed), lineHeight: 16.9, align: TextAlign.center),
+                                  : ExactText(names[k], style: style(k == pressed), lineHeight: 16.9, align: TextAlign.center, onPoint: true),
                             ),
                           ),
                         ),

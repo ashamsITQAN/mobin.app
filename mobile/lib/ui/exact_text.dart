@@ -5,8 +5,10 @@
 // its lines' true height, and drawn from the top of it.
 import 'package:flutter/widgets.dart';
 
+import 'on_point.dart';
+
 class ExactText extends StatelessWidget {
-  const ExactText(this.text, {super.key, required this.style, required this.lineHeight, this.align, this.hug = false});
+  const ExactText(this.text, {super.key, required this.style, required this.lineHeight, this.align, this.hug = false, this.onPoint = false});
   final String text;
   final TextStyle style;
 
@@ -17,20 +19,97 @@ class ExactText extends StatelessWidget {
   /// As wide as its writing only (a line that is not full leaves the rest of the room to what stands beside it).
   final bool hug;
 
+  /// Each line is drawn by itself from a whole point of its place in what scrolls (under a [PointOrigin]), as a browser
+  /// draws it: the top of the letters' room is rounded, line by line, so lines 21.25 apart stand 21 or 22 apart. For
+  /// the app's own face of writing (IBM Plex Sans Arabic) only: its reach over and under the line is counted here.
+  final bool onPoint;
+
   @override
   Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context), size = style.fontSize ?? 14;
-    final line = lineHeight * scaler.scale(size) / size;
+    final k = scaler.scale(size) / size, line = lineHeight * k;
     final whole = style.copyWith(height: lineHeight / size);
-    return LayoutBuilder(builder: (context, box) {
-      final measure = TextPainter(text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(whole)), textDirection: Directionality.of(context), textScaler: scaler)..layout(maxWidth: box.maxWidth);
-      final lines = measure.computeLineMetrics().length, wide = measure.width;
-      measure.dispose();
-      return SizedBox(
-        width: hug ? wide : null,
-        height: lines * line,
-        child: OverflowBox(alignment: AlignmentDirectional.topStart, minHeight: 0, maxHeight: double.infinity, child: align == null ? Text(text, style: whole) : SizedBox(width: box.maxWidth, child: Text(text, style: whole, textAlign: align))),
-      );
-    });
+    return LayoutBuilder(
+      builder: (context, box) {
+        final measure = TextPainter(
+          text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(whole)),
+          textDirection: Directionality.of(context),
+          textScaler: scaler,
+        )..layout(maxWidth: box.maxWidth);
+        final metrics = measure.computeLineMetrics(), lines = metrics.length, wide = measure.width;
+        final parts = <String>[];
+        if (onPoint) {
+          for (var at = 0; at < text.length;) {
+            final range = measure.getLineBoundary(TextPosition(offset: at));
+            if (range.end <= at) break;
+            parts.add(text.substring(range.start, range.end).trim());
+            at = range.end;
+          }
+        }
+        measure.dispose();
+        if (parts.isEmpty) {
+          return SizedBox(
+            width: hug ? wide : null,
+            height: lines * line,
+            child: OverflowBox(
+              alignment: AlignmentDirectional.topStart,
+              minHeight: 0,
+              maxHeight: double.infinity,
+              child: align == null
+                  ? Text(text, style: whole)
+                  : SizedBox(
+                      width: box.maxWidth,
+                      child: Text(text, style: whole, textAlign: align),
+                    ),
+            ),
+          );
+        }
+        // the letters' room in a line (the face reaches 1.085 of its size over the line and .415 under it, each a whole
+        // number of points as a browser counts them), and how far under the line's top it begins (a browser keeps a
+        // line's height in 64ths of a point, cut off: 16.9 is 16.890625, which decides a place that falls on a half)
+        final over = (1.085 * size).roundToDouble() * k, room = over + (.415 * size).roundToDouble() * k, rise = ((line * 64).floorToDouble() / 64 - room) / 2;
+        // (the engine draws a line's letters from the whole point nearest its own count of where they stand)
+        final drawn = (metrics.first.baseline + .5).floorToDouble();
+        return SizedBox(
+          width: hug ? wide : null,
+          child: _Said(
+            parts.length > 1 ? text : null,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final part in parts)
+                SizedBox(
+                  height: line,
+                  child: OnPoint(
+                    at: rise,
+                    child: OverflowBox(
+                      alignment: AlignmentDirectional.topStart,
+                      minHeight: 0,
+                      maxHeight: double.infinity,
+                      child: Transform.translate(
+                        offset: Offset(0, rise + over - drawn),
+                        child: Text(part, style: whole, textAlign: align ?? TextAlign.start, softWrap: false, maxLines: 1),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Lines drawn one by one are said as the one piece of writing they are.
+class _Said extends StatelessWidget {
+  const _Said(this.whole, {required this.crossAxisAlignment, required this.children});
+  final String? whole;
+  final CrossAxisAlignment crossAxisAlignment;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: crossAxisAlignment, children: children);
+    return whole == null ? lines : Semantics(label: whole, excludeSemantics: true, child: lines);
   }
 }

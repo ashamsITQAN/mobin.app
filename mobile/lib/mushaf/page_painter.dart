@@ -3,16 +3,62 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../data/tajweed.dart';
 import '../ui/colors.dart';
 import 'page_data.dart';
 import 'page_hits.dart';
 import 'page_layout.dart';
 
+/// What «تمييز الكلمات» colours on a page: the words of one [kind] (the ghareeb's in red, those of a phrase that
+/// recurs in blue, those the readers differ on in purple), or, for tajweed, letters: for each word the category that
+/// colours each of its characters, by the character's place in the word (the page's `data-at`).
+@immutable
+class PageMarks {
+  const PageMarks({this.kind = '', this.words = const {}, this.letters = const {}});
+  static const none = PageMarks();
+  final String kind;
+  final Set<String> words;
+  final Map<String, Map<int, String>> letters;
+
+  bool get isEmpty => words.isEmpty && letters.isEmpty;
+
+  /// The ink of a coloured word.
+  Color? ink(MobinColors c) => words.isEmpty
+      ? null
+      : switch (kind) {
+          'gharib' => c.gharib,
+          'mut' => c.mut,
+          'qir' => c.qir,
+          _ => null,
+        };
+}
+
+/// The ink of the outlines under a node as the page's marks colour them: [word] colours a whole word, [letter] the
+/// outline of one character (the web app's `g.word.gh path` and its like, and `path[data-tj]`).
+class MarkInk {
+  MarkInk(this.marks, MobinColors colors) : _colors = colors, _word = marks.ink(colors) == null ? null : (Paint()..color = marks.ink(colors)!);
+  final PageMarks marks;
+  final MobinColors _colors;
+  final Paint? _word;
+  final _tj = <String, Paint?>{};
+
+  Paint? word(String? key) => _word != null && key != null && marks.words.contains(key) ? _word : null;
+  Map<int, String>? letters(String? key) => key == null ? null : marks.letters[key];
+  Paint? letter(Map<int, String>? of, int? at) {
+    final cat = of == null || at == null ? null : of[at];
+    if (cat == null) return null;
+    return _tj[cat] ??= switch (tjColor(cat, dark: _colors.dark)) {
+      final c? => Paint()..color = c,
+      _ => null,
+    };
+  }
+}
+
 /// What is shaded on a page: the ayahs under a finger, open in the window or just gone to (one band with round ends on
 /// each of their lines), a word, a surah's banner; and whether the page's own surah name or number is the thing open.
 @immutable
 class PageLit {
-  const PageLit({this.ayahs = const {}, this.found = const {}, this.gharib = const {}, this.word, this.pressedWord, this.surah, this.pressedSurah, this.head = false, this.foot = false});
+  const PageLit({this.ayahs = const {}, this.found = const {}, this.marks = PageMarks.none, this.word, this.pressedWord, this.surah, this.pressedSurah, this.head = false, this.foot = false});
   static const none = PageLit();
 
   final Set<String> ayahs;
@@ -21,8 +67,8 @@ class PageLit {
   /// each, and their ink in the accent colour.
   final Set<String> found;
 
-  /// The words the ghareeb explains ("2:7:1"): their ink is red («تمييز الكلمات: الغريب»).
-  final Set<String> gharib;
+  /// The words or letters «تمييز الكلمات» colours.
+  final PageMarks marks;
 
   /// The word open in the window ("2:7:3"): a stronger band, and its ink in the accent colour.
   final String? word;
@@ -41,7 +87,7 @@ class PageLit {
       other is PageLit &&
       setEquals(other.ayahs, ayahs) &&
       setEquals(other.found, found) &&
-      identical(other.gharib, gharib) &&
+      identical(other.marks, marks) &&
       other.word == word &&
       other.pressedWord == pressedWord &&
       other.surah == surah &&
@@ -100,15 +146,27 @@ class PagePainter extends CustomPainter {
       }
     }
     final content = page.content?.box;
-    final red = lit.gharib.isEmpty ? null : (Paint()..color = colors.gharib);
-    void draw(MNode n, Paint ink) {
+    final marks = lit.marks.isEmpty ? null : MarkInk(lit.marks, colors);
+    void draw(MNode n, Paint ink, [Map<int, String>? tj, int? at]) {
       final dy = layout.moves[n];
-      if (red != null && n.isWord && lit.gharib.contains(n['data-word-key'])) ink = red;
+      if (marks != null && n.isWord) {
+        final key = n['data-word-key'];
+        ink = marks.word(key) ?? ink;
+        tj = marks.letters(key);
+      }
       if (dy != null) {
         canvas.save();
         canvas.translate(0, dy);
       }
-      if (chosen.isNotEmpty && chosen.contains(n)) ink = accent;
+      // (the word open in the window, or found, is written in the accent colour whatever colours it had)
+      if (chosen.isNotEmpty && chosen.contains(n)) {
+        ink = accent;
+        tj = null;
+      }
+      if (tj != null) {
+        at = int.tryParse(n['data-at'] ?? '') ?? at;
+        if (n.path != null) ink = marks!.letter(tj, at) ?? ink;
+      }
       if (n.path != null) {
         canvas.drawPath(n.path!, !identical(ink, accent) && n['data-kind'] == 'ayah_mark_ornament' ? gold : ink);
       } else {
@@ -127,7 +185,7 @@ class PagePainter extends CustomPainter {
           );
         }
         for (final c in n.children) {
-          draw(c, ink);
+          draw(c, ink, tj, at);
         }
       }
       if (dy != null) canvas.restore();

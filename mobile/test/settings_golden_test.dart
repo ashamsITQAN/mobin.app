@@ -4,7 +4,7 @@ import 'dart:ui' show Brightness;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show ValueKey;
+import 'package:material_ui/material_ui.dart' show Scrollable, ScrollableState, ValueKey;
 import 'package:mobin/app.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
 import 'package:mobin/settings/settings_sheet.dart';
@@ -94,4 +94,21 @@ void main() {
     await open(tester, SettingsTab.look);
     await shot(tester, 'settings-look-003-dark');
   });
+
+  // «أحكام التجويد الملوّنة», a topic open with a category's kinds, one of them not chosen (held against the web
+  // app's card in seven states, by day and by night: the same bands of the picture).
+  for (final (name, brightness) in [('settings-tajweed-003', Brightness.light), ('settings-tajweed-003-dark', Brightness.dark)]) {
+    testWidgets(name, (tester) async {
+      await pumpApp(tester, page: 3, brightness: brightness, more: const {'iqra-wmark': 'tj'});
+      await open(tester, SettingsTab.look);
+      final card = find.byKey(const ValueKey('opt-tjrules'));
+      final body = tester.state<ScrollableState>(find.ancestor(of: card, matching: find.byType(Scrollable)).first).position;
+      body.jumpTo(body.pixels + tester.getRect(card).top - tester.getRect(find.ancestor(of: card, matching: find.byType(Scrollable)).first).top - 8);
+      await tester.pumpAndSettle();
+      await press(tester, 'tj-topic-madd');
+      await press(tester, 'tj-more-madd-tabee');
+      await press(tester, 'tj-h-madd-tabee-kalimi');
+      await shot(tester, name);
+    });
+  }
 }

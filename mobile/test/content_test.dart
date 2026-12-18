@@ -425,8 +425,7 @@ void main() {
 
     testWidgets('the parts this trial does not have yet say so', (tester) async {
       await open(tester);
-      await press(tester, 'tab-tajweed');
-      await press(tester, 'sub-tajweed-colors');
+      await press(tester, 'tab-my-notes-ayah');
       expect(find.text(CardWord.later.words), findsOneWidget);
       await press(tester, 'sheet-listen');
       expect(reader(tester).toastNow, PlaceSheet.later);
@@ -436,14 +435,15 @@ void main() {
       await open(tester);
       await press(tester, 'sub-tafsir-ibn-katheer');
       expect(text(tester).doc.text.whereType<Quote>(), isNotEmpty);
-      expect(reader(tester).gharibWords, containsAll(['2:7:1', '2:7:9']));
+      expect(reader(tester).marks.kind, 'gharib');
+      expect(reader(tester).marks.words, containsAll(['2:7:1', '2:7:9']));
       await press(tester, 'sheet-close');
 
       await pumpApp(tester, page: 3, more: const {'iqra-ayat': '0', 'iqra-rabt': '0', 'iqra-wmark': ''});
       reader(tester).open(ayah, Level.ayah);
       await tester.pumpAndSettle();
       expect(rabt, findsNothing);
-      expect(reader(tester).gharibWords, isEmpty);
+      expect(reader(tester).marks.isEmpty, isTrue);
       await press(tester, 'sub-tafsir-ibn-katheer');
       expect(text(tester).doc.text.whereType<Quote>(), isEmpty);
     });

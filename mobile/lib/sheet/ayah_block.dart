@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../mushaf/page_data.dart';
+import '../mushaf/page_painter.dart' show MarkInk, PageMarks;
 import '../ui/colors.dart';
 import '../ui/on_point.dart';
 import '../ui/start_box.dart';
@@ -102,15 +103,15 @@ class _Geo {
 }
 
 class AyahBlock extends StatelessWidget {
-  const AyahBlock({super.key, required this.ink, required this.colors, this.word, this.gharib = const {}, this.onWord, this.maxHeight = double.infinity});
+  const AyahBlock({super.key, required this.ink, required this.colors, this.word, this.marks = PageMarks.none, this.onWord, this.maxHeight = double.infinity});
   final AyahInk ink;
   final MobinColors colors;
 
   /// The word chosen ("2:7:3"), when the window is at the level of the word.
   final String? word;
 
-  /// The words the ghareeb explains: red, as on the page.
-  final Set<String> gharib;
+  /// The printed copy wears the colours of the page on screen («تمييز الكلمات»: words, or the letters of tajweed).
+  final PageMarks marks;
 
   /// A touch on a word of the block (only when the window is at the level of the word).
   final ValueChanged<MNode>? onWord;
@@ -156,7 +157,7 @@ class AyahBlock extends StatelessWidget {
                                   if (w.box!.inflate(1).contains(at) && s.fragments.any((f) => identical(w.closest('ayah-fragment'), f))) return onWord!(w);
                                 }
                               },
-                        child: CustomPaint(size: size, painter: _StripPainter(s, ink, c, word, gharib)),
+                        child: CustomPaint(size: size, painter: _StripPainter(s, ink, c, word, marks)),
                       ),
                     );
                   }
@@ -189,12 +190,12 @@ class AyahBlock extends StatelessWidget {
 double _cut(double v) => (v * 64).floorToDouble() / 64;
 
 class _StripPainter extends CustomPainter {
-  _StripPainter(this.strip, this.ink, this.colors, this.word, this.gharib);
+  _StripPainter(this.strip, this.ink, this.colors, this.word, this.marks);
   final AyahStrip strip;
   final AyahInk ink;
   final MobinColors colors;
   final String? word;
-  final Set<String> gharib;
+  final PageMarks marks;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -203,23 +204,27 @@ class _StripPainter extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     canvas.scale(size.width / v.width, size.height / v.height);
     canvas.translate(-v.left, -v.top);
-    final black = Paint()..color = colors.ink, gold = Paint()..color = colors.mark, accent = Paint()..color = colors.accent, red = Paint()..color = colors.gharib;
+    final black = Paint()..color = colors.ink, gold = Paint()..color = colors.mark, accent = Paint()..color = colors.accent;
+    final inks = marks.isEmpty ? null : MarkInk(marks, colors);
     // (the word chosen is written in the accent colour; the printed copy has no band to shade under it)
-    void draw(MNode n, Paint p) {
+    void draw(MNode n, Paint p, [Map<int, String>? tj, int? at]) {
       if (n.isWord) {
         final k = n['data-word-key'];
         if (k != null && k == word) {
           p = accent;
-        } else if (k != null && gharib.contains(k)) {
-          p = red;
+          tj = null;
+        } else if (inks != null) {
+          p = inks.word(k) ?? p;
+          tj = inks.letters(k);
         }
       }
+      if (tj != null) at = int.tryParse(n['data-at'] ?? '') ?? at;
       if (n.path != null) {
-        canvas.drawPath(n.path!, n['data-kind'] == 'ayah_mark_ornament' ? gold : p);
+        canvas.drawPath(n.path!, n['data-kind'] == 'ayah_mark_ornament' ? gold : (inks?.letter(tj, at) ?? p));
         return;
       }
       for (final c in n.children) {
-        draw(c, p);
+        draw(c, p, tj, at);
       }
     }
 
@@ -231,5 +236,5 @@ class _StripPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_StripPainter old) => old.strip != strip || old.colors != colors || old.word != word || old.gharib != gharib;
+  bool shouldRepaint(_StripPainter old) => old.strip != strip || old.colors != colors || old.word != word || !identical(old.marks, marks);
 }
