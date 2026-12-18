@@ -204,14 +204,20 @@ class ReciteBar extends StatelessWidget {
                   children: [
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 36),
+                      child: _Rows(
+                        wide: wide,
+                        // (two lines of 17.55 kept: the engine's lines of whole points would make the bar 0.9 taller)
+                        status: SizedBox(
+                          height: 35.1,
+                          child: OverflowBox(alignment: AlignmentDirectional.topStart, maxHeight: 40, child: status),
+                        ),
+                        // (on a phone the words have a row of their own over the buttons, two lines kept for them
+                        // always: beside the buttons an alert had no room at all, as on the web before 19 Dec 2026)
                         child: Row(
                           children: [
                             if (t.begin.isNotEmpty) ...[begin, const SizedBox(width: 6)],
                             tool('ts-end', 'إيقاف التسميع', t.stop, CustomPaint(size: const Size(12, 12), painter: _Square(c.ink))),
-                            const SizedBox(width: 6),
-                            Expanded(child: status),
+                            if (wide) ...[const SizedBox(width: 6), Expanded(child: status)],
                             if (flags > 0 && !t.imam) ...[const SizedBox(width: 6), word('ts-fb', 'للمراجعة: ${ar(flags)}', onReview)],
                             if (t.canJump) ...[const SizedBox(width: 6), word('ts-jump', 'انتقل إليه', t.jump)],
                             const SizedBox(width: 6),
@@ -381,4 +387,19 @@ class _Tick extends CustomPainter {
 
   @override
   bool shouldRepaint(_Tick old) => old.color != color;
+}
+
+/// The bar's inside: the words and the buttons on one row (past 520 points), or on a phone the words on a row of
+/// their own over the buttons, 4 apart.
+class _Rows extends StatelessWidget {
+  const _Rows({required this.wide, required this.status, required this.child});
+  final bool wide;
+  final Widget status, child;
+
+  @override
+  Widget build(BuildContext context) {
+    final row = ConstrainedBox(constraints: const BoxConstraints(minHeight: 36), child: child);
+    if (wide) return row;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [status, const SizedBox(height: 4), row]);
+  }
 }
