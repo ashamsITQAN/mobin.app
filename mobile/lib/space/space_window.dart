@@ -470,24 +470,24 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
         key: ValueKey('tag-${t.isEmpty ? '*' : t}'),
         behavior: HitTestBehavior.opaque,
         onTap: () => setState(() => _tag = t),
-        child: Container(
-          height: 27,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: on ? c.accent : null,
-            border: BorderDirectional(
-              top: BorderSide(color: on ? c.accent : c.line),
-              bottom: BorderSide(color: on ? c.accent : c.line),
-              end: BorderSide(color: on ? c.accent : c.line),
-              start: colour != null ? BorderSide(color: colour, width: 5) : BorderSide(color: on ? c.accent : c.line),
+        // (a tag with a colour: the chip's start edge 5 wide in it on its rounded frame, the web app's
+        // border-inline-start, drawn as the bracket the browser draws)
+        child: CustomPaint(
+          foregroundPainter: colour == null ? null : _Edge(colour, Directionality.of(context)),
+          child: Container(
+            height: 27,
+            padding: EdgeInsetsDirectional.only(start: colour != null ? 14 : 10, end: 10),
+            decoration: BoxDecoration(
+              color: on ? c.accent : null,
+              border: Border.all(color: on ? c.accent : c.line),
+              borderRadius: BorderRadius.circular(8),
             ),
-            borderRadius: colour != null ? null : BorderRadius.circular(8),
-          ),
-          child: Center(
-            widthFactor: 1,
-            child: Text(
-              label,
-              style: _ui.copyWith(fontSize: 13, height: 19 / 13, color: on ? c.paper : c.ink),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                label,
+                style: _ui.copyWith(fontSize: 13, height: 19 / 13, color: on ? c.paper : c.ink),
+              ),
             ),
           ),
         ),
@@ -502,6 +502,8 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
             alignment: AlignmentDirectional.centerStart,
             child: Wrap(spacing: 6, runSpacing: 6, children: [chip('', 'الكل (${ar(notes.length)})'), for (final t in tags) chip(t, '#$t (${ar(count(t))})')]),
           ),
+          // the colour of the tag chosen: its notes are shaded in it on the page, unless a note has its own
+          if (_tag.isNotEmpty) _tagColour(_tag, colours[_tag]),
         ]),
       // (the card's margin under it: between two cards the two margins are one, but a row has none)
       if (tags.isNotEmpty) const SizedBox(height: 4),
@@ -528,6 +530,61 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
         }(),
       if (shown.isEmpty) _empty('لا تعليقات بعد. افتح نافذة أي كلمة أو آية أو صفحة أو سورة، ثم اكتب في تبويب «تعليقاتي».'),
     ];
+  }
+
+  /// «لون الوسم «…»:» and its list of colours by name (the web app's colPick in a .gform), with a patch of the colour.
+  Widget _tagColour(String tag, String? hex) {
+    final choices = [('', 'بلا لون'), ...noteColours];
+    final ui = _ui.copyWith(fontSize: 15);
+    // (a list's box is as wide as its widest choice, with its padding, its edges and the arrow's room)
+    var widest = 0.0;
+    for (final (_, name) in choices) {
+      final tp = TextPainter(
+        text: TextSpan(text: name, style: ui),
+        textDirection: TextDirection.rtl,
+      )..layout();
+      widest = math.max(widest, tp.width);
+    }
+    final label = 'لون الوسم $tag', fill = colourOf(hex);
+    return Padding(
+      key: ValueKey('tagc-$tag'),
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text('لون الوسم «$tag»:', style: _ui.copyWith(fontSize: 12.5, height: 19 / 12.5)),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: (widest + 16 + 2 + 21).ceilToDouble(),
+                child: ChoiceBox(
+                  key: const ValueKey('tagc-pick'),
+                  shown: choices.firstWhere((x) => x.$1 == (hex ?? ''), orElse: () => choices.first).$2,
+                  label: label,
+                  colors: c,
+                  height: 36,
+                  start: 8,
+                  onTap: () => widget.onChoices?.call(label, choices, hex ?? '', (v) => setState(() => widget.mine.setTagColour(tag, v.isEmpty ? null : v))),
+                ),
+              ),
+              const SizedBox(width: 5),
+              Container(
+                width: 26,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: fill?.withValues(alpha: .55),
+                  border: Border.all(color: c.line),
+                  borderRadius: BorderRadius.circular(5),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   String _ayahName(String key, {bool dot = false}) {

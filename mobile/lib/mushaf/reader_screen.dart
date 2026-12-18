@@ -238,6 +238,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     // what came from the reader's other copies shows on the page at once (their marks)
     qid?.addListener(_syncMoved);
     drive?.addListener(_syncMoved);
+    // (a change of the reader's made in a window, a tag's colour say, shows on the page under it)
+    mine.listeners.add(_mineMoved);
     drive?.onFirst = () {
       if (mounted) setState(() => _syncIntro = true);
     };
@@ -257,6 +259,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     _wirdTimer?.cancel();
     _reminders.opened.removeListener(_reminderOpened);
     _syncFirst?.cancel();
+    mine.listeners.remove(_mineMoved);
     qid?.removeListener(_syncMoved);
     drive?.removeListener(_syncMoved);
     qid?.dispose();
@@ -331,6 +334,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   void _syncMoved() {
     if (mounted) setState(() {});
   }
+
+  void _mineMoved() => scheduleMicrotask(() {
+    if (mounted) setState(() {});
+  });
 
   /// What the page wears now (for the tests).
   PageGround get ground => _ground;

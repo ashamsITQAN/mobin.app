@@ -227,7 +227,19 @@ class Mine {
     _save('notes');
   }
 
-  /// The colour the reader gave each tag (chosen in «بياناتي»).
+  /// Gives [tag] a colour ("#3fae5a"), or none; the set of colours is the one touched last among the reader's copies.
+  void setTagColour(String tag, String? hex, {int? now}) {
+    final m = _act['tagc'] is Map<String, dynamic> ? _act['tagc'] as Map<String, dynamic> : (_act['tagc'] = <String, dynamic>{});
+    if (hex == null) {
+      m.remove(tag);
+    } else {
+      m[tag] = hex;
+    }
+    _act['tgt'] = now ?? DateTime.now().millisecondsSinceEpoch;
+    _save('activity');
+  }
+
+  /// The colour the reader gave each tag (chosen in «مساحتي» ← «تعليقاتي»).
   Map<String, String> get tagColours => switch (_act['tagc']) {
     final Map<String, dynamic> m => {
       for (final e in m.entries)

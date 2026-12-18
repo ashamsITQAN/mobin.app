@@ -80,4 +80,51 @@ void main() {
     expect(reader(tester).place?.ayah, '2:7');
     expect(find.text('الختم على القلوب عقوبة لمن أصرّ على الكفر.'), findsWidgets);
   });
+  testWidgets('a tag chosen in «تعليقاتي» is given a colour: its chip and its notes take it', (tester) async {
+    debugDisableShadows = false;
+    await pumpApp(
+      tester,
+      page: 3,
+      clock: () => today,
+      more: {
+        'iqra-wmark': '',
+        'iqra-notes': jsonEncode({
+          'ayah:2:7': {
+            't': 'الختم على القلوب',
+            'u': t,
+            'c': t,
+            'page': 3,
+            'tags': ['تدبر', 'عقيدة'],
+          },
+          'page:3': {
+            't': 'صفحة المنافقين',
+            'u': t + 86400000,
+            'c': t,
+            'page': 3,
+            'tags': ['تدبر'],
+          },
+        }),
+        'iqra-activity': jsonEncode({
+          'tagc': {'عقيدة': '#3b8fe0'},
+          'tgt': t,
+        }),
+      },
+    );
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    reader(tester).openSpace(SpaceTab.notes);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tag-تدبر')));
+    await tester.pumpAndSettle();
+    // (held to the web app's own pictures: /tmp/shots/tg.js on main bb5cf5f)
+    await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/tags-2.png'));
+    await tester.tap(find.byKey(const ValueKey('tagc-pick')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('choice-#3fae5a')));
+    await tester.pumpAndSettle();
+    expect(reader(tester).mine.tagColours, {'عقيدة': '#3b8fe0', 'تدبر': '#3fae5a'});
+    expect(reader(tester).mine.activity['tgt'], greaterThan(t));
+    await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/tags-3.png'));
+    debugDisableShadows = true;
+  });
 }
