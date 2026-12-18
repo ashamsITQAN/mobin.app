@@ -32,11 +32,19 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with: { name: test-failures, path: mobile/test/failures, if-no-files-found: ignore }
+      # The trial is not the store's app (another identifier, CI's signing): it runs with Quran Lab's development key of
+      # the mobile app, from the repository's secret. Without the secret the trial still builds, and says that the
+      # recitation is not set up in it.
+      - name: Quran Lab key of the trial (from the repository's secret, never in the repository)
+        working-directory: mobile
+        env:
+          QURANLAB_KEY: ${{ secrets.QURANLAB_MOBILE_KEY_DEV }}
+        run: python3 -c 'import json,os;open("quranlab.json","w").write(json.dumps({"QURANLAB_KEY":os.environ.get("QURANLAB_KEY","")}))'
       - name: Android trial (installs beside the published app)
         working-directory: mobile
         env:
           MOBIN_ID_SUFFIX: .preview
           MOBIN_APP_NAME: "مبين (تجربة)"
-        run: flutter build apk --release --target-platform android-arm64,android-arm
+        run: flutter build apk --release --target-platform android-arm64,android-arm --dart-define-from-file=quranlab.json
       - uses: actions/upload-artifact@v4
         with: { name: mobin-android-preview, path: mobile/build/app/outputs/flutter-apk/app-release.apk, retention-days: 30 }
