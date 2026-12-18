@@ -612,6 +612,8 @@ body.kb .modal{top:calc(var(--vvt,0px) + var(--vvh,100vh) / 2);max-height:calc(v
 @media (prefers-reduced-motion:reduce){#ts-bar:not([hidden]),#player:not([hidden]){animation:none}}
 #ts-bar.away{border-color:var(--gharib);border-width:2px}
 #ts-status{flex:1 1 0;min-width:0;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* a phone: the words get a row of their own over the buttons, two lines kept for them always (so the page does not move when they grow); beside the buttons they had no room, and an alert showed only its red line (Dec 2026) */
+@media (max-width:520px){#ts-bar{flex-wrap:wrap;row-gap:4px}#ts-status{order:-1;flex:1 0 100%;min-height:2.7em}}
 #ts-bar .tsi{flex:none;width:36px;height:36px;padding:0;display:inline-grid;place-items:center}
 #ts-bar .tsi svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #ts-bar #ts-fb,#ts-bar #ts-jump,#ts-bar #ts-imam{flex:none;padding:5px 8px;font-size:12.5px}
