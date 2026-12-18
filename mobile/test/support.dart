@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -40,6 +41,31 @@ AyatSource wholeAyat() => AyatSource(() async => File('../public/data/search.jso
 /// The services of the place window: the web app's own list.
 Projects fixtureProjects() => Projects.parse(File('../public/data/projects.json').readAsStringSync());
 
+/// Fanar's answer for one surah of a recitation, in Fanar's shape (the host is not reached from the tests): the
+/// answers kept in test/fixtures/fanar, and for another surah the app's own moments has (test/fixtures/site/timings)
+/// an answer made up from them. Nothing for an address that is not such a question.
+String? fanarAnswer(String path) {
+  final m = RegExp(r'^https://[^/]+/recitations/(\d+)/\?page=(\d+)&page_size=1$').firstMatch(path);
+  if (m == null) return null;
+  final surah = int.parse(m[2]!), name = m[2]!.padLeft(3, '0'), kept = File('test/fixtures/fanar/${m[1]}-$name.json');
+  if (kept.existsSync()) return kept.readAsStringSync();
+  final own = File('test/fixtures/site/timings/${m[1]}/$name.json');
+  if (!own.existsSync()) throw const FileSystemException('no such recitation');
+  final at = (jsonDecode(own.readAsStringSync()) as Map<String, dynamic>)['at'] as Map<String, dynamic>;
+  return jsonEncode({
+    'results': [
+      {
+        'surah_number': surah,
+        'audio_url': 'https://example.invalid/recitations/${m[1]}/$name.mp3',
+        'duration_ms': ((at.values.last as List)[1] as num) + 1000,
+        'ayahs_timings': [
+          for (final e in at.entries) {'ayah_key': '$surah:${e.key}', 'start_ms': (e.value as List)[0], 'end_ms': e.value[1]},
+        ],
+      },
+    ],
+  });
+}
+
 /// The site's content kept with the tests (test/fixtures/site: page 003 of every service, as mobin.app served it on
 /// 18 Dec 2026; the longest files hold ayat 2:6 to 2:8 only, the surahs' files surahs 1 to 3). What the repository
 /// itself holds of the site's data is read from it. [asked] collects what was read; a path in [down] fails, and one
@@ -50,6 +76,7 @@ ContentSource fixtureContent({List<String>? asked, Set<String> down = const {}, 
   if (empty.contains(path)) return '{}';
   // (a file the app itself carries, not the site's)
   if (path == 'data/mark-gaps.json') return File('assets/data/mark-gaps.json').readAsStringSync();
+  if (fanarAnswer(path) case final answer?) return answer;
   final own = File('../public/$path');
   return (path.startsWith('data/') && own.existsSync() ? own : File('test/fixtures/site/$path')).readAsStringSync();
 })..ayahCounts = [for (final s in fixtureMeta().surahs.values) s.ayahs];

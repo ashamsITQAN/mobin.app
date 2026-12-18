@@ -103,6 +103,45 @@ class Mine {
     return out;
   }
 
+  /// The listening khatma (the web app's `activity.lk`): the ayat heard in «استماع», each by its place in the whole
+  /// mushaf counted from 0, kept as stretches; [last] is the one heard last, and when every ayah of the mushaf
+  /// ([total]) has been heard the count of khatmas goes up by one and the stretches start again.
+  Map<String, dynamic> get listening => switch (_act['lk']) {
+    final Map<String, dynamic> m => m,
+    _ => {'n': 0, 'done': <dynamic>[], 'last': -1, 't': 0},
+  };
+
+  void listened(List<int> ayat, int total, {int? now}) {
+    if (ayat.isEmpty) return;
+    final lk = {...listening}, have = <int>{};
+    for (final r in lk['done'] is List ? lk['done'] as List : const []) {
+      if (r is List && r.length == 2 && r[0] is num && r[1] is num) {
+        for (var g = (r[0] as num).toInt(); g <= (r[1] as num).toInt(); g++) {
+          have.add(g);
+        }
+      }
+    }
+    have.addAll(ayat);
+    lk['last'] = ayat.last;
+    lk['t'] = now ?? DateTime.now().millisecondsSinceEpoch;
+    if (have.length >= total) {
+      lk['n'] = ((lk['n'] as num?)?.toInt() ?? 0) + 1;
+      lk['done'] = <dynamic>[];
+    } else {
+      final sorted = have.toList()..sort(), out = <List<int>>[];
+      for (final g in sorted) {
+        if (out.isNotEmpty && g <= out.last[1] + 1) {
+          out.last[1] = g;
+        } else {
+          out.add([g, g]);
+        }
+      }
+      lk['done'] = out;
+    }
+    _act['lk'] = lk;
+    store.set('activity', jsonEncode(_act));
+  }
+
   /// The name the reader signs notes with (asked for the first time a note is about to be written).
   String get author => store.get('author', '');
   set author(String name) => store.set('author', name);
