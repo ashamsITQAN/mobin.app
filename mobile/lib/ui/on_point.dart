@@ -71,12 +71,18 @@ class RenderPointOrigin extends RenderProxyBox {
   );
 }
 
-/// Draws its child from the nearest whole point of its place under the [PointOrigin] above it.
+/// Draws its child from the nearest whole point of its place under the [PointOrigin] above it: down the window, and
+/// with [across] from side to side too (a browser sets a drawing, such as a strip of the printed page, on a whole
+/// point both ways; a line of writing only down).
 class OnPoint extends SingleChildRenderObjectWidget {
-  const OnPoint({super.key, super.child});
+  const OnPoint({super.key, this.across = false, super.child});
+  final bool across;
 
   @override
-  RenderObject createRenderObject(BuildContext context) => RenderOnPoint();
+  RenderObject createRenderObject(BuildContext context) => RenderOnPoint(across);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderOnPoint renderObject) => renderObject.across = across;
 }
 
 /// Where [box]'s top stands under the [PointOrigin] above it, in the origin's measure, and how many of the origin's
@@ -84,34 +90,52 @@ class OnPoint extends SingleChildRenderObjectWidget {
 /// origin is above it. The origin's own move to a whole dot of the screen is not part of the place: it moves all its
 /// content alike.
 (double top, double scale)? placeUnderOrigin(RenderBox box) {
+  final at = _under(box);
+  return at == null ? null : (at.$1.dy, at.$2);
+}
+
+(Offset place, double scale)? _under(RenderBox box) {
   RenderObject? origin = box.parent;
   while (origin != null && origin is! RenderPointOrigin) {
     origin = origin.parent;
   }
   if (origin == null) return null;
-  final to = box.getTransformTo(origin), scale = to.entry(1, 1);
-  return scale == 0 ? null : (to.getTranslation().y - (origin as RenderPointOrigin).shift, scale);
+  final to = box.getTransformTo(origin), scale = to.entry(1, 1), t = to.getTranslation();
+  return scale == 0 ? null : (Offset(t.x, t.y - (origin as RenderPointOrigin).shift), scale);
 }
 
 class RenderOnPoint extends RenderProxyBox {
-  /// How far down the child is drawn from where it was laid.
-  double get shift {
-    final at = placeUnderOrigin(this);
-    if (at == null) return 0;
-    return ((at.$1 + .5).floorToDouble() - at.$1) / at.$2;
+  RenderOnPoint(this._across);
+
+  bool _across;
+  set across(bool v) {
+    if (v == _across) return;
+    _across = v;
+    markNeedsPaint();
+  }
+
+  /// How far the child is drawn from where it was laid.
+  Offset get shift {
+    final at = _under(this);
+    if (at == null) return Offset.zero;
+    final (place, scale) = at;
+    return Offset(_across ? ((place.dx + .5).floorToDouble() - place.dx) / scale : 0, ((place.dy + .5).floorToDouble() - place.dy) / scale);
   }
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    if (child != null) context.paintChild(child!, offset + Offset(0, shift));
+    if (child != null) context.paintChild(child!, offset + shift);
   }
 
   @override
-  void applyPaintTransform(RenderBox child, Matrix4 transform) => transform.translateByDouble(0, shift, 0, 1);
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    final by = shift;
+    transform.translateByDouble(by.dx, by.dy, 0, 1);
+  }
 
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
-    final by = Offset(0, shift);
+    final by = shift;
     return result.addWithPaintOffset(
       offset: by,
       position: position,

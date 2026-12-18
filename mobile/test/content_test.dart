@@ -145,6 +145,13 @@ void main() {
       final from = find.text('المصدر: المختصر في تفسير القرآن الكريم، دار المختصر، عبر نظام فنار');
       expect(from, findsOneWidget);
       expect(tester.getSize(from).height, 19);
+      // the printed ayah's two lines, as large as a browser makes them (lengths cut to 64ths of a point) and drawn
+      // from whole points of the window: what stands below counts from them
+      final strips = find.descendant(of: find.byType(AyahBlock), matching: find.byWidgetPredicate((w) => w is CustomPaint && w.painter.runtimeType.toString() == '_StripPainter'));
+      expect(tester.getSize(strips.at(0)), const Size(225.796875, 31.65625));
+      expect(tester.getSize(strips.at(1)), const Size(225.59375, 36.484375));
+      expect(tester.getTopLeft(strips.at(0)), const Offset(81, 309.5));
+      expect(tester.getTopLeft(strips.at(1)), const Offset(81, 349.5));
       expect(find.text('نصي'), findsNothing);
       expect(find.text('فنار'), findsNothing);
       expect(rabt, findsOneWidget);

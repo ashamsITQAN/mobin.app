@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import '../mushaf/page_data.dart';
 import '../ui/colors.dart';
+import '../ui/on_point.dart';
 import '../ui/start_box.dart';
 
 /// One strip of the block: the part of the page it shows, how wide it is in the block, and the ink it holds.
@@ -139,18 +140,24 @@ class AyahBlock extends StatelessWidget {
                 builder: (context, box) {
                   final inner = box.maxWidth;
                   Widget strip(AyahStrip s) {
-                    final w = inner * s.share, size = Size(w, w * s.view.height / s.view.width);
-                    return GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTapUp: onWord == null
-                          ? null
-                          : (d) {
-                              final at = Offset(s.view.left + d.localPosition.dx / size.width * s.view.width, s.view.top + d.localPosition.dy / size.height * s.view.height);
-                              for (final w in ink.words.reversed) {
-                                if (w.box!.inflate(1).contains(at) && s.fragments.any((f) => identical(w.closest('ayah-fragment'), f))) return onWord!(w);
-                              }
-                            },
-                      child: CustomPaint(size: size, painter: _StripPainter(s, ink, c, word, gharib)),
+                    // (a browser keeps lengths in 64ths of a point, cut off: the strip's width first, then the height
+                    // that width gives; what stands under the block counts from these)
+                    final w = _cut(inner * s.share), size = Size(w, _cut(w * s.view.height / s.view.width));
+                    // (and a browser draws each strip from a whole point of the window, down and across)
+                    return OnPoint(
+                      across: true,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTapUp: onWord == null
+                            ? null
+                            : (d) {
+                                final at = Offset(s.view.left + d.localPosition.dx / size.width * s.view.width, s.view.top + d.localPosition.dy / size.height * s.view.height);
+                                for (final w in ink.words.reversed) {
+                                  if (w.box!.inflate(1).contains(at) && s.fragments.any((f) => identical(w.closest('ayah-fragment'), f))) return onWord!(w);
+                                }
+                              },
+                        child: CustomPaint(size: size, painter: _StripPainter(s, ink, c, word, gharib)),
+                      ),
                     );
                   }
 
@@ -160,7 +167,7 @@ class AyahBlock extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       textDirection: TextDirection.rtl,
                       children: [
-                        for (final (i, s) in ink.strips.indexed) ...[if (i > 0) SizedBox(width: inner * .016), strip(s)],
+                        for (final (i, s) in ink.strips.indexed) ...[if (i > 0) SizedBox(width: _cut(inner * .016)), strip(s)],
                       ],
                     );
                   }
@@ -178,6 +185,8 @@ class AyahBlock extends StatelessWidget {
     );
   }
 }
+
+double _cut(double v) => (v * 64).floorToDouble() / 64;
 
 class _StripPainter extends CustomPainter {
   _StripPainter(this.strip, this.ink, this.colors, this.word, this.gharib);

@@ -50,8 +50,8 @@ class MushafPage {
 
   static MushafPage parse(Uint8List bytes) {
     final r = _Reader(bytes);
-    if (bytes.length < 5 || String.fromCharCodes(bytes.sublist(0, 4)) != 'MBNP' || bytes[4] != 1) {
-      throw const FormatException('not a mushaf page (MBNP 1)');
+    if (bytes.length < 5 || String.fromCharCodes(bytes.sublist(0, 4)) != 'MBNP' || bytes[4] != 2) {
+      throw const FormatException('not a mushaf page (MBNP 2)');
     }
     r.at = 5;
     final number = r.v(), scale = r.v().toDouble(), w = r.v() / 100, h = r.v() / 100;
@@ -69,7 +69,7 @@ class MushafPage {
         attrs[k] = strings[r.v()];
       }
       final x0 = r.z(), y0 = r.z(), x1 = r.z(), y1 = r.z();
-      final box = x1 > x0 || y1 > y0 ? Rect.fromLTRB(x0 / 100, y0 / 100, x1 / 100, y1 / 100) : null;
+      final box = x1 > x0 || y1 > y0 ? Rect.fromLTRB(x0 / 10000, y0 / 10000, x1 / 10000, y1 / 10000) : null;
       if (tag == 'path') {
         final p = Path()..fillType = attrs['fill-rule'] == 'nonzero' ? PathFillType.nonZero : PathFillType.evenOdd;
         var x = 0, y = 0;

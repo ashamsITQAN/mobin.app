@@ -7,13 +7,18 @@ is applied to the outlines, relative commands become absolute, and numbers are k
 (the page is 345 x 550 units).
 
 Format (little endian; "v" = unsigned LEB128, "z" = zigzag LEB128):
-  "MBNP" u8 version(1)  v page  v scale (steps to a page unit, 50)  v vbW*100  v vbH*100
+  "MBNP" u8 version(2)  v page  v scale (steps to a page unit, 50)  v vbW*100  v vbH*100
   v nStrings, each: v byteLength + UTF-8
   node (the root <svg>), recursively:
     v tag (string)  v class (string, "" if none)
     v nAttrs, each: v key (string) v value (string)     -- every attribute but d, transform, class; fill and fill-rule only
                                                             where they are not #231f20 and evenodd
-    z x0 z y0 z x1 z y1                                  -- the ink's exact box, in 1/100 units (0 0 0 0 if no ink)
+    z x0 z y0 z x1 z y1                                  -- the ink's exact box, in 1/10000 units (0 0 0 0 if no ink):
+                                                            of the outlines as the page gives them, before they are
+                                                            kept to 1/50, since a browser measures those (the ayah's
+                                                            printed copy in its window is sized from these boxes, and
+                                                            a hundredth of a unit there moves a line of writing below
+                                                            it to the next whole point)
     if tag == "path":  v nOps, each: u8 op (0 M, 1 L, 2 Q, 3 C, 4 Z) then z dx z dy per point, in steps, from the last point written
     else:              v nChildren, children
 Usage: pages.py <pages dir> <out dir> [first last]
@@ -118,11 +123,14 @@ class Out:
 SCALE = 50   # steps to a page unit
 
 
+BOX = 10000   # a box's numbers to a page unit
+
+
 def q(v): return int(round(v * SCALE))
 
 
 def node(e, m, o):
-    """Writes e and returns its ink box (x0, y0, x1, y1) in 1/100 units, or None."""
+    """Writes e and returns its ink box (x0, y0, x1, y1) in 1/BOX units, or None."""
     tag = e.tag.replace(SVG, "")
     m = mul(m, transform(e.get("transform")))
     attrs = [(k.split("}")[-1], v) for k, v in e.attrib.items() if k.split("}")[-1] not in SKIP and not k.startswith("{http://www.w3.org/XML") and USUAL.get(k) != v]
@@ -134,14 +142,14 @@ def node(e, m, o):
         for C, a in absolute(parse(e.get("d"))):
             n += 1; body.b.append(OPS[C])
             pts = [(m[0] * a[i] + m[2] * a[i + 1] + m[4], m[1] * a[i] + m[3] * a[i + 1] + m[5]) for i in range(0, len(a), 2)]
-            pts = [(q(x) / SCALE, q(y) / SCALE) for x, y in pts]   # the box is taken from the numbers the app will draw
+            # (the box is the true outline's, as a browser measures it; the outline itself is kept to 1/50)
             if C == "M" or C == "L": xs.append(pts[0][0]); ys.append(pts[0][1])
             elif C == "Q": xs += extrema(cx, pts[0][0], pts[1][0]); ys += extrema(cy, pts[0][1], pts[1][1])
             elif C == "C": xs += extrema(cx, pts[0][0], pts[1][0], pts[2][0]); ys += extrema(cy, pts[0][1], pts[1][1], pts[2][1])
             for x, y in pts:
                 X, Y = q(x), q(y); body.z(X - lx); body.z(Y - ly); lx, ly = X, Y
             if pts: cx, cy = pts[-1]
-        box = (math.floor(min(xs) * 100), math.floor(min(ys) * 100), math.ceil(max(xs) * 100), math.ceil(max(ys) * 100)) if xs else None   # boxes stay in 1/100
+        box = tuple(int(round(v * BOX)) for v in (min(xs), min(ys), max(xs), max(ys))) if xs else None
         head = lambda: (o.v(n), o.b.extend(body.b))
         kids = None
     else:
@@ -162,7 +170,7 @@ def convert(job):
     vb = [float(x) for x in root.get("viewBox").split()]
     if vb[0] or vb[1]: raise ValueError("viewBox origin")
     o = Out(); node(root, ID, o)
-    f = Out(); f.b += b"MBNP\x01"; f.v(int(root.get("data-page"))); f.v(SCALE); f.v(int(round(vb[2] * 100))); f.v(int(round(vb[3] * 100)))
+    f = Out(); f.b += b"MBNP\x02"; f.v(int(root.get("data-page"))); f.v(SCALE); f.v(int(round(vb[2] * 100))); f.v(int(round(vb[3] * 100)))
     f.v(len(o.strings))
     for text in o.strings: t = text.encode(); f.v(len(t)); f.b += t
     f.b += o.b
