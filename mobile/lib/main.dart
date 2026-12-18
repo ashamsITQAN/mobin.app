@@ -14,6 +14,8 @@ import 'data/meta.dart';
 import 'data/projects.dart';
 import 'data/store.dart';
 import 'mushaf/page_source.dart';
+import 'recite/phone_mic.dart';
+import 'recite/quranlab_ear.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,5 +37,20 @@ Future<void> main() async {
   } catch (_) {
     audio = NoAudio(); // (a device with no way to play: the app says so when a recitation is asked for)
   }
-  runApp(MobinApp(meta: meta, source: PageSource(), ayat: AyatSource(), projects: projects, content: content, store: store, keepAwake: keepScreenAwake, audio: audio));
+  runApp(
+    MobinApp(
+      meta: meta,
+      source: PageSource(),
+      ayat: AyatSource(),
+      projects: projects,
+      content: content,
+      store: store,
+      keepAwake: keepScreenAwake,
+      audio: audio,
+      // the recitation: Quran Lab's SDK on the phone, and the app's own microphone
+      ear: QuranLabEar(),
+      mic: PhoneMic(),
+      reciteSample: const bool.fromEnvironment('QURANLAB_SAMPLE'),
+    ),
+  );
 }

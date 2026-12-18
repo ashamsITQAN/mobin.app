@@ -51,6 +51,7 @@ class SettingsSheet extends StatefulWidget {
     required this.onTheme,
     required this.onChanged,
     required this.onToast,
+    this.onShare,
     required this.onClose,
   });
   final Store store;
@@ -72,6 +73,11 @@ class SettingsSheet extends StatefulWidget {
   /// A setting was changed that the page shows at once (the unit of touch, the book's shade, the screen kept awake).
   final VoidCallback onChanged;
   final ValueChanged<String> onToast;
+
+  /// «خيارات مشاركة التلاوة»: Quran Lab's own sharing settings (none: that part is not set up).
+  /// Opens Quran Lab's own choices of sharing the recitation; gives the words to say under the button (none when it
+  /// opened).
+  final Future<String> Function()? onShare;
   final VoidCallback onClose;
 
   /// Said of what waits for its part of the app (a trial's own words: the web app has all of it).
@@ -440,6 +446,13 @@ class SettingsSheetState extends State<SettingsSheet> {
     ],
   );
 
+  String _shareNote = '';
+  Future<void> _share() async {
+    setState(() => _shareNote = 'جارٍ الاتصال بـ Quran Lab…');
+    final said = await widget.onShare!();
+    if (mounted) setState(() => _shareNote = said);
+  }
+
   Widget _note(String text, {double above = 0, double below = 0}) => Padding(
     padding: EdgeInsets.only(top: above, bottom: below),
     child: ExactText(text, style: _ui.copyWith(fontSize: 12, color: c.muted), lineHeight: 18),
@@ -719,7 +732,7 @@ class SettingsSheetState extends State<SettingsSheet> {
           button: true,
           child: GestureDetector(
             key: const ValueKey('share-go'),
-            onTap: () => widget.onToast(SettingsSheet.later),
+            onTap: widget.onShare == null ? () => widget.onToast(SettingsSheet.later) : _share,
             child: Container(
               height: 33,
               padding: const EdgeInsets.symmetric(horizontal: 13),
@@ -735,7 +748,8 @@ class SettingsSheetState extends State<SettingsSheet> {
           ),
         ),
       ),
-      const SizedBox(height: 2), // (where the library says what it did: empty until then)
+      // (where the app says what came of it: empty until then)
+      if (_shareNote.isEmpty) const SizedBox(height: 2) else Semantics(liveRegion: true, child: _note(_shareNote, above: 2)),
     ]),
     _note('سجل جلساتك وختمتك في «نشاطي» من الفهرس. وإعدادات التلقين والقرّاء في نافذة «الحفظ».'),
   ];

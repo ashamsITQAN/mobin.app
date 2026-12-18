@@ -8,8 +8,16 @@ import 'package:flutter/widgets.dart';
 import 'on_point.dart';
 
 class ExactText extends StatelessWidget {
-  const ExactText(this.text, {super.key, required this.style, required this.lineHeight, this.align, this.hug = false, this.onPoint = false, this.oneLine = false});
+  const ExactText(this.text, {super.key, required this.style, required this.lineHeight, this.align, this.hug = false, this.onPoint = false, this.oneLine = false}) : pieces = null;
+
+  /// Writing with heavier words in it: its pieces in order, each heavy or not. Drawn line by line as [onPoint] says.
+  const ExactText.pieces(List<(bool heavy, String words)> this.pieces, {super.key, required this.style, required this.lineHeight, this.align})
+    : text = '',
+      hug = false,
+      onPoint = true,
+      oneLine = false;
   final String text;
+  final List<(bool heavy, String words)>? pieces;
   final TextStyle style;
 
   /// The distance from one line to the next, in points (at the usual size of writing).
@@ -39,22 +47,47 @@ class ExactText extends StatelessWidget {
     final scaler = MediaQuery.textScalerOf(context), size = style.fontSize ?? 14;
     final k = scaler.scale(size) / size, line = lineHeight * k;
     final whole = style.copyWith(height: lineHeight / size);
+    final pieces = this.pieces, text = pieces == null ? this.text : pieces.map((p) => p.$2).join();
+    // the pieces of the writing that fall between two places of it, the heavy ones heavy
+    InlineSpan? cut(int from, int to) {
+      if (pieces == null) return null;
+      final out = <InlineSpan>[];
+      var at = 0;
+      for (final (heavy, words) in pieces) {
+        final a = from > at ? from - at : 0, b = to - at < words.length ? to - at : words.length;
+        if (a < b) {
+          out.add(
+            TextSpan(
+              text: words.substring(a, b),
+              style: heavy ? const TextStyle(fontWeight: FontWeight.w700) : null,
+            ),
+          );
+        }
+        at += words.length;
+      }
+      return TextSpan(children: out);
+    }
+
     return LayoutBuilder(
       builder: (context, box) {
         final measure = TextPainter(
-          text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(whole)),
+          text: TextSpan(text: pieces == null ? text : null, children: pieces == null ? null : [cut(0, text.length)!], style: DefaultTextStyle.of(context).style.merge(whole)),
           textDirection: Directionality.of(context),
           textScaler: scaler,
         )..layout(maxWidth: box.maxWidth);
         final metrics = measure.computeLineMetrics(), lines = metrics.length, wide = oneLine ? measure.maxIntrinsicWidth.clamp(0.0, box.maxWidth) : measure.width;
         final parts = <String>[];
+        final rich = <InlineSpan?>[];
         if (onPoint && oneLine) {
           parts.add(text);
+          rich.add(null);
         } else if (onPoint) {
           for (var at = 0; at < text.length;) {
             final range = measure.getLineBoundary(TextPosition(offset: at));
             if (range.end <= at) break;
-            parts.add(text.substring(range.start, range.end).trim());
+            final line = text.substring(range.start, range.end), from = range.start + line.length - line.trimLeft().length, to = range.end - (line.length - line.trimRight().length);
+            parts.add(line.trim());
+            rich.add(from < to ? cut(from, to) : null);
             at = range.end;
           }
         }
@@ -91,7 +124,7 @@ class ExactText extends StatelessWidget {
             parts.length > 1 ? text : null,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final part in parts)
+              for (final (i, part) in parts.indexed)
                 SizedBox(
                   height: line,
                   child: OnPoint(
@@ -102,7 +135,9 @@ class ExactText extends StatelessWidget {
                       maxHeight: double.infinity,
                       child: Transform.translate(
                         offset: Offset(0, rise + over - drawn),
-                        child: Text(part, style: whole, textAlign: align ?? TextAlign.start, softWrap: false, maxLines: 1, overflow: oneLine ? TextOverflow.ellipsis : null),
+                        child: rich[i] != null
+                            ? Text.rich(rich[i]!, style: whole, textAlign: align ?? TextAlign.start, softWrap: false, maxLines: 1)
+                            : Text(part, style: whole, textAlign: align ?? TextAlign.start, softWrap: false, maxLines: 1, overflow: oneLine ? TextOverflow.ellipsis : null),
                       ),
                     ),
                   ),

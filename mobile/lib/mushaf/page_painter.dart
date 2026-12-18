@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../audio/player.dart' show Following;
 import '../data/tajweed.dart';
 import '../data/topics.dart';
+import '../recite/tasmee.dart' show ReciteLit;
 import '../ui/colors.dart';
 import 'page_data.dart';
 import 'page_hits.dart';
@@ -93,6 +94,7 @@ class PageLit {
     this.marks = PageMarks.none,
     this.ground = PageGround.none,
     this.follow = Following.none,
+    this.recite,
     this.word,
     this.pressedWord,
     this.surah,
@@ -119,6 +121,11 @@ class PageLit {
   /// gentle corners, one over the other (the web app's paintNow() and paintWords()).
   final Following follow;
 
+  /// «تسميع» is on: the words read and the word reached, the places to look at again, and what is hidden until it
+  /// is read. The colours of reading (the ghareeb, recurring phrases, readings, tajweed, subjects, notes) step aside,
+  /// and what has been read is not tinted, so that no colour reads as right or wrong.
+  final ReciteLit? recite;
+
   /// The word open in the window ("2:7:3"): a stronger band, and its ink in the accent colour.
   final String? word;
 
@@ -129,7 +136,7 @@ class PageLit {
   final int? surah, pressedSurah;
   final bool head, foot;
 
-  bool get nothingDrawn => follow.isEmpty && ayahs.isEmpty && found.isEmpty && word == null && pressedWord == null && surah == null && pressedSurah == null;
+  bool get nothingDrawn => recite == null && follow.isEmpty && ayahs.isEmpty && found.isEmpty && word == null && pressedWord == null && surah == null && pressedSurah == null;
 
   @override
   bool operator ==(Object other) =>
@@ -139,6 +146,7 @@ class PageLit {
       identical(other.marks, marks) &&
       identical(other.ground, ground) &&
       other.follow == follow &&
+      identical(other.recite, recite) &&
       other.word == word &&
       other.pressedWord == pressedWord &&
       other.surah == surah &&
@@ -174,7 +182,7 @@ class PagePainter extends CustomPainter {
     canvas.translate(-vb.left, -vb.top);
     final ink = Paint()..color = colors.ink, gold = Paint()..color = colors.mark, accent = Paint()..color = colors.accent;
     final chosen = Set<MNode>.identity(); // the words whose ink is drawn in the accent colour
-    final ground = lit.ground, follow = lit.follow;
+    final rc = lit.recite, ground = rc != null ? PageGround.none : lit.ground, follow = lit.follow;
     MNode? said; // the word being recited: written in the paper's colour on the accent
     final faint = Set<MNode>.identity(); // the words of a passage hidden while the learner recites it
     PageHits? hits;
@@ -212,9 +220,26 @@ class PagePainter extends CustomPainter {
         final t? => Paint()..color = ground.topic(t, colors),
         _ => null,
       };
+      // The recitation: a place to look at again is highlighted red (the review list names it in words), the word
+      // reached yellow (where the reader is, not a verdict), a prompted word for a moment; the other words of the
+      // ayah being read wear nothing.
+      final review = rc == null ? null : (Paint()..color = colors.gharib.withValues(alpha: .34)), reached = rc == null ? null : (Paint()..color = const Color(0xFFF2C200).withValues(alpha: .48));
+      final reading = rc?.nowAyah ?? '';
       for (final w in h.words) {
         final open = w.word == lit.word, found = lit.found.contains(w.word), pressed = w.word == lit.pressedWord;
         if (open || found) chosen.add(w.node);
+        if (rc != null) {
+          final mine = rc.flagged.contains(w.word) ? review : (w.word == rc.now ? reached : null);
+          if (mine != null) {
+            canvas.drawRect(w.rect, mine);
+            continue;
+          }
+          if (w.ayah == reading) continue;
+          if (rc.hide && rc.hints.contains(w.word)) {
+            canvas.drawRect(w.rect, strong);
+            continue;
+          }
+        }
         final passage = follow.seg.contains(w.ayah) || follow.segWords.contains(w.word);
         if (passage && follow.hide) faint.add(w.node);
         if (w.word == follow.word) said = w.node;
@@ -249,11 +274,16 @@ class PagePainter extends CustomPainter {
       }
     }
     final content = page.content?.box;
-    final marks = lit.marks.isEmpty ? null : MarkInk(lit.marks, colors);
+    final marks = rc != null || lit.marks.isEmpty ? null : MarkInk(lit.marks, colors);
     final paper = Paint()..color = colors.paper, faded = Map<Paint, Paint>.identity();
     void draw(MNode n, Paint ink, [Map<int, String>? tj, int? at, bool hidden = false]) {
       final dy = layout.moves[n];
       if (n.isWord && faint.isNotEmpty && faint.contains(n)) hidden = true;
+      // (the recitation hides a word altogether until it is read, and an ayah's number with it when the reader chose that)
+      if (rc != null && rc.hide) {
+        if (n.isWord && !rc.wordShown(n['data-word-key'] ?? '')) return;
+        if (n.cls == 'ayah-mark' && !rc.markShown(n['data-ayah-key'] ?? '')) return;
+      }
       if (marks != null && n.isWord) {
         final key = n['data-word-key'];
         ink = marks.word(key) ?? ink;

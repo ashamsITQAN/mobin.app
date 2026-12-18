@@ -19,7 +19,12 @@ void main() {
       final page = fixture(n), layout = PageLayout.fit(page, 376, 719), hits = PageHits.of(page, layout);
       final vb = (web['viewBox'] as String).split(' ').map(double.parse).toList();
       expect([layout.viewBox.left, layout.viewBox.top, layout.viewBox.width, layout.viewBox.height], [for (final v in vb) closeTo(v, .03)]);
-      Rect of(List<dynamic> v) => Rect.fromLTRB(math.min(v[0] as num, v[2] as num).toDouble(), math.min(v[1] as num, v[3] as num).toDouble(), math.max(v[0] as num, v[2] as num).toDouble(), math.max(v[1] as num, v[3] as num).toDouble());
+      Rect of(List<dynamic> v) => Rect.fromLTRB(
+        math.min(v[0] as num, v[2] as num).toDouble(),
+        math.min(v[1] as num, v[3] as num).toDouble(),
+        math.max(v[0] as num, v[2] as num).toDouble(),
+        math.max(v[1] as num, v[3] as num).toDouble(),
+      );
       void same(Rect mine, Rect theirs, String what) {
         for (final d in [mine.left - theirs.left, mine.top - theirs.top, mine.right - theirs.right, mine.bottom - theirs.bottom]) {
           expect(d.abs(), lessThan(.06), reason: '$what: $mine, the web app $theirs');

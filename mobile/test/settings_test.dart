@@ -7,12 +7,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobin/index/index_sheet.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
+import 'package:mobin/recite/ear.dart';
 import 'package:mobin/sheet/place_sheet.dart';
 import 'package:mobin/settings/settings_sheet.dart';
 import 'package:mobin/ui/colors.dart';
 import 'package:mobin/ui/exact_text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'recite_support.dart';
 import 'support.dart';
 
 void main() {
@@ -25,8 +27,8 @@ void main() {
   Finder written(String words) => find.byWidgetPredicate((w) => w is ExactText && w.text == words);
   String said(WidgetTester tester, String k) => tester.widget<Text>(key(k)).data!;
 
-  Future<void> open(WidgetTester tester, {int page = 3, Map<String, Object> more = const {}, SettingsTab? tab, Future<void> Function(bool on)? keepAwake}) async {
-    await pumpApp(tester, page: page, more: more, keepAwake: keepAwake);
+  Future<void> open(WidgetTester tester, {int page = 3, Map<String, Object> more = const {}, SettingsTab? tab, Future<void> Function(bool on)? keepAwake, Ear? ear}) async {
+    await pumpApp(tester, page: page, more: more, keepAwake: keepAwake, ear: ear);
     await tester.tap(find.bySemanticsLabel('الإعدادات').first);
     await tester.pumpAndSettle();
     expect(find.byType(SettingsSheet), findsOneWidget);
@@ -270,8 +272,20 @@ void main() {
     expect(await kept('tsstrict'), '1');
     expect(await kept('tshide'), '1');
     expect(said(tester, 'st-tshide'), 'مفعّل');
+    // Quran Lab's own choices of sharing: with no key in this build, the words under the button say so
     await press(tester, 'share-go');
-    expect(reader(tester).toastNow, SettingsSheet.later);
+    await tester.pump();
+    expect(find.text('التسميع غير مفعّل في هذه النسخة.'), findsOneWidget);
+  });
+
+  testWidgets('«خيارات مشاركة التلاوة» opens the choices Quran Lab itself keeps, and says nothing when they opened', (tester) async {
+    final ear = FakeEar();
+    await open(tester, tab: SettingsTab.recite, ear: ear);
+    await press(tester, 'share-go');
+    await tester.pump();
+    expect(ear.sharingOpened, 1);
+    expect(find.text('جارٍ الاتصال بـ Quran Lab…'), findsNothing);
+    expect(find.text('التسميع غير مفعّل في هذه النسخة.'), findsNothing);
   });
 
   testWidgets('the screen is kept lit from the start, and the switch lets it go dark', (tester) async {

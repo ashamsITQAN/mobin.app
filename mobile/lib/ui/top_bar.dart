@@ -5,7 +5,19 @@ import 'icons.dart';
 
 /// The bar at the top of a phone: one square size for every tool, all on one line.
 class TopBar extends StatelessWidget {
-  const TopBar({super.key, required this.colors, required this.onTheme, this.full = false, this.onFull, this.onIndex, this.onMySpace, this.onHifz, this.onRecite, this.onSettings});
+  const TopBar({
+    super.key,
+    required this.colors,
+    required this.onTheme,
+    this.full = false,
+    this.onFull,
+    this.onIndex,
+    this.onMySpace,
+    this.onHifz,
+    this.onRecite,
+    this.onSettings,
+    this.reciting = false,
+  });
   final MobinColors colors;
   final VoidCallback onTheme;
   final VoidCallback? onIndex, onMySpace, onHifz, onRecite, onSettings;
@@ -14,20 +26,24 @@ class TopBar extends StatelessWidget {
   final bool full;
   final VoidCallback? onFull;
 
+  /// «تسميع» is on: its tool is pressed (filled in the accent, its sign in the panel's colour).
+  final bool reciting;
+
   /// The bar's height on a screen of this width: its tools (42, or 38 on a narrow phone), 8 above and below, and its line.
   static double heightFor(double screenWidth) => (screenWidth <= 366 ? 38 : 42) + 16 + 1;
 
   @override
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width <= 366;
-    Widget tool(String label, MobinIcon icon, VoidCallback? onTap) => Semantics(
+    Widget tool(String label, MobinIcon icon, VoidCallback? onTap, {bool pressed = false}) => Semantics(
       button: true,
+      toggled: pressed ? true : null,
       label: label,
       excludeSemantics: true,
       child: Material(
-        color: colors.paper,
+        color: pressed ? colors.accent : colors.paper,
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: colors.line),
+          side: BorderSide(color: pressed ? colors.accent : colors.line),
           borderRadius: BorderRadius.circular(8),
         ),
         clipBehavior: Clip.antiAlias,
@@ -36,7 +52,7 @@ class TopBar extends StatelessWidget {
           child: SizedBox(
             width: narrow ? 40 : 46,
             height: narrow ? 38 : 42,
-            child: Center(child: icon.draw(narrow ? 26 : 30, colors.ink)),
+            child: Center(child: icon.draw(narrow ? 26 : 30, pressed ? colors.panel : colors.ink)),
           ),
         ),
       ),
@@ -53,7 +69,7 @@ class TopBar extends StatelessWidget {
           full ? tool('الخروج من ملء الشاشة', MobinIcon.fullExit, onFull) : tool('الفهرس', MobinIcon.index, onIndex),
           tool('مساحتي: خططي وأهدافي ونشاطي وعلاماتي وتعليقاتي', MobinIcon.mySpace, onMySpace),
           tool('الحفظ', MobinIcon.hifz, onHifz),
-          tool('تسميع', MobinIcon.recite, onRecite),
+          tool('تسميع', MobinIcon.recite, onRecite, pressed: reciting),
           tool(colors.dark ? 'الوضع النهاري' : 'الوضع الليلي', colors.dark ? MobinIcon.sun : MobinIcon.moon, onTheme),
           tool('الإعدادات', MobinIcon.settings, onSettings),
         ],

@@ -292,6 +292,9 @@ class Follow {
 
   /// «فاتح», the imam's guide: the place is kept through the takbir, the bowing and al-Fatiha, with no word said.
   bool? _imamHide;
+
+  /// The reader changed «إخفاء الآيات» while the imam's guide is on: it is kept for when the guide is put away.
+  set keptHide(bool v) => _imamHide = v;
   void setImam(bool v) {
     if (v == imam) return;
     imam = v;

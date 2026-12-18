@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'audio/player.dart';
+import 'recite/ear.dart';
+import 'recite/engine.dart' show EngineResult;
+import 'recite/tasmee.dart' show EngineJob;
 import 'data/ayat.dart';
 import 'data/content.dart';
 import 'data/projects.dart';
@@ -23,6 +26,10 @@ class MobinApp extends StatefulWidget {
     this.audio,
     this.clock,
     this.ticking = true,
+    this.ear,
+    this.mic,
+    this.reciteSample = false,
+    this.engine,
   });
   final Meta meta;
   final PageSource source;
@@ -39,6 +46,12 @@ class MobinApp extends StatefulWidget {
   final AudioOut? audio;
   final int Function()? clock;
   final bool ticking;
+
+  /// The model that hears a recitation, the microphone, and (for checks) a sample recitation in the microphone's place.
+  final Ear? ear;
+  final Mic? mic;
+  final bool reciteSample;
+  final Future<EngineResult> Function(EngineJob job)? engine;
 
   @override
   State<MobinApp> createState() => _MobinAppState();
@@ -116,6 +129,10 @@ class _MobinAppState extends State<MobinApp> {
               onThemeChoice: look.choose,
               keepAwake: widget.keepAwake,
               audio: widget.audio,
+              ear: widget.ear,
+              mic: widget.mic,
+              reciteSample: widget.reciteSample,
+              engine: widget.engine,
               clock: widget.clock,
               ticking: widget.ticking,
             ),

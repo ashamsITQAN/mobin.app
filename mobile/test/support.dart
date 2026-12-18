@@ -11,6 +11,9 @@ import 'package:mobin/data/projects.dart';
 import 'package:mobin/data/meta.dart';
 import 'package:mobin/data/store.dart';
 import 'package:mobin/mushaf/page_source.dart';
+import 'package:mobin/recite/ear.dart';
+import 'package:mobin/recite/engine.dart' show EngineResult;
+import 'package:mobin/recite/tasmee.dart' show EngineJob;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The app's own typefaces, so a golden shows the writing the phone shows.
@@ -95,6 +98,9 @@ Future<void> pumpApp(
   AyatSource? ayat,
   AudioOut? audio,
   int Function()? clock,
+  Ear? ear,
+  Mic? mic,
+  Future<EngineResult> Function(EngineJob job)? engine,
 }) async {
   tester.view.devicePixelRatio = pixelRatio;
   tester.view.physicalSize = size * pixelRatio;
@@ -104,7 +110,21 @@ Future<void> pumpApp(
   SharedPreferences.setMockInitialValues({'iqra-page': '$page', ...more});
   final store = await Store.open(), source = fixturePages();
   await tester.pumpWidget(
-    MobinApp(meta: fixtureMeta(), source: source, ayat: ayat ?? fixtureAyat(), projects: fixtureProjects(), content: content ?? fixtureContent(), store: store, keepAwake: keepAwake, audio: audio, clock: clock, ticking: audio == null),
+    MobinApp(
+      meta: fixtureMeta(),
+      source: source,
+      ayat: ayat ?? fixtureAyat(),
+      projects: fixtureProjects(),
+      content: content ?? fixtureContent(),
+      store: store,
+      keepAwake: keepAwake,
+      audio: audio,
+      clock: clock,
+      ticking: audio == null && ear == null,
+      ear: ear,
+      mic: mic,
+      engine: engine,
+    ),
   );
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200))); // the icons are read off the frame
   await tester.pumpAndSettle();

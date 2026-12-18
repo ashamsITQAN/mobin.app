@@ -142,6 +142,62 @@ class Mine {
     store.set('activity', jsonEncode(_act));
   }
 
+  /// One sitting of recitation in which at least one whole ayah was read (the web app's actSave, `activity.s` and
+  /// `activity.kh`): when it began ([t0]) and how long it lasted, with the words hidden ("h") or in sight ("r"), the
+  /// ayat read whole ([ayat], each by its place in the mushaf counted from 0) as stretches, how many times the reader
+  /// was told the reading had left its place, how many ayat were looked over and how many prompts were shown, the
+  /// words given to look at again and why: [word, kind, what the ayah has, what was heard, the word as written].
+  void session({
+    required int t0,
+    required int seconds,
+    required String kind,
+    required Set<int> ayat,
+    required int total,
+    int notes = 0,
+    int judged = 0,
+    int hints = 0,
+    List<String> flagged = const [],
+    List<List<String>> flags = const [],
+    int? now,
+  }) {
+    if (ayat.isEmpty) return;
+    List<List<int>> stretches(Iterable<int> of) {
+      final sorted = of.toList()..sort(), out = <List<int>>[];
+      for (final g in sorted) {
+        if (out.isNotEmpty && g <= out.last[1] + 1) {
+          out.last[1] = g;
+        } else {
+          out.add([g, g]);
+        }
+      }
+      return out;
+    }
+
+    final r = stretches(ayat), s = _act['s'] is Map<String, dynamic> ? _act['s'] as Map<String, dynamic> : (_act['s'] = <String, dynamic>{});
+    s['$t0'] = {'t': t0, 'd': seconds, 'k': kind, 'r': r, 'w': notes, 'j': judged, 'f': flagged, 'h': hints, 'fl': flags.take(300).toList()};
+    final kh = _act['kh'] is Map<String, dynamic> ? {...(_act['kh'] as Map<String, dynamic>)} : <String, dynamic>{'n': 0, 'done': <dynamic>[], 'last': -1, 't': 0}, all = <int>{...ayat};
+    for (final x in kh['done'] is List ? kh['done'] as List : const []) {
+      if (x is List && x.length == 2 && x[0] is num && x[1] is num) {
+        for (var g = (x[0] as num).toInt(); g <= (x[1] as num).toInt(); g++) {
+          all.add(g);
+        }
+      }
+    }
+    kh['last'] = r.last[1];
+    kh['t'] = now ?? DateTime.now().millisecondsSinceEpoch;
+    if (all.length >= total) {
+      kh['n'] = ((kh['n'] as num?)?.toInt() ?? 0) + 1;
+      kh['done'] = <dynamic>[];
+    } else {
+      kh['done'] = stretches(all);
+    }
+    _act['kh'] = kh;
+    store.set('activity', jsonEncode(_act));
+  }
+
+  /// The sittings of recitation kept, by the moment each began.
+  Map<String, dynamic> get sessions => _act['s'] is Map<String, dynamic> ? _act['s'] as Map<String, dynamic> : const {};
+
   /// The name the reader signs notes with (asked for the first time a note is about to be written).
   String get author => store.get('author', '');
   set author(String name) => store.set('author', name);

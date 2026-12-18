@@ -29,6 +29,11 @@ import '../data/projects.dart';
 import '../data/meta.dart';
 import '../data/mine.dart';
 import '../index/index_sheet.dart';
+import '../recite/ear.dart';
+import '../recite/engine.dart' show EngineResult;
+import '../recite/recite_bar.dart';
+import '../recite/recite_windows.dart';
+import '../recite/tasmee.dart';
 import '../data/store.dart';
 import '../data/topics.dart';
 import '../find/find_panel.dart';
@@ -61,6 +66,10 @@ class ReaderScreen extends StatefulWidget {
     this.audio,
     this.clock,
     this.ticking = true,
+    this.ear,
+    this.mic,
+    this.reciteSample = false,
+    this.engine,
   });
   final Meta meta;
   final PageSource source;
@@ -85,6 +94,14 @@ class ReaderScreen extends StatefulWidget {
   final AudioOut? audio;
   final int Function()? clock;
   final bool ticking;
+
+  /// The model that hears a recitation and the microphone (none: the recitation says it is not set up in this
+  /// build); a sample recitation of the model's own in place of the microphone (checks only); and, for the tests,
+  /// the engine that looks a take over.
+  final Ear? ear;
+  final Mic? mic;
+  final bool reciteSample;
+  final Future<EngineResult> Function(EngineJob job)? engine;
 
   @override
   State<ReaderScreen> createState() => ReaderScreenState();
@@ -169,6 +186,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     recital.addListener(_recitalMoved);
+    tasmee.addListener(_tasmeeMoved);
     _warm();
     _wake();
     // the tools show themselves once at the start, so a reader knows where they are
@@ -180,6 +198,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     WidgetsBinding.instance.removeObserver(this);
     recital.removeListener(_recitalMoved);
     recital.dispose();
+    tasmee.removeListener(_tasmeeMoved);
+    tasmee.dispose();
     _footEase.dispose();
     _footFit.dispose();
     _dockTimer?.cancel();
@@ -691,9 +711,11 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   }
 
   void close() {
-    if (_place == null && _gone.isEmpty && !_index && !_settings && _found.isEmpty && !_listen && _over == null && !_hifz) return;
+    if (_place == null && _gone.isEmpty && !_index && !_settings && _found.isEmpty && !_listen && _over == null && !_hifz && !_review && !_reciteGuide) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
+      _review = false;
+      _reciteGuide = false;
       _listen = false;
       _over = null;
       _hifz = false;
@@ -738,17 +760,99 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   bool get playing => _playing;
 
   /// The room the player takes under the page at this moment (its height, 4 over it and 6 under it).
-  double get _foot => (_playerHeight + 10) * _footEase.value;
+  double get _foot => ((_reciting ? _reciteHeight : _playerHeight) + 10) * _footEase.value;
 
   void _recitalMoved() {
     if (!mounted || recital.on == _playing) return;
+    if (recital.on && tasmee.on) tasmee.stop(); // one bar at the foot, one listener at a time
     setState(() => _playing = recital.on);
+    _footMoved();
+  }
+
+  void _footMoved() {
+    final up = _playing || _reciting;
     if (MediaQuery.disableAnimationsOf(context) || _zoomed) {
-      _footFit.value = _playing ? 1 : 0;
-    } else if (_playing) {
+      _footFit.value = up ? 1 : 0;
+    } else if (up) {
       _footFit.forward();
     } else {
       _footFit.reverse();
+    }
+  }
+
+  // ---------- «تسميع»: the reader recites and the page follows ----------
+  late final Tasmee tasmee = Tasmee(
+    ear: widget.ear ?? NoEar(),
+    mic: widget.mic ?? NoMic(),
+    store: widget.store,
+    ayat: widget.ayat,
+    screen: _ReciteSide(this),
+    mine: mine,
+    awake: (hold) {
+      _reciteHeld = hold;
+      _wake();
+    },
+    judge: widget.engine ?? engineAside,
+    ticking: widget.ticking,
+    sample: widget.reciteSample,
+  );
+  bool _reciting = false, _reciteHeld = false, _review = false, _reciteGuide = false;
+  double _reciteHeight = 48;
+
+  bool get reciting => _reciting;
+  bool get reviewOpen => _review;
+  bool get reciteGuideOpen => _reciteGuide;
+
+  void _tasmeeMoved() {
+    if (!mounted || tasmee.on == _reciting) return;
+    if (tasmee.on && recital.on) recital.stop();
+    setState(() {
+      _reciting = tasmee.on;
+      if (!_reciting) {
+        _review = false;
+        _reciteGuide = false;
+      }
+    });
+    _footMoved();
+  }
+
+  /// The words drawn on each line of a page, as the recitation asks for them.
+  final _lines = <int, List<List<String>>>{};
+  List<List<String>>? _linesOf(int page) {
+    final kept = _lines[page];
+    if (kept != null) return kept;
+    final p = widget.source.peek(page);
+    if (p == null) return null;
+    if (_lines.length > 12) _lines.clear();
+    return _lines[page] = [
+      for (final line in p.lines) [for (final w in line.byClass('word')) ?w['data-word-key']],
+    ];
+  }
+
+  void setReview(bool on) {
+    if (on != _review && (!on || tasmee.flags.isNotEmpty)) setState(() => _review = on);
+  }
+
+  void setReciteGuide(bool on) {
+    if (on != _reciteGuide) setState(() => _reciteGuide = on);
+  }
+
+  /// «اذهب إلى الموضع» in the review list: the window closes, and the word's page comes when it is another.
+  void _goToFlag(String word) {
+    setReview(false);
+    final k = word.split(':').map(int.parse).toList();
+    _show(_pageOf(k[0], k[1]));
+  }
+
+  /// «خيارات مشاركة التلاوة» in the settings: the SDK's own sharing settings, over the app.
+  Future<String> openSharing() async {
+    try {
+      final ear = widget.ear;
+      if (ear == null || !ear.hasKey) throw const EarError('invalid_key');
+      await ear.openSharing();
+      return '';
+    } catch (e) {
+      return errorWords(e);
     }
   }
 
@@ -773,7 +877,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // (what was heard is counted before the app may be put away for good)
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) recital.leaving();
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+      recital.leaving();
+      tasmee.leaving();
+    }
   }
 
   // A list opened over whatever window is open (the reciters, the choices of a box), with its own veil.
@@ -944,7 +1051,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   /// The screen stays lit while the app is in front of the reader, unless the reader turned that off.
   void _wake() {
-    widget.keepAwake?.call(_held || widget.store.get('awake', '1') == '1').catchError((_) {});
+    widget.keepAwake?.call(_held || _reciteHeld || widget.store.get('awake', '1') == '1').catchError((_) {});
   }
 
   /// The spine's shade on the screen's own edge («شكل الكتاب» on a phone).
@@ -1092,6 +1199,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       marks: marks,
       ground: _ground,
       follow: recital.following.value,
+      recite: tasmee.lit,
       word: word,
       pressedWord: pressedWord,
       surah: surah,
@@ -1241,14 +1349,33 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   @override
   Widget build(BuildContext context) {
     final c = widget.colors, meta = widget.meta;
-    final bar = TopBar(colors: c, onTheme: widget.onTheme, onIndex: () => setIndex(true), onSettings: () => setSettings(true), onHifz: () => openHifz(first: true));
-    final barInFull = TopBar(colors: c, onTheme: widget.onTheme, full: true, onFull: () => setFull(false), onSettings: () => setSettings(true), onHifz: () => openHifz(first: true));
+    final bar = TopBar(
+      colors: c,
+      onTheme: widget.onTheme,
+      onIndex: () => setIndex(true),
+      onSettings: () => setSettings(true),
+      onHifz: () => openHifz(first: true),
+      onRecite: tasmee.toggle,
+      reciting: _reciting,
+    );
+    final barInFull = TopBar(
+      colors: c,
+      onTheme: widget.onTheme,
+      full: true,
+      onFull: () => setFull(false),
+      onSettings: () => setSettings(true),
+      onHifz: () => openHifz(first: true),
+      onRecite: tasmee.toggle,
+      reciting: _reciting,
+    );
     final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
     return PopScope(
-      canPop: !_index && !_settings && _place == null && !_find && _over == null && !_hifz, // the device's back closes an open window first
+      canPop: !_index && !_settings && _place == null && !_find && _over == null && !_hifz && !_review && !_reciteGuide, // the device's back closes an open window first
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (_over != null) return _closeOver();
+        if (_review) return setReview(false);
+        if (_reciteGuide) return setReciteGuide(false);
         if (_guide) return setGuide(false);
         if (_naming) return _named(null);
         if (_listen) return closeListen();
@@ -1300,7 +1427,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                               );
                             },
                             child: AnimatedBuilder(
-                              animation: Listenable.merge([_refitEase, _footEase, recital.following]),
+                              animation: Listenable.merge([_refitEase, _footEase, recital.following, tasmee]),
                               builder: (context, _) {
                                 // The page reaches the edges of the screen: 4 points on each side, and 2 spare shared
                                 // above its head and under its foot. The drawing's height is rounded once, for the whole
@@ -1397,6 +1524,54 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                           ),
                         ),
                       ),
+                    // The recitation's bar stands in the same place while «تسميع» is on.
+                    if (_reciting)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: AnimatedBuilder(
+                          animation: _footEase,
+                          builder: (context, child) {
+                            final t = _footEase.value;
+                            return Stack(
+                              alignment: Alignment.bottomCenter,
+                              children: [
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  bottom: 0,
+                                  height: _foot,
+                                  child: ColoredBox(color: c.bg),
+                                ),
+                                Opacity(
+                                  opacity: t,
+                                  child: Transform.translate(offset: Offset(0, 14 * (1 - t)), child: child),
+                                ),
+                              ],
+                            );
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 560),
+                              child: HeightOf(
+                                onHeight: (h) {
+                                  if (mounted && h > 0 && h != _reciteHeight) setState(() => _reciteHeight = h);
+                                },
+                                child: ReciteBar(
+                                  key: const ValueKey('recite-bar'),
+                                  tasmee: tasmee,
+                                  colors: c,
+                                  still: !widget.ticking,
+                                  onReview: () => setReview(true),
+                                  onHelp: () => setReciteGuide(true),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     // The bar goes up out of the screen and comes down into it with the page's head, as one piece.
                     Positioned(
                       top: 0,
@@ -1442,9 +1617,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                       right: 10,
                       bottom: _playing ? math.max(64, _playerHeight + 9) : 46, // (above the player while it is there)
                       child: IgnorePointer(
-                        ignoring: !_dock,
+                        // (while reciting, the floating search steps aside: the page is the reader's)
+                        ignoring: !_dock || _reciting,
                         child: AnimatedOpacity(
-                          opacity: _dock ? 1 : 0,
+                          opacity: _dock && !_reciting ? 1 : 0,
                           duration: const Duration(milliseconds: 160),
                           child: _SearchButton(colors: c, onTap: () => setFind(true)),
                         ),
@@ -1512,7 +1688,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   _wake();
                                   setState(_reground);
                                   _mark(_page);
+                                  tasmee.choices();
                                 },
+                                onShare: openSharing,
                                 onToast: toast,
                                 onClose: close,
                               ),
@@ -1680,6 +1858,34 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                         ),
                       ],
                     ],
+                    // «مواضع للمراجعة» and «كيف أستعمل التسميع؟»: the same veil and frame.
+                    if (_review || _reciteGuide) ...[
+                      Positioned.fill(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: close,
+                          child: const ColoredBox(color: Color.fromRGBO(0, 0, 0, .38)),
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: LayoutBuilder(
+                          builder: (context, box) => Center(
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(maxHeight: math.min(box.maxHeight * .84, 780)),
+                              child: SizedBox(
+                                width: math.min(_review ? 560 : 720, box.maxWidth - 24),
+                                child: _review
+                                    ? ReviewWindow(flags: tasmee.flags, colors: c, onGo: _goToFlag, onClose: () => setReview(false))
+                                    : SizedBox(
+                                        height: math.min(box.maxHeight * .84, 780),
+                                        child: ReciteGuide(colors: c, onClose: () => setReciteGuide(false)),
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                     // «بحث وتنقّل» rises from the foot of the screen, above the keyboard when there is one, and never
                     // taller than what is left over it less 40. Put away it stays as it was left (what was written,
                     // what was found), out of sight.
@@ -1768,6 +1974,32 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         ),
       ),
     );
+  }
+}
+
+/// The reader's screen as the recitation sees it.
+class _ReciteSide implements TasmeeScreen {
+  _ReciteSide(this.s);
+  final ReaderScreenState s;
+
+  @override
+  int get page => s._page;
+  @override
+  int get lastPage => s.widget.meta.last;
+  @override
+  List<List<String>>? get lines => s._linesOf(s._page);
+  @override
+  Future<void> show(int page) => s._show(page);
+  @override
+  void closeWindows() => s.close();
+  @override
+  String surahName(int surah) => s.widget.meta.surahName(surah);
+
+  @override
+  void shake() {
+    // two short pulses, as the web app's
+    HapticFeedback.vibrate();
+    Timer(const Duration(milliseconds: 150), HapticFeedback.vibrate);
   }
 }
 
