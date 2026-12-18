@@ -1,45 +1,267 @@
-// The window that opens for a place on the page: a word, an ayah, a surah or the page itself (the web app's #sheet).
-// Its frame is here: the title, the levels, the way to the next and the previous, and the way out. What it shows of
-// each place (tafsir, meanings, readings…) comes with the content.
+// The window that opens for a place on the page: a word, an ayah, a surah or the page itself (the web app's #sheet and
+// its paintSheet()). Its head names the place and offers the levels; under it the services of that level, one tab for
+// each (services that belong together share a tab and a row of choices beneath it); then the ayah as printed and the
+// chosen service's entry; at its foot the way to the next and the previous place.
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../data/content.dart';
 import '../data/meta.dart';
+import '../data/place.dart';
+import '../data/projects.dart';
+import '../data/store.dart';
+import '../mushaf/page_data.dart';
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
+import '../ui/icons.dart';
+import '../ui/on_point.dart';
+import 'ayah_block.dart';
+import 'content_card.dart';
 
-enum Level { word, ayah, surah, page }
+export '../data/place.dart';
 
-const levelNames = {Level.word: 'الكلمة', Level.ayah: 'الآية', Level.surah: 'السورة', Level.page: 'الصفحة'};
-
-/// A place in the mushaf, as far down as it was pointed at: always a page and a surah; an ayah ("2:7") where there is
-/// one; a word ("2:7:3", with its writing) when one word was chosen.
-@immutable
-class Place {
-  const Place({required this.page, required this.surah, this.ayah, this.word, this.text, this.only});
-  final int page, surah;
-  final String? ayah, word, text;
-
-  /// A place that is one thing only (a page with no writing of that surah read yet): no other level is offered.
-  final Level? only;
-
-  List<Level> get levels => only != null ? [only!] : [if (word != null) Level.word, if (ayah != null) Level.ayah, Level.surah, Level.page];
+/// What the window remembers while the app is open: the tab last chosen at each level, and the choice under a tab.
+class SheetMemory {
+  final tab = <Level, String>{};
+  final sub = <String, String>{};
 }
 
-class PlaceSheet extends StatelessWidget {
-  const PlaceSheet({super.key, required this.place, required this.level, required this.meta, required this.colors, required this.onLevel, required this.onStep, required this.onClose});
+class PlaceSheet extends StatefulWidget {
+  const PlaceSheet({
+    super.key,
+    required this.place,
+    required this.level,
+    required this.meta,
+    required this.colors,
+    required this.projects,
+    required this.content,
+    required this.store,
+    required this.memory,
+    required this.pageOf,
+    this.gharib = const {},
+    required this.onLevel,
+    required this.onStep,
+    required this.onClose,
+    required this.onToast,
+    required this.onWord,
+  });
   final Place place;
   final Level level;
   final Meta meta;
   final MobinColors colors;
+  final Projects projects;
+  final ContentSource content;
+  final Store store;
+  final SheetMemory memory;
+
+  /// A page of the mushaf if it has been read already (the ayah's printed copy is taken from it).
+  final MushafPage? Function(int page) pageOf;
+
+  /// The words the page colours as ghareeb.
+  final Set<String> gharib;
   final ValueChanged<Level> onLevel;
 
   /// To the next (1) or the previous (-1) of the same kind.
   final ValueChanged<int> onStep;
   final VoidCallback onClose;
+  final ValueChanged<String> onToast;
+
+  /// Another word of the ayah was touched in its printed copy ("2:7:4", and its writing).
+  final void Function(String word, String text) onWord;
+
+  /// What is said of a part of the window this trial does not have yet.
+  static const later = 'يأتي في مرحلة قادمة من نسخة التجربة.';
+
+  @override
+  State<PlaceSheet> createState() => PlaceSheetState();
+}
+
+/// What the body shows: the place it was made for, the service and its entry.
+class _Shown {
+  _Shown(this.place, this.level, this.project, this.body);
+  final Place place;
+  final Level level;
+  final Project? project;
+  final CardBody? body;
+}
+
+class PlaceSheetState extends State<PlaceSheet> {
+  List<Project> _list = const [];
+  List<ProjectGroup> _groups = const [];
+  ProjectGroup? _group;
+  Project? _active;
+  Set<Project> _empty = const {};
+  _Shown? _shown;
+  int _token = 0;
+  bool _live = false;
+  final _tabs = ScrollController(), _body = ScrollController(), _tabsKey = GlobalKey(), _onKey = GlobalKey();
+
+  /// The tabs now offered, the one open, and the service whose entry is shown (for the tests).
+  List<String> get tabNames => [for (final g in _groups) g.name];
+  String? get tabOpen => _group?.name;
+  Project? get active => _active;
+  Project? get shown => _shown?.project;
+  bool isEmpty(Project p) => _empty.contains(p);
+
+  Set<String> get _hidden {
+    try {
+      return {...(jsonDecode(widget.store.get('hidden', '[]')) as List).cast<String>()};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  bool get _byAyah => widget.store.get('touch', 'ayah') == 'ayah';
+
+  @override
+  void initState() {
+    super.initState();
+    _paint();
+    _live = true;
+  }
+
+  @override
+  void didUpdateWidget(PlaceSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.place != widget.place || oldWidget.level != widget.level) _paint();
+  }
+
+  @override
+  void dispose() {
+    _token++;
+    _tabs.dispose();
+    _body.dispose();
+    super.dispose();
+  }
+
+  void _set(VoidCallback f) => _live ? setState(f) : f();
+
+  /// Whether each service of [list] has anything here; nothing when the answer takes longer than 1.2 s (the tabs are
+  /// then shown as they are, none dimmed).
+  Future<List<bool>?> _ask(List<Project> list, Level level, Place at) {
+    final done = Completer<List<bool>?>();
+    final wait = Timer(const Duration(milliseconds: 1200), () {
+      if (!done.isCompleted) done.complete(null);
+    });
+    Future.wait([for (final p in list) widget.content.hasHere(p, level, at).catchError((_) => true)]).then((ok) {
+      wait.cancel();
+      if (!done.isCompleted) done.complete(ok);
+    });
+    return done.future;
+  }
+
+  Future<void> _paint() async {
+    final token = ++_token, at = widget.place, level = widget.level;
+    final lang = widget.store.get('lang', 'ar');
+    final list = widget.projects.listFor(level, byAyah: _byAyah, hidden: _hidden, lang: lang);
+    // A service with nothing for this place keeps its tab, dimmed: a tap on it says there is nothing here. The chosen
+    // tab moves to the first that has content.
+    final empty = <Project>{};
+    if (list.length > 1) {
+      final ok = await _ask(list, level, at);
+      if (token != _token || !mounted) return;
+      if (ok != null) {
+        for (final (i, p) in list.indexed) {
+          if (!ok[i]) empty.add(p);
+        }
+      }
+    }
+    if (list.isEmpty) {
+      _set(() {
+        _list = list;
+        _groups = const [];
+        _group = null;
+        _active = null;
+        _empty = empty;
+        _shown = _Shown(at, level, null, null);
+      });
+      return;
+    }
+    final groups = Projects.groups(list);
+    bool full(ProjectGroup g) => g.items.any((p) => !empty.contains(p));
+    ProjectGroup? pick(bool Function(ProjectGroup g) test) {
+      for (final g in groups) {
+        if (test(g)) return g;
+      }
+      return null;
+    }
+
+    final group = pick((g) => g.id == widget.memory.tab[level] && full(g)) ?? pick(full) ?? groups.first;
+    // Groups whose items are languages share one choice, so the surah's objectives follow the tafsir's language.
+    final byLang = group.items.every((p) => p.lang != null), want = byLang ? null : (widget.memory.sub[group.id] ?? widget.store.get('sub-${group.id}', ''));
+    Project? first(bool Function(Project p) test) {
+      for (final p in group.items) {
+        if (test(p)) return p;
+      }
+      return null;
+    }
+
+    final chosen = first((p) => byLang ? p.lang == lang : p.id == want);
+    final active = (chosen != null && !empty.contains(chosen) ? chosen : null) ?? first((p) => !empty.contains(p)) ?? group.items.first;
+    _set(() {
+      _list = list;
+      _groups = groups;
+      _group = group;
+      _active = active;
+      _empty = empty;
+    });
+    _showTab();
+    final body = await _card(active, level, at);
+    if (token != _token || !mounted) return;
+    setState(() => _shown = _Shown(at, level, active, body));
+    if (_body.hasClients) _body.jumpTo(0);
+  }
+
+  /// The entry of [p] for the place, or the line that stands for it.
+  Future<CardBody> _card(Project p, Level level, Place at) async {
+    // (services this trial does not show yet: the reader's notes, the similar phrases, the topics, the colours of
+    // tajweed, the readings, and the words of an ayah row by row)
+    if (p.notes || p.mut || p.topics || p.tj || p.qiraat || (p.level == Level.word && level == Level.ayah)) return CardWord.later;
+    if (p.file == null && p.surah == null) return CardWord.notLinked;
+    try {
+      final e = (await widget.content.entries(p, at))[ContentSource.keyFor(level, at)];
+      if (e == null) return CardWord.none;
+      return CardEntry(e is Map<String, dynamic> ? e : {'النص': '$e'});
+    } catch (_) {
+      return p.surah != null ? CardWord.surahFailed : CardWord.failed;
+    }
+  }
+
+  /// On a phone the row of tabs scrolls: the open one is brought into view.
+  void _showTab() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final tab = _onKey.currentContext?.findRenderObject(), view = _tabsKey.currentContext?.findRenderObject();
+    if (tab is! RenderBox || view is! RenderBox || !_tabs.hasClients) return;
+    final left = tab.localToGlobal(Offset.zero, ancestor: view).dx, right = left + tab.size.width;
+    final shift = left < 0 ? left : (right > view.size.width ? right - view.size.width : 0.0);
+    final p = _tabs.position;
+    if (shift != 0) _tabs.jumpTo((p.pixels - shift).clamp(p.minScrollExtent, p.maxScrollExtent));
+  });
+
+  void _nothing() => widget.onToast('لا يوجد محتوى متعلق بهذه ${levelNames[widget.level]}.');
+
+  void chooseTab(ProjectGroup g) {
+    widget.memory.tab[widget.level] = g.id;
+    _paint();
+  }
+
+  void chooseSub(Project p) {
+    final g = _group;
+    if (g == null) return;
+    if (g.items.every((x) => x.lang != null)) {
+      widget.store.set('lang', p.lang!);
+    } else {
+      widget.memory.sub[g.id] = p.id;
+      widget.store.set('sub-${g.id}', p.id);
+    }
+    _paint();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final c = colors, ui = TextStyle(fontFamily: 'IBM Plex Sans Arabic', color: c.ink);
+    final c = widget.colors, ui = TextStyle(fontFamily: 'IBM Plex Sans Arabic', color: c.ink, fontWeight: FontWeight.w400);
+    final place = widget.place, level = widget.level, meta = widget.meta;
     final an = place.ayah == null ? '' : ar(place.ayah!.split(':')[1]);
     final (String big, String sub) = switch (level) {
       Level.word => (place.text ?? '', '${meta.surahName(place.surah)} · الآية $an · الكلمة ${ar(place.word!.split(':')[2])}'),
@@ -47,11 +269,13 @@ class PlaceSheet extends StatelessWidget {
       Level.surah => (meta.surahName(place.surah), '${ar(meta.surahs[place.surah]!.ayahs)} آية'),
       Level.page => ('الصفحة ${ar(place.page)}', divisionName(meta, meta.page(place.page))),
     };
-    Widget square(String sign, String label, VoidCallback? onTap, {required double size, Color? color, FontWeight weight = FontWeight.w400}) => Semantics(
+    void later() => widget.onToast(PlaceSheet.later);
+    Widget square(String sign, String label, VoidCallback? onTap, {required double size, Color? color, FontWeight weight = FontWeight.w400, Key? key}) => Semantics(
       button: true,
       label: label,
       excludeSemantics: true,
       child: GestureDetector(
+        key: key,
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
@@ -69,18 +293,22 @@ class PlaceSheet extends StatelessWidget {
         ),
       ),
     );
-    Widget chip(Level l) {
-      final on = l == level;
-      return Semantics(
-        button: true,
-        selected: on,
-        label: levelNames[l],
-        excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => onLevel(l),
+    // a round choice: a level, or a service under its tab
+    Widget chip(String name, bool on, VoidCallback onTap, {required double height, bool dim = false, Key? key}) => Semantics(
+      button: true,
+      selected: on,
+      enabled: !dim,
+      label: name,
+      hint: dim ? 'لا يوجد محتوى هنا' : null,
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: key,
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Opacity(
+          opacity: dim ? .45 : 1,
           child: Container(
-            height: 29,
+            height: height,
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
               color: on ? c.accent : c.paper,
@@ -90,8 +318,54 @@ class PlaceSheet extends StatelessWidget {
             child: Center(
               widthFactor: 1,
               child: Text(
-                levelNames[l]!,
-                style: ui.copyWith(fontSize: 13, height: 19 / 13, color: on ? c.panel : c.ink, fontWeight: on ? FontWeight.w500 : FontWeight.w400),
+                name,
+                style: ui.copyWith(
+                  fontSize: 13,
+                  height: 19 / 13,
+                  color: on ? c.panel : c.ink,
+                  fontWeight: on ? FontWeight.w500 : FontWeight.w400,
+                  decoration: dim ? TextDecoration.lineThrough : null,
+                  decorationStyle: TextDecorationStyle.dotted,
+                  decorationThickness: 1,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    Widget tab(ProjectGroup g) {
+      final on = identical(g, _group), dim = !on && !g.items.any((p) => !_empty.contains(p));
+      return Semantics(
+        key: on ? _onKey : null,
+        button: true,
+        selected: on,
+        enabled: !dim,
+        label: g.name,
+        hint: dim ? 'لا يوجد محتوى هنا' : null,
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: ValueKey('tab-${g.id}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: dim ? _nothing : () => chooseTab(g),
+          child: Opacity(
+            opacity: dim ? .45 : 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: on ? c.accent : const Color(0x00000000), width: 2)),
+              ),
+              child: Text(
+                g.name,
+                style: ui.copyWith(
+                  fontSize: 13.5,
+                  height: 21 / 13.5,
+                  color: on ? c.accent : c.muted,
+                  fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+                  decoration: dim ? TextDecoration.lineThrough : null,
+                  decorationStyle: TextDecorationStyle.dotted,
+                  decorationThickness: 1,
+                ),
               ),
             ),
           ),
@@ -99,29 +373,89 @@ class PlaceSheet extends StatelessWidget {
       );
     }
 
-    Widget nav(String name, String label, int dir) => Semantics(
+    // a button of the foot; one whose part is not built yet is dimmed and says so
+    Widget nav(String name, String label, VoidCallback onTap, {bool dim = false, Key? key}) => Semantics(
       button: true,
       label: label,
       excludeSemantics: true,
       child: GestureDetector(
+        key: key,
         behavior: HitTestBehavior.opaque,
-        onTap: () => onStep(dir),
-        child: Container(
-          height: 33,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: c.paper,
-            border: Border.all(color: c.line),
-            borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Opacity(
+          opacity: dim ? .45 : 1,
+          child: Container(
+            height: 33,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.paper,
+              border: Border.all(color: c.line),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(name, style: ui.copyWith(fontSize: 13, height: 19 / 13)),
           ),
-          child: Text(name, style: ui.copyWith(fontSize: 13, height: 19 / 13)),
         ),
       ),
     );
 
-    final levels = place.levels;
+    final levels = place.levels, group = _group, active = _active;
     final tight = MediaQuery.sizeOf(context).width <= 480; // four buttons share the row on a phone
+    final listen = widget.projects.player(level, _hidden) != null;
+    final shown = _shown, on = shown?.project;
+    // (as the web app: a service fed by Fanar can be reported; all but the colours of tajweed can be shared, and an
+    // ayah or a surah can always be shared as printed)
+    final report = on != null && on.asset != null, share = on == null ? level != Level.page : (!on.tj && !on.notes) || level != Level.page;
+
+    // the body: the ayah as printed (with the reader's marks under it), then the service's entry
+    final rows = <Widget>[];
+    if (shown != null) {
+      final at = shown.place, page = at.ayah == null ? null : widget.pageOf(at.page);
+      final ink = page == null || (shown.level != Level.ayah && shown.level != Level.word) ? null : AyahInk.of(page, at.ayah!);
+      final block = ink == null
+          ? null
+          : AyahBlock(
+              ink: ink,
+              colors: c,
+              word: shown.level == Level.word ? at.word : null,
+              gharib: widget.gharib,
+              maxHeight: MediaQuery.sizeOf(context).height * .46,
+              onWord: shown.level == Level.word
+                  ? (w) {
+                      final k = w['data-word-key'];
+                      if (k != null && k != widget.place.word) widget.onWord(k, w['data-rasm-uthmani'] ?? '');
+                    }
+                  : null,
+            );
+      if (shown.level == Level.ayah) {
+        rows.add(
+          Column(
+            children: [
+              ?block,
+              if (block != null) const SizedBox(height: 8),
+              _MarksRow(colors: c, onTap: later),
+            ],
+          ),
+        );
+      } else if (block != null) {
+        rows.add(Center(child: block));
+      }
+      if (shown.project == null) {
+        rows.add(ExactText('لا توجد مشروعات معروضة لهذا المستوى. يمكنك إظهارها من الإعدادات.', style: ui.copyWith(fontSize: 15), lineHeight: 22));
+      } else {
+        rows.add(
+          ContentCard(
+            key: ValueKey('card-${shown.project!.id}-${shown.level.name}-${ContentSource.keyFor(shown.level, at)}'),
+            project: shown.project!,
+            body: shown.body!,
+            colors: c,
+            ayat: widget.store.get('ayat', '1') == '1',
+            rabt: widget.store.get('rabt', '1') == '1',
+          ),
+        );
+      }
+    }
+
     return Semantics(
       scopesRoute: true,
       namesRoute: true,
@@ -160,24 +494,125 @@ class PlaceSheet extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  square('×', 'إغلاق', onClose, size: 18),
+                  square('؟', 'تلميحات هذا القسم', later, size: 17, color: c.accent, weight: FontWeight.w700, key: const ValueKey('sheet-help')),
+                  const SizedBox(width: 10),
+                  square('×', 'إغلاق', widget.onClose, size: 18, key: const ValueKey('sheet-close')),
                 ],
               ),
             ),
-            if (levels.length > 1)
+            if (levels.length > 1 || listen)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                child: Wrap(spacing: 6, runSpacing: 6, children: [for (final l in levels) chip(l)]),
+                padding: const EdgeInsetsDirectional.only(end: 16),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: levels.length > 1
+                          ? Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                              child: Wrap(spacing: 6, runSpacing: 6, children: [for (final l in levels) chip(levelNames[l]!, l == level, () => widget.onLevel(l), height: 29)]),
+                            )
+                          : const SizedBox(),
+                    ),
+                    if (listen) ...[
+                      if (levels.length > 1) const SizedBox(width: 8),
+                      // «استماع»: the reciter's voice for this place (comes with the recitation)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Semantics(
+                          button: true,
+                          label: 'استماع',
+                          excludeSemantics: true,
+                          child: GestureDetector(
+                            key: const ValueKey('sheet-listen'),
+                            behavior: HitTestBehavior.opaque,
+                            onTap: later,
+                            child: Opacity(
+                              opacity: .45,
+                              child: Container(
+                                height: 32,
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                decoration: BoxDecoration(
+                                  border: Border.all(color: c.accent), // (the web app asks for 1.5, which a browser draws as 1)
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    MobinIcon.listen.draw(18, c.accent, stroke: 1.5),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'استماع',
+                                      style: ui.copyWith(fontSize: 14, height: 21 / 14, color: c.accent, fontWeight: FontWeight.w600),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-            Container(height: 1, color: c.line),
+            if (_groups.isNotEmpty)
+              Container(
+                key: _tabsKey,
+                height: 40,
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: c.line)),
+                ),
+                child: SingleChildScrollView(
+                  controller: _tabs,
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: [
+                      for (final (i, g) in _groups.indexed) ...[if (i > 0) const SizedBox(width: 2), tab(g)],
+                    ],
+                  ),
+                ),
+              )
+            else
+              Container(height: 1, color: c.line),
+            if (group != null && group.items.length > 1)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Align(
+                  alignment: AlignmentDirectional.topStart,
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final p in group.items)
+                        () {
+                          final name = Projects.subName(p, _list), dim = !identical(p, active) && _empty.contains(p);
+                          return chip(name, identical(p, active), dim ? _nothing : () => chooseSub(p), height: 27, dim: dim, key: ValueKey('sub-${p.id}'));
+                        }(),
+                    ],
+                  ),
+                ),
+              ),
             Expanded(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Text(
-                    'محتوى هذه النافذة (التفسير والمعاني والقراءات وغيرها) يأتي في مرحلة المحتوى.',
-                    textAlign: TextAlign.center,
-                    style: ui.copyWith(fontSize: 14, height: 1.7, color: c.muted),
+              child: LayoutBuilder(
+                builder: (context, room) => SingleChildScrollView(
+                  key: const ValueKey('sheet-body'),
+                  controller: _body,
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+                  // (the lines of writing are drawn from whole points of this content, as a browser draws them)
+                  child: PointOrigin(
+                    pixelRatio: MediaQuery.devicePixelRatioOf(context),
+                    viewport: room.maxHeight - 28,
+                    // (drawn once and moved as one picture while the reader scrolls: a long tafsir is hundreds of lines)
+                    child: RepaintBoundary(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final (i, w) in rows.indexed) ...[if (i > 0) const SizedBox(height: 10), w],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -188,13 +623,81 @@ class PlaceSheet extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  nav(tight ? 'السابقة' : '${levelNames[level]} السابقة', '${levelNames[level]} السابقة', -1),
-                  nav(tight ? 'التالية' : '${levelNames[level]} التالية', '${levelNames[level]} التالية', 1),
+                  nav(tight ? 'السابقة' : '${levelNames[level]} السابقة', '${levelNames[level]} السابقة', () => widget.onStep(-1), key: const ValueKey('nav-prev')),
+                  if (report) nav('إبلاغ عن خطأ', 'إبلاغ عن خطأ', later, dim: true, key: const ValueKey('sheet-report')),
+                  if (share) nav('مشاركة', 'مشاركة', later, dim: true, key: const ValueKey('sheet-share')),
+                  nav(tight ? 'التالية' : '${levelNames[level]} التالية', '${levelNames[level]} التالية', () => widget.onStep(1), key: const ValueKey('nav-next')),
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// «علامتي هنا»: the reader's three marks (memorising, reading, revising) for this ayah. They come with the marks.
+class _MarksRow extends StatelessWidget {
+  const _MarksRow({required this.colors, required this.onTap});
+  final MobinColors colors;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = colors, ui = TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 12.5, height: 19 / 12.5, color: c.muted, fontWeight: FontWeight.w400);
+    Widget mark(String letter, String name, Color colour) => Semantics(
+      button: true,
+      label: name,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          height: 27,
+          padding: const EdgeInsets.fromLTRB(4, 0, 10, 0),
+          decoration: BoxDecoration(
+            color: c.paper,
+            border: Border.all(color: c.line),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                constraints: const BoxConstraints(minWidth: 17),
+                height: 17,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: colour,
+                  borderRadius: const BorderRadius.only(topLeft: Radius.circular(9), topRight: Radius.circular(9), bottomRight: Radius.circular(9)),
+                ),
+                child: Text(
+                  letter,
+                  style: ui.copyWith(fontSize: 11, height: 17 / 11, color: const Color(0xFFFFFFFF), fontWeight: FontWeight.w600),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(name, style: ui),
+            ],
+          ),
+        ),
+      ),
+    );
+    return Opacity(
+      opacity: .45,
+      child: Wrap(
+        key: const ValueKey('sheet-marks'),
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          Text('علامتي هنا:', style: ui),
+          mark('ح', 'الحفظ', const Color(0xFF0F6E56)),
+          mark('ق', 'القراءة', const Color(0xFF185FA5)),
+          mark('م', 'المراجعة', const Color(0xFF993C1D)),
+        ],
       ),
     );
   }

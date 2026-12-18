@@ -1,15 +1,31 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'app.dart';
 import 'data/awake.dart';
 import 'data/ayat.dart';
+import 'data/content.dart';
 import 'data/meta.dart';
+import 'data/projects.dart';
 import 'data/store.dart';
 import 'mushaf/page_source.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final meta = Meta.parse(await rootBundle.loadString('assets/data/meta.json'));
-  runApp(MobinApp(meta: meta, source: PageSource(), ayat: AyatSource(), store: await Store.open(), keepAwake: keepScreenAwake));
+  final projects = Projects.parse(await rootBundle.loadString('assets/data/projects.json'));
+  // what is read of the site's content stays on the device, for the next time and for a time with no connection
+  Directory? kept;
+  try {
+    kept = Directory('${(await getApplicationSupportDirectory()).path}/site');
+  } catch (_) {
+    // (nowhere to keep it: it is read from the site each time)
+  }
+  final content = ContentSource(SiteFiles(kept).read)..ayahCounts = [for (var s = 1; meta.surahs.containsKey(s); s++) meta.surahs[s]!.ayahs];
+  final store = await Store.open();
+  store.set('lang', 'ar'); // the app is in Arabic (as the web app sets it when it starts)
+  runApp(MobinApp(meta: meta, source: PageSource(), ayat: AyatSource(), projects: projects, content: content, store: store, keepAwake: keepScreenAwake));
 }

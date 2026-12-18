@@ -1,0 +1,154 @@
+// The services of the place window (data/projects.json, the web app's own list): what each one is, and how the
+// window sets them out for a place: which are offered at a level, under which tab, in which order (the web app's
+// paintSheet()).
+import 'dart:convert';
+
+import 'place.dart';
+
+const _levels = {'word': Level.word, 'ayah': Level.ayah, 'surah': Level.surah, 'page': Level.page};
+
+class Project {
+  Project(Map<String, dynamic> j)
+    : id = j['id'],
+      level = _levels[j['level']]!,
+      name = j['name'] ?? '',
+      groupName = j['groupName'],
+      group = j['group'],
+      short = j['short'],
+      kind = j['kind'] ?? '',
+      source = j['source'] ?? '',
+      credit = j['credit'],
+      file = j['file'],
+      field = j['field'],
+      surah = j['surah'],
+      lang = j['lang'],
+      ord = (j['ord'] ?? 0) as int,
+      asset = j['asset'],
+      marksWords = j['marksWords'] == true,
+      qiraat = j['qiraat'] == true,
+      tj = j['tj'] == true,
+      mut = j['mut'] == true,
+      player = j['player'] == true,
+      topics = j['topics'] == true,
+      notes = j['notes'] == true;
+
+  final String id, name, kind, source;
+  final Level level;
+  final String? groupName, group, short, credit, lang;
+
+  /// Where its entries are: a file of the site for each page ("content/al-mokhtasar/{page}.json"), or one file for
+  /// the whole mushaf, of which [field] names the part that is this service's.
+  final String? file, field;
+
+  /// A service of the Surah site, by its name there.
+  final String? surah;
+  final int ord;
+  final int? asset;
+
+  /// The ghareeb: it names the words it explains (they are coloured on the page).
+  final bool marksWords;
+  final bool qiraat, tj, mut, player, topics, notes;
+
+  /// The tab it sits under by itself.
+  String get home => group ?? id;
+}
+
+/// One tab of the window: the services that share it, in the order of the row beneath it.
+class ProjectGroup {
+  ProjectGroup(this.id, this.name);
+  final String id, name;
+  final List<Project> items = [];
+}
+
+class Projects {
+  Projects(this.all);
+  final List<Project> all;
+
+  /// As the web app reads the list when it starts: the app is in Arabic, so of the services published in several
+  /// languages only the Arabic one is offered; and each level ends with the reader's own notes.
+  factory Projects.parse(String text) {
+    final all = [
+      for (final j in jsonDecode(text) as List)
+        if (j['lang'] == null || j['lang'] == 'ar') Project(j),
+    ];
+    for (final l in const ['word', 'ayah', 'surah', 'page']) {
+      all.add(Project({'id': 'my-notes-$l', 'level': l, 'name': 'تعليقاتي وتدبراتي', 'groupName': 'تعليقاتي', 'kind': 'شخصي', 'source': 'خاص بك', 'notes': true}));
+    }
+    return Projects(all);
+  }
+
+  /// The ghareeb, whose words the page colours.
+  Project? get gharib {
+    for (final p in all) {
+      if (p.marksWords && p.file != null) return p;
+    }
+    return null;
+  }
+
+  /// The recitation offered at [level] (the «استماع» button): a page plays its surah's, a word its ayah's.
+  Project? player(Level level, Set<String> hidden) {
+    final at = level == Level.page ? Level.surah : (level == Level.word ? Level.ayah : level);
+    for (final p in all) {
+      if (p.player && p.level == at && !hidden.contains(p.id)) return p;
+    }
+    return null;
+  }
+
+  static bool _inTafsir(Project p) => p.group == 'mokhtasar' && p.level == Level.ayah;
+
+  /// The services shown for [level], in the order of their tabs. Touching by ayah, the services of the word join
+  /// the ayah (a row for each word); the reader's notes close the row; and of the Mukhtasar only the one in [lang] is
+  /// kept beside the tafsirs.
+  List<Project> listFor(Level level, {required bool byAyah, Set<String> hidden = const {}, String lang = 'ar'}) {
+    var list = [
+      for (final p in all)
+        if (p.level == level && !hidden.contains(p.id) && !p.player) p,
+    ];
+    if (byAyah && level == Level.ayah) {
+      list += [
+        for (final p in all)
+          if (p.level == Level.word && !p.notes && !p.tj && !hidden.contains(p.id)) p,
+      ];
+    }
+    list = [...list.where((p) => !p.notes), ...list.where((p) => p.notes)];
+    if (list.any((p) => p.group == 'tafsir')) {
+      Project? mine;
+      for (final p in list) {
+        if (_inTafsir(p) && (p.lang == lang || mine == null)) mine = p.lang == lang ? p : (mine ?? p);
+        if (mine != null && mine.lang == lang) break;
+      }
+      list = [
+        for (final p in list)
+          if (!_inTafsir(p) || identical(p, mine)) p,
+      ];
+    }
+    return list;
+  }
+
+  /// The tab a service of [list] sits under: its own, but the Mukhtasar stands first among the tafsirs.
+  static String groupOf(Project p, List<Project> list) => _inTafsir(p) && list.any((q) => q.group == 'tafsir') ? 'tafsir' : p.home;
+
+  /// The name of a service in the row beneath its tab.
+  static String subName(Project p, List<Project> list) => groupOf(p, list) != p.home ? 'المختصر' : (p.short ?? p.name);
+
+  /// [list] gathered under its tabs.
+  static List<ProjectGroup> groups(List<Project> list) {
+    final out = <ProjectGroup>[];
+    int ordOf(Project p) => groupOf(p, list) != p.home ? 0 : p.ord;
+    for (final p in list) {
+      final id = groupOf(p, list), host = id != p.home ? list.firstWhere((q) => q.group == id) : p;
+      var g = out.cast<ProjectGroup?>().firstWhere((x) => x!.id == id, orElse: () => null);
+      if (g == null) out.add(g = ProjectGroup(id, host.groupName ?? host.name));
+      g.items.add(p);
+    }
+    for (final g in out) {
+      // (a stable sort, as the web app's: services of one rank keep the order of the list)
+      final at = {for (var i = 0; i < g.items.length; i++) g.items[i]: i};
+      g.items.sort((a, b) {
+        final d = ordOf(a) - ordOf(b);
+        return d != 0 ? d : at[a]! - at[b]!;
+      });
+    }
+    return out;
+  }
+}

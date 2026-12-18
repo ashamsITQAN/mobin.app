@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'data/ayat.dart';
+import 'data/content.dart';
+import 'data/projects.dart';
 import 'data/meta.dart';
 import 'data/store.dart';
 import 'mushaf/page_source.dart';
@@ -8,10 +10,12 @@ import 'mushaf/reader_screen.dart';
 import 'ui/colors.dart';
 
 class MobinApp extends StatefulWidget {
-  const MobinApp({super.key, required this.meta, required this.source, required this.ayat, required this.store, this.keepAwake});
+  const MobinApp({super.key, required this.meta, required this.source, required this.ayat, required this.projects, required this.content, required this.store, this.keepAwake});
   final Meta meta;
   final PageSource source;
   final AyatSource ayat;
+  final Projects projects;
+  final ContentSource content;
   final Store store;
 
   /// Keeps the device's screen lit or lets it go dark (the app's entry gives the device's own way; a test gives none).
@@ -33,7 +37,17 @@ class _MobinAppState extends State<MobinApp> {
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(fontFamily: 'IBM Plex Sans Arabic', useMaterial3: true),
+      // (the web app spaces no letters: the framework's own styles would add a quarter of a point after every Latin
+      // letter, figure and bracket, though not after an Arabic one)
+      theme: ThemeData(
+        fontFamily: 'IBM Plex Sans Arabic',
+        useMaterial3: true,
+        typography: Typography.material2021(
+          englishLike: Typography.englishLike2021.apply(letterSpacingFactor: 0),
+          dense: Typography.dense2021.apply(letterSpacingFactor: 0),
+          tall: Typography.tall2021.apply(letterSpacingFactor: 0),
+        ),
+      ),
       // The colours are chosen above the app's one screen and handed down to it, so the screen (which holds the windows
       // and a box to write in) lives inside the app's own navigator.
       builder: (context, child) {
@@ -67,6 +81,8 @@ class _MobinAppState extends State<MobinApp> {
               meta: widget.meta,
               source: widget.source,
               ayat: widget.ayat,
+              projects: widget.projects,
+              content: widget.content,
               store: widget.store,
               colors: look.colors,
               onTheme: look.toggle,

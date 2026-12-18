@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobin/app.dart';
 import 'package:mobin/data/ayat.dart';
+import 'package:mobin/data/content.dart';
+import 'package:mobin/data/projects.dart';
 import 'package:mobin/data/meta.dart';
 import 'package:mobin/data/store.dart';
 import 'package:mobin/mushaf/page_source.dart';
@@ -33,8 +35,23 @@ PageSource fixturePages() =>
 /// The opening words of the juz, hizb and quarters (the first six of each ayah), cut from the web app's data/search.json.
 AyatSource fixtureAyat() => AyatSource(() async => File('test/fixtures/search.json').readAsStringSync());
 
+/// The services of the place window: the web app's own list.
+Projects fixtureProjects() => Projects.parse(File('../public/data/projects.json').readAsStringSync());
+
+/// The site's content kept with the tests (test/fixtures/site: page 003 of every service, as mobin.app served it on
+/// 18 Dec 2026; the longest files hold ayat 2:6 to 2:8 only, the surahs' files surahs 1 to 3). What the repository
+/// itself holds of the site's data is read from it. [asked] collects what was read; a path in [down] fails, and one
+/// in [empty] holds nothing.
+ContentSource fixtureContent({List<String>? asked, Set<String> down = const {}, Set<String> empty = const {}}) => ContentSource((path) async {
+  asked?.add(path);
+  if (down.contains(path)) throw const FileSystemException('down');
+  if (empty.contains(path)) return '{}';
+  final own = File('../public/$path');
+  return (path.startsWith('data/') && own.existsSync() ? own : File('test/fixtures/site/$path')).readAsStringSync();
+})..ayahCounts = [for (final s in fixtureMeta().surahs.values) s.ayahs];
+
 /// The app on a phone of 390 x 844 points, at [page], as the web screens in docs/native/screens were taken.
-Future<void> pumpApp(WidgetTester tester, {int page = 1, Brightness brightness = Brightness.light, Size size = const Size(390, 844), double pixelRatio = 2, Map<String, Object> more = const {}, Future<void> Function(bool on)? keepAwake}) async {
+Future<void> pumpApp(WidgetTester tester, {int page = 1, Brightness brightness = Brightness.light, Size size = const Size(390, 844), double pixelRatio = 2, Map<String, Object> more = const {}, Future<void> Function(bool on)? keepAwake, ContentSource? content}) async {
   tester.view.devicePixelRatio = pixelRatio;
   tester.view.physicalSize = size * pixelRatio;
   tester.platformDispatcher.platformBrightnessTestValue = brightness;
@@ -42,7 +59,7 @@ Future<void> pumpApp(WidgetTester tester, {int page = 1, Brightness brightness =
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
   SharedPreferences.setMockInitialValues({'iqra-page': '$page', ...more});
   final store = await Store.open(), source = fixturePages();
-  await tester.pumpWidget(MobinApp(meta: fixtureMeta(), source: source, ayat: fixtureAyat(), store: store, keepAwake: keepAwake));
+  await tester.pumpWidget(MobinApp(meta: fixtureMeta(), source: source, ayat: fixtureAyat(), projects: fixtureProjects(), content: content ?? fixtureContent(), store: store, keepAwake: keepAwake));
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));   // the icons are read off the frame
   await tester.pumpAndSettle();
 }

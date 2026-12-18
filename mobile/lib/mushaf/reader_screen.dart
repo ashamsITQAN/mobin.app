@@ -9,12 +9,15 @@
 //  - two fingers enlarge the page, as the browser's own pinch does for the web app.
 // Over the page stand the windows: the index, the place touched, and the panel «بحث وتنقّل» rising from the foot.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/ayat.dart';
+import '../data/content.dart';
+import '../data/projects.dart';
 import '../data/meta.dart';
 import '../index/index_sheet.dart';
 import '../data/store.dart';
@@ -36,6 +39,8 @@ class ReaderScreen extends StatefulWidget {
     required this.meta,
     required this.source,
     required this.ayat,
+    required this.projects,
+    required this.content,
     required this.store,
     required this.colors,
     required this.onTheme,
@@ -46,6 +51,10 @@ class ReaderScreen extends StatefulWidget {
   final Meta meta;
   final PageSource source;
   final AyatSource ayat;
+
+  /// The services of the place window, and where their entries are read from.
+  final Projects projects;
+  final ContentSource content;
   final Store store;
   final MobinColors colors;
   final VoidCallback onTheme;
@@ -165,7 +174,52 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     for (final n in [_page - 1, _page + 1, _page + 2]) {
       if (n >= widget.meta.first && n <= widget.meta.last) widget.source.page(n).ignore();
     }
+    _markGharib(_page);
   }
+
+  // ---------- the words of the ghareeb ----------
+  // The ghareeb's entries name, for each ayah, the words they explain («الكلمات»: one line for each entry, the place
+  // of its word or words in the ayah, "3" or "3-5"). Those words are written in red on the page while «تمييز
+  // الكلمات» is on the ghareeb (the web app's markGharib()).
+  final _gharib = <int, Set<String>>{};
+
+  /// The red words of the page shown.
+  Set<String> get gharibWords => widget.store.wordMark == 'gharib' ? (_gharib[_page] ?? const {}) : const {};
+
+  Future<void> _markGharib(int page) async {
+    final gp = widget.projects.gharib;
+    if (gp == null || _gharib.containsKey(page) || widget.store.wordMark != 'gharib' || _hiddenServices.contains(gp.id)) return;
+    final Map<String, dynamic> data;
+    try {
+      data = (await widget.content.json(gp.file!.replaceAll('{page}', page.toString().padLeft(3, '0')))) as Map<String, dynamic>;
+    } catch (_) {
+      return; // (asked for again the next time the page is shown)
+    }
+    final words = <String>{};
+    for (final e in data.entries) {
+      final lines = e.value is Map ? '${e.value['الكلمات'] ?? ''}' : '';
+      for (final line in lines.split(RegExp(r'\n+'))) {
+        final range = RegExp(r'^\s*(\d+)\s*[-–]\s*(\d+)\s*$').firstMatch(line);
+        final nums = range != null ? [for (var w = int.parse(range[1]!); w <= int.parse(range[2]!); w++) w] : [for (final m in RegExp(r'\d+').allMatches(line)) int.parse(m[0]!)];
+        for (final w in nums) {
+          words.add('${e.key}:$w');
+        }
+      }
+    }
+    _gharib[page] = words;
+    if (mounted && page == _page && words.isNotEmpty) setState(() {});
+  }
+
+  Set<String> get _hiddenServices {
+    try {
+      return {...(jsonDecode(widget.store.get('hidden', '[]')) as List).cast<String>()};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  // What the place window remembers while the app is open.
+  final _sheetMemory = SheetMemory();
 
   /// Moves the page to [x] from where it stands, at once or over [ms] (ease-out), fading as it goes.
   Future<void> _slideTo(double x, int ms) async {
@@ -564,7 +618,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           foot = at.page == _page;
       }
     }
-    return PageLit(ayahs: ayahs, found: _found, word: word, pressedWord: pressedWord, surah: surah, pressedSurah: pressedSurah, head: head, foot: foot);
+    return PageLit(ayahs: ayahs, found: _found, gharib: gharibWords, word: word, pressedWord: pressedWord, surah: surah, pressedSurah: pressedSurah, head: head, foot: foot);
   }
 
   // the index window, and the list it was last left on
@@ -928,6 +982,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                 onTheme: (v) => widget.onThemeChoice?.call(v),
                                 onChanged: () {
                                   _wake();
+                                  _markGharib(_page);
                                   setState(() {});
                                 },
                                 onToast: toast,
@@ -953,7 +1008,26 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                             child: SizedBox(
                               width: math.min(520, box.maxWidth - 24),
                               height: math.min(box.maxHeight * .84, 780),
-                              child: PlaceSheet(place: _place!, level: _level, meta: meta, colors: c, onLevel: setLevel, onStep: step, onClose: close),
+                              child: PlaceSheet(
+                                place: _place!,
+                                level: _level,
+                                meta: meta,
+                                colors: c,
+                                projects: widget.projects,
+                                content: widget.content,
+                                store: widget.store,
+                                memory: _sheetMemory,
+                                pageOf: widget.source.peek,
+                                gharib: gharibWords,
+                                onLevel: setLevel,
+                                onStep: step,
+                                onClose: close,
+                                onToast: toast,
+                                onWord: (word, text) {
+                                  final at = _place;
+                                  if (at != null) setState(() => _place = Place(page: at.page, surah: at.surah, ayah: at.ayah, word: word, text: text));
+                                },
+                              ),
                             ),
                           ),
                         ),

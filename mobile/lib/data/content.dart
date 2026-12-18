@@ -1,0 +1,191 @@
+// The content of the place window: every service's entries are files of the site itself (content/<service>/<page>.json,
+// written when the site is published from Fanar and the Surah site), read when a place is opened and kept on the
+// device, so a place opened once opens again without a connection. Nothing of the content is changed here.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+import 'place.dart';
+import 'projects.dart';
+
+/// Reads a file of the site by its path there ("content/al-mokhtasar/003.json"), or a whole address.
+typedef ReadText = Future<String> Function(String path);
+
+const site = 'https://mobin.app/';
+
+/// The Surah site's own service, asked only for an ayah the site's files do not hold.
+const surahApi = 'https://dev.surahapp.com';
+
+String _pad(int n) => n.toString().padLeft(3, '0');
+
+class ContentSource {
+  ContentSource([ReadText? read]) : _read = read ?? SiteFiles(null).read;
+  final ReadText _read;
+  final _json = <String, Future<dynamic>>{};
+  final _views = <String, Map<String, dynamic>>{}, _surah = <String, Future<Map<String, dynamic>>>{};
+  dynamic _have; // which ayat of the Surah site's services the site's files hold (data/surah-site.json)
+
+  /// A file of the site, read once. One that failed is asked for again the next time.
+  Future<dynamic> json(String path) => _json[path] ??= _read(path).then(jsonDecode).onError<Object>((e, s) {
+    _json.remove(path);
+    return Future<dynamic>.error(e, s);
+  });
+
+  /// The name of a place at [level], as the entries are filed: "2:7:3", "2:7", the surah's or the page's number.
+  static String keyFor(Level level, Place at) => switch (level) {
+    Level.word => at.word!,
+    Level.ayah => at.ayah!,
+    Level.surah => '${at.surah}',
+    Level.page => '${at.page}',
+  };
+
+  static String _surahText(Object? t) => '${t ?? ''}'.replaceAll(RegExp(r'\r\n?'), '\n').replaceAllMapped(RegExp(r'\*([^*\n]+)\*'), (m) => '﴿${m[1]}﴾').trim();
+
+  /// The entries of [p] around [at]: of its page, of its ayah, or of the whole mushaf, by the name of each place.
+  Future<Map<String, dynamic>> entries(Project p, Place at) async {
+    if (p.field != null) {
+      // one file, a part of it for each service (the introductions of the surahs)
+      final j = await json(p.file!) as Map<String, dynamic>;
+      return _views[p.id] ??= {
+        for (final e in j.entries)
+          if (e.value is Map && e.value[p.field] != null && '${e.value[p.field]}'.isNotEmpty) e.key: {'النص': e.value[p.field]},
+      };
+    }
+    if (p.surah == null) return (await json(p.file!.replaceAll('{page}', _pad(at.page)))) as Map<String, dynamic>;
+    final pre = at.ayah!, word = p.level == Level.word;
+    Map<String, dynamic> shape(Object? raw) => {'النص': word ? (p.qiraat ? '$raw'.replaceAll(RegExp(r'\r\n?'), '\n').trim() : _surahText(raw).replaceFirst(RegExp(r'^\{[^{}]*\}:\s*'), '')) : _surahText(raw)};
+    Future<Map<String, dynamic>> live() {
+      final sa = pre.split(':'), url = word ? '$surahApi/api/v1/word/${p.surah}/${sa[0]}/${sa[1]}/1/300' : '$surahApi/api/v1/aya/${p.surah}/${sa[0]}/${sa[1]}';
+      return _surah[url] ??= _read(url)
+          .then((t) {
+            final j = jsonDecode(t), out = <String, dynamic>{};
+            if (j is List) {
+              for (final w in j) {
+                if (w is Map && w['content'] != null && '${w['content']}'.isNotEmpty) out['$pre:${w['word_number']}'] = shape(w['content']);
+              }
+            } else if (j is Map && j['content'] != null && '${j['content']}'.isNotEmpty) {
+              out[pre] = shape(j['content']);
+            }
+            return out;
+          })
+          .onError<Object>((e, s) {
+            _surah.remove(url);
+            return Future<Map<String, dynamic>>.error(e, s);
+          });
+    }
+
+    // the site's own copy, kept in step with the Surah site when it is published: quick, and there without a connection
+    final key = 'own:${p.surah}:${at.page}:$pre';
+    return _surah[key] ??= () async {
+      try {
+        _have ??= await json('data/surah-site.json');
+      } catch (_) {
+        // (not known: the copy is tried, and the Surah site itself after it)
+      }
+      final have = _have is Map && _have['have'] is Map ? _have['have'][p.surah] : null;
+      if (_have != null && (have is! String || !_holds(have, pre))) return live();
+      final j = await json('content/surah-${p.surah}/${_pad(at.page)}.json') as Map<String, dynamic>;
+      return {
+        for (final k in j.keys)
+          if (word ? k.startsWith('$pre:') : k == pre) k: shape(j[k]),
+      };
+    }().onError<Object>((e, s) {
+      _surah.remove(key);
+      return live();
+    });
+  }
+
+  /// The number of ayat in each surah before it, to find an ayah's place in the order of the mushaf.
+  List<int>? ayahCounts;
+  bool _holds(String have, String ayah) {
+    final counts = ayahCounts;
+    if (counts == null) return true;
+    final sa = ayah.split(':').map(int.parse).toList();
+    var g = sa[1] - 1;
+    for (var k = 1; k < sa[0]; k++) {
+      g += counts[k - 1];
+    }
+    return g < have.length && have[g] == '1';
+  }
+
+  /// A word's readings as the Surah site writes them: "@readers/what they read@…", then the same again under
+  /// "---{عند الوصل}---"; "لا خلاف…" where all read alike. The parts on which the readers differ.
+  static List<({String label, List<String> items})> readings(Object? raw) {
+    final text = '${raw ?? ''}', mark = RegExp(r'\n?---\{([^}]*)\}---\n?'), out = <({String label, List<String> items})>[];
+    var from = 0, label = '';
+    void part(String t) {
+      t = t.trim();
+      if (t.isNotEmpty && !t.startsWith('لا خلاف')) out.add((label: label, items: [for (final x in t.split('@')) if (x.trim().isNotEmpty) x.trim()]));
+    }
+
+    for (final m in mark.allMatches(text)) {
+      part(text.substring(from, m.start));
+      label = m[1]!;
+      from = m.end;
+    }
+    part(text.substring(from));
+    return out;
+  }
+
+  /// Whether a service has anything to show at this place (the web app's hasHere()). The reader's own tabs, the
+  /// colours of tajweed and the topics are always there; so is a service whose entries could not be read.
+  Future<bool> hasHere(Project p, Level level, Place at) async {
+    if (p.notes || p.player || p.topics || p.tj || p.mut || (p.file == null && p.surah == null)) return true;
+    final data = await entries(p, at);
+    bool full(Object? e) => e is Map && (p.qiraat ? readings(e['النص']).isNotEmpty : '${e['النص'] ?? 'x'}'.trim().isNotEmpty);
+    if (p.level == Level.word && level == Level.ayah) return data.keys.any((k) => k.startsWith('${at.ayah}:') && full(data[k]));
+    return full(data[keyFor(level, at)]);
+  }
+}
+
+/// The site's files as the app holds them: the few it carries in its bundle; the others from the site, each kept in
+/// [dir] once read and read from there afterwards. A copy older than [fresh] is still shown at once, and brought up to
+/// date behind for the next time.
+class SiteFiles {
+  SiteFiles(this.dir, {this.fresh = const Duration(days: 7), Future<String> Function(String url)? fetch}) {
+    _fetch = fetch ?? _get;
+  }
+  final Directory? dir;
+  final Duration fresh;
+  static const bundled = {'data/projects.json', 'data/surah-intro.json'};
+  final _client = HttpClient()..connectionTimeout = const Duration(seconds: 12);
+  final _busy = <String>{};
+
+  /// Brings a file from its address (the tests give their own).
+  late final Future<String> Function(String url) _fetch;
+
+  Future<String> read(String path) async {
+    if (bundled.contains(path)) return rootBundle.loadString('assets/$path');
+    final outside = path.startsWith('https://'), kept = dir == null || outside ? null : File('${dir!.path}/$path');
+    if (kept != null && await kept.exists()) {
+      final text = await kept.readAsString();
+      if (DateTime.now().difference(await kept.lastModified()) > fresh && _busy.add(path)) {
+        unawaited(_fetch(site + path).then((t) => _keep(kept, t)).catchError((_) {}).whenComplete(() => _busy.remove(path)));
+      }
+      return text;
+    }
+    final text = await _fetch(outside ? path : site + path);
+    if (kept != null) await _keep(kept, text).catchError((_) {});
+    return text;
+  }
+
+  Future<String> _get(String url) async {
+    final req = await _client.getUrl(Uri.parse(url)), res = await req.close().timeout(const Duration(seconds: 20));
+    if (res.statusCode != 200) {
+      await res.drain<void>();
+      throw HttpException('${res.statusCode}', uri: Uri.parse(url));
+    }
+    return res.transform(utf8.decoder).join().timeout(const Duration(seconds: 40));
+  }
+
+  /// Kept whole or not at all: written beside its place first, then moved into it. Only what reads as JSON is kept.
+  Future<void> _keep(File at, String text) async {
+    jsonDecode(text);
+    await at.parent.create(recursive: true);
+    final part = File('${at.path}.part');
+    await part.writeAsString(text, flush: true);
+    await part.rename(at.path);
+  }
+}

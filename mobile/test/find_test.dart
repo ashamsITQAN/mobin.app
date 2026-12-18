@@ -391,7 +391,7 @@ void main() {
     tester.view.physicalSize = const Size(780, 1688);
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({'iqra-page': '3'});
-    await tester.pumpWidget(MobinApp(meta: fixtureMeta(), source: fixturePages(), ayat: ayat, store: await Store.open()));
+    await tester.pumpWidget(MobinApp(meta: fixtureMeta(), source: fixturePages(), ayat: ayat, projects: fixtureProjects(), content: fixtureContent(), store: await Store.open()));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pumpAndSettle();
     reader(tester).setFind(true);

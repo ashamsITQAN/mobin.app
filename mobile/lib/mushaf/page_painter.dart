@@ -12,7 +12,7 @@ import 'page_layout.dart';
 /// each of their lines), a word, a surah's banner; and whether the page's own surah name or number is the thing open.
 @immutable
 class PageLit {
-  const PageLit({this.ayahs = const {}, this.found = const {}, this.word, this.pressedWord, this.surah, this.pressedSurah, this.head = false, this.foot = false});
+  const PageLit({this.ayahs = const {}, this.found = const {}, this.gharib = const {}, this.word, this.pressedWord, this.surah, this.pressedSurah, this.head = false, this.foot = false});
   static const none = PageLit();
 
   final Set<String> ayahs;
@@ -20,6 +20,9 @@ class PageLit {
   /// The words a search found ("2:7:1"), on the ayah gone to from its results: a band with square corners under
   /// each, and their ink in the accent colour.
   final Set<String> found;
+
+  /// The words the ghareeb explains ("2:7:1"): their ink is red («تمييز الكلمات: الغريب»).
+  final Set<String> gharib;
 
   /// The word open in the window ("2:7:3"): a stronger band, and its ink in the accent colour.
   final String? word;
@@ -38,6 +41,7 @@ class PageLit {
       other is PageLit &&
       setEquals(other.ayahs, ayahs) &&
       setEquals(other.found, found) &&
+      identical(other.gharib, gharib) &&
       other.word == word &&
       other.pressedWord == pressedWord &&
       other.surah == surah &&
@@ -96,8 +100,10 @@ class PagePainter extends CustomPainter {
       }
     }
     final content = page.content?.box;
+    final red = lit.gharib.isEmpty ? null : (Paint()..color = colors.gharib);
     void draw(MNode n, Paint ink) {
       final dy = layout.moves[n];
+      if (red != null && n.isWord && lit.gharib.contains(n['data-word-key'])) ink = red;
       if (dy != null) {
         canvas.save();
         canvas.translate(0, dy);

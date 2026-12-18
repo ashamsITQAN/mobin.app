@@ -9,4 +9,12 @@ class Store {
 
   String get(String key, String fallback) => _prefs.getString('iqra-$key') ?? fallback;
   void set(String key, String value) => _prefs.setString('iqra-$key', value);
+
+  /// The words coloured on the page («تمييز الكلمات»): the reader's choice ("", "gharib", "mut", "qir", "tj"), or
+  /// what the older three switches said.
+  String get wordMark {
+    final v = _prefs.getString('iqra-wmark');
+    if (v != null) return v;
+    return get('qir', '0') == '1' ? 'qir' : (get('mut', '0') == '1' ? 'mut' : (get('gharib', '1') == '1' ? 'gharib' : ''));
+  }
 }
