@@ -1,0 +1,1107 @@
+// The settings window: a control centre, as the web app's (#settings, setCompact and paintSettings in
+// public/index.html). Each setting is a row of one height with its name and its control only: a switch that the whole
+// row turns on or off and that says «مفعّل» or «موقوف» in a word, or a choice that shows what is chosen and opens its
+// choices under it. A setting's explanation waits behind «i» beside its name.
+//
+// Every value is kept under the web app's own key, with the web app's own default, so a backup file means the same in
+// both. What a setting changes on the page is built with its part of the app: this window keeps the reader's choice.
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../data/store.dart';
+import '../ui/colors.dart';
+import '../ui/exact_text.dart';
+
+enum SettingsTab { mushaf, look, recite, content, mine, news, contact }
+
+const settingsTabNames = {
+  SettingsTab.mushaf: 'عرض المصحف',
+  SettingsTab.look: 'المظهر والتلوين',
+  SettingsTab.recite: 'التسميع والتلاوة',
+  SettingsTab.content: 'المحتوى',
+  SettingsTab.mine: 'بياناتي',
+  SettingsTab.news: 'جديد التطبيق',
+  SettingsTab.contact: 'تواصل معنا',
+};
+
+/// One choice of a setting: the value kept, its name, and whether its part of the app is built yet.
+class _Choice {
+  const _Choice(this.value, this.name, {this.later = false});
+  final String value, name;
+  final bool later;
+}
+
+class SettingsSheet extends StatefulWidget {
+  const SettingsSheet({
+    super.key,
+    required this.store,
+    required this.colors,
+    required this.tab,
+    required this.onTab,
+    required this.theme,
+    required this.onTheme,
+    required this.onChanged,
+    required this.onToast,
+    required this.onClose,
+  });
+  final Store store;
+  final MobinColors colors;
+  final SettingsTab tab;
+  final ValueChanged<SettingsTab> onTab;
+
+  /// «المظهر»: "auto" (the device's own), "light" or "dark".
+  final String theme;
+  final ValueChanged<String> onTheme;
+
+  /// A setting was changed that the page shows at once (the unit of touch, the book's shade, the screen kept awake).
+  final VoidCallback onChanged;
+  final ValueChanged<String> onToast;
+  final VoidCallback onClose;
+
+  /// Said of what waits for its part of the app (a trial's own words: the web app has all of it).
+  static const later = 'يأتي في مرحلة قادمة من نسخة التجربة.';
+  static const noTour = 'لا تلميحات لهذا القسم بعد.';
+
+  /// What a quick touch on a word may show, in the web app's order.
+  static const wordTap = [('word-meanings', 'المعنى'), ('irab-word', 'الإعراب'), ('sarf-word', 'الصرف')];
+
+  @override
+  State<SettingsSheet> createState() => SettingsSheetState();
+}
+
+class SettingsSheetState extends State<SettingsSheet> {
+  final _info = <String>{}, _picks = <String>{};
+  final _tabs = ScrollController(), _tabsKey = GlobalKey();
+  final _tabKeys = {for (final t in SettingsTab.values) t: GlobalKey()};
+  final _closing = <Timer>[];
+
+  MobinColors get c => widget.colors;
+  Store get store => widget.store;
+  TextStyle get _ui => TextStyle(fontFamily: 'IBM Plex Sans Arabic', color: c.ink);
+
+  bool _on(String key, bool fallback) => store.get(key, fallback ? '1' : '0') == '1';
+  void _set(String key, bool on) => store.set(key, on ? '1' : '0');
+
+  /// The words coloured on the page: the reader's choice, or what the older three switches said.
+  String get wordMark {
+    final v = store.get('wmark', '\u0000');
+    if (v != '\u0000') return v;
+    return _on('qir', false)
+        ? 'qir'
+        : _on('mut', false)
+        ? 'mut'
+        : _on('gharib', true)
+        ? 'gharib'
+        : '';
+  }
+
+  List<String> get wordTap {
+    try {
+      final a = jsonDecode(store.get('wtap', ''));
+      if (a is List) return a.whereType<String>().toList();
+    } catch (_) {}
+    return ['word-meanings'];
+  }
+
+  @override
+  void didUpdateWidget(SettingsSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tab != widget.tab) _showTab();
+  }
+
+  @override
+  void dispose() {
+    for (final t in _closing) {
+      t.cancel();
+    }
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  /// On a phone the row of sections scrolls: the chosen one is kept in view, 12 points clear of the edge.
+  void _showTab() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final tab = _tabKeys[widget.tab]!.currentContext?.findRenderObject(), view = _tabsKey.currentContext?.findRenderObject();
+    if (tab is! RenderBox || view is! RenderBox || !_tabs.hasClients) return;
+    final left = tab.localToGlobal(Offset.zero, ancestor: view).dx, right = left + tab.size.width;
+    final shift = left < 0 ? left - 12 : (right > view.size.width ? right - view.size.width + 12 : 0.0);
+    final p = _tabs.position;
+    if (shift != 0) _tabs.jumpTo((p.pixels - shift).clamp(p.minScrollExtent, p.maxScrollExtent));
+  });
+
+  void _change(VoidCallback write) {
+    write();
+    setState(() {});
+    widget.onChanged();
+  }
+
+  // ---------- the pieces of a row ----------
+
+  /// The small round «i» beside a setting's name: a press shows its explanation under it, and another hides it.
+  Widget _i(String id, String name, {double room = 32}) {
+    final open = _info.contains(id);
+    return Semantics(
+      key: ValueKey('i-$id'),
+      button: true,
+      expanded: open,
+      label: 'شرح: $name',
+      excludeSemantics: true,
+      child: SizedBox(
+        width: 22,
+        height: room,
+        // (a finger's room around the small circle, as far as the row allows)
+        child: OverflowBox(
+          maxWidth: 42,
+          minWidth: 42,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => open ? _info.remove(id) : _info.add(id)),
+            child: Center(
+              child: Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: open ? c.accent : c.paper,
+                  border: Border.all(color: open ? c.accent : c.line),
+                ),
+                child: CustomPaint(painter: _LetterI(open ? c.panel : c.muted)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// A setting's name with «i» after it (a long name takes a second line; «i» stays beside it).
+  Widget _name(String id, String name, {double room = 32, bool said = true}) => Row(
+    children: [
+      Flexible(
+        // (a row that is itself a switch or a choice says its name once, with its state)
+        child: ExcludeSemantics(
+          excluding: said,
+          child: ExactText(name, style: _ui.copyWith(fontSize: 14, fontWeight: FontWeight.w600), lineHeight: 20.3, hug: true),
+        ),
+      ),
+      const SizedBox(width: 6),
+      _i(id, name, room: room),
+    ],
+  );
+
+  /// The explanation: grey lines under a dashed line.
+  Widget _explain(List<String> lines) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: () {}, // (a press on the explanation is not a press on the row)
+    child: CustomPaint(
+      painter: _Dashes(c.line),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 7),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final l in lines)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: ExactText(l, style: _ui.copyWith(fontSize: 12.5, color: c.muted), lineHeight: 21.25),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  /// The frame every setting stands in: a row at least 52 high, its parts 4 apart.
+  Widget _frame({required String id, required bool first, required List<Widget> parts, VoidCallback? onTap}) => GestureDetector(
+    key: ValueKey('opt-$id'),
+    behavior: HitTestBehavior.opaque,
+    onTap: onTap,
+    child: Container(
+      constraints: const BoxConstraints(minHeight: 52),
+      padding: EdgeInsets.fromLTRB(12, first ? 6 : 12, 12, 6),
+      decoration: BoxDecoration(
+        color: c.panel,
+        border: Border.all(color: c.line),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (n, p) in parts.indexed) ...[if (n > 0) const SizedBox(height: 4), p],
+        ],
+      ),
+    ),
+  );
+
+  /// A setting turned on or off: a press anywhere on its row turns it, and the row says which it is in a word.
+  Widget _tile(String id, String name, {required bool on, required ValueChanged<bool> onTurn, required List<String> info, bool first = false}) => Semantics(
+    container: true,
+    toggled: on,
+    label: name,
+    child: _frame(
+      id: id,
+      first: first,
+      onTap: () => onTurn(!on),
+      parts: [
+        Row(
+          children: [
+            Expanded(child: _name(id, name)),
+            const SizedBox(width: 10),
+            ExcludeSemantics(
+              child: SizedBox(
+                height: 32,
+                child: Row(
+                  children: [
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 43.2),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // (the state is said by a word and a tick, not by the switch's colour alone; the tick is
+                          // drawn, so it is the same sign on every device)
+                          Text(
+                            on ? 'مفعّل' : 'موقوف',
+                            key: ValueKey('st-$id'),
+                            style: _ui.copyWith(fontSize: 12, height: 1.5, color: on ? c.ink : c.muted, fontWeight: on ? FontWeight.w600 : FontWeight.w400),
+                          ),
+                          if (on) ...[const SizedBox(width: 4), CustomPaint(size: const Size(8.5, 18), painter: _TickSign(c.ink))],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 11),
+                    _Switch(on: on, colors: c),
+                    const SizedBox(width: 4),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (_info.contains(id)) _explain(info),
+      ],
+    ),
+  );
+
+  /// A choice among a few: the row shows what is chosen, and a press opens the choices under it.
+  Widget _pick(String id, String name, {required String chosen, required List<_Choice> choices, required ValueChanged<String> onPick, required List<String> info, bool first = false}) {
+    final open = _picks.contains(id);
+    final now = choices.where((x) => x.value == chosen).firstOrNull?.name ?? '';
+    void turn() => setState(() => open ? _picks.remove(id) : _picks.add(id));
+    return Semantics(
+      container: true,
+      button: true,
+      expanded: open,
+      label: '$name: ${now.isEmpty ? 'اختر' : now}',
+      child: _frame(
+        id: id,
+        first: first,
+        onTap: turn,
+        parts: [
+          LayoutBuilder(
+            builder: (context, box) => Row(
+              children: [
+                Expanded(child: _name(id, name)),
+                const SizedBox(width: 10),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * .55),
+                  child: SizedBox(
+                    height: 33,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            now,
+                            key: ValueKey('v-$id'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: _ui.copyWith(fontSize: 13.5, height: 21 / 13.5, color: c.muted),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        AnimatedRotation(
+                          turns: open ? -.25 : 0,
+                          duration: const Duration(milliseconds: 150),
+                          child: Text('›', style: _ui.copyWith(fontSize: 16, height: 1, color: c.muted)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (open)
+            _Segments(
+              key: ValueKey('seg-$id'),
+              colors: c,
+              names: [for (final x in choices) x.name],
+              pressed: choices.indexWhere((x) => x.value == chosen),
+              dim: {
+                for (final (n, x) in choices.indexed)
+                  if (x.later) n,
+              },
+              onPress: (n) {
+                if (choices[n].later) return widget.onToast(SettingsSheet.later);
+                onPick(choices[n].value);
+                // (the choice is seen pressed for a moment, then the choices fold away)
+                _closing.add(
+                  Timer(const Duration(milliseconds: 120), () {
+                    if (mounted) setState(() => _picks.remove(id));
+                  }),
+                );
+              },
+            ),
+          if (_info.contains(id)) _explain(info),
+        ],
+      ),
+    );
+  }
+
+  /// A group with its title set in its frame's upper line (the web app's fieldset and legend).
+  Widget _group(String id, String title, List<Widget> children) => Stack(
+    key: ValueKey('group-$id'),
+    children: [
+      Positioned.fill(
+        top: 9,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(color: c.line),
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      ),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Container(
+              height: 19,
+              margin: const EdgeInsets.symmetric(horizontal: 13),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              color: c.panel,
+              child: Text(
+                title,
+                style: _ui.copyWith(fontSize: 13, height: 19 / 13, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(13, 12, 13, 11),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (n, w) in children.indexed) ...[if (n > 0) const SizedBox(height: 8), w],
+              ],
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
+
+  Widget _note(String text, {double above = 0, double below = 0}) => Padding(
+    padding: EdgeInsets.only(top: above, bottom: below),
+    child: ExactText(text, style: _ui.copyWith(fontSize: 12, color: c.muted), lineHeight: 18),
+  );
+
+  // ---------- the sections ----------
+
+  static const _hints = 'تعيد عرض جولة التعريف بخدمات التطبيق، أو بأدوات شريط التسميع، أو ما أُضيف إلى التطبيق مؤخرًا.';
+
+  List<Widget> _mushaf() {
+    final view = store.get('view', 'print'), touch = store.get('touch', 'ayah'), byWord = touch == 'word', quick = _on('wtapon', true);
+    final shown = wordTap;
+    return [
+      _pick(
+        'mushaf',
+        'المصحف',
+        first: true,
+        chosen: store.get('mushaf', '1439'),
+        choices: const [_Choice('1439', 'طبعة ١٤٣٩'), _Choice('1405', 'طبعة ١٤٠٥', later: true)],
+        onPick: (v) => _change(() => store.set('mushaf', v)),
+        info: const ['كلاهما مصحف المدينة من مجمع الملك فهد. طبعة ١٤٠٥ القديمة تختلف عن الحالية في رسم الحروف، وفي بداية ٣٦ صفحة من ٦٠٤.'],
+      ),
+      _pick(
+        'view',
+        'طريقة عرض المصحف',
+        chosen: view,
+        choices: const [_Choice('print', 'مطابق للمطبوع'), _Choice('flow', 'تكبير وتصغير النص', later: true), _Choice('tafsir', 'آية وتفسير', later: true)],
+        onPick: (v) => _change(() => store.set('view', v)),
+        info: const ['كل صفحة كما هي في المصحف المطبوع، سطرًا بسطر.'],
+      ),
+      if (view == 'print') ...[
+        _pick(
+          'mode',
+          'عرض الصفحات',
+          chosen: store.get('mode', 'auto'),
+          choices: const [_Choice('auto', 'تلقائي'), _Choice('1', 'صفحة'), _Choice('2', 'صفحتان', later: true)],
+          onPick: (v) => _change(() => store.set('mode', v)),
+          info: const ['«تلقائي»: صفحتان متقابلتان إذا اتسعت الشاشة، وصفحة واحدة على الجوال. أو اختر صفحة أو صفحتين دائمًا.'],
+        ),
+        _tile(
+          'book',
+          'شكل الكتاب',
+          on: _on('book', false),
+          onTurn: (v) => _change(() => _set('book', v)),
+          info: const ['الصفحة تغمق نحو الكعب كالكتاب المفتوح. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان بخط واحد، والتقليب باللمس أو بالأسهم كتقليب ورقة حقيقية.'],
+        ),
+      ],
+      _pick(
+        'dock',
+        'محتوى الآية حين تظهر صفحتان',
+        chosen: store.get('dock', 'side'),
+        choices: const [_Choice('side', 'صفحة وصفحة'), _Choice('pop', 'نافذة منبثقة')],
+        onPick: (v) => _change(() => store.set('dock', v)),
+        info: const ['«صفحة وصفحة» على الحاسب والجهاز اللوحي: إذا ضغطت آية في الصفحة اليمنى ظهر محتواها مكان اليسرى، وإذا ضغطتها في اليسرى ظهر مكان اليمنى، وتبقى الصفحة التي تقرأ فيها ظاهرة.'],
+      ),
+      _pick(
+        'touch',
+        'التفاعل مع الصفحة',
+        chosen: touch,
+        choices: const [_Choice('ayah', 'بالآية'), _Choice('word', 'بالكلمة')],
+        onPick: (v) => _change(() => store.set('touch', v)),
+        info: [byWord ? 'لمس الكلمة يفتح ما يخصها، ولمس رأس الآية يفتح ما يخص الآية.' : 'لمس أي موضع في الآية يفتح ما يخصها كلها، ومعاني كلماتها تظهر مجتمعة في تبويب داخل نافذة الآية.'],
+      ),
+      if (byWord)
+        _tile(
+          'wtapon',
+          'محتوى الكلمة باللمسة السريعة',
+          on: quick,
+          onTurn: (v) => _change(() => _set('wtapon', v)),
+          info: const ['لمسة سريعة على الكلمة تُظهر نافذة صغيرة بما تختاره أدناه من محتواها، والضغط المطوّل يفتح نافذة الكلمة كاملة.'],
+        ),
+      if (byWord && quick)
+        _group('wtap', 'اللمسة السريعة على الكلمة تُظهر', [
+          Wrap(
+            children: [
+              for (final (id, label) in SettingsSheet.wordTap)
+                _Tick(
+                  key: ValueKey('wtap-$id'),
+                  label: label,
+                  on: shown.contains(id),
+                  colors: c,
+                  onTurn: (v) => _change(() {
+                    final next = [
+                      for (final (k, _) in SettingsSheet.wordTap)
+                        if (k == id ? v : shown.contains(k)) k,
+                    ];
+                    store.set('wtap', jsonEncode(next));
+                  }),
+                ),
+            ],
+          ),
+          _note('نافذة صغيرة على قدر محتواها. والكلمة الملوّنة بالقراءات تُظهر القراءات، والملوّنة بالغريب تُظهر المعنى وتحته الغريب. والضغط المطوّل يفتح نافذة الكلمة كاملة.', above: 2),
+        ]),
+      _tile(
+        'awake',
+        'إبقاء الشاشة مضاءة',
+        on: _on('awake', true),
+        onTurn: (v) => _change(() => _set('awake', v)),
+        info: const ['لا تنطفئ الشاشة ما دام التطبيق ظاهرًا أمامك. قد يزيد استهلاك البطارية.'],
+      ),
+      _frame(
+        id: 'hints',
+        first: false,
+        parts: [
+          _name('hints', 'التلميحات', room: 22, said: false),
+          _Segments(colors: c, names: const ['تلميحات التطبيق', 'تلميحات التسميع', 'جديد التطبيق', 'جولة الترحيب'], pressed: -1, rounded: true, onPress: (_) => widget.onToast(SettingsSheet.later)),
+          if (_info.contains('hints')) _explain(const [_hints]),
+        ],
+      ),
+    ];
+  }
+
+  static const _markHelp = {
+    '': 'لا تُميَّز كلمات.',
+    'gharib': 'كلمات الغريب بالأحمر.',
+    'mut': 'العبارات المتشابهة بالأزرق؛ ولمسها يعرض مواضعها الأخرى.',
+    'qir': 'كلمات الخلاف بين القراءات بالبنفسجي؛ ولمسها يعرض أوجه الخلاف.',
+    'tj': 'حروف أحكام التجويد بألوانها، والحرف وحده يتلوّن ولا يتغيّر شيء في رسم الصفحة. وأسماء الألوان في نافذة الآية ← تبويب «التجويد».',
+  };
+
+  List<Widget> _look() {
+    final mark = wordMark;
+    return [
+      _pick(
+        'theme',
+        'المظهر',
+        first: true,
+        chosen: widget.theme,
+        choices: const [_Choice('auto', 'تلقائي'), _Choice('light', 'نهاري'), _Choice('dark', 'ليلي')],
+        onPick: (v) {
+          widget.onTheme(v);
+          setState(() {});
+        },
+        info: const ['«تلقائي» يتبع إعداد جهازك: ليلي إذا كان جهازك على الوضع الداكن، ونهاري إذا لم يكن.'],
+      ),
+      _tile(
+        'nhl',
+        'تمييز ما علّقت عليه',
+        on: _on('nhl', true),
+        onTurn: (v) => _change(() => _set('nhl', v)),
+        info: const ['الآية أو الكلمة تُظلَّل، والسورة يُظلَّل اسمها في مطلعها، والصفحة يُظلَّل رقمها. واللون تختاره مع كل تعليق أو لكل وسم.'],
+      ),
+      _pick(
+        'wmark',
+        'تمييز الكلمات في صفحة المصحف',
+        chosen: mark,
+        choices: const [_Choice('', 'بلا'), _Choice('gharib', 'الغريب'), _Choice('mut', 'المتشابهات'), _Choice('qir', 'القراءات'), _Choice('tj', 'التجويد')],
+        onPick: (v) => _change(() => store.set('wmark', v)),
+        info: [_markHelp[mark] ?? ''],
+      ),
+      _tile(
+        'waqf',
+        'مرشد',
+        on: _on('waqf', false),
+        onTurn: (v) => _change(() => _set('waqf', v)),
+        info: const [
+          'مرشد الوقف والابتداء بناءً على وقوف المصحف المعلّم للشيخ محمود خليل الحصري رحمه الله.',
+          'تأخذ كل جملة لونًا، فاقرأ حتى ينتهي اللون. وحيث يغمق اللون فذلك موضع إعادة: تقف على آخر الكلمات الغامقة، ثم تعود إلى أولها وتكمل حتى ينتهي اللون. وفي التسميع تبقى كلمتك تُظلَّل فوقها بصوتك. إرشاد من تلاوته، لا حكم.',
+        ],
+      ),
+      _tile(
+        'topics',
+        'التفصيل الموضوعي',
+        on: _on('topics', false),
+        onTurn: (v) => _change(() {
+          _set('topics', v);
+          if (v && wordMark.isNotEmpty) store.set('wmark', ''); // subject shading takes the page: word marking steps aside
+        }),
+        info: const [
+          'يقسّم كل سورة إلى مقاطع بحسب موضوعها: كل مقطع يُظلَّل بلون يتناوب مع الذي بعده، وقبل أول كلمة فيه خط صغير. وإذا شغّلت «مرشد» معه صار المقطع خطًّا ملوّنًا تحت كلماته، ليبقى تظليل المرشد ظاهرًا. وعناوين المقاطع في محتوى الصفحة (اضغط رقم الصفحة).',
+        ],
+      ),
+      _pick(
+        'tpi',
+        'وضوح ألوان التفصيل الموضوعي',
+        chosen: store.get('tpi', '2'),
+        choices: const [_Choice('1', 'هادئ'), _Choice('2', 'واضح'), _Choice('3', 'قوي')],
+        onPick: (v) => _change(() => store.set('tpi', v)),
+        info: const ['درجة وضوح ألوان التفصيل الموضوعي في الصفحة: هادئ أو واضح أو قوي.'],
+      ),
+      _tile(
+        'ayat',
+        'تمييز الآيات في التفاسير',
+        on: _on('ayat', true),
+        onTurn: (v) => _change(() => _set('ayat', v)),
+        info: const ['الآيات المقتبسة داخل نصوص التفاسير وغيرها من المحتوى تُميَّز عن بقية الكلام.'],
+      ),
+    ];
+  }
+
+  List<Widget> _recite() => [
+    _note('زر «تسميع» في الشريط العلوي يشغّل اللاقط ويتابع قراءتك في المصحف.', below: 6),
+    _tile(
+      'tshide',
+      'إخفاء الكلمات حتى تُقرأ',
+      on: _on('tshide', true),
+      onTurn: (v) => _change(() => _set('tshide', v)),
+      info: const ['في التسميع تختفي كلمات الصفحة، وتظهر كل كلمة حين تقرؤها، لتختبر حفظك. وزر العين في شريط التسميع يُظهرها ويخفيها متى شئت.'],
+    ),
+    _tile(
+      'tsmark',
+      'إخفاء أرقام الآيات أيضًا',
+      on: _on('tsmark', false),
+      onTurn: (v) => _change(() => _set('tsmark', v)),
+      info: const ['مع إخفاء الكلمات تختفي أرقام الآيات أيضًا، فلا تدلّك على نهاية الآية.'],
+    ),
+    _tile(
+      'tsstrict',
+      'التسميع الصارم',
+      on: _on('tsstrict', false),
+      onTurn: (v) => _change(() {
+        _set('tsstrict', v);
+        if (v) _set('tshide', true); // (nothing is shown before it is read: the words are hidden)
+      }),
+      info: const [
+        'لا تتقدّم المتابعة حتى تقرأ الكلمة التي أنت عندها: إن تجاوزت كلمة، ولو واحدة، بقي موضعك عندها ولم يظهر ما بعدها، ونبّهك التطبيق لترجع إليها. ولا تظهر كلمة قبل أن تقرأها: الكلمات مخفية، ولا تلقين للكلمة التالية. في التسميع المعتاد تمرّ كلمة أو كلمتان لم يلتقطهما التطبيق، لأن أكثر ذلك أصوات فاتت النموذج؛ أما هنا فقد يقف بك عند كلمة قرأتها ولم يلتقطها جيدًا، فأعدها بوضوح.',
+      ],
+    ),
+    _tile(
+      'tshint',
+      'تلقين الكلمة التالية',
+      on: _on('tshint', true),
+      onTurn: (v) => _change(() => _set('tshint', v)),
+      info: const ['إذا سكتّ ست ثوانٍ أو خرجت عن موضعك والكلمات مخفية، ظهرت الكلمة التالية لحظة ثم اختفت، كما يلقّن الشيخ. لا يعمل مع التسميع الصارم.'],
+    ),
+    _tile(
+      'tsfb',
+      'مواضع المراجعة بعد كل آية',
+      on: _on('tsfb', true),
+      onTurn: (v) => _change(() => _set('tsfb', v)),
+      info: const ['بعد كل آية تقرؤها كاملة من أولها إلى آخرها مرة واحدة، يشير النموذج الآلي إلى مواضع قد تحتاج مراجعة. إرشاد لا حكم، والمرجع فيه شيخك.'],
+    ),
+    _tile(
+      'tsrec',
+      'تسجيل جلساتي على هذا الجهاز',
+      on: _on('tsrec', false),
+      onTurn: (v) => _change(() => _set('tsrec', v)),
+      info: const [
+        'يُحفظ تسجيل كل جلسة تسميع على هذا الجهاز، فتسمعه أو تنزّله من «الجلسات» في «مساحتي».',
+        'التسجيل ملف m4a بجودة ٩٦ كيلوبت في الثانية (نحو ٠٫٧ ميغابايت للدقيقة)؛ وفي المتصفحات التي لا تكتب m4a يُحفظ بصيغة webm أو ogg بالجودة نفسها. ولحفظ التسجيلات في نسختك الاحتياطية على Google Drive فعّل خيارها في قسم «بياناتي».',
+      ],
+    ),
+    _group('share', 'التصدّق بتلاوتي لتحسين نموذج التسميع', [
+      _note(
+        'تستطيع أن تسمح لـ Quran Lab بأخذ نسخة من تلاوتك لتدريب نموذجها المفتوح. القرار لك وحدك، وتديره مكتبة Quran Lab نفسها: تفعّله أو توقفه، وترى ما شاركته، وتحذفه متى شئت. لا يُرسل شيء قبل موافقتك.',
+        above: 2,
+      ),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Semantics(
+          button: true,
+          child: GestureDetector(
+            key: const ValueKey('share-go'),
+            onTap: () => widget.onToast(SettingsSheet.later),
+            child: Container(
+              height: 33,
+              padding: const EdgeInsets.symmetric(horizontal: 13),
+              decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(8)),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  'خيارات مشاركة التلاوة',
+                  style: _ui.copyWith(fontSize: 13, height: 19 / 13, fontWeight: FontWeight.w600, color: c.panel),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 2), // (where the library says what it did: empty until then)
+    ]),
+    _note('سجل جلساتك وختمتك في «نشاطي» من الفهرس. وإعدادات التلقين والقرّاء في نافذة «الحفظ».'),
+  ];
+
+  /// The sections whose own parts of the app are not built yet say so in a line.
+  List<Widget> _later(SettingsTab t) => [_note('قسم «${settingsTabNames[t]}» ${SettingsSheet.later}')];
+
+  @override
+  Widget build(BuildContext context) {
+    Widget corner(String sign, String label, VoidCallback onTap, {required double size, Color? color, FontWeight? weight, Key? key}) => Semantics(
+      key: key,
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          width: 34,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            border: Border.all(color: c.line),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            sign,
+            style: _ui.copyWith(fontSize: size, height: 1, color: color ?? c.ink, fontWeight: weight),
+          ),
+        ),
+      ),
+    );
+    Widget tab(SettingsTab t) {
+      final on = widget.tab == t, name = settingsTabNames[t]!;
+      return Semantics(
+        key: _tabKeys[t],
+        button: true,
+        selected: on,
+        label: name,
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => widget.onTab(t),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: on ? c.accent : const Color(0x00000000), width: 2)),
+            ),
+            child: Text(
+              name,
+              style: _ui.copyWith(fontSize: 13.5, height: 21 / 13.5, color: on ? c.accent : c.muted, fontWeight: on ? FontWeight.w600 : FontWeight.w400),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final rows = switch (widget.tab) {
+      SettingsTab.mushaf => _mushaf(),
+      SettingsTab.look => _look(),
+      SettingsTab.recite => _recite(),
+      final t => _later(t),
+    };
+    return Semantics(
+      scopesRoute: true,
+      namesRoute: true,
+      label: 'الإعدادات',
+      explicitChildNodes: true,
+      child: Container(
+        decoration: BoxDecoration(
+          color: c.panel,
+          border: Border.all(color: c.line),
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, .28), offset: Offset(0, 12), blurRadius: 33.77)],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text('الإعدادات', style: _ui.copyWith(fontSize: 18, height: 1.5, fontWeight: FontWeight.w600)),
+                  ),
+                  const SizedBox(width: 10),
+                  corner('؟', 'تلميحات هذا القسم', () => widget.onToast(SettingsSheet.noTour), size: 17, color: c.accent, weight: FontWeight.w700, key: const ValueKey('set-help')),
+                  const SizedBox(width: 10),
+                  corner('×', 'إغلاق الإعدادات', widget.onClose, size: 18, key: const ValueKey('set-close')),
+                ],
+              ),
+            ),
+            Container(
+              key: _tabsKey,
+              height: 40,
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: c.line)),
+              ),
+              child: SingleChildScrollView(
+                controller: _tabs,
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    for (final t in SettingsTab.values) ...[if (t.index > 0) const SizedBox(width: 2), tab(t)],
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                key: PageStorageKey('settings-${widget.tab.name}'),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (n, w) in rows.indexed) ...[if (n > 0) const SizedBox(height: 6), w],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A switch one slides, in place of a tick box: 44 by 26, its knob at the start when off and at the end when on.
+class _Switch extends StatelessWidget {
+  const _Switch({required this.on, required this.colors});
+  final bool on;
+  final MobinColors colors;
+
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+    duration: const Duration(milliseconds: 150),
+    width: 44,
+    height: 26,
+    decoration: BoxDecoration(color: on ? colors.accent : colors.line, borderRadius: BorderRadius.circular(999)),
+    child: AnimatedAlign(
+      duration: const Duration(milliseconds: 150),
+      alignment: on ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+      child: Container(
+        width: 20,
+        height: 20,
+        margin: const EdgeInsets.symmetric(horizontal: 3),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: colors.paper,
+          boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, .3), offset: Offset(0, 1), blurRadius: 1.73)],
+        ),
+      ),
+    ),
+  );
+}
+
+/// The tick after «مفعّل».
+class _TickSign extends CustomPainter {
+  const _TickSign(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawPath(
+    Path()
+      ..moveTo(.7, 9.4)
+      ..lineTo(3.2, 11.9)
+      ..lineTo(8, 6.6),
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = color,
+  );
+
+  @override
+  bool shouldRepaint(_TickSign old) => old.color != color;
+}
+
+/// A small box to tick with its word after it, as a browser draws one.
+class _Tick extends StatelessWidget {
+  const _Tick({super.key, required this.label, required this.on, required this.colors, required this.onTurn});
+  final String label;
+  final bool on;
+  final MobinColors colors;
+  final ValueChanged<bool> onTurn;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    checked: on,
+    label: label,
+    excludeSemantics: true,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onTurn(!on),
+      child: SizedBox(
+        height: 22,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(width: 3),
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: CustomPaint(size: const Size(13, 13), painter: _TickBox(on, colors.dark)),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              ' $label',
+              style: TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 15, height: 22 / 15, color: colors.ink),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _TickBox extends CustomPainter {
+  const _TickBox(this.on, this.dark);
+  final bool on, dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(2.5));
+    if (!on) {
+      canvas.drawRRect(box, Paint()..color = dark ? const Color(0xFF3B3B3B) : const Color(0xFFFFFFFF));
+      canvas.drawRRect(
+        box.deflate(.5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = dark ? const Color(0xFF858585) : const Color(0xFF767676),
+      );
+      return;
+    }
+    canvas.drawRRect(box, Paint()..color = dark ? const Color(0xFF99C8FF) : const Color(0xFF0075FF));
+    canvas.drawPath(
+      Path()
+        ..moveTo(3, 6.7)
+        ..lineTo(5.4, 9.2)
+        ..lineTo(10, 3.8),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.7
+        ..color = dark ? const Color(0xFF3B3B3B) : const Color(0xFFFFFFFF),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TickBox old) => old.on != on || old.dark != dark;
+}
+
+/// The choices of a setting side by side in one frame, each the same width; the chosen one is filled. A name too long
+/// for its share takes a second line; a single word too long for it runs past its own edge, as in the web app.
+class _Segments extends StatelessWidget {
+  const _Segments({super.key, required this.colors, required this.names, required this.pressed, required this.onPress, this.dim = const {}, this.rounded = false});
+  final MobinColors colors;
+  final List<String> names;
+  final int pressed;
+  final Set<int> dim;
+  final ValueChanged<int> onPress;
+
+  /// Buttons of their own (the hints): each keeps its rounded corners inside the frame.
+  final bool rounded;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = colors, scaler = MediaQuery.textScalerOf(context);
+    TextStyle style(bool on) => TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 13, height: 1.3, color: on ? c.panel : c.ink);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {}, // (a press between the choices is not a press on the row)
+      child: Padding(
+        padding: const EdgeInsets.only(top: 2, bottom: 4),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final n = names.length, cell = (box.maxWidth - 2 - (n - 1)) / n, room = cell - 12;
+            final line = 16.9 * scaler.scale(13) / 13;
+            var lines = 1;
+            final wide = <bool>[];
+            for (final name in names) {
+              final p = TextPainter(
+                text: TextSpan(text: name, style: style(false)),
+                textDirection: TextDirection.rtl,
+                textScaler: scaler,
+              );
+              var longest = 0.0;
+              for (final w in name.split(' ')) {
+                p
+                  ..text = TextSpan(text: w, style: style(false))
+                  ..layout();
+                if (p.width > longest) longest = p.width;
+              }
+              p
+                ..text = TextSpan(text: name, style: style(false))
+                ..layout(maxWidth: longest > room ? double.infinity : room);
+              wide.add(longest > room);
+              final count = p.computeLineMetrics().length;
+              if (count > lines) lines = count;
+              p.dispose();
+            }
+            final height = lines * line + 12 < 36 ? 36.0 : lines * line + 12;
+            return Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: c.line),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Row(
+                children: [
+                  for (var k = 0; k < n; k++) ...[
+                    if (k > 0) Container(width: 1, height: height, color: c.line),
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        selected: k == pressed,
+                        enabled: !dim.contains(k),
+                        label: names[k],
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => onPress(k),
+                          child: Opacity(
+                            opacity: dim.contains(k) ? .45 : 1,
+                            child: Container(
+                              height: height,
+                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                              decoration: BoxDecoration(color: k == pressed ? c.accent : c.paper, borderRadius: rounded ? BorderRadius.circular(8) : null),
+                              alignment: Alignment.center,
+                              child: wide[k]
+                                  ? OverflowBox(
+                                      maxWidth: double.infinity,
+                                      alignment: AlignmentDirectional.centerStart,
+                                      child: Text(names[k], softWrap: false, style: style(k == pressed)),
+                                    )
+                                  : ExactText(names[k], style: style(k == pressed), lineHeight: 16.9, align: TextAlign.center),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// A dashed line across the top, 1 thick: dashes of 3 with 2 between, spread so that the line ends on a dash.
+class _Dashes extends CustomPainter {
+  const _Dashes(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final count = ((size.width + 2) / 5).round(), gap = count > 1 ? (size.width - count * 3) / (count - 1) : 0.0;
+    final paint = Paint()..color = color;
+    for (var k = 0; k < count; k++) {
+      canvas.drawRect(Rect.fromLTWH(k * (3 + gap), 0, 3, 1), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Dashes old) => old.color != color;
+}
+
+/// The letter of the «i» button: a slanted serif i (the outline of Noto Serif's semi-bold italic, which Android shows
+/// for the web app's "Georgia, serif"), drawn so that it is the same on every device.
+class _LetterI extends CustomPainter {
+  const _LetterI(this.color);
+  final Color color;
+
+  static final Path _shape = Path()
+    ..moveTo(173.6, 10)
+    ..quadraticBezierTo(123.1, 10, 95.7, -17.7)
+    ..quadraticBezierTo(68.3, -45.4, 68.3, -90)
+    ..quadraticBezierTo(68.3, -106.6, 70.7, -128.8)
+    ..quadraticBezierTo(73.2, -151, 77.6, -175.8)
+    ..quadraticBezierTo(81.9, -200.7, 86.6, -223.4)
+    ..lineTo(125.6, -408.6)
+    ..quadraticBezierTo(128.2, -419.7, 129.6, -430.3)
+    ..quadraticBezierTo(131, -440.8, 131, -445.2)
+    ..quadraticBezierTo(131, -472.2, 117.3, -479.7)
+    ..quadraticBezierTo(103.6, -487.2, 75, -487.2)
+    ..lineTo(58.9, -487.2)
+    ..lineTo(68.5, -536)
+    ..lineTo(282.9, -536)
+    ..lineTo(214.3, -212.5)
+    ..quadraticBezierTo(211, -197.2, 207.7, -179)
+    ..quadraticBezierTo(204.3, -160.8, 202.1, -142.8)
+    ..quadraticBezierTo(199.9, -124.8, 199.9, -110.8)
+    ..quadraticBezierTo(199.9, -87.7, 209, -75.6)
+    ..quadraticBezierTo(218.1, -63.6, 234.1, -63.6)
+    ..quadraticBezierTo(250.5, -63.6, 265.4, -70.1)
+    ..quadraticBezierTo(280.3, -76.7, 298.1, -87.7)
+    ..lineTo(319.8, -55.6)
+    ..quadraticBezierTo(296.5, -32.9, 259.4, -11.4)
+    ..quadraticBezierTo(222.2, 10, 173.6, 10)
+    ..close()
+    ..moveTo(230.2, -629.8)
+    ..quadraticBezierTo(200.2, -629.8, 180.4, -644.5)
+    ..quadraticBezierTo(160.6, -659.3, 160.6, -689.1)
+    ..quadraticBezierTo(160.6, -715.1, 171.5, -732.2)
+    ..quadraticBezierTo(182.4, -749.2, 200.5, -757.9)
+    ..quadraticBezierTo(218.7, -766.6, 241, -766.6)
+    ..quadraticBezierTo(270, -766.6, 291, -752.5)
+    ..quadraticBezierTo(311.9, -738.3, 311.9, -706.6)
+    ..quadraticBezierTo(311.9, -680, 299.8, -662.9)
+    ..quadraticBezierTo(287.7, -645.9, 269.3, -637.8)
+    ..quadraticBezierTo(250.8, -629.8, 230.2, -629.8)
+    ..close();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // 12 points of writing on a line of 12, in the middle of the circle: the letter is 335 wide of a thousand, and its
+    // line stands 10.66 below the top of that line of writing.
+    canvas
+      ..translate(size.width / 2 - 335 * .012 / 2, size.height / 2 - 6 + 10.66)
+      ..scale(.012)
+      ..drawPath(_shape, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_LetterI old) => old.color != color;
+}

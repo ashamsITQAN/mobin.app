@@ -25,18 +25,37 @@ import '../sheet/place_sheet.dart';
 import '../ui/top_bar.dart';
 import 'page_hits.dart';
 import 'page_layout.dart';
+import '../settings/settings_sheet.dart';
 import 'page_painter.dart';
 import 'page_shell.dart';
 import 'page_source.dart';
 
 class ReaderScreen extends StatefulWidget {
-  const ReaderScreen({super.key, required this.meta, required this.source, required this.ayat, required this.store, required this.colors, required this.onTheme});
+  const ReaderScreen({
+    super.key,
+    required this.meta,
+    required this.source,
+    required this.ayat,
+    required this.store,
+    required this.colors,
+    required this.onTheme,
+    this.theme = 'auto',
+    this.onThemeChoice,
+    this.keepAwake,
+  });
   final Meta meta;
   final PageSource source;
   final AyatSource ayat;
   final Store store;
   final MobinColors colors;
   final VoidCallback onTheme;
+
+  /// «المظهر» as the settings show and change it: "auto", "light" or "dark".
+  final String theme;
+  final ValueChanged<String>? onThemeChoice;
+
+  /// Keeps the device's screen lit, or lets it go dark as the device is set to (none: nothing is asked of the device).
+  final Future<void> Function(bool on)? keepAwake;
 
   @override
   State<ReaderScreen> createState() => ReaderScreenState();
@@ -67,6 +86,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   double get zoom => _zoom.value.getMaxScaleOnAxis();
   bool get indexOpen => _index;
   bool get findOpen => _find;
+  bool get settingsOpen => _settings;
+  String? get toastNow => _toast;
 
   /// The place open in the window (none: the window is closed), and at which level.
   Place? get place => _place;
@@ -118,6 +139,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   void initState() {
     super.initState();
     _warm();
+    _wake();
     // the tools show themselves once at the start, so a reader knows where they are
     WidgetsBinding.instance.addPostFrameCallback((_) => setDock(true));
   }
@@ -125,6 +147,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   @override
   void dispose() {
     _dockTimer?.cancel();
+    _toastTimer?.cancel();
     _press?.mark?.cancel();
     _press?.open?.cancel();
     _slide.dispose();
@@ -370,13 +393,50 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   }
 
   void close() {
-    if (_place == null && _gone == null && !_index && _found.isEmpty) return;
+    if (_place == null && _gone == null && !_index && !_settings && _found.isEmpty) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _place = null;
       _gone = null;
       _found = const {};
       _index = false;
+      _settings = false;
+    });
+  }
+
+  // ---------- the settings ----------
+  bool _settings = false;
+  SettingsTab _settingsTab = SettingsTab.mushaf; // the section it was last left on
+
+  void setSettings(bool on) {
+    if (on == _settings) return;
+    if (!on) return close();
+    setState(() {
+      _settings = true;
+      _index = false; // the settings take the place of whatever window was open
+      _place = null;
+      _gone = null;
+      _find = false;
+    });
+  }
+
+  /// The screen stays lit while the app is in front of the reader, unless the reader turned that off.
+  void _wake() {
+    widget.keepAwake?.call(widget.store.get('awake', '1') == '1').catchError((_) {});
+  }
+
+  /// The spine's shade on the screen's own edge («شكل الكتاب» on a phone).
+  bool get spine => widget.store.get('book', '0') == '1' && widget.store.get('view', 'print') == 'print';
+
+  // A short word to the reader over the foot of the screen, gone by itself (the web app's toast()).
+  String? _toast;
+  Timer? _toastTimer;
+
+  void toast(String words, [Duration stay = const Duration(milliseconds: 4200)]) {
+    _toastTimer?.cancel();
+    setState(() => _toast = words);
+    _toastTimer = Timer(stay, () {
+      if (mounted) setState(() => _toast = null);
     });
   }
 
@@ -647,11 +707,11 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   @override
   Widget build(BuildContext context) {
     final c = widget.colors, meta = widget.meta;
-    final bar = TopBar(colors: c, onTheme: widget.onTheme, onIndex: () => setIndex(true));
-    final barInFull = TopBar(colors: c, onTheme: widget.onTheme, full: true, onFull: () => setFull(false));
+    final bar = TopBar(colors: c, onTheme: widget.onTheme, onIndex: () => setIndex(true), onSettings: () => setSettings(true));
+    final barInFull = TopBar(colors: c, onTheme: widget.onTheme, full: true, onFull: () => setFull(false), onSettings: () => setSettings(true));
     final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
     return PopScope(
-      canPop: !_index && _place == null && !_find, // the device's back closes an open window first
+      canPop: !_index && !_settings && _place == null && !_find, // the device's back closes an open window first
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (_find) return setFind(false);
@@ -733,6 +793,30 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                         ),
                       ),
                     ),
+                    // «شكل الكتاب»: the page darkens toward the spine, as an open book does. On a phone the shade lies
+                    // on the screen's own edge (9 in the hundred of its width), on the left of a right-hand page and on
+                    // the right of a left-hand one.
+                    if (spine)
+                      Positioned(
+                        key: const ValueKey('spine'),
+                        top: 0,
+                        bottom: 0,
+                        left: _page.isOdd ? 0 : null,
+                        right: _page.isOdd ? null : 0,
+                        width: stage.maxWidth * .09,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: _page.isOdd ? Alignment.centerLeft : Alignment.centerRight,
+                                end: _page.isOdd ? Alignment.centerRight : Alignment.centerLeft,
+                                colors: const [Color.fromRGBO(0, 0, 0, .22), Color.fromRGBO(0, 0, 0, .07), Color.fromRGBO(0, 0, 0, 0)],
+                                stops: const [0, .3, 1],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     // The bar goes up out of the screen and comes down into it with the page's head, as one piece.
                     Positioned(
                       top: 0,
@@ -816,6 +900,44 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                         ),
                       ),
                     ],
+                    // The settings: the same veil, and a window as wide as the screen allows (720 at most). Put away
+                    // it stays as it was left: the section, the choices open, where its list stood.
+                    if (_settings)
+                      Positioned.fill(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: close,
+                          child: const ColoredBox(color: Color.fromRGBO(0, 0, 0, .38)),
+                        ),
+                      ),
+                    Positioned.fill(
+                      key: const ValueKey('settings'),
+                      child: Offstage(
+                        offstage: !_settings,
+                        child: LayoutBuilder(
+                          builder: (context, box) => Center(
+                            child: SizedBox(
+                              width: math.min(720, box.maxWidth - 24),
+                              height: math.min(box.maxHeight * .84, 780),
+                              child: SettingsSheet(
+                                store: widget.store,
+                                colors: c,
+                                tab: _settingsTab,
+                                onTab: (t) => setState(() => _settingsTab = t),
+                                theme: widget.theme,
+                                onTheme: (v) => widget.onThemeChoice?.call(v),
+                                onChanged: () {
+                                  _wake();
+                                  setState(() {});
+                                },
+                                onToast: toast,
+                                onClose: close,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                     // The window of a place on the page (a word, an ayah, a surah, the page): the same veil and frame.
                     if (_place != null) ...[
                       Positioned.fill(
@@ -873,6 +995,30 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                         ),
                       ),
                     ),
+                    // A short word to the reader, over everything: 150 above the foot of the screen, in its middle.
+                    if (_toast != null)
+                      Positioned(
+                        key: const ValueKey('toast'),
+                        left: 16,
+                        right: 16,
+                        bottom: 150,
+                        child: IgnorePointer(
+                          child: Center(
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(999)),
+                                child: Text(
+                                  _toast!,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 14, height: 21 / 14, color: c.paper),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

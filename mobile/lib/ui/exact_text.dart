@@ -6,12 +6,16 @@
 import 'package:flutter/widgets.dart';
 
 class ExactText extends StatelessWidget {
-  const ExactText(this.text, {super.key, required this.style, required this.lineHeight});
+  const ExactText(this.text, {super.key, required this.style, required this.lineHeight, this.align, this.hug = false});
   final String text;
   final TextStyle style;
 
   /// The distance from one line to the next, in points (at the usual size of writing).
   final double lineHeight;
+  final TextAlign? align;
+
+  /// As wide as its writing only (a line that is not full leaves the rest of the room to what stands beside it).
+  final bool hug;
 
   @override
   Widget build(BuildContext context) {
@@ -20,11 +24,12 @@ class ExactText extends StatelessWidget {
     final whole = style.copyWith(height: lineHeight / size);
     return LayoutBuilder(builder: (context, box) {
       final measure = TextPainter(text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(whole)), textDirection: Directionality.of(context), textScaler: scaler)..layout(maxWidth: box.maxWidth);
-      final lines = measure.computeLineMetrics().length;
+      final lines = measure.computeLineMetrics().length, wide = measure.width;
       measure.dispose();
       return SizedBox(
+        width: hug ? wide : null,
         height: lines * line,
-        child: OverflowBox(alignment: AlignmentDirectional.topStart, minHeight: 0, maxHeight: double.infinity, child: Text(text, style: whole)),
+        child: OverflowBox(alignment: AlignmentDirectional.topStart, minHeight: 0, maxHeight: double.infinity, child: align == null ? Text(text, style: whole) : SizedBox(width: box.maxWidth, child: Text(text, style: whole, textAlign: align))),
       );
     });
   }

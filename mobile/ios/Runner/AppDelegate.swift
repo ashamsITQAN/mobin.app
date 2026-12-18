@@ -12,5 +12,16 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    // «إبقاء الشاشة مضاءة»: the app asks that the screen stay lit while it is in front of the reader, or lets it
+    // go dark as the device is set to.
+    let screen = FlutterMethodChannel(name: "mobin.app/screen", binaryMessenger: engineBridge.applicationRegistrar.messenger())
+    screen.setMethodCallHandler { call, result in
+      if call.method == "awake" {
+        UIApplication.shared.isIdleTimerDisabled = (call.arguments as? Bool) ?? false
+        result(nil)
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
   }
 }

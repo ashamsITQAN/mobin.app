@@ -8,11 +8,14 @@ import 'mushaf/reader_screen.dart';
 import 'ui/colors.dart';
 
 class MobinApp extends StatefulWidget {
-  const MobinApp({super.key, required this.meta, required this.source, required this.ayat, required this.store});
+  const MobinApp({super.key, required this.meta, required this.source, required this.ayat, required this.store, this.keepAwake});
   final Meta meta;
   final PageSource source;
   final AyatSource ayat;
   final Store store;
+
+  /// Keeps the device's screen lit or lets it go dark (the app's entry gives the device's own way; a test gives none).
+  final Future<void> Function(bool on)? keepAwake;
 
   @override
   State<MobinApp> createState() => _MobinAppState();
@@ -36,12 +39,15 @@ class _MobinAppState extends State<MobinApp> {
       builder: (context, child) {
         final dark = _theme == 'dark' || (_theme == 'auto' && MediaQuery.platformBrightnessOf(context) == Brightness.dark);
         final colors = dark ? MobinColors.night : MobinColors.light;
+        void choose(String theme) => setState(() {
+          _theme = theme;
+          widget.store.set('theme', theme);
+        });
         return _Look(
           colors: colors,
-          toggle: () => setState(() {
-            _theme = dark ? 'light' : 'dark';
-            widget.store.set('theme', _theme);
-          }),
+          theme: _theme,
+          choose: choose,
+          toggle: () => choose(dark ? 'light' : 'dark'),
           // (where the reader writes: the marker and what is selected in the app's own colours)
           child: TextSelectionTheme(
             data: TextSelectionThemeData(cursorColor: colors.ink, selectionColor: colors.tintStrong, selectionHandleColor: colors.accent),
@@ -57,7 +63,17 @@ class _MobinAppState extends State<MobinApp> {
           final look = context.dependOnInheritedWidgetOfExactType<_Look>()!;
           return DefaultTextStyle(
             style: TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 15, color: look.colors.ink),
-            child: ReaderScreen(meta: widget.meta, source: widget.source, ayat: widget.ayat, store: widget.store, colors: look.colors, onTheme: look.toggle),
+            child: ReaderScreen(
+              meta: widget.meta,
+              source: widget.source,
+              ayat: widget.ayat,
+              store: widget.store,
+              colors: look.colors,
+              onTheme: look.toggle,
+              theme: look.theme,
+              onThemeChoice: look.choose,
+              keepAwake: widget.keepAwake,
+            ),
           );
         },
       ),
@@ -66,10 +82,14 @@ class _MobinAppState extends State<MobinApp> {
 }
 
 class _Look extends InheritedWidget {
-  const _Look({required this.colors, required this.toggle, required super.child});
+  const _Look({required this.colors, required this.theme, required this.choose, required this.toggle, required super.child});
   final MobinColors colors;
+
+  /// The reader's choice: "auto" (the device's own), "light" or "dark"; the bar's button chooses the other of what is shown.
+  final String theme;
+  final ValueChanged<String> choose;
   final VoidCallback toggle;
 
   @override
-  bool updateShouldNotify(_Look old) => old.colors != colors;
+  bool updateShouldNotify(_Look old) => old.colors != colors || old.theme != theme;
 }
