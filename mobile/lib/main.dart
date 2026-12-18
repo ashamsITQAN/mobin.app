@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app.dart';
+import 'audio/phone_audio.dart';
+import 'audio/player.dart';
 import 'data/awake.dart';
 import 'data/ayat.dart';
 import 'data/content.dart';
@@ -27,5 +29,11 @@ Future<void> main() async {
   final content = ContentSource(SiteFiles(kept).read)..ayahCounts = [for (var s = 1; meta.surahs.containsKey(s); s++) meta.surahs[s]!.ayahs];
   final store = await Store.open();
   store.set('lang', 'ar'); // the app is in Arabic (as the web app sets it when it starts)
-  runApp(MobinApp(meta: meta, source: PageSource(), ayat: AyatSource(), projects: projects, content: content, store: store, keepAwake: keepScreenAwake));
+  AudioOut audio;
+  try {
+    audio = PhoneAudio();
+  } catch (_) {
+    audio = NoAudio(); // (a device with no way to play: the app says so when a recitation is asked for)
+  }
+  runApp(MobinApp(meta: meta, source: PageSource(), ayat: AyatSource(), projects: projects, content: content, store: store, keepAwake: keepScreenAwake, audio: audio));
 }

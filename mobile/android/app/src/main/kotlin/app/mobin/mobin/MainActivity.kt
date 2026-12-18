@@ -4,11 +4,13 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+// (AudioServiceActivity: the app's engine is the one the recitation's service keeps, so a recitation heard with the
+// screen locked is the same one the app shows when it is opened again)
+class MainActivity : AudioServiceActivity() {
     // «إبقاء الشاشة مضاءة»: the app asks that the screen stay lit while it is in front of the reader, or lets it go
     // dark as the device is set to.
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

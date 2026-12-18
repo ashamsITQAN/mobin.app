@@ -28,7 +28,7 @@ class FakeOut implements AudioOut {
   @override
   int? length;
   @override
-  VoidCallback? onEnded, onError, onPlay, onPause;
+  VoidCallback? onEnded, onError, onPlay, onPause, onStop;
 
   @override
   int get at => playing ? math.min(length ?? 1 << 40, _pos + ((clock.ms - _since) * speed).round()) : _pos;
@@ -77,6 +77,14 @@ class FakeOut implements AudioOut {
 
   @override
   void says(String title, String part) => said = (title, part);
+
+  /// What the phone's own controls were told, each change in its turn (none: put away).
+  final shown = <bool?>[];
+  @override
+  void shows(bool? going) {
+    if (shown.isEmpty ? going != null : shown.last != going) shown.add(going);
+  }
+
   @override
   Future<void> close() async {}
 }

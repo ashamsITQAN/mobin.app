@@ -651,6 +651,99 @@ void main() {
       out.onPlay!();
       expect(r.paused, isFalse);
     });
+
+    test('they offer a pause while the session goes and going on while it waits, and are put away when it is over', () async {
+      expect(out.shown, isEmpty);
+      await r.start(listen(1, 7));
+      await settle();
+      await run(1000);
+      expect(out.shown, [true]);
+      r.toggle();
+      expect(out.shown, [true, false]);
+      r.toggle();
+      await settle();
+      expect(out.shown, [true, false, true]);
+      out.onStop!(); // (the phone's own «stop»)
+      expect([r.on, out.playing], [false, false]);
+      expect(out.shown, [true, false, true, null]);
+    });
+
+    test('in memorising: they stay through the learner\'s timed pause, and while the learner is waited for their button is «التالي»', () async {
+      const two = Hz(surah: 1, from: 2, to: 3, reciter: '11', r1: 2, r2: 1, r3: 0);
+      await r.start(two.copyWith(r1: 2, r2: 0));
+      await settle();
+      await run(4240);
+      expect(
+        [r.phase, out.playing, out.shown],
+        [
+          'gap',
+          false,
+          [true],
+        ],
+      ); // (silent, yet going)
+      r.stop();
+      out.shown.clear();
+
+      await r.start(two.copyWith(r1: 1, r2: 0, gap: 'manual'));
+      await settle();
+      await run(4240);
+      expect(
+        [r.phase, out.shown],
+        [
+          'wait',
+          [true, false],
+        ],
+      );
+      out.onPause!(); // (nothing to stop: the learner is reciting)
+      expect([r.phase, r.paused], ['wait', false]);
+      out.onPlay!();
+      await settle();
+      expect(
+        [r.stepIndex, r.phase, out.shown],
+        [
+          1,
+          'play',
+          [true, false, true],
+        ],
+      );
+    });
+
+    test('«استمرار التلاوة»: they are not put away between a surah and the next (a locked phone would not bring them back)', () async {
+      await make({'iqra-lnext': '1'});
+      out.lengths['https://example.invalid/recitations/11/001.mp3'] = 47000;
+      await r.start(listen(7, 7));
+      await settle();
+      await run(12500);
+      await settle();
+      expect(
+        [r.on, r.asked!.surah, out.shown],
+        [
+          true,
+          2,
+          [true],
+        ],
+      );
+      r.stop();
+      expect(out.shown, [true, null]);
+    });
+
+    test('when the next surah cannot be had, they are put away', () async {
+      await make({'iqra-lnext': '1'});
+      out.lengths['https://example.invalid/recitations/11/001.mp3'] = 47000;
+      await r.start(listen(7, 7));
+      await settle();
+      down.add('https://fanar.test/recitations/11/?page=2&page_size=1');
+      await run(12500);
+      await settle();
+      expect(
+        [r.on, said.last, out.shown],
+        [
+          false,
+          'تعذّر بدء التلاوة. تحقق من الاتصال.',
+          [true, null],
+        ],
+      );
+    });
   });
 
   group('another reciter, chosen in the player', () {

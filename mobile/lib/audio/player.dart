@@ -40,11 +40,16 @@ abstract class AudioOut {
   bool get ended;
 
   /// The file reached its end; the file could not be read; the phone's own controls (the locked screen, a headset)
-  /// asked to go on or to stop for a while.
-  VoidCallback? onEnded, onError, onPlay, onPause;
+  /// asked to go on, to stop for a while, or to end the recitation.
+  VoidCallback? onEnded, onError, onPlay, onPause, onStop;
 
   /// What the phone shows of the recitation on its locked screen.
   void says(String title, String part);
+
+  /// What the phone's own controls offer: a session that is going (the reciter, or the learner's timed pause) can
+  /// be stopped for a while, one that waits (stopped for a while, or for the learner's «التالي») can go on; with no
+  /// session ([going] is null) they are put away.
+  void shows(bool? going);
   Future<void> close();
 }
 
@@ -52,7 +57,7 @@ abstract class AudioOut {
 /// be played.
 class NoAudio implements AudioOut {
   @override
-  VoidCallback? onEnded, onError, onPlay, onPause;
+  VoidCallback? onEnded, onError, onPlay, onPause, onStop;
   @override
   String? get url => null;
   @override
@@ -73,6 +78,8 @@ class NoAudio implements AudioOut {
   bool get ended => false;
   @override
   void says(String title, String part) {}
+  @override
+  void shows(bool? going) {}
   @override
   Future<void> close() async {}
 }
@@ -391,8 +398,11 @@ class Recital extends ChangeNotifier {
       ..onEnded = _ended
       ..onError = _failed
       ..onPlay = (() {
-        if (_s?.paused ?? false) toggle();
+        // (while the learner is waited for, the phone's own button is «التالي»: a headset's button is at hand when
+        // the phone is not)
+        if (_s != null && (_s!.paused || _s!.phase == 'wait')) toggle();
       })
+      ..onStop = stop
       ..onPause = () {
         if (_s != null && !_s!.paused && _s!.phase != 'wait') toggle();
       };
@@ -459,8 +469,20 @@ class Recital extends ChangeNotifier {
   TikrarSession _listenTk(Hz c, PlayStep s) => TikrarSession([TikrarUnit(s.st, s.en)], TikrarOptions(talqin: 1, wasl: 0, sard: 0, listen: true, speed: num.tryParse(c.speed) ?? 1));
 
   /// Starts a session: plain listening ([Hz.listen]) or memorising.
-  Future<void> start(Hz c) async {
-    stop();
+  Future<void> start(Hz c) => _start(c);
+
+  // [follows]: the surah after the one just heard to its end. The phone's own controls stay while it is fetched: a
+  // phone whose screen is locked does not let an app that put them away bring them back.
+  Future<void> _start(Hz c, {bool follows = false}) async {
+    _stop(rest: !follows);
+    try {
+      await _begin(c);
+    } finally {
+      if (follows && _s == null) out.shows(null);
+    }
+  }
+
+  Future<void> _begin(Hz c) async {
     final mine = ++_starts; // (of two asked for one after the other, the later is the one heard)
     if (c.listen) c = c.copyWith(speed: store.get('lspeed', '1')); // listening keeps its own speed, apart from memorising
     final Track t;
@@ -539,10 +561,11 @@ class Recital extends ChangeNotifier {
         _act(s.tk.start());
         return;
       }
-      stop();
-      if (c.listen && whole && meta.surahs.containsKey(c.surah + 1) && store.get('lnext', '0') == '1') {
+      final goesOn = c.listen && whole && meta.surahs.containsKey(c.surah + 1) && store.get('lnext', '0') == '1';
+      _stop(rest: !goesOn);
+      if (goesOn) {
         say?.call('التالية: ${meta.surahName(c.surah + 1)}');
-        start(c.copyWith(surah: c.surah + 1, from: 1, to: _ayahs(c.surah + 1), run: 1));
+        _start(c.copyWith(surah: c.surah + 1, from: 1, to: _ayahs(c.surah + 1), run: 1), follows: true);
         return;
       }
       say?.call(c.listen ? 'انتهت التلاوة.' : 'تمّت الجلسة. بارك الله في حفظك.');
@@ -762,7 +785,9 @@ class Recital extends ChangeNotifier {
     _act(d > 0 ? s.tk.next() : (d < 0 ? s.tk.previous() : s.tk.restart()));
   }
 
-  void stop() {
+  void stop() => _stop();
+
+  void _stop({bool rest = true}) {
     final s = _s;
     if (s != null) {
       _close(s);
@@ -771,6 +796,7 @@ class Recital extends ChangeNotifier {
     _ticker?.cancel();
     _ticker = null;
     unawaited(out.pause().catchError((_) {}));
+    if (rest) out.shows(null);
     _hold(false);
     if (s == null) return;
     _s = null;
@@ -824,6 +850,7 @@ class Recital extends ChangeNotifier {
 
   void _paint() {
     _follow();
+    out.shows(_s == null ? null : !_s!.paused && _s!.phase != 'wait');
     if (_list == null) {
       recitations
           .reciters()
