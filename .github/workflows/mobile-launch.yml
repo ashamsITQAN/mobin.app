@@ -4,7 +4,7 @@ name: Mobile app, first launch on an emulator
 # processor (x86_64), with the same identifier, name and Quran Lab development key. Nothing here publishes anything.
 on:
   push:
-    paths: [".github/workflows/mobile-launch.yml", ".github/scripts/launch_check.sh"]
+    paths: ["mobile/**", ".github/workflows/mobile-launch.yml", ".github/scripts/launch_check.sh"]
   workflow_dispatch:
 concurrency:
   group: mobile-launch-${{ github.ref }}
