@@ -8,6 +8,11 @@ adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1
 sleep 25
 if adb shell pidof "$app" >/dev/null; then echo "::notice::the app is still running after 25 seconds"; else echo "::error::the app is not running after 25 seconds"; fi
 adb logcat -d > logcat.txt
-grep -n -A40 "FATAL EXCEPTION\|AndroidRuntime\|Fatal signal\|DEBUG   :\|UnsatisfiedLinkError\|libc++\|E flutter" logcat.txt | head -120 | while IFS= read -r line; do echo "::error::${line//%/%25}"; done
+# (a run keeps only ten error annotations of a step: each is one block, its lines joined)
+block() { sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}'; }
+echo "::error title=crash::$(grep -A60 'FATAL EXCEPTION' logcat.txt | head -70 | block)"
+echo "::error title=causes::$(grep -E 'Caused by|UnsatisfiedLinkError|NoSuchMethodError|NoClassDefFoundError|ClassNotFoundException|IllegalStateException' logcat.txt | head -30 | block)"
+echo "::error title=native::$(grep -E 'Fatal signal|F DEBUG|Abort message|libc   :' logcat.txt | head -40 | block)"
+echo "::error title=app::$(grep -iE 'mobin|flutter' logcat.txt | grep -v 'I ActivityManager: Start proc' | head -40 | block)"
 grep -c . logcat.txt
 exit 0
