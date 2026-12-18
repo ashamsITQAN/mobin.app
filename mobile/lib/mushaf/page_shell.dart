@@ -1,5 +1,7 @@
 // One page of the mushaf on a phone held upright (and [BoxedPage] on a wider screen): the surah and juz at its head, the printed page between two gold
 // lines, and its number at the foot. The sizes are the web app's (body.fit .head, .art, .foot).
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/meta.dart';
@@ -128,105 +130,111 @@ class PageShell extends StatelessWidget {
       ),
     );
     // The page's bookmark sits by the spine: beside the juz on a right-hand page, beside the surah's name on a left-hand one
-    final mark = own(
+    Widget mark(GlobalKey key) => own(
       Semantics(
         button: true,
         toggled: marked,
         label: 'علامة على الصفحة',
         excludeSemantics: true,
-        child: InkResponse(
+        child: GestureDetector(
+          key: const ValueKey('pmark'),
+          behavior: HitTestBehavior.opaque,
           onTap: onMark,
-          radius: 18,
           child: SizedBox(
+            key: key,
             width: 28,
             height: 28,
-            child: Center(child: MobinIcon.bookmark.draw(21, marked ? const Color(0xFFC0392B) : colors.headInk, stroke: 1.7, fill: marked ? const Color(0xFFC0392B) : null)),
+            child: Center(child: MobinIcon.bookmark.draw(21, marked ? ribbonRed : colors.headInk, stroke: 1.7, fill: marked ? ribbonRed : null)),
           ),
         ),
       ),
     );
-    return FutureBuilder<MushafPage>(
-      future: source.page(number),
-      initialData: source.peek(number), // read ahead by the reader: no moment of «جارٍ تحميل» on a turn
-      builder: (context, snap) => LayoutBuilder(
-        builder: (context, box) {
-          final page = snap.data;
-          final layout = page == null ? null : PageLayout.fit(page, box.maxWidth - 2 * side - 6, room);
-          face?.show(page, layout);
-          return Stack(
-            children: [
-              Positioned(
-                key: const ValueKey('page-head'),
-                top: top,
-                left: side,
-                right: side,
-                height: headHeight,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: right
-                        ? [
-                            surah,
-                            Row(mainAxisSize: MainAxisSize.min, children: [juz, const SizedBox(width: 4), mark]),
-                          ]
-                        : [
-                            Row(mainAxisSize: MainAxisSize.min, children: [mark, const SizedBox(width: 4), surah]),
-                            juz,
-                          ],
-                  ),
-                ),
-              ),
-              // the drawing's frame: a gold line above (none over a surah's banner), and 6 points clear above the lower one
-              Positioned(
-                top: top + headHeight,
-                bottom: bottom + footHeight,
-                left: side + 3,
-                right: side + 3,
-                child: Container(
-                  padding: const EdgeInsets.only(bottom: 7),
-                  decoration: BoxDecoration(
-                    border: Border(top: BorderSide(color: layout != null && layout.opensWithBanner ? const Color(0x00000000) : colors.mark)),
-                  ),
-                  child: page == null
-                      ? Center(
-                          child: Text(snap.hasError ? 'تعذّر تحميل الصفحة. أعد المحاولة.' : 'جارٍ تحميل الصفحة…', style: TextStyle(color: colors.muted, fontSize: 15)),
-                        )
-                      : Semantics(
-                          container: true,
-                          image: true,
-                          label: 'صفحة المصحف $number',
-                          child: RepaintBoundary(
-                            child: CustomPaint(key: face?.key, painter: PagePainter(page, layout!, colors, lit), size: Size.infinite),
-                          ),
-                        ),
-                ),
-              ),
-              Positioned(
-                bottom: bottom + footHeight,
-                left: side + 3,
-                right: side + 3,
-                height: 1,
-                child: ColoredBox(color: colors.mark),
-              ),
-              Positioned(
-                key: const ValueKey('page-foot'),
-                bottom: bottom,
-                left: side,
-                right: side,
-                height: footHeight,
-                child: Center(
-                  child: own(
-                    GestureDetector(
-                      onTap: onNumber,
-                      child: _PageNumber(number: number, right: right, colors: colors, open: lit.foot, noted: lit.ground.page(number)),
+    return RibbonHost(
+      marked: marked,
+      bottom: bottom,
+      builder: (markKey) => FutureBuilder<MushafPage>(
+        future: source.page(number),
+        initialData: source.peek(number), // read ahead by the reader: no moment of «جارٍ تحميل» on a turn
+        builder: (context, snap) => LayoutBuilder(
+          builder: (context, box) {
+            final page = snap.data;
+            final layout = page == null ? null : PageLayout.fit(page, box.maxWidth - 2 * side - 6, room);
+            face?.show(page, layout);
+            return Stack(
+              children: [
+                Positioned(
+                  key: const ValueKey('page-head'),
+                  top: top,
+                  left: side,
+                  right: side,
+                  height: headHeight,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: right
+                          ? [
+                              surah,
+                              Row(mainAxisSize: MainAxisSize.min, children: [juz, const SizedBox(width: 4), mark(markKey)]),
+                            ]
+                          : [
+                              Row(mainAxisSize: MainAxisSize.min, children: [mark(markKey), const SizedBox(width: 4), surah]),
+                              juz,
+                            ],
                     ),
                   ),
                 ),
-              ),
-            ],
-          );
-        },
+                // the drawing's frame: a gold line above (none over a surah's banner), and 6 points clear above the lower one
+                Positioned(
+                  top: top + headHeight,
+                  bottom: bottom + footHeight,
+                  left: side + 3,
+                  right: side + 3,
+                  child: Container(
+                    padding: const EdgeInsets.only(bottom: 7),
+                    decoration: BoxDecoration(
+                      border: Border(top: BorderSide(color: layout != null && layout.opensWithBanner ? const Color(0x00000000) : colors.mark)),
+                    ),
+                    child: page == null
+                        ? Center(
+                            child: Text(snap.hasError ? 'تعذّر تحميل الصفحة. أعد المحاولة.' : 'جارٍ تحميل الصفحة…', style: TextStyle(color: colors.muted, fontSize: 15)),
+                          )
+                        : Semantics(
+                            container: true,
+                            image: true,
+                            label: 'صفحة المصحف $number',
+                            child: RepaintBoundary(
+                              child: CustomPaint(key: face?.key, painter: PagePainter(page, layout!, colors, lit), size: Size.infinite),
+                            ),
+                          ),
+                  ),
+                ),
+                Positioned(
+                  bottom: bottom + footHeight,
+                  left: side + 3,
+                  right: side + 3,
+                  height: 1,
+                  child: ColoredBox(color: colors.mark),
+                ),
+                Positioned(
+                  key: const ValueKey('page-foot'),
+                  bottom: bottom,
+                  left: side,
+                  right: side,
+                  height: footHeight,
+                  child: Center(
+                    child: own(
+                      GestureDetector(
+                        onTap: onNumber,
+                        child: _PageNumber(number: number, right: right, colors: colors, open: lit.foot, noted: lit.ground.page(number)),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -247,6 +255,8 @@ class BoxedPage extends StatelessWidget {
     this.face,
     this.spine = false,
     this.joined = false,
+    this.marked = false,
+    this.onMark,
     this.onSurah,
     this.onNumber,
     this.onButtonDown,
@@ -264,6 +274,10 @@ class BoxedPage extends StatelessWidget {
 
   /// Two pages joined at the spine (body.book on a tablet): the corners by the spine are square.
   final bool joined;
+
+  /// The page's own mark (its ribbon), and its button in the head.
+  final bool marked;
+  final VoidCallback? onMark;
   final VoidCallback? onSurah, onNumber, onButtonDown;
 
   /// The printed page's width to its height (RATIO).
@@ -299,129 +313,248 @@ class BoxedPage extends StatelessWidget {
       padding: EdgeInsets.only(top: 1, left: right ? 4 : 0), // (on a left-hand page nothing follows it)
       child: Text('الجزء ${ar(pm.juz)}', style: head),
     );
-    final mark = SizedBox(width: 34, height: 34, child: Center(child: MobinIcon.bookmark.draw(21, colors.headInk, stroke: 1.7)));
+    Widget mark(GlobalKey key) => own(
+      Semantics(
+        button: true,
+        toggled: marked,
+        label: 'علامة على الصفحة',
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: const ValueKey('pmark'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onMark,
+          child: SizedBox(
+            key: key,
+            width: 34,
+            height: 34,
+            child: Center(child: MobinIcon.bookmark.draw(21, marked ? ribbonRed : colors.headInk, stroke: 1.7, fill: marked ? ribbonRed : null)),
+          ),
+        ),
+      ),
+    );
     final line = colors.line, paper = colors.paper, side = right ? 1.0 : -1.0;
     final art = artHeight.roundToDouble();
-    return SizedBox(
-      width: widthFor(artHeight),
-      height: heightFor(artHeight),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: paper,
-          border: Border.all(color: line),
-          borderRadius: !joined
-              ? BorderRadius.circular(10)
-              : right
-              ? const BorderRadius.horizontal(right: Radius.circular(10))
-              : const BorderRadius.horizontal(left: Radius.circular(10)),
-          // the leaves under it, their edges on the outer side, and its shadow (.page.rt / .page.lt; the browser draws
-          // the first of its list on top, Flutter the last)
-          boxShadow: [
-            BoxShadow(color: const Color.fromRGBO(0, 0, 0, .22), offset: Offset(13 * side, 3), blurRadius: 11.26),
-            BoxShadow(color: line, offset: Offset(7 * side, 0)),
-            BoxShadow(color: paper, offset: Offset(6 * side, 0)),
-            BoxShadow(color: line, offset: Offset(4 * side, 0)),
-            BoxShadow(color: paper, offset: Offset(3 * side, 0)),
-            BoxShadow(color: line, offset: Offset(1 * side, 0)),
-          ],
-        ),
-        child: FutureBuilder<MushafPage>(
-          future: source.page(number),
-          initialData: source.peek(number),
-          builder: (context, snap) {
-            final page = snap.data;
-            final layout = page == null ? null : PageLayout.printed(page, art - 2);
-            face?.show(page, layout);
-            // (inside the line round the box: a decoration's line does not push what is in it)
-            return Stack(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(1),
-                  child: Column(
-                    children: [
-                      SizedBox(
-                        key: const ValueKey('page-head'),
-                        height: 57,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: right
-                                ? [
-                                    surah,
-                                    Row(mainAxisSize: MainAxisSize.min, children: [juz, mark]),
-                                  ]
-                                : [
-                                    Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [mark, surah]),
-                                    juz,
-                                  ],
+    return RibbonHost(
+      marked: marked,
+      builder: (markKey) => SizedBox(
+        width: widthFor(artHeight),
+        height: heightFor(artHeight),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: paper,
+            border: Border.all(color: line),
+            borderRadius: !joined
+                ? BorderRadius.circular(10)
+                : right
+                ? const BorderRadius.horizontal(right: Radius.circular(10))
+                : const BorderRadius.horizontal(left: Radius.circular(10)),
+            // the leaves under it, their edges on the outer side, and its shadow (.page.rt / .page.lt; the browser draws
+            // the first of its list on top, Flutter the last)
+            boxShadow: [
+              BoxShadow(color: const Color.fromRGBO(0, 0, 0, .22), offset: Offset(13 * side, 3), blurRadius: 11.26),
+              BoxShadow(color: line, offset: Offset(7 * side, 0)),
+              BoxShadow(color: paper, offset: Offset(6 * side, 0)),
+              BoxShadow(color: line, offset: Offset(4 * side, 0)),
+              BoxShadow(color: paper, offset: Offset(3 * side, 0)),
+              BoxShadow(color: line, offset: Offset(1 * side, 0)),
+            ],
+          ),
+          child: FutureBuilder<MushafPage>(
+            future: source.page(number),
+            initialData: source.peek(number),
+            builder: (context, snap) {
+              final page = snap.data;
+              final layout = page == null ? null : PageLayout.printed(page, art - 2);
+              face?.show(page, layout);
+              // (inside the line round the box: a decoration's line does not push what is in it)
+              return Stack(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(1),
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          key: const ValueKey('page-head'),
+                          height: 57,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: right
+                                  ? [
+                                      surah,
+                                      Row(mainAxisSize: MainAxisSize.min, children: [juz, mark(markKey)]),
+                                    ]
+                                  : [
+                                      Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [mark(markKey), surah]),
+                                      juz,
+                                    ],
+                            ),
                           ),
                         ),
-                      ),
-                      Container(
-                        height: art,
-                        margin: const EdgeInsets.symmetric(horizontal: 6),
-                        decoration: BoxDecoration(
-                          border: Border(
-                            top: BorderSide(color: layout != null && layout.opensWithBanner ? const Color(0x00000000) : colors.mark),
-                            bottom: BorderSide(color: colors.mark),
+                        Container(
+                          height: art,
+                          margin: const EdgeInsets.symmetric(horizontal: 6),
+                          decoration: BoxDecoration(
+                            border: Border(
+                              top: BorderSide(color: layout != null && layout.opensWithBanner ? const Color(0x00000000) : colors.mark),
+                              bottom: BorderSide(color: colors.mark),
+                            ),
                           ),
-                        ),
-                        child: page == null
-                            ? Center(
-                                child: Text(snap.hasError ? 'تعذّر تحميل الصفحة. أعد المحاولة.' : 'جارٍ تحميل الصفحة…', style: TextStyle(color: colors.muted, fontSize: 15)),
-                              )
-                            : Semantics(
-                                container: true,
-                                image: true,
-                                label: 'صفحة المصحف $number',
-                                child: RepaintBoundary(
-                                  child: CustomPaint(key: face?.key, painter: PagePainter(page, layout!, colors, lit), size: Size.infinite),
+                          child: page == null
+                              ? Center(
+                                  child: Text(snap.hasError ? 'تعذّر تحميل الصفحة. أعد المحاولة.' : 'جارٍ تحميل الصفحة…', style: TextStyle(color: colors.muted, fontSize: 15)),
+                                )
+                              : Semantics(
+                                  container: true,
+                                  image: true,
+                                  label: 'صفحة المصحف $number',
+                                  child: RepaintBoundary(
+                                    child: CustomPaint(key: face?.key, painter: PagePainter(page, layout!, colors, lit), size: Size.infinite),
+                                  ),
                                 ),
+                        ),
+                        SizedBox(
+                          key: const ValueKey('page-foot'),
+                          height: 38,
+                          child: Center(
+                            child: own(
+                              GestureDetector(
+                                onTap: onNumber,
+                                child: _PageNumber(number: number, right: right, colors: colors, open: lit.foot, noted: lit.ground.page(number), big: true),
                               ),
-                      ),
-                      SizedBox(
-                        key: const ValueKey('page-foot'),
-                        height: 38,
-                        child: Center(
-                          child: own(
-                            GestureDetector(
-                              onTap: onNumber,
-                              child: _PageNumber(number: number, right: right, colors: colors, open: lit.foot, noted: lit.ground.page(number), big: true),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (spine)
+                    Positioned(
+                      top: 0,
+                      bottom: 0,
+                      left: right ? 0 : null,
+                      right: right ? null : 0,
+                      width: (widthFor(artHeight) - 2) * .09,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: right ? Alignment.centerLeft : Alignment.centerRight,
+                              end: right ? Alignment.centerRight : Alignment.centerLeft,
+                              colors: const [Color.fromRGBO(0, 0, 0, .22), Color.fromRGBO(0, 0, 0, .07), Color.fromRGBO(0, 0, 0, 0)],
+                              stops: const [0, .3, 1],
                             ),
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                if (spine)
-                  Positioned(
-                    top: 0,
-                    bottom: 0,
-                    left: right ? 0 : null,
-                    right: right ? null : 0,
-                    width: (widthFor(artHeight) - 2) * .09,
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: right ? Alignment.centerLeft : Alignment.centerRight,
-                            end: right ? Alignment.centerRight : Alignment.centerLeft,
-                            colors: const [Color.fromRGBO(0, 0, 0, .22), Color.fromRGBO(0, 0, 0, .07), Color.fromRGBO(0, 0, 0, 0)],
-                            stops: const [0, .3, 1],
-                          ),
-                        ),
-                      ),
                     ),
-                  ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
   }
+}
+
+/// The red of the page's own mark and its ribbon.
+const ribbonRed = Color(0xFFC0392B);
+
+/// A page that carries the ribbon of its own mark: when the mark is put on it, a red ribbon 15 wide comes down from the
+/// mark's button to the page's foot, stays a second and fades (1.9 s; the web app's pageMark and @keyframes ribbon). The
+/// button is the one [builder] gives the key to.
+class RibbonHost extends StatefulWidget {
+  const RibbonHost({super.key, required this.marked, required this.builder, this.bottom = 0});
+  final bool marked;
+
+  /// How far above the host's foot the page's foot is.
+  final double bottom;
+  final Widget Function(GlobalKey markKey) builder;
+
+  @override
+  State<RibbonHost> createState() => _RibbonHostState();
+}
+
+class _RibbonHostState extends State<RibbonHost> with SingleTickerProviderStateMixin {
+  final _mark = GlobalKey(), _host = GlobalKey();
+  late final _run = AnimationController(vsync: this, duration: const Duration(milliseconds: 1900));
+
+  @override
+  void didUpdateWidget(RibbonHost old) {
+    super.didUpdateWidget(old);
+    if (widget.marked && !old.marked && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false)) _run.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _run.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    key: _host,
+    clipBehavior: Clip.none,
+    children: [
+      widget.builder(_mark),
+      AnimatedBuilder(
+        animation: _run,
+        builder: (context, _) {
+          final host = _host.currentContext?.findRenderObject(), mark = _mark.currentContext?.findRenderObject();
+          if (!_run.isAnimating || host is! RenderBox || mark is! RenderBox || !host.hasSize || !mark.hasSize) return const SizedBox.shrink();
+          final at = mark.localToGlobal(Offset.zero, ancestor: host), top = at.dy + mark.size.height - 4, len = math.max(0.0, host.size.height - widget.bottom - top);
+          // (0 to 20 in the hundred: it comes down; to 73: it stays; then it fades; each step eased out)
+          final t = _run.value, ease = Curves.easeOut.transform;
+          final height = t < .2 ? len * ease(t / .2) : len, fade = t < .73 ? 1.0 : 1 - ease((t - .73) / .27);
+          return Positioned(
+            key: const ValueKey('ribbon'),
+            left: at.dx + mark.size.width / 2 - 7.5,
+            top: top,
+            width: 15,
+            height: height,
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: fade.clamp(0, 1),
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    boxShadow: [BoxShadow(color: Color.fromRGBO(0, 0, 0, .25), offset: Offset(0, 1), blurRadius: 3.46)],
+                  ),
+                  child: ClipPath(
+                    clipper: const _RibbonCut(),
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: ribbonRed,
+                        borderRadius: BorderRadius.vertical(bottom: Radius.circular(2)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    ],
+  );
+}
+
+/// The ribbon's foot cut in a notch 7 deep (clip-path: polygon(0 0,100% 0,100% 100%,50% calc(100% - 7px),0 100%)).
+class _RibbonCut extends CustomClipper<Path> {
+  const _RibbonCut();
+
+  @override
+  Path getClip(Size s) => Path()
+    ..moveTo(0, 0)
+    ..lineTo(s.width, 0)
+    ..lineTo(s.width, s.height)
+    ..lineTo(s.width / 2, s.height - 7)
+    ..lineTo(0, s.height)
+    ..close();
+
+  @override
+  bool shouldReclip(_RibbonCut old) => false;
 }
 
 /// The number sits in the middle of the foot, and a small arrow beside its box points to the page's own side of the

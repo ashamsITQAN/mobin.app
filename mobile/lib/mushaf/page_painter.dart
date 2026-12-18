@@ -101,8 +101,13 @@ class PageLit {
     this.pressedSurah,
     this.head = false,
     this.foot = false,
+    this.bookmarks = const [],
   });
   static const none = PageLit();
+
+  /// The reader's marks of memorising, reading and revising, each with the ayah it is on (the web app's paintMarks):
+  /// a small flag with its letter over the ayah's number, several on one ayah side by side.
+  final List<(String kind, String ayah)> bookmarks;
 
   final Set<String> ayahs;
 
@@ -152,10 +157,11 @@ class PageLit {
       other.surah == surah &&
       other.pressedSurah == pressedSurah &&
       other.head == head &&
-      other.foot == foot;
+      other.foot == foot &&
+      listEquals(other.bookmarks, bookmarks);
 
   @override
-  int get hashCode => Object.hash(Object.hashAllUnordered(ayahs), Object.hashAllUnordered(found), word, pressedWord, surah, pressedSurah, head, foot);
+  int get hashCode => Object.hash(Object.hashAllUnordered(ayahs), Object.hashAllUnordered(found), word, pressedWord, surah, pressedSurah, head, foot, Object.hashAll(bookmarks));
 }
 
 /// Draws the printed page inside its frame the way the browser draws the SVG: the shown part of the page is fitted
@@ -346,6 +352,39 @@ class PagePainter extends CustomPainter {
       }
     }
     canvas.restore();
+    if (lit.bookmarks.isNotEmpty) _flags(canvas, size, k);
+  }
+
+  /// The colours of the three marks (.bm-hifz, .bm-read, .bm-rev).
+  static const markColours = {'hifz': Color(0xFF0F6E56), 'read': Color(0xFF185FA5), 'rev': Color(0xFF993C1D)};
+  static const markLetters = {'hifz': 'ح', 'read': 'ق', 'rev': 'م'};
+
+  /// The marks' flags, in points of the screen whatever the page's size: 17 high, as wide as their letter and 3 on
+  /// each side (17 at least), rounded but for the corner that points down at the number, with a ring of the paper's
+  /// colour 1.5 wide; standing on the number's top, 3 into it, the second of one ayah 19 to the right.
+  void _flags(Canvas canvas, Size size, double k) {
+    final vb = layout.viewBox, dx = (size.width - vb.width * k) / 2, dy = (size.height - vb.height * k) / 2;
+    final hits = PageHits.of(page, layout), at = <String, int>{};
+    for (final (kind, key) in lit.bookmarks) {
+      for (final m in hits.marks) {
+        if (m.ayah != key) continue;
+        final i = (at[key] = (at[key] ?? 0) + 1) - 1;
+        final cx = dx + (m.rect.center.dx - vb.left) * k + i * 19, bottom = dy + (m.rect.top - vb.top) * k + 3;
+        final text = TextPainter(
+          text: TextSpan(
+            text: markLetters[kind],
+            style: const TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 11, height: 17 / 11, fontWeight: FontWeight.w600, color: Color(0xFFFFFFFF)),
+          ),
+          textDirection: TextDirection.rtl,
+        )..layout();
+        final w = math.max(17.0, text.width + 6), box = Rect.fromLTWH(cx - w / 2, bottom - 17, w, 17);
+        const r = Radius.circular(9);
+        final flag = RRect.fromRectAndCorners(box, topLeft: r, topRight: r, bottomRight: r);
+        canvas.drawRRect(flag.inflate(1.5), Paint()..color = colors.paper);
+        canvas.drawRRect(flag, Paint()..color = markColours[kind] ?? colors.accent);
+        text.paint(canvas, Offset(box.center.dx - text.width / 2, box.top + (17 - text.height) / 2));
+      }
+    }
   }
 
   @override

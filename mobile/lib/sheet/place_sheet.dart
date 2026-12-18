@@ -16,7 +16,7 @@ import '../data/projects.dart';
 import '../data/store.dart';
 import '../data/topics.dart';
 import '../mushaf/page_data.dart';
-import '../mushaf/page_painter.dart' show PageMarks;
+import '../mushaf/page_painter.dart' show PageMarks, PagePainter;
 import '../ui/colors.dart';
 import '../ui/dot.dart';
 import '../ui/exact_text.dart';
@@ -648,7 +648,23 @@ class PlaceSheetState extends State<PlaceSheet> {
             children: [
               ?block,
               if (block != null) const SizedBox(height: 8),
-              _MarksRow(colors: c, onTap: later),
+              _MarksRow(
+                colors: c,
+                mine: widget.mine,
+                ayah: shown.place.ayah ?? '',
+                onSet: (kind, name) {
+                  final m = widget.mine.marks[kind], here = shown.place.ayah, on = m != null && m['key'] == here;
+                  setState(() => widget.mine.setMark(kind, key: on ? null : here, page: shown.place.page));
+                  widget.onNoted(); // (the page shows its flags anew)
+                  widget.onToast(
+                    on
+                        ? 'أُزيلت علامة $name.'
+                        : m != null
+                        ? 'نُقلت علامة $name إلى هذه الآية.'
+                        : 'وُضعت علامة $name على هذه الآية.',
+                  );
+                },
+              ),
             ],
           ),
         );
@@ -904,68 +920,77 @@ class PlaceSheetState extends State<PlaceSheet> {
   }
 }
 
-/// «علامتي هنا»: the reader's three marks (memorising, reading, revising) for this ayah. They come with the marks.
+/// «علامتي هنا»: the reader's three marks (memorising, reading, revising), one place each: a press puts the mark on this
+/// ayah (moving it from where it was), a second takes it away (the web app's marksRow). A mark on this ayah is shown
+/// pressed: the accent's line, the strong tint and a bolder word, not the colour alone.
 class _MarksRow extends StatelessWidget {
-  const _MarksRow({required this.colors, required this.onTap});
+  const _MarksRow({required this.colors, required this.mine, required this.ayah, required this.onSet});
   final MobinColors colors;
-  final VoidCallback onTap;
+  final Mine mine;
+  final String ayah;
+  final void Function(String kind, String name) onSet;
 
   @override
   Widget build(BuildContext context) {
     final c = colors, ui = TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 12.5, height: 19 / 12.5, color: c.muted, fontWeight: FontWeight.w400);
-    Widget mark(String letter, String name, Color colour) => Semantics(
-      button: true,
-      label: name,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          height: 27,
-          padding: const EdgeInsets.fromLTRB(4, 0, 10, 0),
-          decoration: BoxDecoration(
-            color: c.paper,
-            border: Border.all(color: c.line),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                constraints: const BoxConstraints(minWidth: 17),
-                height: 17,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: colour,
-                  borderRadius: const BorderRadius.only(topLeft: Radius.circular(9), topRight: Radius.circular(9), bottomRight: Radius.circular(9)),
+    final marks = mine.marks;
+    Widget mark(String kind, String letter, String name) {
+      final on = marks[kind]?['key'] == ayah;
+      return Semantics(
+        button: true,
+        toggled: on,
+        label: 'علامة $name',
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: ValueKey('bmk-$kind'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onSet(kind, name),
+          child: Container(
+            height: 27,
+            padding: const EdgeInsets.fromLTRB(4, 0, 10, 0),
+            decoration: BoxDecoration(
+              color: on ? c.tintStrong : c.paper,
+              border: Border.all(color: on ? c.accent : c.line),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  constraints: const BoxConstraints(minWidth: 17),
+                  height: 17,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: PagePainter.markColours[kind],
+                    borderRadius: const BorderRadius.only(topLeft: Radius.circular(9), topRight: Radius.circular(9), bottomRight: Radius.circular(9)),
+                  ),
+                  child: Text(
+                    letter,
+                    style: ui.copyWith(fontSize: 11, height: 17 / 11, color: const Color(0xFFFFFFFF), fontWeight: FontWeight.w600),
+                  ),
                 ),
-                child: Text(
-                  letter,
-                  style: ui.copyWith(fontSize: 11, height: 17 / 11, color: const Color(0xFFFFFFFF), fontWeight: FontWeight.w600),
+                const SizedBox(width: 6),
+                Text(
+                  name,
+                  style: ui.copyWith(color: c.ink, fontWeight: on ? FontWeight.w600 : FontWeight.w400),
                 ),
-              ),
-              const SizedBox(width: 6),
-              Text(name, style: ui),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
-    );
-    return Opacity(
-      opacity: .45,
-      child: Wrap(
-        key: const ValueKey('sheet-marks'),
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          Text('علامتي هنا:', style: ui),
-          mark('ح', 'الحفظ', const Color(0xFF0F6E56)),
-          mark('ق', 'القراءة', const Color(0xFF185FA5)),
-          mark('م', 'المراجعة', const Color(0xFF993C1D)),
-        ],
-      ),
+      );
+    }
+
+    return Wrap(
+      key: const ValueKey('sheet-marks'),
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        Text('علامتي هنا:', style: ui),
+        for (final (kind, letter, name) in Mine.markKinds) mark(kind, letter, name),
+      ],
     );
   }
 }

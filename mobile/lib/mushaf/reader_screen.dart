@@ -28,6 +28,7 @@ import '../data/content.dart';
 import '../data/projects.dart';
 import '../data/meta.dart';
 import '../data/mine.dart';
+import '../space/space_window.dart';
 import '../index/index_sheet.dart';
 import '../recite/ear.dart';
 import '../recite/engine.dart' show EngineResult;
@@ -221,6 +222,16 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   bool _canGo(int dir) {
     final next = _start + dir * _cols;
     return !(next > widget.meta.last || next + _cols - 1 < widget.meta.first);
+  }
+
+  // ---------- the page's own mark: one only, like the ribbon sewn into a printed mushaf ----------
+  bool _marked(int page) => mine.marks['page']?['page'] == page;
+
+  /// Puts the page's mark on [page] (its button fills red and a ribbon comes down the page), or takes it off when it is
+  /// there already; with no word said, the button and the ribbon say it (the web app's pageMark).
+  void pageMark(int page) {
+    final on = _marked(page);
+    setState(() => mine.setMark('page', key: on ? null : (_placeOf(page).ayah ?? '${widget.meta.page(page).surahs.first}:1'), page: page));
   }
 
   // ---------- two pages side by side (a tablet, a wide screen: the web app's measure()) ----------
@@ -749,9 +760,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   }
 
   void close() {
-    if (_place == null && _gone.isEmpty && !_index && !_settings && _found.isEmpty && !_listen && _over == null && !_hifz && !_review && !_reciteGuide) return;
+    if (_place == null && _gone.isEmpty && !_index && !_settings && _found.isEmpty && !_listen && _over == null && !_hifz && !_review && !_reciteGuide && !_space) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
+      _space = false;
       _review = false;
       _reciteGuide = false;
       _listen = false;
@@ -766,6 +778,36 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       _index = false;
       _settings = false;
     });
+  }
+
+  // ---------- «مساحتي» ----------
+  bool _space = false;
+  SpaceTab _spaceTab = SpaceTab.home; // (the tab it was left on, as the web app's acTab)
+  bool get spaceOpen => _space;
+
+  void openSpace([SpaceTab? tab]) {
+    close();
+    setState(() {
+      _space = true;
+      if (tab != null) _spaceTab = tab;
+    });
+  }
+
+  /// Opens the place of one of the reader's notes ("ayah:2:7", "word:2:7:3", "surah:2", "page:3") on the tab of the
+  /// reader's notes (the web app's openNote).
+  Future<void> openNote(String id) async {
+    final v = mine.note(id);
+    if (v == null) return;
+    final a = id.split(':'), level = Level.values.byName(a[0]), ayat = await widget.ayat.load();
+    final ayah = a.length >= 3 ? '${a[1]}:${a[2]}' : null;
+    final page = (v['page'] as num?)?.toInt() ?? (ayah != null ? ayat.row(ayah)?.page : null) ?? (level == Level.surah ? widget.meta.surahs[int.parse(a[1])]!.page : int.parse(a[1]));
+    final surah = (v['surah'] as num?)?.toInt() ?? (level == Level.page ? widget.meta.page(page).surahs.first : int.parse(a[1]));
+    if (!mounted) return;
+    close();
+    await jumpTo(page);
+    if (!mounted) return;
+    _sheetMemory.tab[level] = 'my-notes-${level.name}';
+    open(Place(page: page, surah: surah, ayah: ayah, word: level == Level.word ? id.substring(5) : null, text: v['text'] as String?), level);
   }
 
   // ---------- the recitations: listening and memorising ----------
@@ -1248,6 +1290,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       pressedSurah: pressedSurah,
       head: head,
       foot: foot,
+      bookmarks: [
+        for (final (kind, _, _) in Mine.markKinds)
+          if (mine.marks[kind] case final m?) (kind, m['key'] as String),
+      ],
     );
   }
 
@@ -1400,6 +1446,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       onSettings: () => setSettings(true),
       onHifz: () => openHifz(first: true),
       onRecite: tasmee.toggle,
+      onMySpace: () => openSpace(),
       reciting: _reciting,
       frame: _frame,
     );
@@ -1413,13 +1460,14 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       onSettings: () => setSettings(true),
       onHifz: () => openHifz(first: true),
       onRecite: tasmee.toggle,
+      onMySpace: () => openSpace(),
       reciting: _reciting,
       frame: _frame,
     );
     final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
     final wide = TopBar.wideFor(MediaQuery.sizeOf(context));
     return PopScope(
-      canPop: !_index && !_settings && _place == null && !_find && _over == null && !_hifz && !_review && !_reciteGuide, // the device's back closes an open window first
+      canPop: !_index && !_settings && _place == null && !_find && _over == null && !_hifz && !_review && !_reciteGuide && !_space, // the device's back closes an open window first
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (_over != null) return _closeOver();
@@ -1516,6 +1564,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     headShift: atRest ? (barRoom + spare + 1.5).roundToDouble() - 2 - top : 0,
                                     lit: _lit(),
                                     face: _face,
+                                    marked: _marked(_page),
+                                    onMark: () => pageMark(_page),
                                     onSurah: () => open(_placeOf(_page, meta.page(_page).surahs.first), Level.surah),
                                     onNumber: () => open(_placeOf(_page), Level.page),
                                     onButtonDown: () => _onButton = true,
@@ -1887,6 +1937,46 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                           ),
                         ],
                       ],
+                      // «مساحتي»: the same veil and frame, one height whatever its tab.
+                      if (_space) ...[
+                        Positioned.fill(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: close,
+                            child: const ColoredBox(color: Color.fromRGBO(0, 0, 0, .38)),
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: LayoutBuilder(
+                            builder: (context, box) => Center(
+                              child: SizedBox(
+                                width: math.min(560, box.maxWidth - 24),
+                                height: spaceHeight(box.maxHeight),
+                                child: SpaceWindow(
+                                  meta: meta,
+                                  colors: c,
+                                  mine: mine,
+                                  ayat: widget.ayat,
+                                  tab: _spaceTab,
+                                  onTab: (t) => setState(() => _spaceTab = t),
+                                  onJump: (page, ayah) {
+                                    close();
+                                    jumpTo(page, ayah);
+                                  },
+                                  onNote: openNote,
+                                  now: widget.clock == null ? null : DateTime.fromMillisecondsSinceEpoch(widget.clock!()),
+                                  onResume: (kind, g) async {
+                                    final row = (await widget.ayat.load()).rows[g];
+                                    close();
+                                    await jumpTo(row.page, row.key);
+                                  },
+                                  onClose: close,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                       // The memorising session's window: the same veil and frame; and over it, when asked, the method.
                       if (_hifz) ...[
                         Positioned.fill(
@@ -2103,6 +2193,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       artHeight: art,
       spine: spine,
       joined: joined,
+      marked: _marked(n),
+      onMark: () => pageMark(n),
       lit: _lit(n),
       face: _faceOf(n),
       onSurah: () {

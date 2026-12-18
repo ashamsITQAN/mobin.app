@@ -58,3 +58,6 @@ app.*.map.json
 # the Quran Lab key of the mobile app (the recitation): written by hand or by CI from its secret, never committed
 /quranlab.json
 /quranlab.*.json
+
+# Pictures of failed golden tests
+test/failures/

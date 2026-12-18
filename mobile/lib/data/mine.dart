@@ -20,9 +20,26 @@ Color? colourOf(String? hex) {
 }
 
 class Mine {
-  Mine(this.store) : _notes = _read(store, 'notes'), _act = _read(store, 'activity');
+  Mine(this.store) : _notes = _read(store, 'notes'), _act = _read(store, 'activity'), _marks = _read(store, 'marks');
   final Store store;
-  final Map<String, dynamic> _notes, _act;
+  final Map<String, dynamic> _notes, _act, _marks;
+
+  /// The kinds of the reader's marks, each one place only (the web app's KINDS): its name, its letter, its word.
+  static const markKinds = [('hifz', 'ح', 'الحفظ'), ('read', 'ق', 'القراءة'), ('rev', 'م', 'المراجعة')];
+
+  /// The marks there are now ("hifz", "read", "rev", and "page", the page's own ribbon): each {key: "2:7", page, t}.
+  Map<String, Map<String, dynamic>> get marks => {
+    for (final e in _marks.entries)
+      if (e.value case final Map<String, dynamic> v when v['del'] != true && v['key'] is String) e.key: v,
+  };
+
+  /// Puts the mark of [kind] on the ayah [key] of [page], moving it from where it was, or ([key] null) takes it away;
+  /// a mark taken away is kept as such with its time, so that the taking away reaches the reader's other copies.
+  void setMark(String kind, {String? key, int? page, int? now}) {
+    final at = now ?? DateTime.now().millisecondsSinceEpoch;
+    _marks[kind] = key == null ? {'del': true, 't': at} : {'key': key, 'page': page, 't': at};
+    store.set('marks', jsonEncode(_marks));
+  }
 
   static Map<String, dynamic> _read(Store store, String key) {
     try {
@@ -194,6 +211,9 @@ class Mine {
     _act['kh'] = kh;
     store.set('activity', jsonEncode(_act));
   }
+
+  /// The whole of what is kept of the reader's going through the Quran (the web app's rawAct), to read only.
+  Map<String, dynamic> get activity => _act;
 
   /// The sittings of recitation kept, by the moment each began.
   Map<String, dynamic> get sessions => _act['s'] is Map<String, dynamic> ? _act['s'] as Map<String, dynamic> : const {};
