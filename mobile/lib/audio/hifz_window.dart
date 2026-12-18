@@ -604,8 +604,7 @@ class HifzWindowState extends State<HifzWindow> {
                         colors: c,
                         second: 210,
                         rows: [
-                          // («بالتناوب» comes with the recitation: the app's listening to the learner)
-                          ('الطريقة', select('mode', 'الطريقة', _modes, hz.mode, (v) => _change(hz.copyWith(mode: v)), without: const {'turns'})),
+                          ('الطريقة', select('mode', 'الطريقة', _modes, hz.mode, (v) => _change(hz.copyWith(mode: v)))),
                           ('مهلة الترديد بعد كل مرة', select('gap', 'مهلة الترديد بعد كل مرة', _gaps, hz.gap, (v) => _change(hz.copyWith(gap: v)), off: hz.mode != 'repeat')),
                           (
                             'إخفاء الآيات وقت الترديد',

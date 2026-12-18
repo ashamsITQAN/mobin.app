@@ -131,8 +131,8 @@ class FakeLine implements MicLine {
   @override
   Stream<Int16List> get blocks => _out.stream;
 
-  /// [ms] of speech, or of silence.
-  void speak(int ms, {bool loud = true}) => _out.add(Int16List(rate * ms ~/ 1000)..fillRange(0, rate * ms ~/ 1000, loud ? 6000 : 0));
+  /// [ms] of speech (as loud as [amp] of 32768), or of silence.
+  void speak(int ms, {bool loud = true, int amp = 6000}) => _out.add(Int16List(rate * ms ~/ 1000)..fillRange(0, rate * ms ~/ 1000, loud ? amp : 0));
 
   @override
   Future<void> close() async {

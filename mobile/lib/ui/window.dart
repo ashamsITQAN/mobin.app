@@ -430,8 +430,23 @@ class _RenderHeightOf extends RenderProxyBox {
 /// points of their places under a [PointOrigin], as a browser sets a box's edges; what is in it is not moved. Its
 /// [padding] is counted inside the line, as a web page counts it.
 class GroundOnPoint extends StatelessWidget {
-  const GroundOnPoint({super.key, this.color, this.line, this.thick = 1, required this.radius, this.padding = EdgeInsets.zero, this.width, this.height, this.alignment, this.child});
+  const GroundOnPoint({
+    super.key,
+    this.color,
+    this.line,
+    this.thick = 1,
+    required this.radius,
+    this.padding = EdgeInsets.zero,
+    this.width,
+    this.height,
+    this.alignment,
+    this.across = false,
+    this.child,
+  });
   final Color? color, line;
+
+  /// The left and right edges are set on whole points too (a box whose width is broken).
+  final bool across;
   final double thick, radius;
   final EdgeInsetsGeometry padding;
   final double? width, height;
@@ -440,6 +455,7 @@ class GroundOnPoint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => EdgesOnPoint(
+    across: across,
     ground: (canvas, box) {
       final edge = RRect.fromRectAndRadius(box, Radius.circular(radius));
       if (color != null) canvas.drawRRect(edge, Paint()..color = color!);

@@ -63,16 +63,31 @@ class TopBar extends StatelessWidget {
         border: Border(bottom: BorderSide(color: colors.line)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          full ? tool('الخروج من ملء الشاشة', MobinIcon.fullExit, onFull) : tool('الفهرس', MobinIcon.index, onIndex),
-          tool('مساحتي: خططي وأهدافي ونشاطي وعلاماتي وتعليقاتي', MobinIcon.mySpace, onMySpace),
-          tool('الحفظ', MobinIcon.hifz, onHifz),
-          tool('تسميع', MobinIcon.recite, onRecite, pressed: reciting),
-          tool(colors.dark ? 'الوضع النهاري' : 'الوضع الليلي', colors.dark ? MobinIcon.sun : MobinIcon.moon, onTheme),
-          tool('الإعدادات', MobinIcon.settings, onSettings),
-        ],
+      // The tools are spread from side to side with equal room between them; that room is seldom a whole number of
+      // points, and a browser then sets each tool on the nearest whole point of its place (so every tool is drawn
+      // sharp). The same here.
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final tools = [
+            full ? tool('الخروج من ملء الشاشة', MobinIcon.fullExit, onFull) : tool('الفهرس', MobinIcon.index, onIndex),
+            tool('مساحتي: خططي وأهدافي ونشاطي وعلاماتي وتعليقاتي', MobinIcon.mySpace, onMySpace),
+            tool('الحفظ', MobinIcon.hifz, onHifz),
+            tool('تسميع', MobinIcon.recite, onRecite, pressed: reciting),
+            tool(colors.dark ? 'الوضع النهاري' : 'الوضع الليلي', colors.dark ? MobinIcon.sun : MobinIcon.moon, onTheme),
+            tool('الإعدادات', MobinIcon.settings, onSettings),
+          ];
+          final wide = narrow ? 40.0 : 46.0, step = (box.maxWidth - wide) / (tools.length - 1);
+          // (counted from the screen's left edge, 16 points before the first tool's place)
+          double place(int i) => (16 + i * step + .5).floorToDouble();
+          // (the first of the list stands at the right; the places are counted from the left)
+          return SizedBox(
+            height: narrow ? 38 : 42,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [for (final (i, t) in tools.indexed) Positioned(left: place(tools.length - 1 - i) - 16, top: 0, child: t)],
+            ),
+          );
+        },
       ),
     );
   }

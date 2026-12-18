@@ -9,23 +9,39 @@ import 'package:flutter/widgets.dart';
 /// The content itself is drawn from a whole dot of the screen, as a browser draws what scrolls: on the way, every line
 /// keeps its distance from the next to the dot. And the content is made as high as a browser counts it: it can be
 /// scrolled by a whole number of points ([viewport] is the height of the room it scrolls in).
+///
+/// With [screen], the places are counted from the screen's own top instead, and the content is not moved: for what
+/// stands still on the screen at a place that is not whole (a bar at the foot whose height is broken: the browser
+/// rounds the place on the page of each box and each line in it by itself).
 class PointOrigin extends SingleChildRenderObjectWidget {
-  const PointOrigin({super.key, required this.pixelRatio, required this.viewport, super.child});
+  const PointOrigin({super.key, required this.pixelRatio, required this.viewport, this.screen = false, super.child});
   final double pixelRatio, viewport;
+  final bool screen;
 
   @override
-  RenderObject createRenderObject(BuildContext context) => RenderPointOrigin(pixelRatio, viewport);
+  RenderObject createRenderObject(BuildContext context) => RenderPointOrigin(pixelRatio, viewport, screen);
 
   @override
   void updateRenderObject(BuildContext context, RenderPointOrigin renderObject) => renderObject
     ..pixelRatio = pixelRatio
-    ..viewport = viewport;
+    ..viewport = viewport
+    ..screen = screen;
 }
 
 class RenderPointOrigin extends RenderProxyBox {
-  RenderPointOrigin(this._pixelRatio, this._viewport);
+  RenderPointOrigin(this._pixelRatio, this._viewport, [this._screen = false]);
 
   double _pixelRatio, _viewport;
+  bool _screen;
+  set screen(bool v) {
+    if (v == _screen) return;
+    _screen = v;
+    markNeedsPaint();
+  }
+
+  /// Where the places under this origin are counted from: its own place, or the screen's top.
+  Offset get from => _screen ? localToGlobal(Offset.zero) : Offset.zero;
+
   set pixelRatio(double v) {
     if (v == _pixelRatio) return;
     _pixelRatio = v;
@@ -51,6 +67,7 @@ class RenderPointOrigin extends RenderProxyBox {
 
   /// How far down the content is drawn to stand on a whole dot of the screen.
   double get shift {
+    if (_screen) return 0;
     final y = localToGlobal(Offset.zero).dy * _pixelRatio;
     return ((y + .5).floorToDouble() - y) / _pixelRatio;
   }
@@ -108,7 +125,8 @@ class OnPoint extends SingleChildRenderObjectWidget {
   }
   if (origin == null) return null;
   final to = box.getTransformTo(origin), scale = to.entry(1, 1), t = to.getTranslation();
-  return scale == 0 ? null : (Offset(t.x, t.y - (origin as RenderPointOrigin).shift), scale);
+  final o = origin as RenderPointOrigin, from = o.from;
+  return scale == 0 ? null : (Offset(t.x + from.dx, t.y - o.shift + from.dy), scale);
 }
 
 class RenderOnPoint extends RenderProxyBox {
@@ -162,32 +180,45 @@ class RenderOnPoint extends RenderProxyBox {
 /// Paints a ground behind its child whose upper and lower edges stand on whole points of their places under the
 /// [PointOrigin], each by itself, as a browser sets the edges of a box (so a line one point thick under a row is one
 /// sharp line wherever the row falls). [ground] is given the box with its edges moved so.
+///
+/// With [across], its left and right edges too (a box whose width is broken: a name's frame as wide as the name).
 class EdgesOnPoint extends SingleChildRenderObjectWidget {
-  const EdgesOnPoint({super.key, required this.ground, super.child});
+  const EdgesOnPoint({super.key, required this.ground, this.across = false, super.child});
   final void Function(Canvas canvas, Rect box) ground;
+  final bool across;
 
   @override
-  RenderEdgesOnPoint createRenderObject(BuildContext context) => RenderEdgesOnPoint(ground);
+  RenderEdgesOnPoint createRenderObject(BuildContext context) => RenderEdgesOnPoint(ground, across);
 
   @override
-  void updateRenderObject(BuildContext context, RenderEdgesOnPoint renderObject) => renderObject.ground = ground;
+  void updateRenderObject(BuildContext context, RenderEdgesOnPoint renderObject) => renderObject
+    ..ground = ground
+    ..across = across;
 }
 
 class RenderEdgesOnPoint extends RenderProxyBox {
-  RenderEdgesOnPoint(this._ground);
+  RenderEdgesOnPoint(this._ground, [this._across = false]);
   void Function(Canvas canvas, Rect box) _ground;
   set ground(void Function(Canvas canvas, Rect box) v) {
     _ground = v;
     markNeedsPaint();
   }
 
+  bool _across;
+  set across(bool v) {
+    if (v == _across) return;
+    _across = v;
+    markNeedsPaint();
+  }
+
   @override
   void paint(PaintingContext context, Offset offset) {
-    final at = placeUnderOrigin(this);
+    final at = placeUnderOrigin(this), from = _across ? _under(this) : null;
     double edge(double y) => at == null ? y : ((at.$1 + y * at.$2 + .5).floorToDouble() - at.$1) / at.$2;
+    double side(double x) => from == null ? x : ((from.$1.dx + x * from.$2 + .5).floorToDouble() - from.$1.dx) / from.$2;
     context.canvas.save();
     context.canvas.translate(offset.dx, offset.dy);
-    _ground(context.canvas, Rect.fromLTRB(0, edge(0), size.width, edge(size.height)));
+    _ground(context.canvas, Rect.fromLTRB(side(0), edge(0), side(size.width), edge(size.height)));
     context.canvas.restore();
     super.paint(context, offset);
   }

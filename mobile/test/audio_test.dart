@@ -490,13 +490,23 @@ void main() {
       expect(jsonDecode(kept(tester, 'hifz'))['link'], 'deep');
     });
 
-    testWidgets('«بالتناوب» waits for the recitation phase, and «جملة» for a recitation that has the reciter\'s stops', (tester) async {
+    testWidgets('«بالتناوب» has no timed pause (the turn ends when the learner has recited), and listening only hides nothing', (tester) async {
       await hifz(tester, more: {'iqra-hifz': '{"reciter":"11","surah":1,"from":1,"to":7}'});
       await press(tester, 'hz-mode');
-      await tester.tap(key('choice-turns'), warnIfMissed: false);
+      await press(tester, 'choice-turns');
+      expect(form(tester).settings.mode, 'turns');
+      expect(jsonDecode(kept(tester, 'hifz'))['mode'], 'turns');
+      expect(form(tester).estimateNow, contains('غير زمن ترديدك'));
+      // (the pause's length is not the learner's to choose here; hiding the passage still is)
+      await tester.tap(key('hz-gap'), warnIfMissed: false);
       await settle(tester);
-      expect(form(tester).settings.mode, 'repeat');
-      if (reader(tester).listOpen) await press(tester, 'choice-listen');
+      expect(reader(tester).listOpen, isFalse);
+      await press(tester, 'hz-hide');
+      expect(form(tester).settings.hide, isTrue);
+      await press(tester, 'hz-hide');
+
+      await press(tester, 'hz-mode');
+      await press(tester, 'choice-listen');
       expect(form(tester).settings.mode, 'listen');
       // (listening only: no pause to choose, nothing hidden)
       await press(tester, 'hz-hide');

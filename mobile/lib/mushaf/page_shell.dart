@@ -55,6 +55,7 @@ class PageShell extends StatelessWidget {
     required this.top,
     required this.bottom,
     required this.room,
+    this.headShift = 0,
     this.lit = PageLit.none,
     this.face,
     this.marked = false,
@@ -76,6 +77,11 @@ class PageShell extends StatelessWidget {
   /// is drawn the same to the last dot: placed from the top like the rest, the foot's edges came out a shade different
   /// in some frames, their place being a sum that is not always the same in its last digit.
   final double side, top, bottom, room;
+
+  /// How far the head's words are moved to stand on a whole point, as the browser sets them: nothing while the page's
+  /// top is a whole number of points; when it is not (a bar at the foot whose height is not whole), the browser's words
+  /// go to the nearest whole point, a whole point away from where they stood.
+  final double headShift;
   final bool marked;
   final VoidCallback? onMark;
 
@@ -106,14 +112,20 @@ class PageShell extends StatelessWidget {
           decoration: BoxDecoration(color: lit.head ? colors.tintStrong : null, borderRadius: BorderRadius.circular(6)),
           child: Padding(
             padding: const EdgeInsets.only(left: 8, right: 8, top: 2),
-            child: Text(meta.surahName(pm.surahs.first), style: lit.head ? head.copyWith(color: colors.accent) : head),
+            child: Transform.translate(
+              offset: Offset(0, headShift),
+              child: Text(meta.surahName(pm.surahs.first), style: lit.head ? head.copyWith(color: colors.accent) : head),
+            ),
           ),
         ),
       ),
     );
     final juz = Padding(
       padding: const EdgeInsets.only(top: 2),
-      child: Text('الجزء ${ar(pm.juz)}', style: head),
+      child: Transform.translate(
+        offset: Offset(0, headShift),
+        child: Text('الجزء ${ar(pm.juz)}', style: head),
+      ),
     );
     // The page's bookmark sits by the spine: beside the juz on a right-hand page, beside the surah's name on a left-hand one
     final mark = own(

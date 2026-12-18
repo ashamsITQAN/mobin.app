@@ -11,9 +11,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../data/ayat.dart';
 import '../data/meta.dart';
 import '../data/mine.dart';
 import '../data/store.dart';
+import '../recite/ear.dart';
+import '../recite/mic_feed.dart';
+import '../recite/tasmee.dart' show errorWords;
 import '../ui/colors.dart' show ar;
 import 'recitations.dart';
 import 'tikrar.dart';
@@ -311,17 +315,27 @@ class SessionPlan {
 /// being said.
 @immutable
 class Following {
-  const Following({this.now, this.seg = const {}, this.segWords = const {}, this.hide = false, this.breath = const {}, this.word});
+  const Following({this.now, this.seg = const {}, this.segWords = const {}, this.hide = false, this.breath = const {}, this.word, this.turn = false});
   static const none = Following();
   final String? now, word;
   final Set<String> seg, segWords, breath;
   final bool hide;
 
+  /// Taking turns: [breath] and [word] are the learner's own reading, and a hidden word of them shows once read.
+  final bool turn;
+
   bool get isEmpty => now == null && word == null && seg.isEmpty && segWords.isEmpty && breath.isEmpty;
 
   @override
   bool operator ==(Object other) =>
-      other is Following && other.now == now && other.word == word && other.hide == hide && setEquals(other.seg, seg) && setEquals(other.segWords, segWords) && setEquals(other.breath, breath);
+      other is Following &&
+      other.now == now &&
+      other.word == word &&
+      other.hide == hide &&
+      other.turn == turn &&
+      setEquals(other.seg, seg) &&
+      setEquals(other.segWords, segWords) &&
+      setEquals(other.breath, breath);
 
   @override
   int get hashCode => Object.hash(now, word, hide, seg.length, segWords.length, breath.length);
@@ -343,6 +357,8 @@ class PlayerView {
     required this.first,
     required this.last,
     required this.busy,
+    this.turns = false,
+    this.mic = '',
   });
 
   /// «تلقين · الآية ٣», the reciter's name (empty until the list is read), the word of the moment and whether it
@@ -356,6 +372,26 @@ class PlayerView {
   /// The learner's turn (the bar's line is in the learner's colour); the first and the last step (no step before,
   /// none after); the reciter's button waits for a recitation being fetched.
   final bool reciting, first, last, busy;
+
+  /// A session of taking turns (the bar's line is thicker all through it), and the microphone's sign: none (''),
+  /// being made ready ('prep': «يُجهَّز») or listening to the learner ('live': «أستمع», and the bar's line in the
+  /// learner's colour).
+  final bool turns;
+  final String mic;
+}
+
+/// Taking turns with the sheikh (the web's QT): the microphone and the take of the learner's turn.
+class _Turns {
+  MicFeed? feed;
+  EarTake? take;
+  Future<void>? prep;
+  String? ctx, download;
+  double prog = 0;
+  String say = '';
+  bool prepping = false;
+  Timer? timer;
+  void Function()? beat;
+  int run = 0;
 }
 
 class _Session {
@@ -391,9 +427,14 @@ class Recital extends ChangeNotifier {
     this.onAyah,
     this.onPage,
     this.awake,
+    Ear? ear,
+    Mic? mic,
+    this.ayat,
     int Function()? clock,
     this.ticking = true,
-  }) : _clock = clock ?? _stopwatch() {
+  }) : _clock = clock ?? _stopwatch(),
+       ear = ear ?? NoEar(),
+       mic = mic ?? NoMic() {
     out
       ..onEnded = _ended
       ..onError = _failed
@@ -429,10 +470,26 @@ class Recital extends ChangeNotifier {
   /// Asks that the screen stay lit while a recitation lasts, and lets it go after.
   final void Function(bool hold)? awake;
 
+  /// Taking turns: the model that hears the learner, the microphone, and the mushaf's words. (One listener at a time:
+  /// the reader ends «تسميع» when a recitation begins.)
+  final Ear ear;
+  final Mic mic;
+  final AyatSource? ayat;
+
+  /// A passing word above the bar, so that its own lines keep their length: the words, and a count that grows with
+  /// each one said (the same words said again show again).
+  final tip = ValueNotifier<(String, int)>(('', 0));
+  void _tip(String words) => tip.value = (words, tip.value.$2 + 1);
+
   final int Function() _clock;
 
-  /// Whether the session keeps its own time (the tests move it themselves, by [tick]).
+  /// Whether the session keeps its own time (the tests move it themselves, by [tick] and [turnBeat]).
   final bool ticking;
+
+  final _qt = _Turns();
+
+  /// What the microphone hears in the learner's turn, as five bars (their heights, 2 to 10).
+  final levels = ValueNotifier<List<double>>(const [2, 2, 2, 2, 2]);
 
   _Session? _s;
   Timer? _ticker;
@@ -531,6 +588,7 @@ class Recital extends ChangeNotifier {
       return;
     }
     final s = _s = _Session(c, t, fine, steps, tk);
+    if (_qtOn(s)) unawaited(_qtPrep().then((_) {}, onError: (_) {})); // (a reciter changed in the player goes on with the same session)
     _hold(true);
     _act(s.tk.start());
   }
@@ -543,6 +601,7 @@ class Recital extends ChangeNotifier {
 
   // Does what the method says comes next.
   void _act(TikrarAction? a) {
+    _qtStop();
     final s = _s;
     if (s == null || a == null) return;
     s.i = s.tk.step;
@@ -594,6 +653,218 @@ class Recital extends ChangeNotifier {
       ..wd = ''
       ..phKey = '';
     _paint();
+    if (a.type == TikrarDo.await && _qtOn(s)) unawaited(_qtTurn(s)); // taking turns: the app listens, and goes on when the learner has recited
+  }
+
+  // ---------- taking turns with the sheikh (the web's qtPrep, qtUnits, qtTurn, qtStop, qtClose) ----------
+  // After each hearing the microphone goes to the model: the learner recites the passage, and when it was said and
+  // the learner fell quiet the sheikh goes on. Only the place is shown; nothing is judged from it.
+
+  bool _qtOn(_Session? s) => s != null && !s.c.listen && s.c.mode == 'turns';
+
+  // From the tap on «ابدأ الحفظ»: the model (downloaded once) and the microphone, ready for the first turn.
+  Future<void> _qtPrep() {
+    final q = _qt, had = q.prep;
+    if (had != null) return had;
+    final done = Completer<void>(), me = q.prep = done.future;
+    () async {
+      try {
+        if (!ear.ready) {
+          if (!ear.hasKey) throw const EarError('invalid_key');
+          await ear.prepare((got, total) {
+            if (total <= 0) return;
+            q.download = 'تنزيل نموذج التسميع لأول مرة (مرة واحدة فقط): ${ar((got / total * 100).round())}٪ — انتظر حتى يكتمل.';
+            if (identical(q.prep, me) && q.prepping) notifyListeners();
+          }, onOpening: () => q.download = null);
+        }
+        q.ctx ??= await ear.context();
+        if (q.feed == null) {
+          final line = await mic.open();
+          if (!identical(q.prep, me)) {
+            // the session ended meanwhile
+            try {
+              await line.close();
+            } catch (_) {}
+            throw const EarError('cancelled');
+          }
+          q.feed = MicFeed(line); // (no recording is kept of these turns)
+        }
+        done.complete();
+      } catch (e) {
+        if (identical(q.prep, me)) q.prep = null;
+        if (e is! EarError || e.code != 'cancelled') say?.call('${errorWords(e)} ستعمل المهلة يدويًا: ردّد ثم اضغط «التالي».');
+        done.completeError(e);
+      }
+    }();
+    return me;
+  }
+
+  // The model's sounds the passage holds (its words only, when it is part of an ayah), each with its word.
+  Future<List<(int, String)>> _qtUnits(_Session s, PlayStep step) async {
+    final all = await ayat!.load(), su = s.c.surah, bar = ear.wordBar, keys = step.keys?.toSet();
+    final rows = [for (var a = step.a; a <= step.b; a++) ?all.row('$su:$a')];
+    final got = await ear.units(rows), out = <(int, String)>[];
+    for (final (g, u) in got.indexed) {
+      final extra = math.max(0, u.wordCount - rows[g].words.length);
+      for (final (k, id) in u.units.indexed) {
+        if (id == bar) continue;
+        final key = '$su:${rows[g].ayah}:${math.max(0, u.words[k] - extra) + 1}';
+        if (keys != null && !keys.contains(key)) continue;
+        out.add((id, key));
+      }
+    }
+    return out;
+  }
+
+  Future<void> _qtTurn(_Session me) async {
+    final q = _qt, run = ++q.run, step = me.steps[me.i];
+    bool live() => identical(_s, me) && q.run == run && me.phase == 'wait';
+    q
+      ..prog = 0
+      ..prepping = true
+      ..say = 'انتظر قليلًا…';
+    notifyListeners();
+    if (q.feed == null) _tip('يُجهَّز الاستماع إليك…');
+    try {
+      await _qtPrep();
+    } catch (_) {
+      q.prepping = false;
+      if (live()) {
+        q.say = '';
+        notifyListeners();
+      }
+      return;
+    }
+    q
+      ..prepping = false
+      ..download = null;
+    if (!live()) return;
+    var exp = const <(int, String)>[];
+    try {
+      if (me.fine != null) step.keys ??= me.fine!.wordsIn(me.c.surah, step.a, step.b, step.st, step.en);
+      exp = await _qtUnits(me, step);
+    } catch (_) {
+      // (without them the turn still ends when the learner falls quiet for long)
+    }
+    final need = exp.length;
+    if (!live()) return;
+    final feed = q.feed!;
+    final EarTake take;
+    try {
+      take = await ear.take(sampleRate: feed.rate, context: q.ctx!);
+    } catch (e) {
+      if (live()) {
+        q.say = '';
+        notifyListeners();
+        say?.call('${errorWords(e)} ستعمل المهلة يدويًا: ردّد ثم اضغط «التالي».');
+      }
+      return;
+    }
+    if (!live()) {
+      unawaited(take.cancel().catchError((_) {}));
+      return;
+    }
+    q.take = take;
+    // (what the microphone heard while the sheikh recited is dropped)
+    feed
+      ..fresh(keepQueue: false)
+      ..sink = take;
+    final t0 = _clock();
+    var heard = 0, waited = false;
+    q.say = 'دورك';
+    fill.value = 0;
+    _paint();
+    _tip(me.last ? 'دورك، وهي الأخيرة: اقرأ وأنا أستمع' : 'دورك: اقرأ وأنا أستمع');
+    const shape = [0.5, 0.8, 1.0, 0.8, 0.5];
+    void beat() {
+      if (!live() || !identical(q.take, take)) return;
+      final v = math.min(1.0, feed.rms / math.max(0.02, feed.level)); // what the microphone hears, as it hears it
+      levels.value = [for (final k in shape) math.max(2, (10 * v * k).round()).toDouble()];
+      q.prog = need > 0 ? heard / need : 0;
+      fill.value = math.min(100, (q.prog * 100).round()) / 100;
+      final quiet = feed.quietMs;
+      if (feed.spoke && ((need > 0 && heard >= 0.8 * need && quiet >= 700) || quiet >= 6000)) {
+        _act(me.tk.resume()); // recited and fell quiet: the sheikh goes on
+        return;
+      }
+      if (!feed.spoke && !waited && _clock() - t0 > math.max(15000, 3 * (step.en - step.st))) {
+        waited = true;
+        _tip('لم أسمعك بعد: اقرأ، أو اضغط «التالي»');
+      }
+    }
+
+    q.beat = beat;
+    if (ticking) q.timer = Timer.periodic(const Duration(milliseconds: 120), (_) => beat());
+    try {
+      await for (final h in take.chunks) {
+        final sounds = [
+          for (final id in h.tokens)
+            if (id != ear.blank && id != ear.wordBar && id < 37) id,
+        ];
+        heard = sounds.length;
+        if (!identical(q.take, take)) break;
+        // where the learner has got to, as in «تسميع»: each sound heard moves the place on when it is one of the next
+        // few of the passage (a sound missed or added does not stop it)
+        var p = 0;
+        for (final x in sounds) {
+          for (var j = p; j < math.min(exp.length, p + 4); j++) {
+            if (exp[j].$1 == x) {
+              p = j + 1;
+              break;
+            }
+          }
+        }
+        if (live()) {
+          final keys = <String>{for (final e in exp.take(p)) e.$2}.toList(), wd = keys.isEmpty ? '' : keys.last;
+          if (wd != me.wd || keys.length != me.ph.length) {
+            me
+              ..ph = keys
+              ..wd = wd;
+            _follow();
+          }
+        }
+      }
+    } catch (_) {
+      // (a take that was cancelled)
+    }
+    if (identical(q.take, take) && live()) {
+      // the model's take ended by itself (its time limit): the learner goes on by hand
+      _qtStop();
+      fill.value = 1;
+      _paint();
+    }
+  }
+
+  /// One beat of the learner's turn (the tests move the time themselves).
+  @visibleForTesting
+  void turnBeat() => _qt.beat?.call();
+
+  // Ends the learner's turn, if one is running.
+  void _qtStop() {
+    final q = _qt, take = q.take;
+    q.timer?.cancel();
+    q
+      ..timer = null
+      ..beat = null
+      ..say = ''
+      ..prog = 0
+      ..prepping = false
+      ..take = null
+      ..run += 1;
+    q.feed
+      ?..sink = null
+      ..queue.clear();
+    levels.value = const [2, 2, 2, 2, 2];
+    if (take != null) unawaited(take.cancel().catchError((_) {}));
+  }
+
+  // The session is over: the microphone is let go.
+  void _qtClose() {
+    final feed = _qt.feed;
+    _qt
+      ..feed = null
+      ..prep = null;
+    if (feed != null) unawaited(feed.close());
   }
 
   void _tickOn() {
@@ -793,6 +1064,8 @@ class Recital extends ChangeNotifier {
       _close(s);
       _count(s);
     }
+    _qtStop();
+    _qtClose();
     _ticker?.cancel();
     _ticker = null;
     unawaited(out.pause().catchError((_) {}));
@@ -867,7 +1140,8 @@ class Recital extends ChangeNotifier {
   PlayerView? get view {
     final s = _s;
     if (s == null) return null;
-    final step = s.steps[s.i], c = s.c, reciting = s.phase != 'play';
+    final step = s.steps[s.i], c = s.c, reciting = s.phase != 'play', q = _qt;
+    final micOn = s.phase == 'wait' && q.say.isNotEmpty && (q.take != null || q.prepping);
     final left = clockWords(
       remainingMs([for (final x in s.steps) TikrarStep(x.kind, 0, 0, x.reps, x.st, x.en)], c.listen ? TikrarOptions(listen: true, speed: num.tryParse(c.speed) ?? 1) : c.tikrar, s.i, s.rep),
     );
@@ -879,17 +1153,25 @@ class Recital extends ChangeNotifier {
           : switch (s.phase) {
               'play' => 'استمع',
               'gap' => s.last ? 'ردّد الآن، وهي الأخيرة' : 'ردّد الآن',
+              _ when q.say.isNotEmpty => q.take != null ? 'دورك' : 'انتظر',
               _ => s.last ? 'ردّد ثم اضغط «تم»' : 'ردّد ثم اضغط «التالي»',
             },
       say: reciting && !s.paused,
       rep: c.listen && c.times > 1 ? 'المرة ${ar(c.run)} من ${ar(c.times)}' : (step.reps > 1 ? 'المرة ${ar(s.rep + 1)} من ${ar(step.reps)}' : ''),
-      left: s.t.at == null ? (s.leftNow ?? 'تلاوة غير مزمّنة') : (c.listen ? 'الباقي $left' : 'الخطوة ${ar(s.i + 1)} من ${ar(s.steps.length)} · الباقي $left'),
+      // (the first download's progress stands in this line while the turn waits for the model)
+      left: micOn && q.take == null && q.download != null
+          ? q.download!
+          : s.t.at == null
+          ? (s.leftNow ?? 'تلاوة غير مزمّنة')
+          : (c.listen ? 'الباقي $left' : 'الخطوة ${ar(s.i + 1)} من ${ar(s.steps.length)} · الباقي $left'),
       button: s.phase == 'wait' ? (s.last ? 'تم' : 'التالي') : (s.paused ? 'متابعة' : 'إيقاف مؤقت'),
       sign: s.phase == 'wait' ? 'go' : (s.paused ? 'play' : 'pause'),
       reciting: reciting,
       first: s.i == 0,
       last: s.i >= s.steps.length - 1,
       busy: _busy,
+      turns: _qtOn(s),
+      mic: !micOn ? '' : (q.take != null ? 'live' : 'prep'),
     );
   }
 
@@ -901,6 +1183,7 @@ class Recital extends ChangeNotifier {
       return;
     }
     final step = s.steps[s.i], c = s.c, su = c.surah, playing = s.phase == 'play';
+    final turn = s.phase == 'wait' && _qt.take != null, lit = playing || turn; // taking turns: the learner's own reading is followed the same way
     final now = s.now >= step.a && s.now <= step.b ? '$su:${s.now}' : null;
     var seg = const <String>{}, words = const <String>{};
     if (!c.listen) {
@@ -912,7 +1195,7 @@ class Recital extends ChangeNotifier {
         seg = {for (var a = step.a; a <= step.b; a++) '$su:$a'};
       }
     }
-    final next = Following(now: now, seg: seg, segWords: words, hide: c.hide && !playing && !c.listen, breath: playing ? s.ph.toSet() : const {}, word: playing && s.wd.isNotEmpty ? s.wd : null);
+    final next = Following(now: now, seg: seg, segWords: words, hide: c.hide && !playing && !c.listen, breath: lit ? s.ph.toSet() : const {}, word: lit && s.wd.isNotEmpty ? s.wd : null, turn: turn);
     if (next != following.value) following.value = next;
   }
 
@@ -977,6 +1260,8 @@ class Recital extends ChangeNotifier {
   void dispose() {
     stop();
     fill.dispose();
+    levels.dispose();
+    tip.dispose();
     following.dispose();
     super.dispose();
   }

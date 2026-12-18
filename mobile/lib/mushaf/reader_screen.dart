@@ -745,6 +745,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       _held = hold;
       _wake();
     },
+    ear: widget.ear,
+    mic: widget.mic,
+    ayat: widget.ayat,
     clock: widget.clock,
     ticking: widget.ticking,
   );
@@ -1433,9 +1436,20 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                 // above its head and under its foot. The drawing's height is rounded once, for the whole
                                 // screen, and the bar's room taken from it: rounded anew at every step, it would shift
                                 // the foot half a point back and forth.
+                                //
+                                // Once the foot's bar has come to rest, the numbers are the web's own (`measure`): what
+                                // is left over the bar is taken as a whole number of points, the page has that less 2,
+                                // and stands in the middle of what is left. Only a bar whose height is not whole (the
+                                // player of a session of taking turns) makes a difference, of a tenth of a point: the
+                                // browser then draws the page's boxes and its drawing on the nearest dot of the screen,
+                                // and the head's words on the nearest whole point ([PageShell.headShift]).
                                 _stageWidth = stage.maxWidth;
-                                final whole = (stage.maxHeight - headHeight - footHeight - 2).roundToDouble();
-                                final spare = (stage.maxHeight - headHeight - footHeight - whole) / 2, barRoom = _barRoom, foot = _foot;
+                                final barRoom = _barRoom, foot = _foot, rest = stage.maxHeight - foot;
+                                final atRest = !_footFit.isAnimating && !_refit.isAnimating && (foot - foot.roundToDouble()).abs() > .01; // (a bar of a broken height, come to rest)
+                                final whole = atRest ? rest.roundToDouble() - headHeight - footHeight - 2 + foot : (stage.maxHeight - headHeight - footHeight - 2).roundToDouble();
+                                final spare = (stage.maxHeight - headHeight - footHeight - whole) / 2, room = whole - barRoom - foot;
+                                final dots = MediaQuery.devicePixelRatioOf(context);
+                                final top = atRest ? ((barRoom + spare) * dots).roundToDouble() / dots : barRoom + spare;
                                 return PageShell(
                                   key: ValueKey(_page),
                                   number: _page,
@@ -1443,9 +1457,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   source: widget.source,
                                   colors: c,
                                   side: 4,
-                                  top: barRoom + spare,
-                                  bottom: spare + foot,
-                                  room: whole - barRoom - foot,
+                                  top: top,
+                                  bottom: atRest ? stage.maxHeight - top - headHeight - footHeight - room : spare + foot,
+                                  room: room,
+                                  headShift: atRest ? (barRoom + spare + 1.5).roundToDouble() - 2 - top : 0,
                                   lit: _lit(),
                                   face: _face,
                                   onSurah: () => open(_placeOf(_page, meta.page(_page).surahs.first), Level.surah),
@@ -1518,7 +1533,22 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                 onHeight: (h) {
                                   if (mounted && h > 0 && h != _playerHeight) setState(() => _playerHeight = h);
                                 },
-                                child: PlayerBar(key: const ValueKey('player'), recital: recital, colors: c, onReciter: changeReciter),
+                                // (the passing word of taking turns stands 8 over the bar, in its middle)
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    PlayerBar(key: const ValueKey('player'), recital: recital, colors: c, onReciter: changeReciter, still: !widget.ticking),
+                                    Positioned(
+                                      left: 0,
+                                      right: 0,
+                                      top: -41,
+                                      height: 33,
+                                      child: Center(
+                                        child: PlayerTip(recital: recital, colors: c),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),

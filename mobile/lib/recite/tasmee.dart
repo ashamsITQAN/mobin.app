@@ -9,7 +9,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
@@ -20,6 +19,7 @@ import '../ui/colors.dart' show ar;
 import 'ear.dart';
 import 'engine.dart';
 import 'follow.dart';
+import 'mic_feed.dart';
 
 /// What the recitation asks of the screen it runs on.
 abstract class TasmeeScreen {
@@ -247,19 +247,14 @@ class Tasmee extends ChangeNotifier implements FollowHost {
   String _kind = 'r';
 
   // ---------- the microphone ----------
-  MicLine? _line;
-  StreamSubscription<Int16List>? _mic;
-  EarTake? _take, _sink;
+  MicFeed? _feed;
+  EarTake? _take;
   Future<Map<String, Head>?>? _ending;
-  final _queue = <Int16List>[];
-  Int16List? _block;
-  int _filled = 0;
-  double _level = 0, _quietMs = 0;
   double? _loudAt;
-  bool _spoke = false, _sitting = false, _left = false;
+  bool _sitting = false, _left = false;
 
   /// How long the microphone has been quiet, in milliseconds (for the tests).
-  double get quietMs => _quietMs;
+  double get quietMs => _feed?.quietMs ?? 0;
 
   /// The reader's choices, as the settings keep them. (Called when a recitation begins and when the settings change.)
   void choices() {
@@ -477,64 +472,21 @@ class Tasmee extends ChangeNotifier implements FollowHost {
   /// «انتقل إليه»: on to the other place the reading matches.
   void jump() => follow.jump();
 
-  // One block of the microphone, as long as the web app's (2048 samples of a browser's 48,000 a second: 43 ms), so
-  // that the level falls and the quiet is counted at the same pace.
-  void _heard(Int16List b) {
-    final rate = _line!.rate;
-    var sum = 0.0;
-    for (final v in b) {
-      final x = v / 32768;
-      sum += x * x;
-    }
-    final rms = math.sqrt(sum / b.length);
-    _level = math.max(_level * 0.997, rms);
-    if (rms < math.max(0.004, _level * 0.1)) {
-      _quietMs += b.length / rate * 1000;
-    } else {
-      _quietMs = 0;
-      _spoke = true;
-      _loudAt = now;
-    }
-    final s = _sink;
-    if (s != null) {
-      s.push(b);
-    } else if (_queue.length < 400) {
-      _queue.add(b);
-    }
-  }
-
-  void _pieces(Int16List piece) {
-    final line = _line;
-    if (line == null) return;
-    final n = math.max(1, (line.rate * 2048 / 48000).round());
-    var at = 0;
-    while (at < piece.length) {
-      final b = _block ??= Int16List(n), take = math.min(n - _filled, piece.length - at);
-      b.setRange(_filled, _filled + take, piece, at);
-      _filled += take;
-      at += take;
-      if (_filled == n) {
-        _block = null;
-        _filled = 0;
-        _heard(b);
-      }
-    }
-  }
-
   // End the running take here; it is looked over only when it holds whole ayat from a start to a stop.
   void _takeEnd(bool judge) {
     final tk = follow.take, ses = _take;
     if (tk == null || tk.ended || ses == null) return;
     follow.endTake(judge);
-    _sink = null;
-    _quietMs = 0;
-    _spoke = false;
+    _feed
+      ?..sink = null
+      ..fresh();
     _ending = ses.finish();
   }
 
   void _cut() {
-    if (_line == null) return;
-    final j = follow.cutNow(_quietMs, _spoke);
+    final feed = _feed;
+    if (feed == null) return;
+    final j = follow.cutNow(feed.quietMs, feed.spoke);
     if (j != null) _takeEnd(j);
   }
 
@@ -553,32 +505,19 @@ class Tasmee extends ChangeNotifier implements FollowHost {
     try {
       final context = await ear.context();
       if (!sample) {
-        final line = _line = await mic.open();
-        _queue.clear();
-        _block = null;
-        _filled = 0;
-        _level = 0;
-        _quietMs = 0;
-        _spoke = false;
         _loudAt = null;
-        _mic = line.blocks.listen(_pieces, onError: (Object _) {});
+        _feed = MicFeed(await mic.open(), onLoud: () => _loudAt = now);
       }
       _fSay('أسمعك… اقرأ من أي موضع في المصحف.');
       live = true;
       notifyListeners();
       var said = false;
       while (on) {
-        final ses = sample ? await ear.sample(context: context) : await ear.take(sampleRate: _line!.rate, context: context);
+        final ses = sample ? await ear.sample(context: context) : await ear.take(sampleRate: _feed!.rate, context: context);
         _take = ses;
         _ending = null;
         final tk = f.newTake(context);
-        if (_line != null) {
-          for (final b in _queue) {
-            ses.push(b);
-          }
-          _queue.clear();
-          _sink = ses;
-        }
+        _feed?.to(ses);
         await for (final h in ses.chunks) {
           f.heard(h.tokens, h.settled, h.isFinal);
           if (!said && f.pos != null) {
@@ -587,7 +526,7 @@ class Tasmee extends ChangeNotifier implements FollowHost {
           }
           _cut();
         }
-        _sink = null;
+        _feed?.sink = null;
         if (sample && _ending == null) {
           tk.endPos = f.pos;
           tk.judge = f.feedback && tk.startPos != null;
@@ -615,7 +554,6 @@ class Tasmee extends ChangeNotifier implements FollowHost {
       }
     }
     _take = null;
-    _sink = null;
     f.take = null;
     await _micClose();
     sitting
@@ -631,16 +569,9 @@ class Tasmee extends ChangeNotifier implements FollowHost {
   }
 
   Future<void> _micClose() async {
-    final line = _line, sub = _mic;
-    _line = null;
-    _mic = null;
-    _queue.clear();
-    unawaited(sub?.cancel()); // (not waited for: the line's own closing ends it)
-    try {
-      await line?.close();
-    } catch (_) {
-      // (a microphone that has gone already)
-    }
+    final feed = _feed;
+    _feed = null;
+    await feed?.close();
   }
 
   // One session of the reader's activity, if at least one whole ayah was read (the web app's actSave).
@@ -727,7 +658,7 @@ class Tasmee extends ChangeNotifier implements FollowHost {
   /// next word is shown), and the imam's next page once he has stopped on the last word of a page.
   void tick() {
     final f = follow;
-    if (!on || _line == null) return;
+    if (!on || _feed == null) return;
     final loud = _loudAt, t = now;
     if (f.pos != null && (f.away == null || f.away!.hold) && loud != null && t - loud >= 6000) f.hint();
     _pageOn();

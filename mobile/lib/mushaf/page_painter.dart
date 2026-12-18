@@ -241,7 +241,8 @@ class PagePainter extends CustomPainter {
           }
         }
         final passage = follow.seg.contains(w.ayah) || follow.segWords.contains(w.word);
-        if (passage && follow.hide) faint.add(w.node);
+        // (taking turns: a hidden word shows once the learner has read it)
+        if (passage && follow.hide && !(follow.turn && follow.breath.contains(w.word))) faint.add(w.node);
         if (w.word == follow.word) said = w.node;
         if (lit.ayahs.contains(w.ayah) && !open) continue;
         // (what is being recited wears the recitation's bands only)
