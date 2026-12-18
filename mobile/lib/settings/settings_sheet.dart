@@ -8,14 +8,22 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/content.dart';
+import '../data/dates.dart';
+import '../data/meta.dart';
+import '../data/mine.dart';
 import '../data/store.dart';
 import '../data/tajweed.dart';
+import '../mushaf/page_painter.dart' show PagePainter;
+import '../sheet/note_card.dart' show noteDates, noteText;
+import '../space/space_window.dart' show noteWhere, sortedNotes;
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
 import '../ui/on_point.dart';
+import '../ui/window.dart';
 
 part 'tajweed_rules.dart';
 
@@ -53,8 +61,22 @@ class SettingsSheet extends StatefulWidget {
     required this.onToast,
     this.onShare,
     required this.onClose,
+    required this.mine,
+    required this.meta,
+    required this.onJump,
+    required this.onNote,
   });
   final Store store;
+
+  /// What the reader keeps (marks and notes, the name), listed in «بياناتي».
+  final Mine mine;
+  final Meta meta;
+
+  /// «فتح» on a mark: the settings close and the page (and the ayah, when there is one) is shown.
+  final void Function(int page, String? ayah) onJump;
+
+  /// «فتح» on a note: its place's window opens on «تعليقاتي».
+  final ValueChanged<String> onNote;
 
   /// The site's files (the hukums of tajweed are named there).
   final ContentSource content;
@@ -159,6 +181,8 @@ class SettingsSheetState extends State<SettingsSheet> {
       t.cancel();
     }
     _tabs.dispose();
+    _authorFocus.dispose();
+    _author.dispose();
     super.dispose();
   }
 
@@ -755,6 +779,452 @@ class SettingsSheetState extends State<SettingsSheet> {
   ];
 
   /// The sections whose own parts of the app are not built yet say so in a line.
+  // ---------- «بياناتي» ----------
+
+  late final _author = TextEditingController(text: widget.mine.author);
+  late final _authorFocus = FocusNode()..addListener(_authorLeft);
+  String _authorKept = '';
+
+  /// The name is kept when its field is left (the browser's «change»), or by «تم» on the keyboard.
+  void _authorLeft() {
+    if (_authorFocus.hasFocus) {
+      _authorKept = widget.mine.author;
+      return;
+    }
+    final name = _author.text.trim();
+    if (name == _authorKept) return;
+    widget.mine.author = name;
+    _authorKept = name;
+    widget.onToast(name.isNotEmpty ? 'حُفظ اسمك: $name' : 'أُزيل الاسم من التعليقات.');
+  }
+
+  /// A button of «بياناتي» whose part waits for a later step of the trial: dimmed, and a press says so.
+  Widget _soon(String name, {bool main = false, Key? key}) => Semantics(
+    key: key,
+    button: true,
+    label: name,
+    hint: SettingsSheet.later,
+    excludeSemantics: true,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => widget.onToast(SettingsSheet.later),
+      child: Opacity(
+        opacity: .45,
+        child: PlainButton(name, colors: c, main: main, onTap: null),
+      ),
+    ),
+  );
+
+  /// A small button of the list (27 high), or the red «حذف».
+  Widget _small(String name, VoidCallback? onTap, {bool del = false, bool off = false, Key? key, String? label}) => Semantics(
+    key: key,
+    button: true,
+    label: label ?? name,
+    hint: off ? SettingsSheet.later : null,
+    excludeSemantics: true,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: off ? () => widget.onToast(SettingsSheet.later) : onTap,
+      child: Opacity(
+        opacity: off ? .45 : 1,
+        child: GroundOnPoint(
+          color: del ? _red : c.paper,
+          line: del ? _red : c.line,
+          radius: 8,
+          height: 27,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Center(
+            widthFactor: 1,
+            child: ExactText(
+              name,
+              style: _ui.copyWith(fontSize: 12.5, color: del ? const Color(0xFFFFFFFF) : c.ink, fontWeight: del ? FontWeight.w600 : FontWeight.w400),
+              lineHeight: 19,
+              hug: true,
+              onPoint: true,
+              oneLine: true,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  /// The red of «حذف» (the web's #c62828): the word says what it does, the colour only adds to it.
+  static const _red = Color(0xFFC62828);
+
+  Future<void> _copy(String text) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      widget.onToast('نُسخ النص.');
+    } catch (_) {
+      widget.onToast('تعذّر النسخ.');
+    }
+  }
+
+  /// A mark or a note as plain writing (the web app's itemText()).
+  Future<String> _itemText(String k) async {
+    final mine = widget.mine, meta = widget.meta;
+    for (final (kind, _, name) in Mine.markKinds) {
+      if (kind != k) continue;
+      final m = mine.marks[k]!, a = (m['key'] as String).split(':'), page = (m['page'] as num).toInt();
+      var t = '';
+      try {
+        t = await widget.content.ayahPlain(page, m['key'] as String);
+      } catch (_) {}
+      return 'علامة $name: ${meta.surahName(int.parse(a[0]))} · الآية ${a[1]} · الصفحة $page${t.isEmpty ? '' : '\n﴿$t﴾'}\nوُضعت ${fmtDate(((m['t'] as num?) ?? 0).toInt())}';
+    }
+    final v = mine.notes[k]!, a = k.split(':');
+    var ayah = '';
+    if ((a[0] == 'ayah' || a[0] == 'word') && v['page'] is num) {
+      try {
+        ayah = await widget.content.ayahPlain((v['page'] as num).toInt(), '${a[1]}:${a[2]}');
+      } catch (_) {}
+    }
+    return noteText(k, v, ayah: ayah, surahName: meta.surahName, author: mine.author);
+  }
+
+  /// «نسخ الكل»: every mark and note (the web app's allText()).
+  Future<String> _allText() async {
+    final out = ['علاماتي وتعليقاتي · تطبيق مبين للقرآن الكريم', 'صُدّرت ${fmtDate(DateTime.now().millisecondsSinceEpoch)}', ''];
+    for (final (kind, _, _) in Mine.markKinds) {
+      if (widget.mine.marks.containsKey(kind)) out.addAll([await _itemText(kind), '']);
+    }
+    for (final k in sortedNotes(widget.mine.notes)) {
+      out.addAll(['────────', await _itemText(k), '']);
+    }
+    return out.join('\n');
+  }
+
+  /// The browser's confirm(), in the app's own look: true when the reader said yes.
+  Future<bool> _confirm(String question, String yes) async {
+    final said = await showDialog<bool>(
+      context: context,
+      barrierColor: const Color(0x66000000),
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Center(
+          child: Container(
+            key: const ValueKey('confirm'),
+            width: 300,
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+            decoration: BoxDecoration(
+              color: c.panel,
+              border: Border.all(color: c.line),
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, .28), offset: Offset(0, 12), blurRadius: 33.77)],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ExactText(question, style: _ui.copyWith(fontSize: 15), lineHeight: 24),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    PlainButton('إلغاء', key: const ValueKey('confirm-no'), colors: c, onTap: () => Navigator.of(context).pop(false)),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      key: const ValueKey('confirm-yes'),
+                      onTap: () => Navigator.of(context).pop(true),
+                      child: GroundOnPoint(
+                        color: _red,
+                        line: _red,
+                        radius: 8,
+                        height: 33,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Center(
+                          widthFactor: 1,
+                          child: ExactText(
+                            yes,
+                            style: _ui.copyWith(fontSize: 13, color: const Color(0xFFFFFFFF), fontWeight: FontWeight.w600),
+                            lineHeight: 19,
+                            hug: true,
+                            onPoint: true,
+                            oneLine: true,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    return said ?? false;
+  }
+
+  /// «حذف» of a note in the list: asked first, as on the web, then taken away everywhere.
+  Future<void> _delete(String k) async {
+    final where = noteWhere(widget.meta, k, widget.mine.notes[k]!);
+    if (!await _confirm('حذف تعليقك على $where؟', 'حذف')) return;
+    widget.mine.setNote(k, null);
+    setState(() {});
+    widget.onChanged();
+    widget.onToast('حُذف التعليق.');
+  }
+
+  /// A row of the list: its sign, its name in the naskh, a line of what and when, the note's own words, and its buttons.
+  Widget _mineRow({required String key, required Widget badge, required String title, required String sub, String text = '', required List<Widget> acts, Widget? del, required bool first}) =>
+      Container(
+        key: ValueKey('mine-$key'),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          border: first ? null : Border(top: BorderSide(color: c.line)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            badge,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ExactText(
+                    title,
+                    style: TextStyle(fontFamily: 'Amiri', fontSize: 17, fontWeight: FontWeight.w700, color: c.ink),
+                    lineHeight: 30,
+                  ),
+                  ExactText(sub, style: _ui.copyWith(fontSize: 12, color: c.muted), lineHeight: 18),
+                  if (text.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    ExactText(
+                      text.length > 140 ? '${text.substring(0, 140)}…' : text,
+                      style: TextStyle(fontFamily: 'Amiri', fontSize: 15.5, color: c.ink),
+                      lineHeight: 27.9,
+                    ),
+                  ],
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Expanded(child: Wrap(spacing: 6, runSpacing: 6, children: acts)),
+                      ?del,
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _flag(String kind, String letter) => Padding(
+    padding: const EdgeInsets.only(top: 3),
+    child: Container(
+      constraints: const BoxConstraints(minWidth: 17),
+      height: 17,
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      decoration: BoxDecoration(
+        color: kind == 'page' ? const Color(0xFFC0392B) : PagePainter.markColours[kind]!,
+        borderRadius: const BorderRadius.only(topLeft: Radius.circular(9), topRight: Radius.circular(9), bottomRight: Radius.circular(9)),
+      ),
+      child: Center(
+        widthFactor: 1,
+        child: Text(
+          letter,
+          style: _ui.copyWith(fontSize: 11, height: 17 / 11, color: const Color(0xFFFFFFFF), fontWeight: FontWeight.w600),
+        ),
+      ),
+    ),
+  );
+
+  List<Widget> _mine() {
+    final mine = widget.mine, meta = widget.meta, marks = mine.marks, notes = mine.notes;
+    final rows = <Widget>[];
+    String when(Map<String, dynamic> m) => fmtDate(((m['t'] as num?) ?? 0).toInt());
+    for (final (kind, letter, name) in Mine.markKinds) {
+      final m = marks[kind];
+      if (m == null) continue;
+      final key = m['key'] as String, a = key.split(':'), page = (m['page'] as num).toInt();
+      rows.add(
+        _mineRow(
+          key: kind,
+          first: rows.isEmpty,
+          badge: _flag(kind, letter),
+          title: 'علامة $name',
+          sub: '${meta.surahName(int.parse(a[0]))} · الآية ${ar(a[1])} · الصفحة ${ar(page)} · وُضعت ${when(m)}',
+          acts: [_small('فتح', () => widget.onJump(page, key)), _small('مشاركة', null, off: true), _small('نسخ', () async => _copy(await _itemText(kind)))],
+        ),
+      );
+    }
+    if (marks['page'] case final m?) {
+      final page = (m['page'] as num).toInt();
+      rows.add(
+        _mineRow(
+          key: 'page',
+          first: rows.isEmpty,
+          badge: _flag('page', '▮'),
+          title: 'علامة الصفحة',
+          sub: 'الصفحة ${ar(page)} · ${meta.pageSurah(page)} · وُضعت ${when(m)}',
+          acts: [_small('فتح', () => widget.onJump(page, null)), _small('نسخ', () => _copy('علامة الصفحة: الصفحة $page · ${meta.pageSurah(page)}'))],
+        ),
+      );
+    }
+    for (final k in sortedNotes(notes)) {
+      final v = notes[k]!, where = noteWhere(meta, k, v);
+      rows.add(
+        _mineRow(
+          key: k,
+          first: rows.isEmpty,
+          badge: Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Container(
+              height: 22,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                border: Border.all(color: c.line),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  _levelNames[k.split(':')[0]] ?? '',
+                  style: _ui.copyWith(fontSize: 12, height: 18 / 12, color: c.muted),
+                ),
+              ),
+            ),
+          ),
+          title: where,
+          sub: 'الصفحة ${ar(v['page'] ?? '')} · ${noteDates(v)}',
+          text: '${v['t'] ?? ''}',
+          acts: [_small('فتح', () => widget.onNote(k)), _small('مشاركة', null, off: true), _small('نسخ', () async => _copy(await _itemText(k)))],
+          // «حذف» on every note, red, at the row's far end: a word, not a bin (Ahmad, 18 Dec 2026)
+          del: _small('حذف', () => _delete(k), del: true, key: ValueKey('del-$k'), label: 'حذف التعليق على $where'),
+        ),
+      );
+    }
+    return [
+      _frame(
+        id: 'author',
+        first: true,
+        parts: [
+          _name('author', 'اسمي في التعليقات التي أنشرها', room: 22),
+          Padding(padding: const EdgeInsets.only(bottom: 4), child: _authorBox()),
+          if (_info.contains('author')) _explain(['يظهر اسمك توقيعًا تحت التعليقات التي تنشرها أو تشاركها. اتركه فارغًا إن لم ترد ذلك.']),
+        ],
+      ),
+      // (in «بياناتي» a group keeps the browser's older margin above it, 8, and the rows are 10 apart)
+      _spaced(
+        _group('drive', 'المزامنة عبر Google Drive', [
+          _note('غير مربوط. بياناتك على هذا الجهاز فقط.', above: 2),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _soon('ربط Google Drive', main: true, key: const ValueKey('dr-link')),
+          ),
+          _note('تُحفظ علاماتك وتعليقاتك ونشاطك في مجلد خاص بالتطبيق داخل حسابك، ولا يطّلع التطبيق على بقية ملفاتك.', above: 2),
+          _tile(
+            'recbk',
+            'حفظ تسجيلات تلاوتي في النسخة الاحتياطية على Drive',
+            first: true,
+            on: _on('recbk', false),
+            onTurn: (v) => _change(() => _set('recbk', v)),
+            info: const [
+              'تنبيه: رفع التسجيلات وتنزيلها يستغرق وقتًا ويستهلك من باقة الإنترنت (نحو ٠٫٧ ميغابايت لكل دقيقة تلاوة)، فالأفضل أن تكون المزامنة على شبكة واي فاي. والنسخة الاحتياطية في ملف لا تشمل التسجيلات.',
+            ],
+          ),
+          const SizedBox(height: 2),
+        ]),
+      ),
+      _spaced(
+        _group('qid', 'المزامنة مع حساب Quran.com', [
+          _note('غير مربوط.', above: 2),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _soon('الدخول بحساب Quran.com', main: true, key: const ValueKey('qid-link')),
+          ),
+          _note(
+            'تُزامَن علامات الحفظ والقراءة والمراجعة مع «مواضع القراءة» الثلاثة في حسابك على Quran.com وتطبيقاته، فتجد موضعك فيها كما تركته هنا، وتجد هنا ما غيّرته هناك. ولا يُرسل غيرها.',
+            above: 2,
+          ),
+        ]),
+      ),
+      _spaced(
+        _group('backup', 'النسخ الاحتياطي والتصدير', [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _soon('حفظ نسخة احتياطية'),
+              _soon('استرجاع من ملف'),
+              _soon('تصدير نصي'),
+              PlainButton('نسخ الكل', key: const ValueKey('mine-copy'), colors: c, onTap: () async => _copy(await _allText())),
+            ],
+          ),
+          const SizedBox(height: 2),
+        ]),
+      ),
+      _spaced(
+        _group('list', 'مواضع علاماتي وتعليقاتي', [
+          _note('${ar(marks.length)} علامة · ${ar(notes.length)} تعليقًا', above: 2),
+          if (rows.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: ExactText('لا علامات ولا تعليقات بعد.', style: _ui.copyWith(fontSize: 14, color: c.muted), lineHeight: 21),
+            )
+          else
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
+        ]),
+      ),
+    ];
+  }
+
+  Widget _spaced(Widget group) => Padding(padding: const EdgeInsets.only(top: 8), child: group);
+
+  static const _levelNames = {'word': 'الكلمة', 'ayah': 'الآية', 'surah': 'السورة', 'page': 'الصفحة'};
+
+  /// The name's field: 36 high, the name in the app's face of 15, «اكتب اسمك» while it is empty.
+  Widget _authorBox() => Container(
+    height: 36,
+    // (the engine keeps three points at the writing's end for the mark of where one writes)
+    padding: const EdgeInsets.fromLTRB(10, 0, 7, 0),
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: c.paper,
+      border: Border.all(color: c.line),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Semantics(
+      label: 'اسمي في التعليقات التي أنشرها',
+      child: Stack(
+        children: [
+          if (_author.text.isEmpty)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: ExcludeSemantics(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 3),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: ExactText('اكتب اسمك', style: _ui.copyWith(fontSize: 15, color: const Color(0xFF757575)), lineHeight: 22, hug: true),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          TextField(
+            key: const ValueKey('set-author'),
+            controller: _author,
+            focusNode: _authorFocus,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _authorFocus.unfocus(),
+            textInputAction: TextInputAction.done,
+            keyboardType: TextInputType.name,
+            autofillHints: const [AutofillHints.name],
+            maxLength: 60,
+            maxLengthEnforcement: MaxLengthEnforcement.enforced,
+            cursorColor: c.ink,
+            style: _ui.copyWith(fontSize: 15, height: 22 / 15),
+            decoration: const InputDecoration.collapsed(hintText: null).copyWith(counterText: ''),
+          ),
+        ],
+      ),
+    ),
+  );
+
   List<Widget> _later(SettingsTab t) => [_note('قسم «${settingsTabNames[t]}» ${SettingsSheet.later}')];
 
   @override
@@ -811,6 +1281,7 @@ class SettingsSheetState extends State<SettingsSheet> {
       SettingsTab.mushaf => _mushaf(),
       SettingsTab.look => _look(),
       SettingsTab.recite => _recite(),
+      SettingsTab.mine => _mine(),
       final t => _later(t),
     };
     return Semantics(
@@ -872,7 +1343,7 @@ class SettingsSheetState extends State<SettingsSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final (n, w) in rows.indexed) ...[if (n > 0) const SizedBox(height: 6), w],
+                      for (final (n, w) in rows.indexed) ...[if (n > 0) SizedBox(height: widget.tab == SettingsTab.mine ? 10 : 6), w],
                     ],
                   ),
                 ),

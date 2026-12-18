@@ -259,7 +259,7 @@ class _SpaceWindowState extends State<SpaceWindow> {
       final a = (m['key'] as String).split(':');
       goes.add(_main('أكمل من علامة القراءة: ${widget.meta.surahName(int.parse(a[0]))} ${ar(a[1])}', () => widget.onJump((m['page'] as num).toInt(), m['key'] as String)));
     }
-    final sorted = _sortedNotes(notes);
+    final sorted = sortedNotes(notes);
     return [
       _card([_smallLine('اليوم: ${fmtDate(now.millisecondsSinceEpoch, local: now)}')]),
       if (goes.isNotEmpty) _card([_head('أكمل من حيث توقفت'), ...goes]),
@@ -284,7 +284,7 @@ class _SpaceWindowState extends State<SpaceWindow> {
       ]),
       _card([
         _head('تعليقاتي (${ar(notes.length)})', button: _small('الكل', () => widget.onTab(SpaceTab.notes), inHead: true)),
-        ...[for (final k in sorted.take(2)) _line('${_noteWhere(k, notes[k]!)}: ', _cut(notes[k]!['t'] as String), inline: true, button: _small('افتح', () => widget.onNote(k)))]
+        ...[for (final k in sorted.take(2)) _line('${noteWhere(widget.meta, k, notes[k]!)}: ', _cut(notes[k]!['t'] as String), inline: true, button: _small('افتح', () => widget.onNote(k)))]
             .ifEmpty(_smallLine('لا تعليقات بعد.')),
       ]),
     ];
@@ -406,7 +406,7 @@ class _SpaceWindowState extends State<SpaceWindow> {
     final notes = widget.mine.notes, tags = widget.mine.allTags, colours = widget.mine.tagColours;
     if (_tag.isNotEmpty && !tags.contains(_tag)) _tag = '';
     int count(String t) => notes.values.where((v) => Mine.tagsOf(v).contains(t)).length;
-    final shown = _sortedNotes(notes).where((k) => _tag.isEmpty || Mine.tagsOf(notes[k]).contains(_tag)).toList();
+    final shown = sortedNotes(notes).where((k) => _tag.isEmpty || Mine.tagsOf(notes[k]).contains(_tag)).toList();
     Widget chip(String t, String label) {
       final on = _tag == t, colour = colourOf(colours[t]);
       return GestureDetector(
@@ -462,7 +462,7 @@ class _SpaceWindowState extends State<SpaceWindow> {
                 style: TextStyle(fontFamily: 'Amiri', fontSize: 12, color: c.mark),
               ),
             ),
-            title: '$title${_noteWhere(k, v)}',
+            title: '$title${noteWhere(widget.meta, k, v)}',
             sub: '${fmtDate(((v['u'] as num?) ?? 0).toInt())}${text.isEmpty ? '' : ' · ${text.length > 80 ? '${text.substring(0, 80)}…' : text}'}${tagLine.isEmpty ? '' : ' · $tagLine'}',
             page: page,
             edge: colourOf(widget.mine.colourOfNote(v)),
@@ -471,37 +471,6 @@ class _SpaceWindowState extends State<SpaceWindow> {
         }(),
       if (shown.isEmpty) _empty('لا تعليقات بعد. افتح نافذة أي كلمة أو آية أو صفحة أو سورة، ثم اكتب في تبويب «تعليقاتي».'),
     ];
-  }
-
-  /// The notes in the order of the mushaf (the web app's sortedNotes).
-  List<String> _sortedNotes(Map<String, Map<String, dynamic>> notes) {
-    List<num> ord(String k) {
-      final v = notes[k]!, a = k.split(':');
-      return [
-        (v['surah'] as num?) ?? (a.length > 1 && a[0] != 'page' ? num.tryParse(a[1]) ?? 0 : 0),
-        a[0] == 'surah' ? 0 : num.tryParse(a.length > 2 ? a[2] : '') ?? 0,
-        a[0] == 'page' ? (v['page'] as num?) ?? 0 : 0,
-        num.tryParse(a.length > 3 ? a[3] : '') ?? 0,
-      ];
-    }
-
-    return notes.keys.toList()..sort((x, y) {
-      final a = ord(x), b = ord(y);
-      for (var i = 0; i < 4; i++) {
-        if (a[i] != b[i]) return a[i].compareTo(b[i]);
-      }
-      return 0;
-    });
-  }
-
-  /// «الصفحة ٣», «سورة البقرة», «سورة البقرة · الآية ٧ · «ختم»» (the web app's noteWhere).
-  String _noteWhere(String k, Map<String, dynamic> v) {
-    final a = k.split(':');
-    return switch (a[0]) {
-      'page' => 'الصفحة ${ar(v['page'] ?? a[1])}',
-      'surah' => widget.meta.surahName(int.tryParse(a[1]) ?? 1),
-      _ => '${widget.meta.surahName(int.parse(a[1]))} · الآية ${ar(a[2])}${a[0] == 'word' ? ' · «${v['text'] ?? ''}»' : ''}',
-    };
   }
 
   String _ayahName(String key, {bool dot = false}) {
@@ -717,6 +686,37 @@ class _Edge extends CustomPainter {
 
   @override
   bool shouldRepaint(_Edge old) => old.colour != colour || old.dir != dir;
+}
+
+/// The notes in the order of the mushaf (the web app's sortedNotes).
+List<String> sortedNotes(Map<String, Map<String, dynamic>> notes) {
+  List<num> ord(String k) {
+    final v = notes[k]!, a = k.split(':');
+    return [
+      (v['surah'] as num?) ?? (a.length > 1 && a[0] != 'page' ? num.tryParse(a[1]) ?? 0 : 0),
+      a[0] == 'surah' ? 0 : num.tryParse(a.length > 2 ? a[2] : '') ?? 0,
+      a[0] == 'page' ? (v['page'] as num?) ?? 0 : 0,
+      num.tryParse(a.length > 3 ? a[3] : '') ?? 0,
+    ];
+  }
+
+  return notes.keys.toList()..sort((x, y) {
+    final a = ord(x), b = ord(y);
+    for (var i = 0; i < 4; i++) {
+      if (a[i] != b[i]) return a[i].compareTo(b[i]);
+    }
+    return 0;
+  });
+}
+
+/// «الصفحة ٣», «سورة البقرة», «سورة البقرة · الآية ٧ · «ختم»» (the web app's noteWhere).
+String noteWhere(Meta meta, String k, Map<String, dynamic> v) {
+  final a = k.split(':');
+  return switch (a[0]) {
+    'page' => 'الصفحة ${ar(v['page'] ?? a[1])}',
+    'surah' => meta.surahName(int.tryParse(a[1]) ?? 1),
+    _ => '${meta.surahName(int.parse(a[1]))} · الآية ${ar(a[2])}${a[0] == 'word' ? ' · «${v['text'] ?? ''}»' : ''}',
+  };
 }
 
 extension on List<Widget> {

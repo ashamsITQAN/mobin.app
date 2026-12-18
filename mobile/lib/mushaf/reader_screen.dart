@@ -1826,6 +1826,13 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   onShare: openSharing,
                                   onToast: toast,
                                   onClose: close,
+                                  mine: mine,
+                                  meta: meta,
+                                  onJump: (page, ayah) {
+                                    close();
+                                    jumpTo(page, ayah);
+                                  },
+                                  onNote: openNote,
                                 ),
                               ),
                             ),
