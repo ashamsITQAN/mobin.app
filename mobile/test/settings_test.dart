@@ -102,7 +102,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('تواصل معنا'));
     await tester.pumpAndSettle();
-    expect(find.text('قسم «تواصل معنا» ${SettingsSheet.later}'), findsOneWidget);
+    expect(key('ct-form'), findsOneWidget);
     final window = tester.getRect(find.byType(SettingsSheet)), tab = tester.getRect(find.text('تواصل معنا'));
     expect(tab.left, greaterThanOrEqualTo(window.left));
 
@@ -110,7 +110,11 @@ void main() {
     await tester.pumpAndSettle();
     reader(tester).setSettings(true);
     await tester.pumpAndSettle();
-    expect(find.text('قسم «تواصل معنا» ${SettingsSheet.later}'), findsOneWidget);
+    expect(key('ct-form'), findsOneWidget);
+    // (what waits for its part says so)
+    await tester.tap(find.text('المحتوى'));
+    await tester.pumpAndSettle();
+    expect(find.text('قسم «المحتوى» ${SettingsSheet.later}'), findsOneWidget);
   });
 
   testWidgets('a switch: the whole row turns it, it says «مفعّل» or «موقوف», and it is kept under the web app\'s key', (tester) async {

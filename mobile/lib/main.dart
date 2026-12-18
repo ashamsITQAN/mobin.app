@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'app.dart';
 import 'audio/phone_audio.dart';
@@ -64,6 +66,9 @@ Future<void> main() async {
       sender: PhoneSender(),
       signIn: (page, scheme) async => Uri.parse(await FlutterWebAuth2.authenticate(url: page.toString(), callbackUrlScheme: scheme)),
       google: PhoneGoogle(),
+      // the welcome round on a first visit, what is new on a later one; the site's pages in the phone's browser
+      greet: true,
+      openLink: (u) => unawaited(launchUrl(u, mode: LaunchMode.externalApplication)),
     ),
   );
 }

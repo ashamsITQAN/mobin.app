@@ -97,6 +97,7 @@ class PlainButton extends StatelessWidget {
     this.why = '',
     this.side = 12,
     this.danger = false,
+    this.accent = false,
     this.height = 33,
     this.line = 19,
   });
@@ -107,6 +108,9 @@ class PlainButton extends StatelessWidget {
   final MobinColors colors;
   final VoidCallback? onTap;
   final bool main, off, danger;
+
+  /// Drawn in the accent, its line and its words, on the paper (the welcome round's «جرّبه»).
+  final bool accent;
   final double side;
 
   @override
@@ -125,7 +129,7 @@ class PlainButton extends StatelessWidget {
           onTap: off ? null : onTap,
           child: GroundOnPoint(
             color: main ? c.accent : c.paper,
-            line: main ? c.accent : (danger ? c.gharib : c.line),
+            line: main || accent ? c.accent : (danger ? c.gharib : c.line),
             radius: 8,
             height: height,
             padding: EdgeInsets.symmetric(horizontal: side),
@@ -134,7 +138,12 @@ class PlainButton extends StatelessWidget {
                 widthFactor: 1,
                 child: ExactText(
                   name,
-                  style: TextStyle(fontFamily: windowFace, fontSize: 13, color: main ? c.panel : (danger ? c.gharib : c.ink), fontWeight: main ? FontWeight.w600 : FontWeight.w400),
+                  style: TextStyle(
+                    fontFamily: windowFace,
+                    fontSize: 13,
+                    color: main ? c.panel : (danger ? c.gharib : (accent ? c.accent : c.ink)),
+                    fontWeight: main ? FontWeight.w600 : FontWeight.w400,
+                  ),
                   lineHeight: line,
                   hug: true,
                   onPoint: true,

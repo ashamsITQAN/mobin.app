@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/content.dart';
@@ -23,8 +24,10 @@ import '../space/space_window.dart' show fmtTime, noteWhere, sortedNotes;
 import '../sync/drive.dart';
 import '../sync/files.dart';
 import '../sync/quran_id.dart';
+import 'contact_form.dart';
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
+import '../ui/news_window.dart';
 import '../ui/on_point.dart';
 import '../ui/window.dart';
 
@@ -75,8 +78,17 @@ class SettingsSheet extends StatefulWidget {
     this.qid,
     this.drive,
     this.onRestored,
+    this.web,
+    this.page = 1,
+    this.openLink,
   });
   final Store store;
+
+  /// «تواصل معنا»: the way to the project's server (none: the section waits), the page open (said with a fault), and
+  /// what opens a page of the site in the browser.
+  final http.Client? web;
+  final int page;
+  final void Function(Uri)? openLink;
 
   /// Where a backup file is saved and read from (none: those buttons wait).
   final Files? files;
@@ -95,7 +107,8 @@ class SettingsSheet extends StatefulWidget {
   /// «؟»: the round of the section shown.
   final VoidCallback? onHelp;
 
-  /// «تلميحات التطبيق» (0) and «تلميحات التسميع» (1): their rounds shown again.
+  /// «تلميحات التطبيق» (0) and «تلميحات التسميع» (1): their rounds shown again; «جديد التطبيق» (2), its section;
+  /// «جولة الترحيب» (3), the welcome round from its start.
   final ValueChanged<int>? onTour;
 
   /// «فتح» on a mark: the settings close and the page (and the ayah, when there is one) is shown.
@@ -630,7 +643,7 @@ class SettingsSheetState extends State<SettingsSheet> {
             names: const ['تلميحات التطبيق', 'تلميحات التسميع', 'جديد التطبيق', 'جولة الترحيب'],
             pressed: -1,
             rounded: true,
-            onPress: (n) => n < 2 && widget.onTour != null ? widget.onTour!(n) : widget.onToast(SettingsSheet.later),
+            onPress: (n) => widget.onTour != null ? widget.onTour!(n) : widget.onToast(SettingsSheet.later),
           ),
           if (_info.contains('hints')) _explain(const [_hints]),
         ],
@@ -1394,6 +1407,19 @@ class SettingsSheetState extends State<SettingsSheet> {
       SettingsTab.look => _look(),
       SettingsTab.recite => _recite(),
       SettingsTab.mine => _mine(),
+      SettingsTab.news => newsSection(c),
+      SettingsTab.contact when widget.web != null => [
+        ContactForm(
+          colors: c,
+          store: store,
+          web: widget.web!,
+          page: widget.page,
+          author: widget.mine.author,
+          openLink: widget.openLink ?? (_) {},
+          group: _group,
+          gmail: widget.drive != null && widget.drive!.linked ? () async => widget.drive!.who.isEmpty ? null : widget.drive!.who : null,
+        ),
+      ],
       final t => _later(t),
     };
     return Semantics(
@@ -1455,7 +1481,10 @@ class SettingsSheetState extends State<SettingsSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final (n, w) in rows.indexed) ...[if (n > 0) SizedBox(height: widget.tab == SettingsTab.mine ? 10 : 6), w],
+                      for (final (n, w) in rows.indexed) ...[
+                        if (n > 0) SizedBox(height: const {SettingsTab.mine, SettingsTab.news, SettingsTab.contact}.contains(widget.tab) ? 10 : 6),
+                        w,
+                      ],
                     ],
                   ),
                 ),

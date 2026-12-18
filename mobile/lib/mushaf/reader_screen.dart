@@ -58,6 +58,8 @@ import '../sheet/report_window.dart';
 import '../ui/top_bar.dart';
 import '../ui/tips.dart';
 import '../ui/tour.dart';
+import '../ui/news_window.dart';
+import '../ui/welcome.dart';
 import 'page_hits.dart';
 import 'page_layout.dart';
 import '../settings/settings_sheet.dart';
@@ -93,6 +95,8 @@ class ReaderScreen extends StatefulWidget {
     this.google,
     this.web,
     this.onRestart,
+    this.greet = false,
+    this.openLink,
   });
   final Meta meta;
   final PageSource source;
@@ -141,6 +145,13 @@ class ReaderScreen extends StatefulWidget {
 
   /// The whole app starts again (a backup brought back settings).
   final VoidCallback? onRestart;
+
+  /// Whether the app greets its reader: the welcome round on a first visit, what is new since the last one on a later
+  /// one (none in the tests, as the web app's under a robot).
+  final bool greet;
+
+  /// Opens a page of the site in the phone's browser (none: nothing opens).
+  final void Function(Uri)? openLink;
 
   @override
   State<ReaderScreen> createState() => ReaderScreenState();
@@ -267,6 +278,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     drive?.onFirst = () {
       if (mounted) setState(() => _syncIntro = true);
     };
+    if (widget.greet) _greet();
   }
 
   @override
@@ -283,6 +295,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     _wirdTimer?.cancel();
     _reminders.opened.removeListener(_reminderOpened);
     _syncFirst?.cancel();
+    _greeting?.cancel();
     mine.listeners.remove(_mineMoved);
     qid?.removeListener(_syncMoved);
     drive?.removeListener(_syncMoved);
@@ -891,10 +904,136 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     });
   }
 
+  // ---------- the welcome round, and what is new ----------
+  int? _welcome; // the round's page shown (none: the round is closed)
+  int? _resumeAt; // «أكمل الجولة ←» at the foot of the screen, and the page it comes back to
+  int _timed = 0; // how many reciters are timed (said on the round's page of listening)
+  List<NewsItem>? _news; // «جديد في «مبين»», and the item shown
+  int _newsAt = 0;
+  Timer? _greeting;
+  bool get welcomeOpen => _welcome != null;
+  int? get welcomeAt => _welcome;
+  bool get resumeShown => _resumeAt != null;
+  bool get newsOpen => _news != null;
+
+  /// At the start: a first visit gets the welcome round and counts every new thing as seen; a later one, once the page
+  /// is drawn and nothing is open, what was added since the last visit (the web app's welcomeDue and newsDue).
+  void _greet() {
+    final first = widget.store.get('apptour', '0') == '0';
+    final welcome = first && widget.store.get('welcome', '0') != '1';
+    if (first) widget.store.set('news', '$newsTop');
+    if (!welcome && (int.tryParse(widget.store.get('news', '0')) ?? 0) >= newsTop) return;
+    var tries = 0;
+    _greeting = Timer.periodic(Duration(milliseconds: welcome ? 500 : 600), (t) {
+      if (!mounted || ++tries > 450) return t.cancel();
+      if (tries < 2 || _windowOpen || tours.on || _welcome != null || _resumeAt != null) return;
+      t.cancel();
+      welcome ? showWelcome() : showNews();
+    });
+  }
+
+  /// The welcome round from page [at] (0: its start).
+  void showWelcome([int at = 0]) {
+    widget.store.set('welcome', '1');
+    setState(() {
+      _resumeAt = null;
+      _welcome = at;
+    });
+    unawaited(
+      recitations
+          .reciters()
+          .then((l) {
+            if (mounted) setState(() => _timed = l.where((r) => r.timed && r.part == 0).length);
+          })
+          .catchError((_) {}),
+    );
+  }
+
+  /// The round ends: with [buttons], the round of the app's buttons follows; skipped, it is not offered again.
+  void endWelcome(bool buttons) {
+    setState(() {
+      _welcome = null;
+      _resumeAt = null;
+    });
+    if (!buttons) return widget.store.set('apptour', '1');
+    widget.store.set('apptour', '0');
+    appTour();
+  }
+
+  void _welcomeNext() {
+    final at = _welcome!;
+    at < welcomePages.length - 1 ? setState(() => _welcome = at + 1) : endWelcome(true);
+  }
+
+  void _welcomeBack() {
+    final at = _welcome!;
+    at > 0 ? setState(() => _welcome = at - 1) : endWelcome(false);
+  }
+
+  /// «جرّبه»: the round steps aside and the service opens; «أكمل الجولة ←» brings it back on the next page.
+  Future<void> _welcomeTry() async {
+    final at = _welcome!, go = welcomePages[at].go;
+    setState(() => _welcome = null);
+    try {
+      switch (go) {
+        case WelcomeTry.tafsir:
+          await _welcomeOpen('tafsir', Place(page: 42, surah: 2, ayah: '2:255'));
+        case WelcomeTry.listen:
+          await _welcomeOpen(null);
+        case WelcomeTry.hifz:
+          openHifz();
+        case WelcomeTry.recite:
+          if (!tasmee.on) await tasmee.start();
+        case WelcomeTry.notes:
+          await _welcomeOpen('my-notes-ayah');
+        case null:
+          break;
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _resumeAt = at + 1);
+  }
+
+  /// The window of an ayah on its tab ([tab]; none: the last one): the given one, or the first on the page read.
+  Future<void> _welcomeOpen(String? tab, [Place? at]) async {
+    if (at == null) {
+      final rows = (await widget.ayat.load()).rows;
+      final r = rows.where((x) => x.page == _page).firstOrNull ?? rows.where((x) => x.page >= _page).firstOrNull ?? rows.first;
+      at = Place(page: r.page, surah: r.surah, ayah: '${r.surah}:${r.ayah}');
+    }
+    if (!mounted) return;
+    if (at.page != _page) await jumpTo(at.page);
+    if (!mounted) return;
+    if (tab != null) _sheetMemory.tab[Level.ayah] = tab;
+    open(at, Level.ayah);
+  }
+
+  /// «أكمل الجولة ←»: what «جرّبه» opened is closed, and the round goes on.
+  Future<void> _welcomeResume() async {
+    final at = _resumeAt ?? 0;
+    close();
+    if (tasmee.on) await tasmee.stop();
+    if (mounted) showWelcome(at);
+  }
+
+  /// «جديد في «مبين»»: what came since the last one seen ([all]: everything), one thing to a page.
+  void showNews({bool all = false}) {
+    final seen = int.tryParse(widget.store.get('news', '0')) ?? 0;
+    widget.store.set('news', '$newsTop');
+    final list = newsSince(seen, all: all);
+    if (list.isEmpty) return;
+    setState(() {
+      _news = list;
+      _newsAt = 0;
+    });
+  }
+
+  void closeNews() => setState(() => _news = null);
+
   // ---------- «إبلاغ عن خطأ» ----------
   ReportPlace? _report; // what is being reported, while its window is open (over the place window)
   int _reportN = 0;
-  late final Reporter reporter = FanarReporter(widget.web ?? http.Client());
+  late final http.Client _web = widget.web ?? http.Client();
+  late final Reporter reporter = FanarReporter(_web);
   bool get reportOpen => _report != null;
 
   void openReport(ReportPlace p) {
@@ -1586,7 +1725,22 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     wait();
   }
 
-  bool get _windowOpen => _place != null || _report != null || _index || _settings || _listen || _over != null || _hifz || _review || _reciteGuide || _syncIntro || _sharing || _space || _find;
+  bool get _windowOpen =>
+      _place != null ||
+      _report != null ||
+      _index ||
+      _settings ||
+      _listen ||
+      _over != null ||
+      _hifz ||
+      _review ||
+      _reciteGuide ||
+      _syncIntro ||
+      _sharing ||
+      _space ||
+      _find ||
+      _welcome != null ||
+      _news != null;
 
   void _wirdSaid(bool done) {
     final q = _wirdQ;
@@ -1917,6 +2071,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           !_syncIntro &&
           !_sharing &&
           _report == null &&
+          _welcome == null &&
+          _news == null &&
           !_space, // the device's back closes an open window first
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
@@ -1925,6 +2081,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           return;
         }
         if (_over != null) return _closeOver();
+        if (_welcome != null) return endWelcome(false);
+        if (_news != null) return closeNews();
         if (_sharing) return closeShare();
         if (_report != null) return closeReport();
         if (_review) return setReview(false);
@@ -2282,11 +2440,23 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   tab: _settingsTab,
                                   rules: _rulesAsked,
                                   onTab: (t) {
+                                    if (t == SettingsTab.news) widget.store.set('news', '$newsTop');
                                     setState(() => _settingsTab = t);
                                     _settingsTour(again: false);
                                   },
                                   onHelp: () => _settingsTour(again: true),
-                                  onTour: (n) => n == 0 ? appTour() : reciteTour(),
+                                  onTour: (n) => switch (n) {
+                                    0 => appTour(),
+                                    1 => reciteTour(),
+                                    2 => setState(() {
+                                      widget.store.set('news', '$newsTop');
+                                      _settingsTab = SettingsTab.news;
+                                    }),
+                                    _ => () {
+                                      close();
+                                      showWelcome();
+                                    }(),
+                                  },
                                   theme: widget.theme,
                                   onTheme: (v) => widget.onThemeChoice?.call(v),
                                   onChanged: () {
@@ -2310,6 +2480,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   qid: qid,
                                   drive: drive,
                                   onRestored: widget.onRestart,
+                                  web: _web,
+                                  page: _page,
+                                  openLink: widget.openLink,
                                 ),
                               ),
                             ),
@@ -2672,6 +2845,34 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                           ),
                         ),
                       ],
+                      // the welcome round and «جديد في «مبين»»: the veil (a touch on it closes nothing) and the window
+                      if (_welcome != null || _news != null) ...[
+                        const Positioned.fill(
+                          child: AbsorbPointer(child: ColoredBox(color: Color.fromRGBO(0, 0, 0, .38))),
+                        ),
+                        Positioned.fill(
+                          child: LayoutBuilder(
+                            builder: (context, box) => Center(
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(maxHeight: math.min(box.maxHeight * .84, 780)),
+                                child: SizedBox(
+                                  width: math.min(_welcome != null ? 460 : 560, box.maxWidth - 24),
+                                  child: _welcome != null
+                                      ? WelcomeWindow(colors: c, at: _welcome!, timed: _timed, onBack: _welcomeBack, onNext: _welcomeNext, onTry: _welcomeTry)
+                                      : NewsWindow(colors: c, items: _news!, at: _newsAt, onAt: (n) => setState(() => _newsAt = n), onClose: closeNews),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      // «أكمل الجولة ←», after «جرّبه»: over all but the round's own window
+                      if (_resumeAt != null && _welcome == null)
+                        Positioned(
+                          left: 12,
+                          bottom: 8,
+                          child: WelcomeResume(colors: c, onTap: _welcomeResume),
+                        ),
                       // «هل أنهيت وردك؟» at the end of the reading plan's wird: 84 above the foot of the screen.
                       if (_wirdQ != null && !_windowOpen)
                         Positioned(

@@ -42,7 +42,13 @@ class MobinApp extends StatefulWidget {
     this.signIn,
     this.google,
     this.web,
+    this.greet = false,
+    this.openLink,
   });
+
+  /// The welcome round and what is new, at the start (the phone's own app; not the tests).
+  final bool greet;
+  final void Function(Uri)? openLink;
   final Meta meta;
   final PageSource source;
   final AyatSource ayat;
@@ -175,6 +181,8 @@ class _MobinAppState extends State<MobinApp> {
               google: widget.google,
               web: widget.web,
               onRestart: _restart,
+              greet: widget.greet,
+              openLink: widget.openLink,
               clock: widget.clock,
               ticking: widget.ticking,
             ),

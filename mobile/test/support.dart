@@ -113,6 +113,8 @@ Future<void> pumpApp(
   OpenSignIn? signIn,
   GoogleAuth? google,
   http.Client? web,
+  bool greet = false,
+  void Function(Uri)? openLink,
 }) async {
   tester.view.devicePixelRatio = pixelRatio;
   tester.view.physicalSize = size * pixelRatio;
@@ -142,6 +144,8 @@ Future<void> pumpApp(
       signIn: signIn,
       google: google,
       web: web,
+      greet: greet,
+      openLink: openLink,
     ),
   );
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200))); // the icons are read off the frame
