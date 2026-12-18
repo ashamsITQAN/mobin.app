@@ -54,6 +54,7 @@ class NoteCard extends StatefulWidget {
     required this.onToast,
     required this.ayahText,
     required this.surahName,
+    this.onShare,
     this.onName,
   });
   final Level level;
@@ -68,6 +69,9 @@ class NoteCard extends StatefulWidget {
   /// The ayah as commonly written, for the copy.
   final Future<String> Function(int page, String ayah) ayahText;
   final String Function(int surah) surahName;
+
+  /// «مشاركة»: the note, once what was written is kept (the window's «مشاركة»).
+  final VoidCallback? onShare;
 
   /// The first note ever is about to be written and the reader has not been asked whose name signs the notes: asks,
   /// and says whether it did (the box being written in then lets go).
@@ -712,12 +716,16 @@ class NoteCardState extends State<NoteCard> {
                           switch (key) {
                             'note-copy' => copy,
                             'note-delete' => delete,
+                            _ when widget.onShare != null => () {
+                              flush();
+                              if (widget.mine.note(NoteCard.idOf(widget.level, widget.place)) != null) widget.onShare!();
+                            },
                             _ => () => widget.onToast(NoteCard.later),
                           },
                           height: 27,
                           size: 12.5,
                           line: 19,
-                          dim: key == 'note-share',
+                          dim: key == 'note-share' && widget.onShare == null,
                           key: ValueKey(key),
                         ),
                     ],

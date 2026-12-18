@@ -4,6 +4,7 @@
 // chosen service's entry; at its foot the way to the next and the previous place.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -17,6 +18,9 @@ import '../data/store.dart';
 import '../data/topics.dart';
 import '../mushaf/page_data.dart';
 import '../mushaf/page_painter.dart' show PageMarks, PagePainter;
+import '../share/share_doc.dart';
+import '../share/share_window.dart' show ShareChoices;
+import '../space/space_window.dart' show noteWhere;
 import '../ui/colors.dart';
 import '../ui/dot.dart';
 import '../ui/exact_text.dart';
@@ -62,6 +66,8 @@ class PlaceSheet extends StatefulWidget {
     required this.onRules,
     required this.onShow,
     required this.onNoted,
+    this.onShare,
+    this.pageLoad,
     this.onName,
     this.onListen,
     this.onListenSet,
@@ -119,6 +125,13 @@ class PlaceSheet extends StatefulWidget {
 
   /// Asks whose name signs the notes, the first time one is about to be written; says whether it asked.
   final bool Function(VoidCallback then)? onName;
+
+  /// «مشاركة»: the window of sharing opens over this one with what is shown (none: the ayat alone), and what else it
+  /// may offer.
+  final void Function(ShareDoc? doc, ShareChoices choices)? onShare;
+
+  /// A page of the mushaf, read when it is not at hand (the lines that ayat shared alone take).
+  final Future<MushafPage> Function(int page)? pageLoad;
 
   /// What is said of a part of the window this trial does not have yet.
   static const later = 'يأتي في مرحلة قادمة من نسخة التجربة.';
@@ -443,6 +456,138 @@ class PlaceSheetState extends State<PlaceSheet> {
     _paint();
   }
 
+  /// The content the window shows now, to be shared (the web app's docShown): its title, the service, the text as the
+  /// card reads, and the service's source as the foot.
+  ShareDoc? docShown() {
+    final s = _shown, p = s?.project;
+    if (s == null || p == null) return null;
+    final meta = widget.meta, level = s.level, at = s.place, key = ContentSource.keyFor(level, at);
+    if (p.notes) {
+      final id = NoteCard.idOf(level, at);
+      return widget.mine.note(id) == null ? null : docOf(id, widget.mine, meta, where: (k, v) => noteWhere(meta, k, v));
+    }
+    final b = s.body;
+    if (b == null) return null;
+    final parts = <String>[], rabt = widget.store.get('rabt', '1') == '1';
+    switch (b) {
+      case CardWord(:final words):
+        parts.add(words);
+      case CardMut(:final groups):
+        for (final g in groups) {
+          parts.add('﴿${g.phrase}﴾\nوردت هذه العبارة أو ما يشبهها ${ar(g.times)} مرة في ${ar(g.ayat)} آية.');
+          for (final r in g.rows) {
+            parts.add('${r.where}\n${r.words.join(' ')}');
+          }
+        }
+      case CardTopics(:final rows):
+        for (final r in rows) {
+          parts.add('${r.title}\n${r.where}');
+        }
+      case CardWords(:final rows, :final qiraat):
+        if (rows.isEmpty) {
+          parts.add(qiraat ? 'لا خلاف بين القراء في كلمات هذه الآية.' : 'لا يوجد محتوى لهذه الآية.');
+        } else {
+          if (qiraat) parts.add('تُعرض الكلمات التي فيها خلاف فقط؛ وبقية كلمات الآية لا خلاف فيها.');
+          parts.add([for (final r in rows) '${r.word}: ${(r.text ?? '').replaceAll(RegExp(r'\s*\n\s*'), ' ')}'].join('\n'));
+        }
+      case CardEntry(:final entry):
+        final e = plainEntry(entry, rabt: rabt), fields = <String>[];
+        if (e.body.isNotEmpty) parts.add(e.body);
+        if (e.rabt.isNotEmpty) parts.add(e.rabt);
+        for (final MapEntry(:key, :value) in entry.entries) {
+          if (key == 'النص' || key == 'الهامش' || key == 'الربط' || (p.marksWords && key == 'الكلمات')) continue;
+          fields.add('$key\n${value is num || RegExp(r'^[\d:\s–-]+$').hasMatch('$value') ? ar(value ?? '') : '$value'}');
+        }
+        if (fields.isNotEmpty) parts.add(fields.join('\n'));
+      case CardTajweed() || CardNote():
+        return null;
+    }
+    final title = switch (level) {
+      Level.page => 'الصفحة ${ar(at.page)}',
+      Level.surah => meta.surahName(at.surah),
+      _ => '${meta.surahName(at.surah)} · الآية ${ar(at.ayah!.split(':')[1])}${level == Level.word ? ' · «${at.text ?? ''}»' : ''}',
+    };
+    return ShareDoc(
+      name: '$filePre${p.id}-${key.replaceAll(':', '-')}',
+      title: title,
+      source: p.name,
+      body: parts.join('\n'),
+      foot: p.sourceLine ?? '',
+      page: at.page,
+      ayah: level == Level.ayah || level == Level.word ? at.ayah ?? '' : '',
+      mark: level == Level.word ? 'sel' : (level == Level.ayah && p.mut ? 'mt' : ''),
+    );
+  }
+
+  /// Several ayat from the one open, each with the service's text for it (the web app's docMulti).
+  Future<ShareDoc> _docMulti(Project p, Place at, int n) async {
+    final meta = widget.meta, all = await widget.ayat.load(), a = at.ayah!.split(':'), su = int.parse(a[0]), first = int.parse(a[1]);
+    final last = math.min(first + n - 1, meta.surahs[su]!.ayahs), rabt = widget.store.get('rabt', '1') == '1', sections = <ShareSection>[];
+    for (var i = first; i <= last; i++) {
+      final key = '$su:$i', page = all.row(key)?.page;
+      if (page == null) break;
+      Object? e;
+      try {
+        e = (await widget.content.entries(p, Place(page: page, surah: su, ayah: key)))[key];
+      } catch (_) {}
+      final pe = e == null ? null : plainEntry(e is Map<String, dynamic> ? e : {'النص': '$e'}, rabt: rabt);
+      sections.add(ShareSection(key: key, page: page, body: pe?.body ?? 'لا يوجد محتوى لهذه الآية.', rabt: pe?.rabt ?? ''));
+    }
+    final to = sections.isEmpty ? first : int.parse(sections.last.key.split(':')[1]);
+    return ShareDoc(
+      name: '$filePre${p.id}-$su-$first-$to',
+      title: '${meta.surahName(su)} · ${to > first ? 'الآيات ${ar(first)}–${ar(to)}' : 'الآية ${ar(first)}'}',
+      source: p.name,
+      sections: sections,
+      foot: p.sourceLine ?? '',
+    );
+  }
+
+  /// Ayat of a surah alone, as printed (the web app's docRange): the lines of the mushaf they take, and where they are.
+  Future<ShareDoc> _docRange(int su, int from, int to) async {
+    final meta = widget.meta, all = await widget.ayat.load(), pages = <int>[], lines = <String>{};
+    for (var i = from; i <= to; i++) {
+      final key = '$su:$i', page = all.row(key)?.page;
+      if (page == null) continue;
+      if (pages.isEmpty || pages.last != page) pages.add(page);
+      try {
+        final mp = widget.pageOf(page) ?? await widget.pageLoad?.call(page);
+        for (final st in (mp == null ? null : AyahInk.of(mp, key))?.strips ?? const <AyahStrip>[]) {
+          lines.add('$page:${(st.view.center.dy / 4).round()}');
+        }
+      } catch (_) {}
+    }
+    final span = to > from ? 'الآيات ${ar(from)}–${ar(to)}' : 'الآية ${ar(from)}';
+    final pg = pages.length > 1 ? 'الصفحات ${ar(pages.first)}–${ar(pages.last)}' : 'الصفحة ${ar(pages.isEmpty ? 0 : pages.first)}';
+    return ShareDoc(
+      name: '${filePre}ayat-$su-$from-$to',
+      title: '${meta.surahName(su)} · $span',
+      bare: true,
+      range: ShareRange(surah: su, from: from, to: to, lines: lines.length, caption: '$span · $pg'),
+    );
+  }
+
+  /// «مشاركة» at the window's foot (the web app's #sh-share): what is shown, or the ayat alone when the service is the
+  /// player or the colours of tajweed; and with it, several ayat of a service by pages, or the ayat alone.
+  void openShare() {
+    final go = widget.onShare;
+    if (go == null) return;
+    final s = _shown, p = s?.project, at = widget.place, level = widget.level;
+    final doc = p != null && (p.player || p.tj) ? null : docShown();
+    final bareOk = (at.ayah != null && (level == Level.ayah || level == Level.word)) || level == Level.surah;
+    if (doc == null && !bareOk) return widget.onToast('لا يوجد محتوى للمشاركة هنا.');
+    final multiOk = doc != null && p != null && level == Level.ayah && s!.level == Level.ayah && (p.file ?? '').contains('{page}') && !p.notes;
+    final n = widget.meta.surahs[at.surah]!.ayahs, a = at.ayah != null && level != Level.surah ? int.parse(at.ayah!.split(':')[1]) : 0;
+    go(
+      doc,
+      ShareChoices(
+        multi: multiOk ? (k) => _docMulti(p, s.place, k) : null,
+        range: bareOk ? (f, t) => _docRange(at.surah, f, t) : null,
+        rangeOf: bareOk ? (count: n, from: a == 0 ? 1 : a, to: a == 0 ? n : a) : null,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.colors, ui = TextStyle(fontFamily: 'IBM Plex Sans Arabic', color: c.ink, fontWeight: FontWeight.w400);
@@ -691,6 +836,12 @@ class PlaceSheetState extends State<PlaceSheet> {
               ayahText: widget.content.ayahPlain,
               surahName: meta.surahName,
               onName: widget.onName,
+              onShare: widget.onShare == null
+                  ? null
+                  : () {
+                      // (the note alone, as the web's card: neither more ayat nor the ayah alone)
+                      if (docShown() case final d?) widget.onShare!(d, const ShareChoices());
+                    },
             ),
           ),
         );
@@ -908,7 +1059,7 @@ class PlaceSheetState extends State<PlaceSheet> {
                 children: [
                   nav(tight ? 'السابقة' : '${levelNames[level]} السابقة', '${levelNames[level]} السابقة', () => widget.onStep(-1), key: const ValueKey('nav-prev')),
                   if (report) nav('إبلاغ عن خطأ', 'إبلاغ عن خطأ', later, dim: true, key: const ValueKey('sheet-report')),
-                  if (share) nav('مشاركة', 'مشاركة', later, dim: true, key: const ValueKey('sheet-share')),
+                  if (share) nav('مشاركة', 'مشاركة', widget.onShare == null ? later : openShare, dim: widget.onShare == null, key: const ValueKey('sheet-share')),
                   nav(tight ? 'التالية' : '${levelNames[level]} التالية', '${levelNames[level]} التالية', () => widget.onStep(1), key: const ValueKey('nav-next')),
                 ],
               ),

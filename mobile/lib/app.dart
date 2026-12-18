@@ -11,6 +11,7 @@ import 'data/projects.dart';
 import 'data/meta.dart';
 import 'data/reminders.dart';
 import 'sync/drive.dart';
+import 'share/share_window.dart' show Sender;
 import 'sync/files.dart';
 import 'sync/quran_id.dart';
 import 'data/store.dart';
@@ -37,6 +38,7 @@ class MobinApp extends StatefulWidget {
     this.engine,
     this.reminders,
     this.files,
+    this.sender,
     this.signIn,
     this.google,
     this.web,
@@ -69,6 +71,9 @@ class MobinApp extends StatefulWidget {
   /// «بياناتي»: a backup file, the sign-in to Quran.com, the Google account of the Drive copy, the way to their servers.
   final Files? files;
   final OpenSignIn? signIn;
+
+  /// «مشاركة»: the phone's sheet of sharing.
+  final Sender? sender;
   final GoogleAuth? google;
   final http.Client? web;
 
@@ -162,6 +167,7 @@ class _MobinAppState extends State<MobinApp> {
               engine: widget.engine,
               reminders: widget.reminders,
               files: widget.files,
+              sender: widget.sender,
               signIn: widget.signIn,
               google: widget.google,
               web: widget.web,

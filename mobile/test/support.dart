@@ -8,6 +8,7 @@ import 'package:mobin/app.dart';
 import 'package:mobin/audio/player.dart';
 import 'package:mobin/data/reminders.dart';
 import 'package:mobin/sync/drive.dart';
+import 'package:mobin/share/share_window.dart' show Sender;
 import 'package:mobin/sync/files.dart';
 import 'package:mobin/sync/quran_id.dart';
 import 'package:mobin/data/ayat.dart';
@@ -108,6 +109,7 @@ Future<void> pumpApp(
   Future<EngineResult> Function(EngineJob job)? engine,
   Reminders? reminders,
   Files? files,
+  Sender? sender,
   OpenSignIn? signIn,
   GoogleAuth? google,
   http.Client? web,
@@ -136,6 +138,7 @@ Future<void> pumpApp(
       engine: engine,
       reminders: reminders,
       files: files,
+      sender: sender,
       signIn: signIn,
       google: google,
       web: web,

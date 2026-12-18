@@ -68,6 +68,7 @@ class SettingsSheet extends StatefulWidget {
     required this.meta,
     required this.onJump,
     required this.onNote,
+    this.onShareItem,
     this.files,
     this.qid,
     this.drive,
@@ -94,6 +95,9 @@ class SettingsSheet extends StatefulWidget {
 
   /// «فتح» on a note: its place's window opens on «تعليقاتي».
   final ValueChanged<String> onNote;
+
+  /// «مشاركة» of one of «بياناتي»: a mark's kind ("hifz") or a note's place ("ayah:2:7").
+  final ValueChanged<String>? onShareItem;
 
   /// The site's files (the hukums of tajweed are named there).
   final ContentSource content;
@@ -1058,7 +1062,10 @@ class SettingsSheetState extends State<SettingsSheet> {
     if (d == null) {
       return [
         _note('غير مربوط. بياناتك على هذا الجهاز فقط.', above: 2),
-        Align(alignment: AlignmentDirectional.centerStart, child: _soon('ربط Google Drive', main: true, key: const ValueKey('dr-link'))),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: _soon('ربط Google Drive', main: true, key: const ValueKey('dr-link')),
+        ),
       ];
     }
     final linked = d.linked, at = d.syncedAt;
@@ -1083,7 +1090,10 @@ class SettingsSheetState extends State<SettingsSheet> {
     if (q == null) {
       return [
         _note('غير مربوط.', above: 2),
-        Align(alignment: AlignmentDirectional.centerStart, child: _soon('الدخول بحساب Quran.com', main: true, key: const ValueKey('qid-link'))),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: _soon('الدخول بحساب Quran.com', main: true, key: const ValueKey('qid-link')),
+        ),
       ];
     }
     final on = q.linked, at = q.syncedAt, asks = q.asks;
@@ -1128,7 +1138,11 @@ class SettingsSheetState extends State<SettingsSheet> {
           badge: _flag(kind, letter),
           title: 'علامة $name',
           sub: '${meta.surahName(int.parse(a[0]))} · الآية ${ar(a[1])} · الصفحة ${ar(page)} · وُضعت ${when(m)}',
-          acts: [_small('فتح', () => widget.onJump(page, key)), _small('مشاركة', null, off: true), _small('نسخ', () async => _copy(await _itemText(kind)))],
+          acts: [
+            _small('فتح', () => widget.onJump(page, key)),
+            _small('مشاركة', widget.onShareItem == null ? null : () => widget.onShareItem!(kind), off: widget.onShareItem == null),
+            _small('نسخ', () async => _copy(await _itemText(kind))),
+          ],
         ),
       );
     }
@@ -1172,7 +1186,11 @@ class SettingsSheetState extends State<SettingsSheet> {
           title: where,
           sub: 'الصفحة ${ar(v['page'] ?? '')} · ${noteDates(v)}',
           text: '${v['t'] ?? ''}',
-          acts: [_small('فتح', () => widget.onNote(k)), _small('مشاركة', null, off: true), _small('نسخ', () async => _copy(await _itemText(k)))],
+          acts: [
+            _small('فتح', () => widget.onNote(k)),
+            _small('مشاركة', widget.onShareItem == null ? null : () => widget.onShareItem!(k), off: widget.onShareItem == null),
+            _small('نسخ', () async => _copy(await _itemText(k))),
+          ],
           // «حذف» on every note, red, at the row's far end: a word, not a bin (Ahmad, 18 Dec 2026)
           del: _small('حذف', () => _delete(k), del: true, key: ValueKey('del-$k'), label: 'حذف التعليق على $where'),
         ),

@@ -19,6 +19,7 @@ import 'mushaf/page_source.dart';
 import 'recite/phone_mic.dart';
 import 'recite/quranlab_ear.dart';
 import 'sync/drive.dart';
+import 'share/share_window.dart' show PhoneSender;
 import 'sync/files.dart';
 
 Future<void> main() async {
@@ -59,6 +60,8 @@ Future<void> main() async {
       reminders: PhoneReminders(),
       // «بياناتي»: files where the reader chooses, Quran.com's sign-in in the phone's browser, the phone's Google account
       files: PhoneFiles(),
+      // «مشاركة»: the phone's own sheet of sharing
+      sender: PhoneSender(),
       signIn: (page, scheme) async => Uri.parse(await FlutterWebAuth2.authenticate(url: page.toString(), callbackUrlScheme: scheme)),
       google: PhoneGoogle(),
     ),

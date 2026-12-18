@@ -33,6 +33,8 @@ import '../sync/drive.dart';
 import '../sync/files.dart';
 import '../sync/quran_id.dart';
 import '../sync/sync_intro.dart';
+import '../share/share_doc.dart';
+import '../share/share_window.dart';
 import '../data/meta.dart';
 import '../data/mine.dart';
 import '../space/space_window.dart';
@@ -81,6 +83,7 @@ class ReaderScreen extends StatefulWidget {
     this.engine,
     this.reminders,
     this.files,
+    this.sender,
     this.signIn,
     this.google,
     this.web,
@@ -125,6 +128,9 @@ class ReaderScreen extends StatefulWidget {
   /// account of the Drive copy, and the way to their servers (each none: its part waits).
   final Files? files;
   final OpenSignIn? signIn;
+
+  /// «مشاركة»: the phone's sheet of sharing (none: nothing goes out).
+  final Sender? sender;
   final GoogleAuth? google;
   final http.Client? web;
 
@@ -827,13 +833,14 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   }
 
   void close() {
-    if (_place == null && _gone.isEmpty && !_index && !_settings && _found.isEmpty && !_listen && _over == null && !_hifz && !_review && !_reciteGuide && !_syncIntro && !_space) return;
+    if (_place == null && _gone.isEmpty && !_index && !_settings && _found.isEmpty && !_listen && _over == null && !_hifz && !_review && !_reciteGuide && !_syncIntro && !_sharing && !_space) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _space = false;
       _review = false;
       _reciteGuide = false;
       _syncIntro = false;
+      _sharing = false;
       _listen = false;
       _over = null;
       _hifz = false;
@@ -956,6 +963,46 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   /// «تمّت أول مزامنة», once on this device after its first sync with Drive.
   bool _syncIntro = false;
   bool get syncIntroOpen => _syncIntro;
+
+  /// «مشاركة» over the window it came from: what it opened with, what else it offers.
+  bool _sharing = false;
+  ShareDoc? _shareDoc;
+  ShareChoices _shareChoices = const ShareChoices();
+  int _shareN = 0;
+  bool get shareOpen => _sharing;
+
+  void openShare(ShareDoc? doc, ShareChoices choices) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _shareDoc = doc;
+      _shareChoices = choices;
+      _sharing = true;
+      _shareN++;
+    });
+  }
+
+  void closeShare() => setState(() => _sharing = false);
+
+  /// «مشاركة» of a mark or a note in «بياناتي» (the web app opens its place first, then shares it).
+  Future<void> shareItem(String k) async {
+    if (Mine.markKinds.any((x) => x.$1 == k)) {
+      final v = mine.marks[k];
+      if (v == null) return;
+      close();
+      jumpTo((v['page'] as num).toInt(), v['key'] as String);
+    } else {
+      await openNote(k);
+    }
+    final d = docOf(k, mine, widget.meta, where: (k, v) => noteWhere(widget.meta, k, v));
+    if (d != null && mounted) openShare(d, const ShareChoices());
+  }
+
+  /// The plain writing of what is shared (docText): each ayah's words read from its page.
+  Future<String> _shareText(ShareDoc d) async {
+    final all = await widget.ayat.load();
+    return docText(d, widget.content.ayahPlain, pageOf: (k) => all.row(k)?.page ?? 0);
+  }
+
   double _reciteHeight = 48;
 
   bool get reciting => _reciting;
@@ -1429,7 +1476,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     wait();
   }
 
-  bool get _windowOpen => _place != null || _index || _settings || _listen || _over != null || _hifz || _review || _reciteGuide || _syncIntro || _space || _find;
+  bool get _windowOpen => _place != null || _index || _settings || _listen || _over != null || _hifz || _review || _reciteGuide || _syncIntro || _sharing || _space || _find;
 
   void _wirdSaid(bool done) {
     final q = _wirdQ;
@@ -1744,10 +1791,22 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
     final wide = TopBar.wideFor(MediaQuery.sizeOf(context));
     return PopScope(
-      canPop: !_index && !_settings && _place == null && !_find && _over == null && !_hifz && !_review && !_reciteGuide && !_syncIntro && !_space, // the device's back closes an open window first
+      canPop:
+          !_index &&
+          !_settings &&
+          _place == null &&
+          !_find &&
+          _over == null &&
+          !_hifz &&
+          !_review &&
+          !_reciteGuide &&
+          !_syncIntro &&
+          !_sharing &&
+          !_space, // the device's back closes an open window first
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (_over != null) return _closeOver();
+        if (_sharing) return closeShare();
         if (_review) return setReview(false);
         if (_reciteGuide) return setReciteGuide(false);
         if (_syncIntro) return setState(() => _syncIntro = false);
@@ -2111,6 +2170,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     jumpTo(page, ayah);
                                   },
                                   onNote: openNote,
+                                  onShareItem: shareItem,
                                   files: widget.files,
                                   qid: qid,
                                   drive: drive,
@@ -2163,6 +2223,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   onListenSet: openListen,
                                   onNoted: () => setState(_reground),
                                   onName: askName,
+                                  onShare: openShare,
+                                  pageLoad: widget.source.page,
                                   onWord: (word, text) {
                                     final at = _place;
                                     if (at != null) setState(() => _place = Place(page: at.page, surah: at.surah, ayah: at.ayah, word: word, text: text));
@@ -2345,6 +2407,39 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                           height: math.min(box.maxHeight * .84, 780),
                                           child: ReciteGuide(colors: c, onClose: () => setReciteGuide(false)),
                                         ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      // «مشاركة», over the window it came from: the same veil and frame (#share: 460 wide at most)
+                      if (_sharing) ...[
+                        Positioned.fill(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: closeShare,
+                            // (one veil, as the web app's: over a window that has its own, none is added)
+                            child: ColoredBox(color: _place != null || _settings || _space ? const Color(0x00000000) : const Color.fromRGBO(0, 0, 0, .38)),
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: LayoutBuilder(
+                            builder: (context, box) => Center(
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(maxHeight: math.min(box.maxHeight * .84, 780)),
+                                child: SizedBox(
+                                  width: math.min(460, box.maxWidth - 24),
+                                  child: ShareWindow(
+                                    key: ValueKey('share-$_shareN'),
+                                    colors: c,
+                                    doc: _shareDoc,
+                                    choices: _shareChoices,
+                                    text: _shareText,
+                                    sender: widget.sender ?? const NoSender(),
+                                    onChoices: _openChoices,
+                                    onClose: closeShare,
+                                  ),
                                 ),
                               ),
                             ),
