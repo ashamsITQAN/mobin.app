@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/ayat.dart';
 import '../data/content.dart';
 import '../data/meta.dart';
 import '../data/place.dart';
@@ -19,6 +20,7 @@ import '../ui/icons.dart';
 import '../ui/on_point.dart';
 import 'ayah_block.dart';
 import 'content_card.dart';
+import 'word_rows.dart';
 
 export '../data/place.dart';
 
@@ -40,6 +42,7 @@ class PlaceSheet extends StatefulWidget {
     required this.store,
     required this.memory,
     required this.pageOf,
+    required this.ayat,
     this.gharib = const {},
     required this.onLevel,
     required this.onStep,
@@ -58,6 +61,9 @@ class PlaceSheet extends StatefulWidget {
 
   /// A page of the mushaf if it has been read already (the ayah's printed copy is taken from it).
   final MushafPage? Function(int page) pageOf;
+
+  /// The words of every ayah as commonly written (for the rows of an ayah's words).
+  final AyatSource ayat;
 
   /// The words the page colours as ghareeb.
   final Set<String> gharib;
@@ -94,6 +100,12 @@ class PlaceSheetState extends State<PlaceSheet> {
   Project? _active;
   Set<Project> _empty = const {};
   _Shown? _shown;
+
+  /// The word chosen among the rows of an ayah's words (marked on its row and on the printed copy).
+  String? _picked;
+  int _reveal = 0;
+
+  String? get picked => _picked;
   int _token = 0;
   bool _live = false;
   final _tabs = ScrollController(), _body = ScrollController(), _tabsKey = GlobalKey(), _onKey = GlobalKey();
@@ -210,16 +222,39 @@ class PlaceSheetState extends State<PlaceSheet> {
     _showTab();
     final body = await _card(active, level, at);
     if (token != _token || !mounted) return;
-    setState(() => _shown = _Shown(at, level, active, body));
+    setState(() {
+      _shown = _Shown(at, level, active, body);
+      _picked = null;
+    });
     if (_body.hasClients) _body.jumpTo(0);
   }
 
   /// The entry of [p] for the place, or the line that stands for it.
   Future<CardBody> _card(Project p, Level level, Place at) async {
     // (services this trial does not show yet: the reader's notes, the similar phrases, the topics, the colours of
-    // tajweed, the readings, and the words of an ayah row by row)
-    if (p.notes || p.mut || p.topics || p.tj || p.qiraat || (p.level == Level.word && level == Level.ayah)) return CardWord.later;
+    // tajweed)
+    if (p.notes || p.mut || p.topics || p.tj) return CardWord.later;
     if (p.file == null && p.surah == null) return CardWord.notLinked;
+    if (p.level == Level.word && level == Level.ayah) {
+      // A service of the words, seen from the ayah: every word of the ayah in a row with what the service says of
+      // it (of the readings, only the words the readers differ on). A word is written as the page prints it when
+      // the page is at hand, as commonly written otherwise.
+      try {
+        final data = await widget.content.entries(p, at), words = (await widget.ayat.load()).words(at.ayah!) ?? const <String>[];
+        final page = widget.pageOf(at.page), ink = page == null ? null : AyahInk.of(page, at.ayah!);
+        final printed = {
+          for (final w in ink?.words ?? const <MNode>[])
+            if (w['data-word-key'] != null && w['data-rasm-uthmani'] != null) w['data-word-key']!: w['data-rasm-uthmani']!,
+        };
+        return CardWords([
+          for (final (i, w) in words.indexed)
+            if (data['${at.ayah}:${i + 1}'] case final e when !p.qiraat || (e is Map && ContentSource.readings(e['النص']).isNotEmpty))
+              WordRow('${at.ayah}:${i + 1}', printed['${at.ayah}:${i + 1}'] ?? w, e is Map && '${e['النص'] ?? ''}'.isNotEmpty ? '${e['النص']}' : null),
+        ], qiraat: p.qiraat);
+      } catch (_) {
+        return p.surah != null ? CardWord.surahFailed : CardWord.failed;
+      }
+    }
     try {
       final e = (await widget.content.entries(p, at))[ContentSource.keyFor(level, at)];
       if (e == null) return CardWord.none;
@@ -417,13 +452,24 @@ class PlaceSheetState extends State<PlaceSheet> {
           : AyahBlock(
               ink: ink,
               colors: c,
-              word: shown.level == Level.word ? at.word : null,
+              word: shown.level == Level.word ? at.word : _picked,
               gharib: widget.gharib,
               maxHeight: MediaQuery.sizeOf(context).height * .46,
               onWord: shown.level == Level.word
                   ? (w) {
                       final k = w['data-word-key'];
                       if (k != null && k != widget.place.word) widget.onWord(k, w['data-rasm-uthmani'] ?? '');
+                    }
+                  : shown.body is CardWords
+                  ? (w) {
+                      // (a word touched on the printed copy: its row is marked and brought to the middle)
+                      final k = w['data-word-key'];
+                      if (k != null) {
+                        setState(() {
+                          _picked = k;
+                          _reveal++;
+                        });
+                      }
                     }
                   : null,
             );
@@ -451,6 +497,9 @@ class PlaceSheetState extends State<PlaceSheet> {
             colors: c,
             ayat: widget.store.get('ayat', '1') == '1',
             rabt: widget.store.get('rabt', '1') == '1',
+            picked: _picked,
+            reveal: _reveal,
+            onPick: (k) => setState(() => _picked = k),
           ),
         );
       }

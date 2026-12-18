@@ -10,8 +10,10 @@ import 'package:mobin/data/content.dart';
 import 'package:mobin/data/projects.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
 import 'package:mobin/sheet/content_card.dart';
+import 'package:mobin/sheet/ayah_block.dart';
 import 'package:mobin/sheet/place_sheet.dart';
 import 'package:mobin/sheet/rich_text.dart';
+import 'package:mobin/sheet/word_rows.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support.dart';
@@ -113,6 +115,24 @@ void main() {
     });
   });
 
+  group('where a service\'s content comes from, in one line', () {
+    final all = fixtureProjects();
+    String? line(String id) => all.all.firstWhere((p) => p.id == id).sourceLine;
+
+    test('what Fanar feeds says so after its credit', () {
+      expect(line('al-mokhtasar'), 'المصدر: المختصر في تفسير القرآن الكريم، دار المختصر، عبر نظام فنار');
+      expect(line('tafsir-albaghawi'), 'المصدر: معالم التنزيل للبغوي، عبر نظام فنار');
+    });
+
+    test('another feeder is not named twice when the credit names it; the app\'s own services have no line', () {
+      expect(line('sarf-word'), 'المصدر: تصريف كلمات القرآن، من موقع سورة');
+      expect(line('surah-intro-names'), 'المصدر: موسوعة التفسير - موقع الدرر السنية');
+      expect(line('mufassal-tajweed'), startsWith('المصدر: المفصل في تجويد كلام الله المنزل'));
+      expect(line('mufassal-tajweed'), isNot(contains('عبر')));
+      expect(line('page-topics'), isNull);
+    });
+  });
+
   group('the window', () {
     testWidgets('opens on the Mukhtasar, with the web app\'s tabs and the ayah as printed', (tester) async {
       await open(tester);
@@ -121,7 +141,12 @@ void main() {
       expect(s.tabOpen, 'التفسير');
       expect(s.active?.id, 'al-mokhtasar');
       expect(s.shown?.id, 'al-mokhtasar');
-      expect(find.text('المصدر: المختصر في تفسير القرآن الكريم، دار المختصر'), findsOneWidget);
+      // where the text comes from, in one line with Fanar named after it; no small tags over it
+      final from = find.text('المصدر: المختصر في تفسير القرآن الكريم، دار المختصر، عبر نظام فنار');
+      expect(from, findsOneWidget);
+      expect(tester.getSize(from).height, 19);
+      expect(find.text('نصي'), findsNothing);
+      expect(find.text('فنار'), findsNothing);
       expect(rabt, findsOneWidget);
       expect(text(tester).cut, isFalse);
     });
@@ -211,7 +236,7 @@ void main() {
       await tester.pump();
       expect(text(tester).complete, isTrue);
       await tester.pumpAndSettle();
-      expect(body.maxScrollExtent, 6496);
+      expect(body.maxScrollExtent, 6490);
       expect(tester.getRect(find.byKey(const ValueKey('back-1'))).center.dy, inInclusiveRange(250, 760));
       await tester.pump(const Duration(seconds: 4));
     });
@@ -243,6 +268,77 @@ void main() {
       await tester.pumpAndSettle();
       // (the Mukhtasar is dimmed, and the first tafsir that has the ayah is shown in its place)
       expect(sheet(tester).shown?.id, 'al-jami-al-wajeez');
+    });
+
+    testWidgets('the words of the ayah row by row: each with its meaning, and a touch on a row or on the printed word chooses it', (tester) async {
+      await open(tester);
+      await press(tester, 'tab-lugha');
+      await press(tester, 'sub-word-meanings');
+      final rows = tester.widget<WordRows>(find.byType(WordRows)).rows;
+      expect([for (final r in rows) r.key], [for (var i = 1; i <= rows.length; i++) '2:7:$i']);
+      expect(rows.length, 12);
+      // (the word is written as the mushaf prints it, not as it is spelt for a search)
+      expect(rows.first.word, 'خَتَمَ');
+      expect(rows.every((r) => (r.text ?? '').isNotEmpty), isTrue);
+      expect(sheet(tester).picked, isNull);
+
+      await press(tester, 'word-row-2:7:3');
+      expect(sheet(tester).picked, '2:7:3');
+      expect(tester.widget<AyahBlock>(find.byType(AyahBlock)).word, '2:7:3');
+
+      // a touch on a word of the printed ayah chooses its row and brings it to the middle of the window
+      final body = tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('sheet-body')), matching: find.byType(Scrollable)).first).position;
+      body.jumpTo(0);
+      await tester.pumpAndSettle();
+      final block = tester.widget<AyahBlock>(find.byType(AyahBlock)), word = block.ink.words.firstWhere((w) => w['data-word-key'] == '2:7:8');
+      final at = block.ink.strips.indexWhere((s) => s.fragments.any((f) => identical(word.closest('ayah-fragment'), f))), strip = block.ink.strips[at];
+      final drawn = tester.getRect(
+        find.descendant(of: find.byType(AyahBlock), matching: find.byWidgetPredicate((w) => w is CustomPaint && w.painter.runtimeType.toString() == '_StripPainter')).at(at),
+      );
+      await tester.tapAt(drawn.topLeft + (word.box!.center - strip.view.topLeft) * (drawn.width / strip.view.width));
+      await tester.pumpAndSettle();
+      expect(sheet(tester).picked, '2:7:8');
+      expect(body.pixels, greaterThan(100));
+      expect(tester.getRect(find.byKey(const ValueKey('word-row-2:7:8'))).center.dy, closeTo(tester.getRect(find.byKey(const ValueKey('sheet-body'))).center.dy, 60));
+
+      // another service of the words: the choice does not follow there
+      await press(tester, 'sub-sarf-word');
+      expect(sheet(tester).picked, isNull);
+      expect(find.byType(WordRows), findsOneWidget);
+    });
+
+    testWidgets('the readings: only the words the readers differ on, and a word\'s own window holds its readings alone', (tester) async {
+      await open(tester);
+      await press(tester, 'tab-qiraat-word');
+      expect(find.text('تُعرض الكلمات التي فيها خلاف فقط؛ وبقية كلمات الآية لا خلاف فيها.'), findsOneWidget);
+      final rows = tester.widget<WordRows>(find.byType(WordRows)).rows;
+      expect(rows.length, inInclusiveRange(1, 12));
+      expect(rows.every((r) => ContentSource.readings(r.text).isNotEmpty), isTrue);
+      expect(find.descendant(of: find.byType(WordRows), matching: find.byType(QirText)), findsNWidgets(rows.length));
+      await press(tester, 'sheet-close');
+
+      await pumpApp(tester, page: 3, more: const {'iqra-touch': 'word'});
+      final g = await tester.startGesture(reader(tester).whereIs('2:7:4')!);
+      await tester.pump(const Duration(milliseconds: 460));
+      await g.up();
+      await tester.pumpAndSettle();
+      await press(tester, 'tab-qiraat-word');
+      expect(find.byType(WordRows), findsNothing);
+      expect(find.byType(QirText), findsOneWidget);
+      expect(find.text('المصدر: بيان القراءات على مستوى الكلمة، من موقع سورة'), findsOneWidget);
+    });
+
+    testWidgets('the phone\'s own size of writing does not change the window (the web app keeps its sizes too)', (tester) async {
+      Future<(Rect, Rect, double)> measure() async {
+        await open(tester);
+        final body = tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('sheet-body')), matching: find.byType(Scrollable)).first).position;
+        return (tester.getRect(find.textContaining('عبر نظام فنار')), tester.getRect(find.byKey(const ValueKey('sub-tafsir-ibn-katheer'))), body.maxScrollExtent);
+      }
+
+      final usual = await measure();
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      expect(await measure(), usual);
     });
 
     testWidgets('the parts this trial does not have yet say so', (tester) async {

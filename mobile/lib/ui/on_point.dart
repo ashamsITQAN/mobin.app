@@ -79,19 +79,26 @@ class OnPoint extends SingleChildRenderObjectWidget {
   RenderObject createRenderObject(BuildContext context) => RenderOnPoint();
 }
 
+/// Where [box]'s top stands under the [PointOrigin] above it, in the origin's measure, and how many of the origin's
+/// points one of the box's own makes (writing set out larger and shown smaller counts as much more); nothing when no
+/// origin is above it. The origin's own move to a whole dot of the screen is not part of the place: it moves all its
+/// content alike.
+(double top, double scale)? placeUnderOrigin(RenderBox box) {
+  RenderObject? origin = box.parent;
+  while (origin != null && origin is! RenderPointOrigin) {
+    origin = origin.parent;
+  }
+  if (origin == null) return null;
+  final to = box.getTransformTo(origin), scale = to.entry(1, 1);
+  return scale == 0 ? null : (to.getTranslation().y - (origin as RenderPointOrigin).shift, scale);
+}
+
 class RenderOnPoint extends RenderProxyBox {
   /// How far down the child is drawn from where it was laid.
   double get shift {
-    RenderObject? origin = parent;
-    while (origin != null && origin is! RenderPointOrigin) {
-      origin = origin.parent;
-    }
-    if (origin == null) return 0;
-    // (its place in the origin's measure, and how many of its own points make one of the origin's: writing set out
-    // larger and shown smaller is moved by as much more)
-    // (the origin's own move to a whole dot of the screen is not part of the place: it moves all its content alike)
-    final to = getTransformTo(origin), top = to.getTranslation().y - (origin as RenderPointOrigin).shift, scale = to.entry(1, 1);
-    return scale == 0 ? 0 : ((top + .5).floorToDouble() - top) / scale;
+    final at = placeUnderOrigin(this);
+    if (at == null) return 0;
+    return ((at.$1 + .5).floorToDouble() - at.$1) / at.$2;
   }
 
   @override
@@ -110,5 +117,39 @@ class RenderOnPoint extends RenderProxyBox {
       position: position,
       hitTest: (result, at) => child?.hitTest(result, position: at) ?? false,
     );
+  }
+}
+
+/// Paints a ground behind its child whose upper and lower edges stand on whole points of their places under the
+/// [PointOrigin], each by itself, as a browser sets the edges of a box (so a line one point thick under a row is one
+/// sharp line wherever the row falls). [ground] is given the box with its edges moved so.
+class EdgesOnPoint extends SingleChildRenderObjectWidget {
+  const EdgesOnPoint({super.key, required this.ground, super.child});
+  final void Function(Canvas canvas, Rect box) ground;
+
+  @override
+  RenderEdgesOnPoint createRenderObject(BuildContext context) => RenderEdgesOnPoint(ground);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderEdgesOnPoint renderObject) => renderObject.ground = ground;
+}
+
+class RenderEdgesOnPoint extends RenderProxyBox {
+  RenderEdgesOnPoint(this._ground);
+  void Function(Canvas canvas, Rect box) _ground;
+  set ground(void Function(Canvas canvas, Rect box) v) {
+    _ground = v;
+    markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final at = placeUnderOrigin(this);
+    double edge(double y) => at == null ? y : ((at.$1 + y * at.$2 + .5).floorToDouble() - at.$1) / at.$2;
+    context.canvas.save();
+    context.canvas.translate(offset.dx, offset.dy);
+    _ground(context.canvas, Rect.fromLTRB(0, edge(0), size.width, edge(size.height)));
+    context.canvas.restore();
+    super.paint(context, offset);
   }
 }

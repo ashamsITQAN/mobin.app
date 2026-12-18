@@ -33,6 +33,18 @@ class Project {
       notes = j['notes'] == true;
 
   final String id, name, kind, source;
+
+  /// Where the service's content comes from, in one line over it: its credit, and after it «عبر نظام فنار» when
+  /// Fanar feeds it (the web app's sourceLine(); until 18 Dec 2026 two small tags stood there, [kind] and [source],
+  /// and Ahmad had them removed). A feeder other than Fanar is named only when the credit does not name it already;
+  /// the app's own services and the reader's own notes have no such line.
+  String? get sourceLine {
+    final own = source.isEmpty || source == 'اقرأ' || source == 'مبين' || source == 'خاص بك';
+    final via = own ? '' : (source == 'فنار' ? 'عبر نظام فنار' : ((credit ?? '').contains(source) ? '' : 'عبر $source'));
+    final parts = [if ((credit ?? '').isNotEmpty) credit!, if (via.isNotEmpty) via];
+    return parts.isEmpty ? null : 'المصدر: ${parts.join('، ')}';
+  }
+
   final Level level;
   final String? groupName, group, short, credit, lang;
 

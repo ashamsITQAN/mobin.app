@@ -1,6 +1,6 @@
 // Every word of the place window's writing stands where the web app's stands. test/fixtures/web-words holds, for a
 // number of the window's states, each word of the web app's window with its left and right edges and the middle of its
-// height, as Chrome set them at 390 x 844 (mobin.app, 18 Dec 2026: DOM ranges, word by word). The same is read here
+// height, as Chrome set them at 390 x 844 (mobin.app, 18 Dec 2026, after the two tags over each service gave way to the source line: DOM ranges, word by word). The same is read here
 // from what the app laid out, and the two are held together word for word.
 import 'dart:convert';
 import 'dart:io';
@@ -76,10 +76,11 @@ void main() {
   final number = RegExp(r'^\([٠-٩]+\)$');
   const ayah = Place(page: 3, surah: 2, ayah: '2:7');
 
-  Future<void> check(WidgetTester tester, String state, Level level, List<String> keys, {bool byWord = false, double scrolled = 0}) async {
+  Future<void> check(WidgetTester tester, String state, Level level, List<String> keys, {String? word, double scrolled = 0}) async {
+    final byWord = word != null;
     await pumpApp(tester, page: 3, more: byWord ? const {'iqra-touch': 'word'} : const {});
     if (byWord) {
-      final g = await tester.startGesture(reader(tester).whereIs('2:8:3')!);
+      final g = await tester.startGesture(reader(tester).whereIs(word)!);
       await tester.pump(const Duration(milliseconds: 460));
       await g.up();
     } else {
@@ -105,11 +106,13 @@ void main() {
         if (m.boxes != 1 || t.boxes != 1) continue; // (a word of mixed direction is boxed in pieces: its neighbours hold it)
         expect(m.left, closeTo(t.left, .3), reason: '$state: left edge of «${m.text}» at ${t.middle}');
         expect(m.right, closeTo(t.right, .3), reason: '$state: right edge of «${m.text}» at ${t.middle}');
-        // (a browser draws a line from the nearest whole point, and tells its place before that rounding)
-        expect(m.middle, closeTo(t.middle, .8), reason: '$state: height of «${m.text}»');
+        // (a browser draws a line from the nearest whole point, and tells its place before that rounding: half a point
+        // at most; and it tells a word's box by the face's own height, which in a line of 24.7 stands a third of a
+        // point above the line's middle, where the box asked of the app is the line's)
+        expect(m.middle, closeTo(t.middle, .85), reason: '$state: height of «${m.text}»');
       }
     }
-    if (scrolled > 0) expect(position.maxScrollExtent, scrolled, reason: '$state: how far the content scrolls');
+    if (scrolled > 0) expect(position.maxScrollExtent, closeTo(scrolled, .01), reason: '$state: how far the content scrolls');
   }
 
   final states = <String, (Level, List<String>, double)>{
@@ -117,8 +120,8 @@ void main() {
     'ibn': (Level.ayah, ['sub-tafsir-ibn-katheer'], 0),
     'saadi': (Level.ayah, ['sub-tafsir-alsaadi'], 0),
     'tabari': (Level.ayah, ['sub-tafsir-altabari'], 0),
-    // (the whole text of al-Tabari on the ayah: 2168 words, 92 footnotes, page marks; the web app's content scrolls 9000)
-    'tabari-more': (Level.ayah, ['sub-tafsir-altabari', 'more'], 9000),
+    // (the whole text of al-Tabari on the ayah: 2168 words, 92 footnotes, page marks; the web app's content scrolls 8994)
+    'tabari-more': (Level.ayah, ['sub-tafsir-altabari', 'more'], 8994),
     'gharib': (Level.ayah, ['tab-lugha'], 0),
     'nahj': (Level.ayah, ['tab-lugha', 'sub-irab-nahj'], 0),
     'mufassal': (Level.ayah, ['tab-tajweed', 'sub-mufassal-tajweed'], 0),
@@ -128,8 +131,16 @@ void main() {
     'sciences': (Level.surah, ['tab-surah-sciences'], 0),
     'benefits': (Level.page, ['tab-page-benefits'], 0),
     'word': (Level.word, [], 0),
+    // the words of the ayah row by row (taken 18 Dec 2026, later the same day): the word in the mushaf's face, its
+    // text beside it on the same line of writing; and the readings, in rows and in a word's own window
+    'rows-maani': (Level.ayah, ['tab-lugha', 'sub-word-meanings'], 699),
+    'rows-irab': (Level.ayah, ['tab-lugha', 'sub-irab-word'], 1064),
+    'rows-sarf': (Level.ayah, ['tab-lugha', 'sub-sarf-word'], 1136),
+    'rows-qiraat': (Level.ayah, ['tab-qiraat-word'], 890),
+    'word-qiraat': (Level.word, ['tab-qiraat-word'], 0),
   };
+  const touched = {'word': '2:8:3', 'word-qiraat': '2:7:4'};
   for (final e in states.entries) {
-    testWidgets('every word stands where the web app\'s stands: ${e.key}', (tester) => check(tester, e.key, e.value.$1, e.value.$2, byWord: e.key == 'word', scrolled: e.value.$3));
+    testWidgets('every word stands where the web app\'s stands: ${e.key}', (tester) => check(tester, e.key, e.value.$1, e.value.$2, word: touched[e.key], scrolled: e.value.$3));
   }
 }

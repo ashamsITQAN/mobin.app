@@ -1,5 +1,5 @@
-// One service's entry for a place, as the web app's card() lays it out: what kind of content it is and whose, its
-// source, then the entry's own fields in their order: the text, «الربط» in its box, and the rest as a short list.
+// One service's entry for a place, as the web app's card() lays it out: the line of its source, then the entry's own
+// fields in their order: the text, «الربط» in its box, and the rest as a short list.
 import 'package:material_ui/material_ui.dart';
 
 import '../data/projects.dart';
@@ -8,6 +8,7 @@ import '../ui/exact_text.dart';
 import '../ui/on_point.dart';
 import '../ui/start_box.dart';
 import 'rich_text.dart';
+import 'word_rows.dart';
 
 /// What a card has to show.
 sealed class CardBody {
@@ -18,6 +19,13 @@ sealed class CardBody {
 class CardEntry extends CardBody {
   const CardEntry(this.entry);
   final Map<String, dynamic> entry;
+}
+
+/// The words of the ayah, each with the service's text for it.
+class CardWords extends CardBody {
+  const CardWords(this.rows, {required this.qiraat});
+  final List<WordRow> rows;
+  final bool qiraat;
 }
 
 /// A line said in place of an entry.
@@ -40,7 +48,7 @@ class CardWord extends CardBody {
 const _ui = 'IBM Plex Sans Arabic';
 
 class ContentCard extends StatelessWidget {
-  const ContentCard({super.key, required this.project, required this.body, required this.colors, required this.ayat, required this.rabt});
+  const ContentCard({super.key, required this.project, required this.body, required this.colors, required this.ayat, required this.rabt, this.picked, this.reveal = 0, this.onPick});
   final Project project;
   final CardBody body;
   final MobinColors colors;
@@ -48,35 +56,37 @@ class ContentCard extends StatelessWidget {
   /// The reader's choices: the Quran's words set apart in the text, and «الربط» shown.
   final bool ayat, rabt;
 
+  /// For the rows of words: the word chosen, a count that changes when its row is to be shown, and a touch on a row.
+  final String? picked;
+  final int reveal;
+  final ValueChanged<String>? onPick;
+
   @override
   Widget build(BuildContext context) {
     final c = colors, p = project, ui = TextStyle(fontFamily: _ui, color: c.ink, fontWeight: FontWeight.w400);
-    Widget tag(String t, {bool src = false}) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        border: Border.all(color: src ? c.mark : c.line),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: ExactText(t, style: ui.copyWith(fontSize: 11, color: src ? c.mark : c.muted), lineHeight: 17, hug: true),
-    );
     Widget para(String t) => OnPoint(
       child: ExactText(t, style: ui.copyWith(fontSize: 13, color: c.muted), lineHeight: 19),
     );
 
-    final rows = <Widget>[
-      Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: OnPoint(child: Wrap(spacing: 6, runSpacing: 6, children: [tag(p.kind), tag(p.source, src: true)])),
-      ),
-      if (p.credit != null) Padding(padding: const EdgeInsets.only(bottom: 6), child: para('المصدر: ${p.credit}')),
-    ];
+    final rows = <Widget>[if (p.sourceLine case final line?) Padding(padding: const EdgeInsets.only(bottom: 6), child: para(line))];
     final b = body;
     if (b is CardWord) {
       rows.add(para(b.words));
+    } else if (b is CardWords) {
+      if (b.rows.isEmpty) {
+        rows.add(para(b.qiraat ? 'لا خلاف بين القراء في كلمات هذه الآية.' : 'لا يوجد محتوى لهذه الآية.'));
+      } else {
+        if (b.qiraat) rows.add(para('تُعرض الكلمات التي فيها خلاف فقط؛ وبقية كلمات الآية لا خلاف فيها.'));
+        rows.add(WordRows(rows: b.rows, qiraat: b.qiraat, colors: c, picked: picked, reveal: reveal, onPick: onPick ?? (_) {}));
+      }
     } else if (b is CardEntry) {
       final list = <(String, String)>[];
       for (final e in b.entry.entries) {
         final k = e.key, v = e.value;
+        if (k == 'النص' && p.qiraat) {
+          rows.add(QirText(v, colors: c, inRow: false));
+          continue;
+        }
         if (k == 'النص') {
           final extra = b.entry['الهامش'];
           rows.add(

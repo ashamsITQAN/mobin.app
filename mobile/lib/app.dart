@@ -57,17 +57,24 @@ class _MobinAppState extends State<MobinApp> {
           _theme = theme;
           widget.store.set('theme', theme);
         });
-        return _Look(
-          colors: colors,
-          theme: _theme,
-          choose: choose,
-          toggle: () => choose(dark ? 'light' : 'dark'),
-          // (where the reader writes: the marker and what is selected in the app's own colours)
-          child: TextSelectionTheme(
-            data: TextSelectionThemeData(cursorColor: colors.ink, selectionColor: colors.tintStrong, selectionHandleColor: colors.accent),
-            child: DefaultTextStyle(
-              style: TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 15, color: colors.ink),
-              child: child!,
+        // The size of writing is the app's own, as the web app's is: the phone's setting for the size of letters does
+        // not reach a web page of this kind, and every box here is measured for the writing it holds (on a phone set
+        // to larger letters the chips wrapped, a line of the source fell over the text under it, and the writing of
+        // the small tags was cut: Ahmad's phone, 18 Dec 2026). The reader's own enlargement is the app's «حجم النص».
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
+          child: _Look(
+            colors: colors,
+            theme: _theme,
+            choose: choose,
+            toggle: () => choose(dark ? 'light' : 'dark'),
+            // (where the reader writes: the marker and what is selected in the app's own colours)
+            child: TextSelectionTheme(
+              data: TextSelectionThemeData(cursorColor: colors.ink, selectionColor: colors.tintStrong, selectionHandleColor: colors.accent),
+              child: DefaultTextStyle(
+                style: TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 15, color: colors.ink),
+                child: child!,
+              ),
             ),
           ),
         );

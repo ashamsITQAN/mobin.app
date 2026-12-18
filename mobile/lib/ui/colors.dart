@@ -16,12 +16,16 @@ class MobinColors {
     required this.tint,
     required this.tintStrong,
     required this.gharib,
+    required this.qir,
   });
   final bool dark;
   final Color bg, paper, ink, muted, line, accent, mark, panel, banner, tint, tintStrong;
 
   /// The words of the ghareeb, on the page and where an entry quotes them.
   final Color gharib;
+
+  /// The readings: the names of the readers in a word's readings (and later the words they differ on, on the page).
+  final Color qir;
 
   /// The surah and juz at the head of a page: color-mix(in srgb, ink 60%, muted).
   Color get headInk => Color.lerp(muted, ink, 0.6)!;
@@ -40,6 +44,7 @@ class MobinColors {
     tint: Color.fromRGBO(13, 104, 88, .13),
     tintStrong: Color.fromRGBO(13, 104, 88, .26),
     gharib: Color(0xFFB0362B),
+    qir: Color(0xFF7A35B5),
   );
   static const night = MobinColors(
     dark: true,
@@ -55,6 +60,7 @@ class MobinColors {
     tint: Color.fromRGBO(98, 205, 182, .16),
     tintStrong: Color.fromRGBO(98, 205, 182, .32),
     gharib: Color(0xFFFF9D8A),
+    qir: Color(0xFFCFA3FF),
   );
 }
 

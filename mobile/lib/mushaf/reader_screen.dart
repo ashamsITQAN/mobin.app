@@ -1018,6 +1018,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                 store: widget.store,
                                 memory: _sheetMemory,
                                 pageOf: widget.source.peek,
+                                ayat: widget.ayat,
                                 gharib: gharibWords,
                                 onLevel: setLevel,
                                 onStep: step,

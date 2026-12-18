@@ -248,6 +248,9 @@ InlineSpan _quote(String text, double size, double height, double k, Color color
   );
 }
 
+/// A word in the mushaf's face by itself (with the letters that face lacks written in the next, as a browser does).
+InlineSpan quranWord(String text, double size, Color color) => _quote(text, size, 1, 1, color);
+
 /// How a paragraph of an entry is written: the web app's `.proj p.text`. Sizes are given times [k] (see [Scaled]).
 TextStyle textStyle(MobinColors c, {double size = 18, double height = 2, Color? color, double k = 1}) =>
     TextStyle(fontFamily: _naskh, fontSize: size * k, height: height, leadingDistribution: TextLeadingDistribution.even, color: color ?? c.ink, fontWeight: FontWeight.w400);
