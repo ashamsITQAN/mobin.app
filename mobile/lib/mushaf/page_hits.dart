@@ -47,20 +47,18 @@ class PageHits {
 
   static PageHits _make(MushafPage page, PageLayout layout) {
     // a node's ink where the layout has put it
-    Rect placed(MNode n) {
-      var dy = 0.0;
-      for (MNode? a = n; a != null; a = a.parent) {
-        dy += layout.moves[a] ?? 0;
-      }
-      return n.box!.shift(Offset(0, dy));
-    }
+    Rect placed(MNode n) => layout.placed(n);
 
+    // (the rows of words: the printed lines, or the rows of the reflowed view)
     final rows = <_Row>[];
-    for (final line in page.lines) {
-      final ws = line.byClass('word').where((w) => w.box != null).toList();
+    final source = layout.rows != null
+        ? [for (final (i, r) in layout.rows!.indexed) (i, r)]
+        : [for (final line in page.lines) (int.tryParse(line['data-line'] ?? '') ?? 0, line.byClass('word').toList())];
+    for (final (n, words) in source) {
+      final ws = words.where((w) => w.box != null).toList();
       if (ws.isEmpty) continue;
       final rs = ws.map(placed).toList();
-      rows.add(_Row(int.tryParse(line['data-line'] ?? '') ?? 0, ws, rs, rs.map((r) => r.top).reduce(math.min), rs.map((r) => r.bottom).reduce(math.max)));
+      rows.add(_Row(n, ws, rs, rs.map((r) => r.top).reduce(math.min), rs.map((r) => r.bottom).reduce(math.max)));
     }
     // Printed lines sit at an even pitch: a straight line is fitted through the lines' ink centres and every line gets
     // a channel of one pitch around its fitted centre, reaching (nearly) halfway to its neighbours.
@@ -98,7 +96,7 @@ class PageHits {
       }
     }
 
-    const cap = 3.0;
+    final cap = layout.rows != null ? 14.0 : 3.0; // (lines set again are spaced more widely)
     for (final l in rows) {
       final order = List.generate(l.boxes.length, (i) => i)..sort((i, j) => l.boxes[i].left.compareTo(l.boxes[j].left));
       for (var k = 0; k < order.length; k++) {
@@ -123,8 +121,14 @@ class PageHits {
     final content = page.content?.box, banners = <SurahBanner>[];
     for (final n in page.root.byClass('surah-name')) {
       if (n.box == null || content == null) continue;
-      final u = double.tryParse(n['data-scale'] ?? '') ?? 1, b = placed(n);
-      banners.add(SurahBanner(n, Rect.fromLTRB(content.left, b.top - 3.2 * u, content.right, b.bottom + 3.2 * u), int.tryParse(n['data-sid'] ?? '') ?? 0));
+      final u = double.tryParse(n['data-scale'] ?? '') ?? 1, b = n.box!;
+      // (the painter's own: in the reflowed view, as wide as the writing where it now lies, the rest scaled with its line)
+      Shift? s;
+      for (MNode? a = n; a != null && s == null; a = a.parent) {
+        s = layout.shifts[a];
+      }
+      final c = layout.content, l = c == null ? content.left : (c.left - (s?.dx ?? 0)) / (s?.k ?? 1), r = c == null ? content.right : (c.right - (s?.dx ?? 0)) / (s?.k ?? 1);
+      banners.add(SurahBanner(n, layout.placed(n, Rect.fromLTRB(l, b.top - 3.2 * u, r, b.bottom + 3.2 * u)), int.tryParse(n['data-sid'] ?? '') ?? 0));
     }
     return PageHits._(words, marks, banners);
   }

@@ -19,6 +19,7 @@ import '../data/mine.dart';
 import '../data/store.dart';
 import '../data/tajweed.dart';
 import '../mushaf/page_painter.dart' show PagePainter;
+import '../mushaf/tafsir_view.dart' show tvAll, tvNames, tvSetOf, tvChoose;
 import '../sheet/note_card.dart' show noteDates, noteText;
 import '../space/space_window.dart' show fmtTime, noteWhere, sortedNotes;
 import '../sync/drive.dart';
@@ -542,6 +543,94 @@ class SettingsSheetState extends State<SettingsSheet> {
 
   static const _hints = 'تعيد عرض جولة التعريف بخدمات التطبيق، أو بأدوات شريط التسميع، أو ما أُضيف إلى التطبيق مؤخرًا.';
 
+  /// «ما يظهر تحت كل آية» (the «آية وتفسير» view): a box to tick for each short service, in columns at least 170 wide.
+  Widget _tvRow() {
+    final on = tvSetOf(store);
+    return _group('tv', 'ما يظهر تحت كل آية', [
+      LayoutBuilder(
+        builder: (context, box) {
+          final cols = ((box.maxWidth + 12) / 182).floor().clamp(1, tvAll.length), w = (box.maxWidth - 12 * (cols - 1)) / cols;
+          return Wrap(
+            spacing: 12,
+            runSpacing: 6,
+            children: [
+              for (final id in tvAll)
+                if (tvNames[id] case final name?)
+                  SizedBox(
+                    width: w,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: _Tick(key: ValueKey('tv-$id'), label: name, on: on.contains(id), colors: c, size: 14, accent: true, onTurn: (v) => _change(() => tvChoose(store, id, v))),
+                    ),
+                  ),
+            ],
+          );
+        },
+      ),
+      _note('لغة المختصر تُختار من قسم «المحتوى». التفاسير الطويلة تبقى في نافذة الآية.', above: 2),
+    ]);
+  }
+
+  /// «حجم النص» (the flow view): «−», the slider, «+», and the size in hundreds; from 1.2 to 3 by fifths.
+  Widget _zoomRow() {
+    final z = ((double.tryParse(store.get('zoom', '1.4')) ?? 1.4).clamp(1.2, 3.0) * 5).roundToDouble() / 5;
+    void set(double v) => _change(() => store.set('zoom', '${((v.clamp(1.2, 3.0) * 5).roundToDouble() / 5)}'));
+    Widget step(String sign, String label, double to, Key key) => Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: key,
+        behavior: HitTestBehavior.opaque,
+        onTap: () => set(to),
+        child: Container(
+          width: 40,
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: c.panel,
+            border: Border.all(color: c.line),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(sign, style: _ui.copyWith(fontSize: 22, height: 1)),
+        ),
+      ),
+    );
+    return _frame(
+      id: 'zoom',
+      first: false,
+      parts: [
+        Row(
+          children: [
+            Expanded(child: _name('zoom', 'حجم النص')),
+            const SizedBox(width: 10),
+            step('−', 'تصغير النص', z - .2, const ValueKey('zoom-out')),
+            const SizedBox(width: 8),
+            Semantics(
+              slider: true,
+              label: 'حجم النص',
+              value: '${ar((z * 100).round())}٪',
+              child: _ZoomSlider(value: z, colors: c, onPick: set),
+            ),
+            const SizedBox(width: 8),
+            step('+', 'تكبير النص', z + .2, const ValueKey('zoom-in')),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 48,
+              child: Text(
+                '${ar((z * 100).round())}٪',
+                key: const ValueKey('zoom-val'),
+                textAlign: TextAlign.center,
+                style: _ui.copyWith(fontSize: 15, height: 22 / 15, color: c.muted),
+              ),
+            ),
+          ],
+        ),
+        if (_info.contains('zoom')) _explain(const ['حجم الخط في عرض «تكبير وتصغير النص». الأسطر تتوزّع على عرض الشاشة.']),
+      ],
+    );
+  }
+
   List<Widget> _mushaf() {
     final view = store.get('view', 'print'), touch = store.get('touch', 'ayah'), byWord = touch == 'word', quick = _on('wtapon', true);
     final shown = wordTap;
@@ -559,10 +648,18 @@ class SettingsSheetState extends State<SettingsSheet> {
         'view',
         'طريقة عرض المصحف',
         chosen: view,
-        choices: const [_Choice('print', 'مطابق للمطبوع'), _Choice('flow', 'تكبير وتصغير النص', later: true), _Choice('tafsir', 'آية وتفسير', later: true)],
+        choices: const [_Choice('print', 'مطابق للمطبوع'), _Choice('flow', 'تكبير وتصغير النص'), _Choice('tafsir', 'آية وتفسير')],
         onPick: (v) => _change(() => store.set('view', v)),
-        info: const ['كل صفحة كما هي في المصحف المطبوع، سطرًا بسطر.'],
+        info: [
+          view == 'tafsir'
+              ? 'صفحة طولية: كل آية برسم المصحف وتحتها ما تختاره من التفاسير المختصرة ومعاني الكلمات. لمس الآية يفتح نافذتها الكاملة.'
+              : view == 'flow'
+              ? 'تُعرض كلمات الصفحة نفسها برسم المصحف في أسطر أكبر، صفحةً صفحة، وتُمرَّر الصفحة إلى أسفل. أرقام الصفحات كما في المطبوع.'
+              : 'كل صفحة كما هي في المصحف المطبوع، سطرًا بسطر.',
+        ],
       ),
+      if (view == 'flow') _zoomRow(),
+      if (view == 'tafsir') _tvRow(),
       if (view == 'print') ...[
         _pick(
           'mode',
@@ -1570,9 +1667,13 @@ class _TickSign extends CustomPainter {
 
 /// A small box to tick with its word after it, as a browser draws one.
 class _Tick extends StatelessWidget {
-  const _Tick({super.key, required this.label, required this.on, required this.colors, required this.onTurn});
+  const _Tick({super.key, required this.label, required this.on, required this.colors, required this.onTurn, this.size = 15, this.accent = false});
   final String label;
   final bool on;
+
+  /// The word's size; and whether the box is filled with the app's colour (accent-color), not the browser's blue.
+  final double size;
+  final bool accent;
   final MobinColors colors;
   final ValueChanged<bool> onTurn;
 
@@ -1593,12 +1694,12 @@ class _Tick extends StatelessWidget {
             const SizedBox(width: 3),
             Padding(
               padding: const EdgeInsets.only(top: 3),
-              child: CustomPaint(size: const Size(13, 13), painter: _TickBox(on, colors.dark)),
+              child: CustomPaint(size: const Size(13, 13), painter: _TickBox(on, colors.dark, accent ? colors.accent : null)),
             ),
             const SizedBox(width: 4),
             Text(
               ' $label',
-              style: TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 15, height: 22 / 15, color: colors.ink),
+              style: TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: size, height: 22 / size, color: colors.ink),
             ),
           ],
         ),
@@ -1608,8 +1709,9 @@ class _Tick extends StatelessWidget {
 }
 
 class _TickBox extends CustomPainter {
-  const _TickBox(this.on, this.dark);
+  const _TickBox(this.on, this.dark, [this.fill]);
   final bool on, dark;
+  final Color? fill;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1624,7 +1726,7 @@ class _TickBox extends CustomPainter {
       );
       return;
     }
-    canvas.drawRRect(box, Paint()..color = dark ? const Color(0xFF99C8FF) : const Color(0xFF0075FF));
+    canvas.drawRRect(box, Paint()..color = fill ?? (dark ? const Color(0xFF99C8FF) : const Color(0xFF0075FF)));
     canvas.drawPath(
       Path()
         ..moveTo(3, 6.7)
@@ -1638,7 +1740,7 @@ class _TickBox extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TickBox old) => old.on != on || old.dark != dark;
+  bool shouldRepaint(_TickBox old) => old.on != on || old.dark != dark || old.fill != fill;
 }
 
 /// The choices of a setting side by side in one frame, each the same width (or [byWord]); the chosen one is filled. A name too long
@@ -1843,4 +1945,57 @@ class _LetterI extends CustomPainter {
 
   @override
   bool shouldRepaint(_LetterI old) => old.color != color;
+}
+
+/// The browser's slider (input type=range, from right to left in Arabic): a track 8 high on a 16 line, filled in the
+/// accent from its start (the right) to the knob, and a knob of 15 in the accent; 2 of margin round it.
+class _ZoomSlider extends StatelessWidget {
+  const _ZoomSlider({required this.value, required this.colors, required this.onPick});
+  final double value;
+  final MobinColors colors;
+  final ValueChanged<double> onPick;
+
+  static const _w = 64.0, _knob = 15.0;
+  double _at(double x) => 1.2 + ((_w - _knob / 2 - x) / (_w - _knob)).clamp(0.0, 1.0) * 1.8;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(2),
+    child: GestureDetector(
+      key: const ValueKey('zoom'),
+      behavior: HitTestBehavior.opaque,
+      onTapUp: (d) => onPick(_at(d.localPosition.dx)),
+      onHorizontalDragEnd: (_) {},
+      onHorizontalDragUpdate: (d) => onPick(_at(d.localPosition.dx)),
+      child: CustomPaint(size: const Size(_w, 16), painter: _Range((value - 1.2) / 1.8, colors.accent)),
+    ),
+  );
+}
+
+class _Range extends CustomPainter {
+  const _Range(this.t, this.accent);
+  final double t;
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final track = RRect.fromRectAndRadius(Rect.fromLTWH(0, size.height / 2 - 4, size.width, 8), const Radius.circular(4));
+    final x = size.width - 7.5 - t * (size.width - 15);
+    canvas.drawRRect(track, Paint()..color = const Color(0xFFEFEFEF));
+    canvas.drawRRect(
+      track.deflate(.25),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = .5
+        ..color = const Color(0xFFB2B2B2),
+    );
+    canvas.save();
+    canvas.clipRRect(track);
+    canvas.drawRect(Rect.fromLTRB(x, 0, size.width, size.height), Paint()..color = accent);
+    canvas.restore();
+    canvas.drawCircle(Offset(x, size.height / 2), 7.5, Paint()..color = accent);
+  }
+
+  @override
+  bool shouldRepaint(_Range old) => old.t != t || old.accent != accent;
 }

@@ -6,8 +6,15 @@ import 'dart:ui';
 
 import 'page_data.dart';
 
+/// Where an element of the page is set again: drawn [k] times its size, then moved by [dx], [dy] (page units).
+class Shift {
+  const Shift(this.k, this.dx, this.dy);
+  final double k, dx, dy;
+  Rect of(Rect r) => Rect.fromLTRB(r.left * k + dx, r.top * k + dy, r.right * k + dx, r.bottom * k + dy);
+}
+
 class PageLayout {
-  PageLayout(this.viewBox, this.moves, this.height, this.opensWithBanner);
+  PageLayout(this.viewBox, this.moves, this.height, this.opensWithBanner, {this.shifts = const {}, this.hidden = const {}, this.rows, this.content});
 
   /// The part of the page that is shown, in page units.
   final Rect viewBox;
@@ -20,6 +27,26 @@ class PageLayout {
 
   /// A page that opens with a surah's banner drops the gold line above its text.
   final bool opensWithBanner;
+
+  /// The page's words set again in bigger lines («تكبير وتصغير النص», [flowLayout]): where each element moved, what
+  /// is not drawn (a prostration's rule over its words, which cannot follow them), the rows of words as they now
+  /// stand, and the box of the writing where it now lies.
+  final Map<MNode, Shift> shifts;
+  final Set<MNode> hidden;
+  final List<List<MNode>>? rows;
+  final Rect? content;
+
+  /// A node's ink where the layout has put it.
+  Rect placed(MNode n, [Rect? box]) {
+    var r = box ?? n.box!;
+    var dy = 0.0;
+    for (MNode? a = n; a != null; a = a.parent) {
+      dy += moves[a] ?? 0;
+      final s = shifts[a];
+      if (s != null) r = s.of(r);
+    }
+    return dy == 0 ? r : r.shift(Offset(0, dy));
+  }
 
   /// The page as printed, whole.
   static PageLayout printed(MushafPage page, double height) => PageLayout(Rect.fromLTWH(0, 0, page.width, page.height), const {}, height, (_measures[page] ??= _Measure(page)).opens(const {}));

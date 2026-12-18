@@ -66,6 +66,7 @@ import '../settings/settings_sheet.dart';
 import 'page_painter.dart';
 import 'page_shell.dart';
 import 'page_source.dart';
+import 'tafsir_view.dart';
 
 class ReaderScreen extends StatefulWidget {
   const ReaderScreen({
@@ -304,6 +305,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     _press?.mark?.cancel();
     _press?.open?.cancel();
     _slide.dispose();
+    _stageScroll.dispose();
     _refitEase.dispose();
     _refit.dispose();
     _zoom.dispose();
@@ -1983,7 +1985,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       }
       // a quick swipe up or down, not from the screen's edges (the system's own gestures)
       final h = MediaQuery.sizeOf(context).height;
-      if (ms <= 700 && dy.abs() >= 70 && dy.abs() >= dx.abs() * 1.5 && d.at.dy >= 40 && d.at.dy <= h - 40) {
+      // (not where the page scrolls up and down: its swipe is for scrolling)
+      final scrolls = _stageScroll.hasClients && _stageScroll.position.maxScrollExtent > 4;
+      if (ms <= 700 && dy.abs() >= 70 && dy.abs() >= dx.abs() * 1.5 && d.at.dy >= 40 && d.at.dy <= h - 40 && !scrolls) {
         if (dy < 0 && !_full) setFull(true);
         if (dy > 0 && _full) setFull(false);
       }
@@ -2373,7 +2377,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                       Positioned(
                         key: const ValueKey('search'),
                         right: 10,
-                        bottom: _playing ? math.max(64, _playerHeight + 9) : 46, // (above the player while it is there)
+                        // (above the player while it is there; 12 from the foot where the page is not fitted to the screen)
+                        bottom: _playing ? math.max(64, _playerHeight + 9) : (boxed ? 12 : 46),
                         child: IgnorePointer(
                           // (while reciting, the floating search steps aside: the page is the reader's)
                           ignoring: !_dock || _reciting || wide,
@@ -2921,7 +2926,16 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   /// The page is fitted to the screen (a phone held upright) as the web app's measure() says: the stage less its
   /// padding narrower than 700 and taller than a quarter more than its width. Elsewhere the page is a box of its own
   /// ([BoxedPage]) that scrolls when it is taller than the screen.
+  /// «طريقة عرض المصحف»: "print" (as printed), "flow" (the words set again bigger) or "tafsir" (each ayah with its
+  /// content under it); and the size of the writing set again.
+  String get view => widget.store.get('view', 'print');
+  double get textZoom => ((double.tryParse(widget.store.get('zoom', '1.4')) ?? 1.4).clamp(1.2, 3.0) * 5).roundToDouble() / 5;
+
+  /// The stage of a view whose page scrolls down (the flow and the ayah-and-tafsir views).
+  final _stageScroll = ScrollController();
+
   bool _fits(BoxConstraints stage) {
+    if (view != 'print') return false; // (those views are pages that scroll down, as on a wider screen)
     final w = stage.maxWidth - (_full ? 18 : 32), h = stage.maxHeight - (_full ? 0 : _barHeight) - (_full ? 14 : 20);
     return w < 700 && h > w * 1.25;
   }
@@ -2963,8 +2977,13 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     final top = _barRoom, foot = _foot, room = stage.maxHeight - top - foot;
     final w = stage.maxWidth - (_full ? 18 : 32), h = room - (_full ? 14 : 20);
     final mode = widget.store.get('mode', 'auto'), fitTwo = ((w - 6) / 2 - 14) / BoxedPage.ratio, two = math.min(h - 99, fitTwo);
+    final scrolls = view != 'print', flow = view == 'flow' ? textZoom : null;
     double art;
-    if (mode == '2' && w >= 700 && h - 99 >= 400) {
+    if (scrolls) {
+      // one page, as wide as is comfortable; its height follows what it holds
+      _cols = 1;
+      art = (math.min(w, flow != null ? 640 : 620) - 14) / BoxedPage.ratio;
+    } else if (mode == '2' && w >= 700 && h - 99 >= 400) {
       _cols = 2;
       art = math.min(fitTwo, h - 99);
     } else if (mode == 'auto' && w >= 700 && two >= 360) {
@@ -3002,6 +3021,28 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         open(_placeOf(n), Level.page);
       },
       onButtonDown: () => _onButton = true,
+      flow: flow,
+      body: view == 'tafsir'
+          ? (pg) => TafsirBody(
+              page: pg,
+              number: n,
+              meta: widget.meta,
+              colors: c,
+              projects: widget.projects,
+              content: widget.content,
+              ayat: widget.ayat,
+              store: widget.store,
+              marks: _marksFor(n),
+              onAyah: (k) {
+                _page = n;
+                open(Place(page: n, surah: int.parse(k.split(':').first), ayah: k), Level.ayah);
+              },
+              onSurah: (s) {
+                _page = n;
+                open(_placeOf(n, s), Level.surah);
+              },
+            )
+          : null,
     );
     final shown = _shown, frame = BoxedPage.widthFor(art) * shown.length + (shown.length - 1) * (spine ? 0 : 6) + 28;
     if (frame != _frame) {
@@ -3011,20 +3052,22 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       });
     }
     final left = math.max(0, (stage.maxWidth - pad.horizontal - (frame - 28)) / 2).roundToDouble();
-    tabs = tabSize(pad.left + left);
+    tabs = scrolls ? null : tabSize(pad.left + left);
     return Padding(
       padding: EdgeInsets.only(top: top, bottom: foot),
       child: ColoredBox(
         color: c.bg,
         child: SingleChildScrollView(
-          key: const ValueKey('stage-scroll'),
+          // (a page turned in a view that scrolls starts at its top)
+          key: scrolls ? ValueKey('stage-scroll-$_page') : const ValueKey('stage-scroll'),
+          controller: scrolls ? _stageScroll : null,
           padding: pad,
           // (in the middle of the stage on whole points, as the browser sets the pages by their margins, auto: half
           // of what is left on each side, rounded)
           child: Container(
             width: stage.maxWidth - pad.horizontal,
             alignment: Alignment.topLeft,
-            padding: EdgeInsets.only(left: left, top: math.max(0, (room - pad.vertical - BoxedPage.heightFor(art)) / 2).roundToDouble()),
+            padding: EdgeInsets.only(left: left, top: scrolls ? 0 : math.max(0, (room - pad.vertical - BoxedPage.heightFor(art)) / 2).roundToDouble()),
             child: shown.length == 1
                 ? page(shown.single)
                 : Row(

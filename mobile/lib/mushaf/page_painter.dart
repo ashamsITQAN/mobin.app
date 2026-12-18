@@ -292,8 +292,10 @@ class PagePainter extends CustomPainter {
     final content = page.content?.box;
     final marks = rc != null || lit.marks.isEmpty ? null : MarkInk(lit.marks, colors);
     final paper = Paint()..color = colors.paper, faded = Map<Paint, Paint>.identity();
+    Shift? set; // the shift of the element being drawn, in the reflowed view
     void draw(MNode n, Paint ink, [Map<int, String>? tj, int? at, bool hidden = false]) {
-      final dy = layout.moves[n];
+      if (layout.hidden.isNotEmpty && layout.hidden.contains(n)) return;
+      final dy = layout.moves[n], shift = layout.shifts[n], outer = set;
       if (n.isWord && faint.isNotEmpty && faint.contains(n)) hidden = true;
       // (the recitation hides a word altogether until it is read, and an ayah's number with it when the reader chose that)
       if (rc != null && rc.hide) {
@@ -308,6 +310,12 @@ class PagePainter extends CustomPainter {
       if (dy != null) {
         canvas.save();
         canvas.translate(0, dy);
+      }
+      if (shift != null) {
+        canvas.save();
+        canvas.translate(shift.dx, shift.dy);
+        canvas.scale(shift.k);
+        set = shift;
       }
       // (the word open in the window, or found, is written in the accent colour whatever colours it had)
       if (chosen.isNotEmpty && chosen.contains(n)) {
@@ -331,7 +339,9 @@ class PagePainter extends CustomPainter {
         // the surah's banner lies under its name, as wide as the page's writing
         if (n.cls == 'surah-name' && n.box != null && content != null) {
           final u = double.tryParse(n['data-scale'] ?? '') ?? 1, sid = int.tryParse(n['data-sid'] ?? '');
-          final r = RRect.fromRectAndRadius(Rect.fromLTRB(content.left, n.box!.top - 3.2 * u, content.right, n.box!.bottom + 3.2 * u), Radius.circular(2.5 * u));
+          // (set again, as wide as the writing where it now lies)
+          final c = layout.content, l = c == null ? content.left : (c.left - (set?.dx ?? 0)) / (set?.k ?? 1), r0 = c == null ? content.right : (c.right - (set?.dx ?? 0)) / (set?.k ?? 1);
+          final r = RRect.fromRectAndRadius(Rect.fromLTRB(l, n.box!.top - 3.2 * u, r0, n.box!.bottom + 3.2 * u), Radius.circular(2.5 * u));
           final open = sid != null && sid == lit.surah, pressed = sid != null && sid == lit.pressedSurah;
           // (a surah the reader wrote a note on: its banner in the note's colour)
           final noted = sid == null ? null : ground.noted['surah:$sid'];
@@ -347,6 +357,10 @@ class PagePainter extends CustomPainter {
         for (final c in n.children) {
           draw(c, ink, tj, at, hidden);
         }
+      }
+      if (shift != null) {
+        canvas.restore();
+        set = outer;
       }
       if (dy != null) canvas.restore();
     }

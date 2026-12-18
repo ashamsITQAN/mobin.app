@@ -103,7 +103,7 @@ class _Geo {
 }
 
 class AyahBlock extends StatelessWidget {
-  const AyahBlock({super.key, required this.ink, required this.colors, this.word, this.marks = PageMarks.none, this.onWord, this.maxHeight = double.infinity});
+  const AyahBlock({super.key, required this.ink, required this.colors, this.word, this.marks = PageMarks.none, this.onWord, this.maxHeight = double.infinity, this.maxWidth = 500});
   final AyahInk ink;
   final MobinColors colors;
 
@@ -117,6 +117,9 @@ class AyahBlock extends StatelessWidget {
   final ValueChanged<MNode>? onWord;
   final double maxHeight;
 
+  /// (in the window 500 at most; under «آية وتفسير» as wide as what is under it)
+  final double maxWidth;
+
   @override
   Widget build(BuildContext context) {
     final c = colors;
@@ -125,7 +128,7 @@ class AyahBlock extends StatelessWidget {
       label: onWord != null ? 'نص الآية برسم المصحف، المس كلمة لعرض محتواها' : 'نص الآية برسم المصحف',
       excludeSemantics: true,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 500, maxHeight: maxHeight),
+        constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight),
         child: SizedBox(
           width: double.infinity,
           child: StartBox(

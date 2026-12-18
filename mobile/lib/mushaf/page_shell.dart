@@ -8,6 +8,7 @@ import '../data/meta.dart';
 import '../ui/colors.dart';
 import '../ui/icons.dart';
 import 'page_data.dart';
+import 'page_flow.dart';
 import 'margin_tabs.dart';
 import 'page_hits.dart';
 import 'page_layout.dart';
@@ -264,12 +265,20 @@ class BoxedPage extends StatelessWidget {
     this.onSurah,
     this.onNumber,
     this.onButtonDown,
+    this.flow,
+    this.body,
   });
   final int number;
   final Meta meta;
   final PageSource source;
   final MobinColors colors;
   final double artHeight;
+
+  /// «تكبير وتصغير النص»: the page's words set again this much bigger ([flowLayout]), the drawing as tall as its rows.
+  final double? flow;
+
+  /// «آية وتفسير»: what stands in the drawing's place, as tall as it is (each ayah as printed with what is chosen under it).
+  final Widget Function(MushafPage page)? body;
 
   /// The size of the squares beside the page ([MarginSquare]), or null where the screen has no room for them.
   final double? tabs;
@@ -340,12 +349,12 @@ class BoxedPage extends StatelessWidget {
       ),
     );
     final line = colors.line, paper = colors.paper, side = right ? 1.0 : -1.0;
-    final art = artHeight.roundToDouble();
+    final grows = flow != null || body != null; // (as tall as what it holds: the page scrolls down)
     return RibbonHost(
       marked: marked,
       builder: (markKey) => SizedBox(
         width: widthFor(artHeight),
-        height: heightFor(artHeight),
+        height: grows ? null : heightFor(artHeight),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: paper,
@@ -371,8 +380,15 @@ class BoxedPage extends StatelessWidget {
             initialData: source.peek(number),
             builder: (context, snap) {
               final page = snap.data;
-              final layout = page == null ? null : PageLayout.printed(page, art - 2);
-              face?.show(page, layout);
+              var art = artHeight.roundToDouble();
+              final layout = page == null
+                  ? null
+                  : flow != null
+                  ? flowLayout(page, flow!)
+                  : PageLayout.printed(page, art - 2);
+              // (the drawing as wide as the page less its sides, and as tall as its rows: Math.round(clientWidth * H / W))
+              if (flow != null && layout != null) art = ((widthFor(artHeight) - 14) * layout.viewBox.height / layout.viewBox.width).roundToDouble() + 2;
+              face?.show(page, body != null ? null : layout);
               // the squares beside the page: the drawing is 59 down (the line round the box and the head), inside the
               // gold lines, 6 in from the sides
               final width = widthFor(artHeight), size = tabs;
@@ -400,6 +416,7 @@ class BoxedPage extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.all(1),
                     child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         SizedBox(
                           key: const ValueKey('page-head'),
@@ -422,7 +439,7 @@ class BoxedPage extends StatelessWidget {
                         ),
                         Container(
                           key: const ValueKey('page-art'),
-                          height: art,
+                          height: body != null && page != null ? null : art,
                           margin: const EdgeInsets.symmetric(horizontal: 6),
                           decoration: BoxDecoration(
                             border: Border(
@@ -434,6 +451,8 @@ class BoxedPage extends StatelessWidget {
                               ? Center(
                                   child: Text(snap.hasError ? 'تعذّر تحميل الصفحة. أعد المحاولة.' : 'جارٍ تحميل الصفحة…', style: TextStyle(color: colors.muted, fontSize: 15)),
                                 )
+                              : body != null
+                              ? body!(page)
                               : Semantics(
                                   container: true,
                                   image: true,

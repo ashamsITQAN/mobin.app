@@ -94,6 +94,7 @@ class ContentCard extends StatelessWidget {
     this.onJump,
     this.onRules,
     this.onShow,
+    this.bare = false,
   });
   final Project project;
   final CardBody body;
@@ -116,6 +117,10 @@ class ContentCard extends StatelessWidget {
   /// A touch on one of the page's subjects: its ayat on the page.
   final ValueChanged<Set<String>>? onShow;
 
+  /// Under an ayah in «آية وتفسير» (the web app's .tv-body): no line of the source, «الربط» 8 below the text, the
+  /// rest of the entry in the face of the text.
+  final bool bare;
+
   @override
   Widget build(BuildContext context) {
     final c = colors, p = project, ui = TextStyle(fontFamily: _ui, color: c.ink, fontWeight: FontWeight.w400);
@@ -125,7 +130,7 @@ class ContentCard extends StatelessWidget {
 
     // (the recurring phrases name their source under the list, and nothing over it)
     final rows = <Widget>[
-      if (!p.mut)
+      if (!p.mut && !bare)
         if (p.sourceLine case final line?) Padding(padding: const EdgeInsets.only(bottom: 6), child: para(line)),
     ];
     final b = body;
@@ -171,7 +176,7 @@ class ContentCard extends StatelessWidget {
           if (!rabt) continue;
           rows.add(
             Padding(
-              padding: const EdgeInsets.only(top: 16),
+              padding: EdgeInsets.only(top: bare ? 8 : 16),
               child: Semantics(
                 label: 'الربط بين الآيات',
                 container: true,
@@ -203,7 +208,10 @@ class ContentCard extends StatelessWidget {
                     Padding(
                       padding: EdgeInsetsDirectional.only(top: i > 0 ? 4 : 0, end: 14),
                       child: OnPoint(
-                        child: Text(k, style: ui.copyWith(fontSize: 14, height: 1.5, color: c.muted)),
+                        child: Text(
+                          k,
+                          style: ui.copyWith(fontSize: bare ? 12.5 : 14, height: bare ? 32.3 / 12.5 : 1.5, color: c.muted),
+                        ),
                       ),
                     ),
                     Padding(
@@ -215,7 +223,7 @@ class ContentCard extends StatelessWidget {
                             alignment: AlignmentDirectional.topStart,
                             child: Text(
                               v,
-                              style: TextStyle(fontFamily: 'Amiri', fontSize: 16, height: 1.75, color: c.ink, fontWeight: FontWeight.w400),
+                              style: TextStyle(fontFamily: 'Amiri', fontSize: bare ? 17 : 16, height: bare ? 1.9 : 1.75, color: c.ink, fontWeight: FontWeight.w400),
                             ),
                           ),
                         ),
@@ -229,7 +237,7 @@ class ContentCard extends StatelessWidget {
       }
     }
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: EdgeInsets.symmetric(vertical: bare ? 0 : 6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
     );
   }
