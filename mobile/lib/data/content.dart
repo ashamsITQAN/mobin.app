@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import 'edition.dart';
 import 'place.dart';
 import 'projects.dart';
 import 'tajweed.dart';
@@ -140,7 +141,7 @@ class ContentSource {
   /// cannot be read.
   Future<String> ayahPlain(int page, String ayah) async {
     try {
-      return '${((await json('content/ayah-text/${_pad(page)}.json')) as Map<String, dynamic>)[ayah]['النص'] ?? ''}';
+      return '${((await json('content/ayah-text/${_pad(_filed(ayah, page))}.json')) as Map<String, dynamic>)[ayah]['النص'] ?? ''}';
     } catch (_) {
       return '';
     }
@@ -168,6 +169,10 @@ class ContentSource {
 
   static String _surahText(Object? t) => '${t ?? ''}'.replaceAll(RegExp(r'\r\n?'), '\n').replaceAllMapped(RegExp(r'\*([^*\n]+)\*'), (m) => '﴿${m[1]}﴾').trim();
 
+  /// The mushaf shown, when it is not the one the content is filed by (the 1405 print): an ayah's files are found by it.
+  Edition? edition;
+  int _filed(String? key, int page) => edition?.filedAt(key, page) ?? page;
+
   /// The entries of [p] around [at]: of its page, of its ayah, or of the whole mushaf, by the name of each place.
   Future<Map<String, dynamic>> entries(Project p, Place at) async {
     if (p.field != null) {
@@ -178,7 +183,7 @@ class ContentSource {
           if (e.value is Map && e.value[p.field] != null && '${e.value[p.field]}'.isNotEmpty) e.key: {'النص': e.value[p.field]},
       };
     }
-    if (p.surah == null) return (await json(p.file!.replaceAll('{page}', _pad(at.page)))) as Map<String, dynamic>;
+    if (p.surah == null) return (await json(p.file!.replaceAll('{page}', _pad(_filed(at.ayah ?? at.word, at.page))))) as Map<String, dynamic>;
     final pre = at.ayah!, word = p.level == Level.word;
     Map<String, dynamic> shape(Object? raw) => {
       'النص': word ? (p.qiraat ? '$raw'.replaceAll(RegExp(r'\r\n?'), '\n').trim() : _surahText(raw).replaceFirst(RegExp(r'^\{[^{}]*\}:\s*'), '')) : _surahText(raw),
@@ -214,7 +219,7 @@ class ContentSource {
           }
           final have = _have is Map && _have['have'] is Map ? _have['have'][p.surah] : null;
           if (_have != null && (have is! String || !_holds(have, pre))) return live();
-          final j = await json('content/surah-${p.surah}/${_pad(at.page)}.json') as Map<String, dynamic>;
+          final j = await json('content/surah-${p.surah}/${_pad(_filed(pre, at.page))}.json') as Map<String, dynamic>;
           return {
             for (final k in j.keys)
               if (word ? k.startsWith('$pre:') : k == pre) k: shape(j[k]),
@@ -306,6 +311,9 @@ class SiteFiles {
     if (kept != null) await _keep(kept, text).catchError((_) {});
     return text;
   }
+
+  /// A file of the site as it is now, not kept (a page of the 1405 print: the page itself is kept, made into the app's own).
+  Future<String> fetchNow(String path) => _fetch(site + path);
 
   Future<String> _get(String url) async {
     final req = await _client.getUrl(Uri.parse(url)), res = await req.close().timeout(const Duration(seconds: 20));

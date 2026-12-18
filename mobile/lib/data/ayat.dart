@@ -231,8 +231,11 @@ class Ayat {
 /// Read once, when first wanted, and kept. The app's own file (a megabyte and a half) is read and made ready for the
 /// search away from the screen's own work, so opening the search never holds a frame back.
 class AyatSource {
-  AyatSource([this._read, this._readLetters]);
+  AyatSource([this._read, this._readLetters, this.pageOf]);
   final Future<String> Function()? _read, _readLetters;
+
+  /// The page of the mushaf shown that holds an ayah, when it is not the print the rows name (the 1405 print).
+  final int Function(String key)? pageOf;
   Future<List<int>?>? _letters;
 
   /// The letters of each ayah as written in this mushaf (the web app's data/letters.json), counted from 0 in the
@@ -248,8 +251,9 @@ class AyatSource {
     if (_loading != null) return _loading!;
     final read = _read;
     final f = read == null ? rootBundle.loadString('assets/data/search.json').then((t) => compute(Ayat.parse, t)) : read().then(Ayat.parse);
+    final turn = pageOf;
     return _loading = f.then(
-      (a) => ready = a,
+      (a) => ready = turn == null ? a : Ayat([for (final r in a.rows) AyahRow(r.surah, r.ayah, turn(r.key), r.words)]),
       onError: (Object e, StackTrace s) {
         _loading = null; // asked again, it is read again
         Error.throwWithStackTrace(e, s);

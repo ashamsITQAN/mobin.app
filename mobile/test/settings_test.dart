@@ -222,17 +222,6 @@ void main() {
     expect(key('group-wtap'), findsNothing);
   });
 
-  testWidgets('what is not built yet is dimmed in its choices: a press says so and changes nothing', (tester) async {
-    await open(tester);
-    await choose(tester, 'mushaf', 'طبعة ١٤٠٥');
-    expect(reader(tester).toastNow, SettingsSheet.later);
-    expect(await kept('mushaf'), isNull);
-    expect(said(tester, 'v-mushaf'), 'طبعة ١٤٣٩');
-    await tester.pump(const Duration(milliseconds: 4300)); // the word goes by itself
-    expect(reader(tester).toastNow, isNull);
-    expect(key('seg-mushaf'), findsOneWidget); // the choices stay open: nothing was chosen
-  });
-
   testWidgets('«المظهر» chooses the day\'s colours, the night\'s or the device\'s own; the bar\'s button is seen in it', (tester) async {
     await open(tester, tab: SettingsTab.look);
     expect(said(tester, 'v-theme'), 'تلقائي');

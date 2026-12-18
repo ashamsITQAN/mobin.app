@@ -44,7 +44,12 @@ class MobinApp extends StatefulWidget {
     this.web,
     this.greet = false,
     this.openLink,
+    this.reboot,
   });
+
+  /// Starts the app again from its entry (the mushaf chosen is another print: its index and pages are read anew); the
+  /// tests give none, and the app then starts again over what it has.
+  final VoidCallback? reboot;
 
   /// The welcome round and what is new, at the start (the phone's own app; not the tests).
   final bool greet;
@@ -93,10 +98,13 @@ class _MobinAppState extends State<MobinApp> {
 
   /// Counts the starts again (a backup brought back settings: the web app reloads its page).
   int _start = 0;
-  void _restart() => setState(() {
-    _theme = widget.store.get('theme', 'auto');
-    _start += 1;
-  });
+  void _restart() {
+    if (widget.reboot != null && widget.store.get('mushaf', '1439') != (widget.content.edition?.id ?? '1439')) return widget.reboot!();
+    setState(() {
+      _theme = widget.store.get('theme', 'auto');
+      _start += 1;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -46,11 +46,10 @@ const settingsTabNames = {
   SettingsTab.contact: 'تواصل معنا',
 };
 
-/// One choice of a setting: the value kept, its name, and whether its part of the app is built yet.
+/// One choice of a setting: the value kept, and its name.
 class _Choice {
-  const _Choice(this.value, this.name, {this.later = false});
+  const _Choice(this.value, this.name);
   final String value, name;
-  final bool later;
 }
 
 class SettingsSheet extends StatefulWidget {
@@ -462,12 +461,7 @@ class SettingsSheetState extends State<SettingsSheet> {
               colors: c,
               names: [for (final x in choices) x.name],
               pressed: choices.indexWhere((x) => x.value == chosen),
-              dim: {
-                for (final (n, x) in choices.indexed)
-                  if (x.later) n,
-              },
               onPress: (n) {
-                if (choices[n].later) return widget.onToast(SettingsSheet.later);
                 onPick(choices[n].value);
                 // (the choice is seen pressed for a moment, then the choices fold away)
                 _closing.add(
@@ -640,8 +634,14 @@ class SettingsSheetState extends State<SettingsSheet> {
         'المصحف',
         first: true,
         chosen: store.get('mushaf', '1439'),
-        choices: const [_Choice('1439', 'طبعة ١٤٣٩'), _Choice('1405', 'طبعة ١٤٠٥', later: true)],
-        onPick: (v) => _change(() => store.set('mushaf', v)),
+        choices: const [_Choice('1439', 'طبعة ١٤٣٩'), _Choice('1405', 'طبعة ١٤٠٥')],
+        // the app starts again in the mushaf chosen, at the page that holds the ayah the reader was at
+        onPick: (v) {
+          if (v == store.get('mushaf', '1439')) return;
+          store.set('mushaf-at', widget.meta.page(widget.page).first);
+          store.set('mushaf', v);
+          widget.onRestored?.call();
+        },
         info: const ['كلاهما مصحف المدينة من مجمع الملك فهد. طبعة ١٤٠٥ القديمة تختلف عن الحالية في رسم الحروف، وفي بداية ٣٦ صفحة من ٦٠٤.'],
       ),
       _pick(
@@ -1746,11 +1746,10 @@ class _TickBox extends CustomPainter {
 /// The choices of a setting side by side in one frame, each the same width (or [byWord]); the chosen one is filled. A name too long
 /// for its share takes a second line; a single word too long for it runs past its own edge, as in the web app.
 class _Segments extends StatelessWidget {
-  const _Segments({super.key, required this.colors, required this.names, required this.pressed, required this.onPress, this.dim = const {}, this.rounded = false, this.byWord = false});
+  const _Segments({super.key, required this.colors, required this.names, required this.pressed, required this.onPress, this.rounded = false, this.byWord = false});
   final MobinColors colors;
   final List<String> names;
   final int pressed;
-  final Set<int> dim;
   final ValueChanged<int> onPress;
 
   /// Buttons of their own (the hints): each keeps its rounded corners inside the frame.
@@ -1833,27 +1832,23 @@ class _Segments extends StatelessWidget {
                       Semantics(
                         button: true,
                         selected: k == pressed,
-                        enabled: !dim.contains(k),
                         label: names[k],
                         excludeSemantics: true,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () => onPress(k),
-                          child: Opacity(
-                            opacity: dim.contains(k) ? .45 : 1,
-                            child: Container(
-                              height: height,
-                              padding: const EdgeInsets.symmetric(horizontal: 6),
-                              decoration: BoxDecoration(color: k == pressed ? c.accent : c.paper, borderRadius: rounded ? BorderRadius.circular(8) : null),
-                              alignment: Alignment.center,
-                              child: own == null && wide[k]
-                                  ? OverflowBox(
-                                      maxWidth: double.infinity,
-                                      alignment: AlignmentDirectional.centerStart,
-                                      child: Text(names[k], softWrap: false, style: style(k == pressed)),
-                                    )
-                                  : ExactText(names[k], style: style(k == pressed), lineHeight: 16.9, align: TextAlign.center, onPoint: true),
-                            ),
+                          child: Container(
+                            height: height,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            decoration: BoxDecoration(color: k == pressed ? c.accent : c.paper, borderRadius: rounded ? BorderRadius.circular(8) : null),
+                            alignment: Alignment.center,
+                            child: own == null && wide[k]
+                                ? OverflowBox(
+                                    maxWidth: double.infinity,
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: Text(names[k], softWrap: false, style: style(k == pressed)),
+                                  )
+                                : ExactText(names[k], style: style(k == pressed), lineHeight: 16.9, align: TextAlign.center, onPoint: true),
                           ),
                         ),
                       ),

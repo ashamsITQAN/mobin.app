@@ -13,6 +13,7 @@ import 'audio/player.dart';
 import 'data/awake.dart';
 import 'data/ayat.dart';
 import 'data/content.dart';
+import 'data/edition.dart';
 import 'data/meta.dart';
 import 'data/projects.dart';
 import 'data/reminders.dart';
@@ -26,7 +27,9 @@ import 'sync/files.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final meta = Meta.parse(await rootBundle.loadString('assets/data/meta.json'));
+  final store = await Store.open();
+  store.set('lang', 'ar'); // the app is in Arabic (as the web app sets it when it starts)
+  final printed = Meta.parse(await rootBundle.loadString('assets/data/meta.json'));
   final projects = Projects.parse(await rootBundle.loadString('assets/data/projects.json'));
   // what is read of the site's content stays on the device, for the next time and for a time with no connection
   Directory? kept;
@@ -35,40 +38,67 @@ Future<void> main() async {
   } catch (_) {
     // (nowhere to keep it: it is read from the site each time)
   }
-  final content = ContentSource(SiteFiles(kept).read)..ayahCounts = [for (var s = 1; meta.surahs.containsKey(s); s++) meta.surahs[s]!.ayahs];
-  final store = await Store.open();
-  store.set('lang', 'ar'); // the app is in Arabic (as the web app sets it when it starts)
+  final site = SiteFiles(kept);
   AudioOut audio;
   try {
     audio = PhoneAudio();
   } catch (_) {
     audio = NoAudio(); // (a device with no way to play: the app says so when a recitation is asked for)
   }
-  runApp(
-    MobinApp(
-      meta: meta,
-      source: PageSource(),
-      ayat: AyatSource(),
-      projects: projects,
-      content: content,
-      store: store,
-      keepAwake: keepScreenAwake,
-      audio: audio,
-      // the recitation: Quran Lab's SDK on the phone, and the app's own microphone
-      ear: QuranLabEar(),
-      mic: PhoneMic(),
-      reciteSample: const bool.fromEnvironment('QURANLAB_SAMPLE'),
-      // the plans' reminders: the phone's own notifications
-      reminders: PhoneReminders(),
-      // «بياناتي»: files where the reader chooses, Quran.com's sign-in in the phone's browser, the phone's Google account
-      files: PhoneFiles(),
-      // «مشاركة»: the phone's own sheet of sharing
-      sender: PhoneSender(),
-      signIn: (page, scheme) async => Uri.parse(await FlutterWebAuth2.authenticate(url: page.toString(), callbackUrlScheme: scheme)),
-      google: PhoneGoogle(),
-      // the welcome round on a first visit, what is new on a later one; the site's pages in the phone's browser
-      greet: true,
-      openLink: (u) => unawaited(launchUrl(u, mode: LaunchMode.externalApplication)),
-    ),
-  );
+  final ear = QuranLabEar(), mic = PhoneMic(), reminders = PhoneReminders(), files = PhoneFiles(), sender = PhoneSender(), google = PhoneGoogle();
+
+  // Started again when the mushaf chosen is another print (the web app reloads its page).
+  Future<void> start() async {
+    // the 1405 print: its own index, read from the site (without it, the current print, as the web app does)
+    var meta = printed;
+    Edition? edition;
+    if (store.get('mushaf', '1439') == '1405') {
+      try {
+        meta = Meta.parse(await site.read('data/meta-1405.json'));
+        edition = Edition('1405', meta, printed);
+      } catch (_) {
+        store.set('mushaf', '1439');
+      }
+    }
+    // the page that holds the ayah the reader was at, in the print just chosen
+    final at = store.get('mushaf-at', '');
+    if (at.isNotEmpty) {
+      store.set('mushaf-at', '');
+      store.set('page', '${(edition ?? Edition('1439', printed, printed)).pageOf(at)}');
+    }
+    final content = ContentSource(site.read)
+      ..ayahCounts = [for (var s = 1; printed.surahs.containsKey(s); s++) printed.surahs[s]!.ayahs]
+      ..edition = edition;
+    runApp(
+      MobinApp(
+        key: UniqueKey(),
+        meta: meta,
+        source: edition == null ? PageSource() : PageSource(PageSource.site('pages-1405', kept, site.fetchNow)),
+        ayat: AyatSource(null, null, edition?.pageOf),
+        projects: projects,
+        content: content,
+        store: store,
+        keepAwake: keepScreenAwake,
+        audio: audio,
+        // the recitation: Quran Lab's SDK on the phone, and the app's own microphone
+        ear: ear,
+        mic: mic,
+        reciteSample: const bool.fromEnvironment('QURANLAB_SAMPLE'),
+        // the plans' reminders: the phone's own notifications
+        reminders: reminders,
+        // «بياناتي»: files where the reader chooses, Quran.com's sign-in in the phone's browser, the phone's Google account
+        files: files,
+        // «مشاركة»: the phone's own sheet of sharing
+        sender: sender,
+        signIn: (page, scheme) async => Uri.parse(await FlutterWebAuth2.authenticate(url: page.toString(), callbackUrlScheme: scheme)),
+        google: google,
+        // the welcome round on a first visit, what is new on a later one; the site's pages in the phone's browser
+        greet: true,
+        openLink: (u) => unawaited(launchUrl(u, mode: LaunchMode.externalApplication)),
+        reboot: () => unawaited(start()),
+      ),
+    );
+  }
+
+  await start();
 }

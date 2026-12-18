@@ -469,7 +469,15 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   Future<PageMarks?> _gharibOf(int page) async {
     final gp = widget.projects.gharib;
     if (gp == null || _hiddenServices.contains(gp.id)) return null;
-    final data = (await widget.content.json(gp.file!.replaceAll('{page}', page.toString().padLeft(3, '0')))) as Map<String, dynamic>;
+    // (of the 1405 print, the files of every page of the current print it spans)
+    final data = <String, dynamic>{};
+    for (final c in widget.content.edition?.filedPages(page) ?? [page]) {
+      try {
+        data.addAll((await widget.content.json(gp.file!.replaceAll('{page}', c.toString().padLeft(3, '0')))) as Map<String, dynamic>);
+      } catch (_) {
+        if (widget.content.edition?.old != true) rethrow;
+      }
+    }
     final words = <String>{};
     for (final e in data.entries) {
       final lines = e.value is Map ? '${e.value['الكلمات'] ?? ''}' : '';

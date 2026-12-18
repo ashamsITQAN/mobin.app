@@ -115,6 +115,9 @@ Future<void> pumpApp(
   http.Client? web,
   bool greet = false,
   void Function(Uri)? openLink,
+  Meta? meta,
+  PageSource? source,
+  VoidCallback? reboot,
 }) async {
   tester.view.devicePixelRatio = pixelRatio;
   tester.view.physicalSize = size * pixelRatio;
@@ -122,11 +125,11 @@ Future<void> pumpApp(
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
   SharedPreferences.setMockInitialValues({'iqra-page': '$page', ...more});
-  final store = await Store.open(), source = fixturePages();
+  final store = await Store.open();
   await tester.pumpWidget(
     MobinApp(
-      meta: fixtureMeta(),
-      source: source,
+      meta: meta ?? fixtureMeta(),
+      source: source ?? fixturePages(),
       ayat: ayat ?? fixtureAyat(),
       projects: fixtureProjects(),
       content: content ?? fixtureContent(),
@@ -146,6 +149,7 @@ Future<void> pumpApp(
       web: web,
       greet: greet,
       openLink: openLink,
+      reboot: reboot,
     ),
   );
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200))); // the icons are read off the frame
