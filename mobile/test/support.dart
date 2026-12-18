@@ -29,11 +29,13 @@ Future<void> loadFonts() async {
 Meta fixtureMeta() => Meta.parse(File('test/fixtures/meta.json').readAsStringSync());
 
 /// The pages kept with the tests (001, 002, 003, 176, 604), read as the app reads its own.
-PageSource fixturePages() =>
-    PageSource((n) async => ByteData.sublistView(File('test/fixtures/${n.toString().padLeft(3, '0')}.mbn').readAsBytesSync()));
+PageSource fixturePages() => PageSource((n) async => ByteData.sublistView(File('test/fixtures/${n.toString().padLeft(3, '0')}.mbn').readAsBytesSync()));
 
 /// The opening words of the juz, hizb and quarters (the first six of each ayah), cut from the web app's data/search.json.
 AyatSource fixtureAyat() => AyatSource(() async => File('test/fixtures/search.json').readAsStringSync());
+
+/// The words of every ayah of the mushaf: the web app's own data/search.json, whole.
+AyatSource wholeAyat() => AyatSource(() async => File('../public/data/search.json').readAsStringSync());
 
 /// The services of the place window: the web app's own list.
 Projects fixtureProjects() => Projects.parse(File('../public/data/projects.json').readAsStringSync());
@@ -46,12 +48,24 @@ ContentSource fixtureContent({List<String>? asked, Set<String> down = const {}, 
   asked?.add(path);
   if (down.contains(path)) throw const FileSystemException('down');
   if (empty.contains(path)) return '{}';
+  // (a file the app itself carries, not the site's)
+  if (path == 'data/mark-gaps.json') return File('assets/data/mark-gaps.json').readAsStringSync();
   final own = File('../public/$path');
   return (path.startsWith('data/') && own.existsSync() ? own : File('test/fixtures/site/$path')).readAsStringSync();
 })..ayahCounts = [for (final s in fixtureMeta().surahs.values) s.ayahs];
 
 /// The app on a phone of 390 x 844 points, at [page], as the web screens in docs/native/screens were taken.
-Future<void> pumpApp(WidgetTester tester, {int page = 1, Brightness brightness = Brightness.light, Size size = const Size(390, 844), double pixelRatio = 2, Map<String, Object> more = const {}, Future<void> Function(bool on)? keepAwake, ContentSource? content}) async {
+Future<void> pumpApp(
+  WidgetTester tester, {
+  int page = 1,
+  Brightness brightness = Brightness.light,
+  Size size = const Size(390, 844),
+  double pixelRatio = 2,
+  Map<String, Object> more = const {},
+  Future<void> Function(bool on)? keepAwake,
+  ContentSource? content,
+  AyatSource? ayat,
+}) async {
   tester.view.devicePixelRatio = pixelRatio;
   tester.view.physicalSize = size * pixelRatio;
   tester.platformDispatcher.platformBrightnessTestValue = brightness;
@@ -59,7 +73,9 @@ Future<void> pumpApp(WidgetTester tester, {int page = 1, Brightness brightness =
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
   SharedPreferences.setMockInitialValues({'iqra-page': '$page', ...more});
   final store = await Store.open(), source = fixturePages();
-  await tester.pumpWidget(MobinApp(meta: fixtureMeta(), source: source, ayat: fixtureAyat(), projects: fixtureProjects(), content: content ?? fixtureContent(), store: store, keepAwake: keepAwake));
-  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));   // the icons are read off the frame
+  await tester.pumpWidget(
+    MobinApp(meta: fixtureMeta(), source: source, ayat: ayat ?? fixtureAyat(), projects: fixtureProjects(), content: content ?? fixtureContent(), store: store, keepAwake: keepAwake),
+  );
+  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200))); // the icons are read off the frame
   await tester.pumpAndSettle();
 }

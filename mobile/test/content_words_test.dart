@@ -73,12 +73,23 @@ void main() {
     return out;
   }
 
+  // In the web app's lists of ayat a stop sign is not in the part of the face a browser is sent with the word's
+  // letters, so the sign and the space before it are written apart from the word; where the word ends a line, the
+  // sign goes to the next line by itself, the face throws it back to the head of the line above, and its space is
+  // left at the head of the new line: every word of that line stands one space (4.97) further in than it should. The
+  // app keeps a sign with its word; on these lines of the web's list (by their middles) its words are held to the
+  // web's places without that space.
+  const strayed = {
+    'mut': [1120.82, 1220.41],
+  };
+  const space = 4.97;
+
   final number = RegExp(r'^\([٠-٩]+\)$');
   const ayah = Place(page: 3, surah: 2, ayah: '2:7');
 
   Future<void> check(WidgetTester tester, String state, Level level, List<String> keys, {String? word, double scrolled = 0}) async {
     final byWord = word != null;
-    await pumpApp(tester, page: 3, more: byWord ? const {'iqra-touch': 'word'} : const {});
+    await pumpApp(tester, page: 3, more: byWord ? const {'iqra-touch': 'word'} : const {}, ayat: state == 'mut' ? wholeAyat() : null);
     if (byWord) {
       final g = await tester.startGesture(reader(tester).whereIs(word)!);
       await tester.pump(const Duration(milliseconds: 460));
@@ -104,8 +115,9 @@ void main() {
       expect(both.length, greaterThanOrEqualTo((theirs.length * .95).floor()), reason: '$state: words found in both');
       for (final (m, t) in both) {
         if (m.boxes != 1 || t.boxes != 1) continue; // (a word of mixed direction is boxed in pieces: its neighbours hold it)
-        expect(m.left, closeTo(t.left, .3), reason: '$state: left edge of «${m.text}» at ${t.middle}');
-        expect(m.right, closeTo(t.right, .3), reason: '$state: right edge of «${m.text}» at ${t.middle}');
+        final aside = strayed[state]?.any((line) => (t.middle - line).abs() < .02) ?? false ? space : 0;
+        expect(m.left, closeTo(t.left + aside, .3), reason: '$state: left edge of «${m.text}» at ${t.middle}');
+        expect(m.right, closeTo(t.right + aside, .3), reason: '$state: right edge of «${m.text}» at ${t.middle}');
         // (a browser draws a line from the nearest whole point, and tells its place before that rounding: half a point
         // at most; and it tells a word's box by the face's own height, which in a line of 24.7 stands a third of a
         // point above the line's middle, where the box asked of the app is the line's)
@@ -138,6 +150,8 @@ void main() {
     'rows-sarf': (Level.ayah, ['tab-lugha', 'sub-sarf-word'], 1136),
     'rows-qiraat': (Level.ayah, ['tab-qiraat-word'], 890),
     'word-qiraat': (Level.word, ['tab-qiraat-word'], 0),
+    // the phrases of the ayah that recur elsewhere, with the ayat that hold them (33 of them: the content scrolls 3314)
+    'mut': (Level.ayah, ['tab-mutashabihat'], 3314),
   };
   const touched = {'word': '2:8:3', 'word-qiraat': '2:7:4'};
   for (final e in states.entries) {

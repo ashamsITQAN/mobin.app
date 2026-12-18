@@ -7,6 +7,7 @@ import '../ui/colors.dart';
 import '../ui/exact_text.dart';
 import '../ui/on_point.dart';
 import '../ui/start_box.dart';
+import 'mut_card.dart';
 import 'rich_text.dart';
 import 'word_rows.dart';
 
@@ -28,6 +29,14 @@ class CardWords extends CardBody {
   final bool qiraat;
 }
 
+/// The phrases of the ayah that recur elsewhere, each with the ayat that hold it; and where the line under a marked
+/// word is broken, by the word.
+class CardMut extends CardBody {
+  const CardMut(this.groups, {this.gaps = const {}});
+  final List<MutGroup> groups;
+  final Map<String, List<double>> gaps;
+}
+
 /// A line said in place of an entry.
 class CardWord extends CardBody {
   const CardWord(this.words, {this.unlinked = false});
@@ -42,13 +51,15 @@ class CardWord extends CardBody {
   static const notLinked = CardWord('لم يُربط بعد. يُضاف هذا المشروع من فنار.', unlinked: true);
 
   /// A service this trial does not show yet.
+  static const mutFailed = CardWord('تعذّر تحميل بيانات المتشابهات.');
+  static const mutNone = CardWord('لا متشابهات مسجّلة لهذه الآية.');
   static const later = CardWord('تأتي هذه الخدمة في مرحلة قادمة من نسخة التجربة.');
 }
 
 const _ui = 'IBM Plex Sans Arabic';
 
 class ContentCard extends StatelessWidget {
-  const ContentCard({super.key, required this.project, required this.body, required this.colors, required this.ayat, required this.rabt, this.picked, this.reveal = 0, this.onPick});
+  const ContentCard({super.key, required this.project, required this.body, required this.colors, required this.ayat, required this.rabt, this.picked, this.reveal = 0, this.onPick, this.onJump});
   final Project project;
   final CardBody body;
   final MobinColors colors;
@@ -61,6 +72,9 @@ class ContentCard extends StatelessWidget {
   final int reveal;
   final ValueChanged<String>? onPick;
 
+  /// A touch on an ayah listed in the card: its page, and the ayah.
+  final void Function(int page, String ayah)? onJump;
+
   @override
   Widget build(BuildContext context) {
     final c = colors, p = project, ui = TextStyle(fontFamily: _ui, color: c.ink, fontWeight: FontWeight.w400);
@@ -68,10 +82,17 @@ class ContentCard extends StatelessWidget {
       child: ExactText(t, style: ui.copyWith(fontSize: 13, color: c.muted), lineHeight: 19),
     );
 
-    final rows = <Widget>[if (p.sourceLine case final line?) Padding(padding: const EdgeInsets.only(bottom: 6), child: para(line))];
+    // (the recurring phrases name their source under the list, and nothing over it)
+    final rows = <Widget>[
+      if (!p.mut)
+        if (p.sourceLine case final line?) Padding(padding: const EdgeInsets.only(bottom: 6), child: para(line)),
+    ];
     final b = body;
     if (b is CardWord) {
       rows.add(para(b.words));
+    } else if (b is CardMut) {
+      rows.add(MutList(groups: b.groups, gaps: b.gaps, colors: c, onJump: onJump ?? (_, _) {}));
+      if (p.sourceLine case final line?) rows.add(para(line));
     } else if (b is CardWords) {
       if (b.rows.isEmpty) {
         rows.add(para(b.qiraat ? 'لا خلاف بين القراء في كلمات هذه الآية.' : 'لا يوجد محتوى لهذه الآية.'));

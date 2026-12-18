@@ -20,6 +20,7 @@ import '../ui/icons.dart';
 import '../ui/on_point.dart';
 import 'ayah_block.dart';
 import 'content_card.dart';
+import 'mut_card.dart';
 import 'word_rows.dart';
 
 export '../data/place.dart';
@@ -49,6 +50,7 @@ class PlaceSheet extends StatefulWidget {
     required this.onClose,
     required this.onToast,
     required this.onWord,
+    required this.onJump,
   });
   final Place place;
   final Level level;
@@ -76,6 +78,10 @@ class PlaceSheet extends StatefulWidget {
 
   /// Another word of the ayah was touched in its printed copy ("2:7:4", and its writing).
   final void Function(String word, String text) onWord;
+
+  /// A touch on an ayah listed in a card (one that holds a phrase of this ayah): the window closes and the mushaf
+  /// goes to its page, the ayah shaded.
+  final void Function(int page, String ayah) onJump;
 
   /// What is said of a part of the window this trial does not have yet.
   static const later = 'يأتي في مرحلة قادمة من نسخة التجربة.';
@@ -231,9 +237,44 @@ class PlaceSheetState extends State<PlaceSheet> {
 
   /// The entry of [p] for the place, or the line that stands for it.
   Future<CardBody> _card(Project p, Level level, Place at) async {
-    // (services this trial does not show yet: the reader's notes, the similar phrases, the topics, the colours of
-    // tajweed)
-    if (p.notes || p.mut || p.topics || p.tj) return CardWord.later;
+    // (services this trial does not show yet: the reader's notes, the topics, the colours of tajweed)
+    if (p.notes || p.topics || p.tj) return CardWord.later;
+    if (p.mut) {
+      // The phrases of the ayah that recur (the web app's mutCard()): each with every ayah that holds it, in the
+      // order of the mushaf, the phrase's words marked.
+      try {
+        final d = await widget.content.mut(), all = await widget.ayat.load(), key = at.ayah!, own = all.row(key);
+        final here = d.of(key);
+        if (here.isEmpty || own == null) return CardWord.mutNone;
+        final gaps = await widget.content.markGaps();
+        int place(String k, int part) => int.parse(k.split(':')[part]);
+        return CardMut([
+          for (final r in here)
+            MutGroup(
+              phrase: own.words.sublist(r.from - 1, r.to.clamp(r.from - 1, own.words.length)).join(' '),
+              times: d.phrases[r.id]!.times,
+              ayat: d.phrases[r.id]!.ayat,
+              rows: [
+                for (final k in d.phrases[r.id]!.where.keys.toList()..sort((a, b) => place(a, 0) != place(b, 0) ? place(a, 0) - place(b, 0) : place(a, 1) - place(b, 1)))
+                  if (all.row(k) case final row?)
+                    MutRow(
+                      ayah: k,
+                      page: row.page,
+                      where: '${widget.meta.surahName(row.surah)} · الآية ${ar(row.ayah)} · الصفحة ${ar(row.page)}${k == key ? ' (هذه الآية)' : ''}',
+                      words: row.words,
+                      marked: {
+                        for (var i = 0; i < row.words.length; i++)
+                          if (d.phrases[r.id]!.where[k]!.any((w) => i + 1 >= w.$1 && i + 1 <= w.$2)) i,
+                      },
+                      here: k == key,
+                    ),
+              ],
+            ),
+        ], gaps: gaps);
+      } catch (_) {
+        return CardWord.mutFailed;
+      }
+    }
     if (p.file == null && p.surah == null) return CardWord.notLinked;
     if (p.level == Level.word && level == Level.ayah) {
       // A service of the words, seen from the ayah: every word of the ayah in a row with what the service says of
@@ -500,6 +541,7 @@ class PlaceSheetState extends State<PlaceSheet> {
             picked: _picked,
             reveal: _reveal,
             onPick: (k) => setState(() => _picked = k),
+            onJump: widget.onJump,
           ),
         );
       }

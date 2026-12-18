@@ -4,6 +4,7 @@
 // letters) are set in the mushaf's typeface. A long text is cut at 700 letters, with a button that shows it whole.
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show ClipOp;
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/rendering.dart';
@@ -251,6 +252,107 @@ InlineSpan _quote(String text, double size, double height, double k, Color color
 /// A word in the mushaf's face by itself (with the letters that face lacks written in the next, as a browser does).
 InlineSpan quranWord(String text, double size, Color color) => _quote(text, size, 1, 1, color);
 
+/// A sign of pausing that follows a word of an ayah after a space («سَمْعِهِمْ ۖ»), in a paragraph of [size] on lines
+/// of [height] times that. The web app gives the space and the sign together a quarter of the size, with the sign
+/// over that room at the height of the writing's own marks. (Its fonts come in parts, and no part holds both the
+/// space and the sign: a browser writes the two in a face of the device, so the sign's own look differs from one
+/// device to another; and where a line ends at the word, the sign falls alone to the next line and is thrown from
+/// there to the head of the line before. Neither is copied here.) Set in a line by this engine, the sign is thrown
+/// far above it too; so the line keeps only the room, and the sign is drawn over the middle of it as over a short
+/// stroke of the line, of which only what is above the stroke is shown (as in the list of what a search found). The
+/// sign never leaves its word: at the end of a line it stands just past the line's end.
+List<InlineSpan> pauseSign(String sign, {required double size, required double height, required Color color, double k = 1, FontWeight weight = FontWeight.w400}) {
+  final style = TextStyle(fontFamily: _naskh, fontSize: size * k, height: 1, color: color, fontWeight: weight);
+  final (space, _) = _label(' ', style);
+  final room = size * k / 4;
+  return [
+    // (the sign takes no room of its own, so it is never too wide for the line its word is on; the room is a space
+    // made a quarter of the size wide, which a line that ends there drops as it drops any space)
+    held(
+      Held(
+        size: const Size(0, 1),
+        rise: 1,
+        lift: heldSink(size, height, k) * k,
+        child: CustomPaint(painter: _SignPainter(sign, style, size * k / 18, room)),
+      ),
+    ),
+    TextSpan(
+      text: ' ',
+      style: TextStyle(locale: const Locale('en'), fontSize: size * k * room / space.width, height: 1),
+    ),
+  ];
+}
+
+class _SignPainter extends CustomPainter {
+  _SignPainter(this.sign, this.style, this.unit, this.room);
+  final String sign;
+  final TextStyle style;
+
+  /// A point of a writing of 18, in this writing's measure; and the room the sign stands over, which begins where
+  /// this is drawn and runs on with the writing (to the left).
+  final double unit, room;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = TextPainter(
+      text: TextSpan(text: 'ـ$sign', style: style),
+      textDirection: TextDirection.rtl,
+    )..layout();
+    final base = p.computeDistanceToActualBaseline(TextBaseline.alphabetic), mid = -room / 2, line = size.height;
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(mid - 14 * unit, line - 60 * unit, mid + 14 * unit, line - 4 * unit));
+    p.paint(canvas, Offset(mid - p.width / 2, line - base));
+    canvas.restore();
+    p.dispose();
+  }
+
+  @override
+  bool shouldRepaint(_SignPainter old) => old.sign != sign || old.style != style || old.unit != unit || old.room != room;
+}
+
+/// The web app's line under a word of a recurring phrase (`text-decoration-thickness:1px; text-underline-offset:5px`
+/// on 17px Amiri Bold), as a browser draws it: one point thick, from 5 to 6 points under the letters' line, left out
+/// from a point before to a point after every shape of the word that crosses its middle. This engine's own underline
+/// stands where the face says (3 points lower, thinner) and is never broken, so the line is drawn here. It takes no
+/// room and stands straight after [word] (at its left end): it runs under the word, and [before] that under the room
+/// of a stop sign that follows. [gaps]: the crossings, from/to in turn, in points at a size of 17 from the word's left
+/// end (assets/data/mark-gaps.json, made by tool/mark_gaps.py).
+InlineSpan underMark(String word, {required double size, required double height, required Color color, double k = 1, double before = 0, List<double> gaps = const []}) {
+  final (box, _) = _label(word, TextStyle(fontFamily: _naskh, fontSize: size * k, height: 1, fontWeight: FontWeight.w700));
+  return held(
+    Held(
+      size: const Size(0, 1),
+      rise: 1,
+      lift: heldSink(size, height, k) * k,
+      child: CustomPaint(painter: _UnderPainter(color, -before * k, box.width, k, [for (final g in gaps) g * size / 17 * k])),
+    ),
+  );
+}
+
+class _UnderPainter extends CustomPainter {
+  _UnderPainter(this.color, this.from, this.to, this.unit, this.gaps);
+  final Color color;
+
+  /// The line's ends, a point of the writing, and the crossings, all in the measure the paragraph is laid out in.
+  final double from, to, unit;
+  final List<double> gaps;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final top = size.height + 5 * unit, bottom = size.height + 6 * unit;
+    canvas.save();
+    // (cleared as a browser clears: a point of the screen is either in the line or out of it)
+    for (var i = 0; i + 1 < gaps.length; i += 2) {
+      canvas.clipRect(Rect.fromLTRB(gaps[i] - unit, top - unit, gaps[i + 1] + unit, bottom + unit), clipOp: ClipOp.difference, doAntiAlias: false);
+    }
+    canvas.drawRect(Rect.fromLTRB(from, top, to, bottom), Paint()..color = color);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_UnderPainter old) => old.color != color || old.from != from || old.to != to || old.unit != unit || !listEquals(old.gaps, gaps);
+}
+
 /// How a paragraph of an entry is written: the web app's `.proj p.text`. Sizes are given times [k] (see [Scaled]).
 TextStyle textStyle(MobinColors c, {double size = 18, double height = 2, Color? color, double k = 1}) =>
     TextStyle(fontFamily: _naskh, fontSize: size * k, height: height, leadingDistribution: TextLeadingDistribution.even, color: color ?? c.ink, fontWeight: FontWeight.w400);
@@ -440,7 +542,7 @@ InlineSpan _pageMarkSpan(String text, MobinColors c, double size, double height,
 }
 
 class Para extends StatefulWidget {
-  const Para({super.key, required this.spans, required this.style, required this.strut, required this.direction, this.sink = 0, this.k = 1});
+  const Para({super.key, required this.spans, required this.style, required this.strut, required this.direction, this.sink = 0, this.k = 1, this.spread = true});
 
   /// Letters, and [held] things among them.
   final List<InlineSpan> spans;
@@ -453,6 +555,10 @@ class Para extends StatefulWidget {
 
   /// How many times as large as shown the paragraph is written (see [Scaled]).
   final double k;
+
+  /// Whether its lines are spread to both margins (all but the last), or each begins at the start and ends where
+  /// its words end.
+  final bool spread;
 
   @override
   State<Para> createState() => _ParaState();
@@ -490,6 +596,7 @@ class _ParaState extends State<Para> {
           ..add(s.text)
           ..add(s.style?.fontSize)
           ..add(s.style?.fontFamily)
+          ..add(s.style?.fontWeight)
           ..add(s.style?.height);
       } else if (s is WidgetSpan) {
         out.add((s.child as Held).size);
@@ -577,7 +684,7 @@ class _ParaState extends State<Para> {
         final plain = set(_lineOf(root, helds, line)), height = plain.height;
         line = (from: at, to: end, extra: 0.0, stuck: line.stuck, height: height);
         // (the last line of a paragraph is not spread)
-        var gaps = next < text.length ? _space.allMatches(text.substring(at, end)).length : 0;
+        var gaps = widget.spread && next < text.length ? _space.allMatches(text.substring(at, end)).length : 0;
         if (gaps > 0) {
           for (var i = at; i < end; i++) {
             if (_heldAt[i] case final n?) gaps += helds[n].gaps;
@@ -620,7 +727,7 @@ class _ParaState extends State<Para> {
     builder: (context, box) {
       final locale = Localizations.maybeLocaleOf(context), scaler = MediaQuery.textScalerOf(context);
       final root = TextSpan(style: DefaultTextStyle.of(context).style.merge(widget.style), children: widget.spans);
-      final made = [box.maxWidth, locale, scaler, widget.direction, widget.style.fontSize, widget.style.height, ..._mark(root)];
+      final made = [box.maxWidth, locale, scaler, widget.direction, widget.spread, widget.style.fontSize, widget.style.height, ..._mark(root)];
       if (!listEquals(made, _made)) {
         _lines = _find(root, box.maxWidth, locale, scaler);
         _made = made;

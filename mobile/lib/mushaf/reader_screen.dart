@@ -1024,6 +1024,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                 onStep: step,
                                 onClose: close,
                                 onToast: toast,
+                                onJump: jumpTo,
                                 onWord: (word, text) {
                                   final at = _place;
                                   if (at != null) setState(() => _place = Place(page: at.page, surah: at.surah, ayah: at.ayah, word: word, text: text));

@@ -20,6 +20,56 @@ const surahApi = 'https://dev.surahapp.com';
 
 String _pad(int n) => n.toString().padLeft(3, '0');
 
+/// A phrase that recurs in the mushaf: how many times it comes and in how many ayat, and where: each ayah with the
+/// words the phrase takes in it (counted from 1; an ayah may hold it more than once).
+class MutPhrase {
+  const MutPhrase(this.times, this.ayat, this.where);
+  final int times, ayat;
+  final Map<String, List<(int, int)>> where;
+}
+
+/// The phrases that recur (the site's data/mutashabihat.json, made from QUL's list by scripts/mutashabihat.py), and
+/// for every ayah the phrases it holds, as the web app's loadMut() lists them.
+class Mutashabihat {
+  Mutashabihat(this.phrases) {
+    // (the web app goes through the phrases in the order of their numbers, the order a browser keeps such names in)
+    for (final id in phrases.keys.toList()..sort((a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0))) {
+      phrases[id]!.where.forEach((ayah, ranges) {
+        for (final (from, to) in ranges) {
+          (by[ayah] ??= []).add((id: id, from: from, to: to));
+        }
+      });
+    }
+  }
+  factory Mutashabihat.parse(dynamic j) => Mutashabihat({
+    for (final e in (j['p'] as Map<String, dynamic>).entries)
+      e.key: MutPhrase(e.value[0] as int, e.value[1] as int, {
+        for (final w in (e.value[3] as Map<String, dynamic>).entries) w.key: [for (final r in w.value as List) (r[0] as int, r[1] as int)],
+      }),
+  });
+
+  final Map<String, MutPhrase> phrases;
+  final by = <String, List<({String id, int from, int to})>>{};
+
+  /// The phrases of [ayah], each once, by where they begin in it.
+  List<({String id, int from, int to})> of(String ayah) {
+    final once = <String, ({String id, int from, int to})>{};
+    for (final r in by[ayah] ?? const <({String id, int from, int to})>[]) {
+      once[r.id] = r;
+    }
+    final out = once.values.toList();
+    // (a stable sort, as a browser's: phrases that begin at one word keep their order)
+    for (var i = 1; i < out.length; i++) {
+      for (var j = i; j > 0 && out[j - 1].from > out[j].from; j--) {
+        final t = out[j];
+        out[j] = out[j - 1];
+        out[j - 1] = t;
+      }
+    }
+    return out;
+  }
+}
+
 class ContentSource {
   ContentSource([ReadText? read]) : _read = read ?? SiteFiles(null).read;
   final ReadText _read;
@@ -32,6 +82,26 @@ class ContentSource {
     _json.remove(path);
     return Future<dynamic>.error(e, s);
   });
+
+  Future<Mutashabihat>? _mut;
+
+  /// The phrases that recur, read once (asked for again if the reading failed).
+  Future<Mutashabihat> mut() => _mut ??= json('data/mutashabihat.json').then(Mutashabihat.parse).onError<Object>((e, s) {
+    _mut = null;
+    return Future<Mutashabihat>.error(e, s);
+  });
+
+  Future<Map<String, List<double>>>? _gaps;
+
+  /// Where the line under a word of a recurring phrase is broken, by the word (the app's own
+  /// assets/data/mark-gaps.json, see tool/mark_gaps.py). Without the file the lines are whole.
+  Future<Map<String, List<double>>> markGaps() => _gaps ??= json('data/mark-gaps.json')
+      .then(
+        (j) => {
+          for (final e in (j['words'] as Map<String, dynamic>).entries) e.key: [for (final x in e.value as List) (x as num).toDouble()],
+        },
+      )
+      .onError<Object>((_, _) => const {});
 
   /// The name of a place at [level], as the entries are filed: "2:7:3", "2:7", the surah's or the page's number.
   static String keyFor(Level level, Place at) => switch (level) {
@@ -55,7 +125,9 @@ class ContentSource {
     }
     if (p.surah == null) return (await json(p.file!.replaceAll('{page}', _pad(at.page)))) as Map<String, dynamic>;
     final pre = at.ayah!, word = p.level == Level.word;
-    Map<String, dynamic> shape(Object? raw) => {'النص': word ? (p.qiraat ? '$raw'.replaceAll(RegExp(r'\r\n?'), '\n').trim() : _surahText(raw).replaceFirst(RegExp(r'^\{[^{}]*\}:\s*'), '')) : _surahText(raw)};
+    Map<String, dynamic> shape(Object? raw) => {
+      'النص': word ? (p.qiraat ? '$raw'.replaceAll(RegExp(r'\r\n?'), '\n').trim() : _surahText(raw).replaceFirst(RegExp(r'^\{[^{}]*\}:\s*'), '')) : _surahText(raw),
+    };
     Future<Map<String, dynamic>> live() {
       final sa = pre.split(':'), url = word ? '$surahApi/api/v1/word/${p.surah}/${sa[0]}/${sa[1]}/1/300' : '$surahApi/api/v1/aya/${p.surah}/${sa[0]}/${sa[1]}';
       return _surah[url] ??= _read(url)
@@ -78,23 +150,24 @@ class ContentSource {
 
     // the site's own copy, kept in step with the Surah site when it is published: quick, and there without a connection
     final key = 'own:${p.surah}:${at.page}:$pre';
-    return _surah[key] ??= () async {
-      try {
-        _have ??= await json('data/surah-site.json');
-      } catch (_) {
-        // (not known: the copy is tried, and the Surah site itself after it)
-      }
-      final have = _have is Map && _have['have'] is Map ? _have['have'][p.surah] : null;
-      if (_have != null && (have is! String || !_holds(have, pre))) return live();
-      final j = await json('content/surah-${p.surah}/${_pad(at.page)}.json') as Map<String, dynamic>;
-      return {
-        for (final k in j.keys)
-          if (word ? k.startsWith('$pre:') : k == pre) k: shape(j[k]),
-      };
-    }().onError<Object>((e, s) {
-      _surah.remove(key);
-      return live();
-    });
+    return _surah[key] ??=
+        () async {
+          try {
+            _have ??= await json('data/surah-site.json');
+          } catch (_) {
+            // (not known: the copy is tried, and the Surah site itself after it)
+          }
+          final have = _have is Map && _have['have'] is Map ? _have['have'][p.surah] : null;
+          if (_have != null && (have is! String || !_holds(have, pre))) return live();
+          final j = await json('content/surah-${p.surah}/${_pad(at.page)}.json') as Map<String, dynamic>;
+          return {
+            for (final k in j.keys)
+              if (word ? k.startsWith('$pre:') : k == pre) k: shape(j[k]),
+          };
+        }().onError<Object>((e, s) {
+          _surah.remove(key);
+          return live();
+        });
   }
 
   /// The number of ayat in each surah before it, to find an ayah's place in the order of the mushaf.
@@ -117,7 +190,14 @@ class ContentSource {
     var from = 0, label = '';
     void part(String t) {
       t = t.trim();
-      if (t.isNotEmpty && !t.startsWith('لا خلاف')) out.add((label: label, items: [for (final x in t.split('@')) if (x.trim().isNotEmpty) x.trim()]));
+      if (t.isEmpty || t.startsWith('لا خلاف')) return;
+      out.add((
+        label: label,
+        items: [
+          for (final x in t.split('@'))
+            if (x.trim().isNotEmpty) x.trim(),
+        ],
+      ));
     }
 
     for (final m in mark.allMatches(text)) {
@@ -132,7 +212,8 @@ class ContentSource {
   /// Whether a service has anything to show at this place (the web app's hasHere()). The reader's own tabs, the
   /// colours of tajweed and the topics are always there; so is a service whose entries could not be read.
   Future<bool> hasHere(Project p, Level level, Place at) async {
-    if (p.notes || p.player || p.topics || p.tj || p.mut || (p.file == null && p.surah == null)) return true;
+    if (p.notes || p.player || p.topics || p.tj || (p.file == null && p.surah == null && !p.mut)) return true;
+    if (p.mut) return (await mut()).by[at.ayah]?.isNotEmpty ?? false;
     final data = await entries(p, at);
     bool full(Object? e) => e is Map && (p.qiraat ? readings(e['النص']).isNotEmpty : '${e['النص'] ?? 'x'}'.trim().isNotEmpty);
     if (p.level == Level.word && level == Level.ayah) return data.keys.any((k) => k.startsWith('${at.ayah}:') && full(data[k]));
@@ -149,7 +230,7 @@ class SiteFiles {
   }
   final Directory? dir;
   final Duration fresh;
-  static const bundled = {'data/projects.json', 'data/surah-intro.json'};
+  static const bundled = {'data/projects.json', 'data/surah-intro.json', 'data/mark-gaps.json'};
   final _client = HttpClient()..connectionTimeout = const Duration(seconds: 12);
   final _busy = <String>{};
 

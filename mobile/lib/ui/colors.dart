@@ -17,6 +17,8 @@ class MobinColors {
     required this.tintStrong,
     required this.gharib,
     required this.qir,
+    required this.mut,
+    required this.tintSoft,
   });
   final bool dark;
   final Color bg, paper, ink, muted, line, accent, mark, panel, banner, tint, tintStrong;
@@ -26,6 +28,13 @@ class MobinColors {
 
   /// The readings: the names of the readers in a word's readings (and later the words they differ on, on the page).
   final Color qir;
+
+  /// A phrase that recurs elsewhere in the mushaf: its words where the similar ayat are listed (and later on the
+  /// page).
+  final Color mut;
+
+  /// The faintest shade of the accent: the row of the ayah being read, in a list.
+  final Color tintSoft;
 
   /// The surah and juz at the head of a page: color-mix(in srgb, ink 60%, muted).
   Color get headInk => Color.lerp(muted, ink, 0.6)!;
@@ -45,6 +54,8 @@ class MobinColors {
     tintStrong: Color.fromRGBO(13, 104, 88, .26),
     gharib: Color(0xFFB0362B),
     qir: Color(0xFF7A35B5),
+    mut: Color(0xFF0B5CAD),
+    tintSoft: Color.fromRGBO(13, 104, 88, .06),
   );
   static const night = MobinColors(
     dark: true,
@@ -61,6 +72,8 @@ class MobinColors {
     tintStrong: Color.fromRGBO(98, 205, 182, .32),
     gharib: Color(0xFFFF9D8A),
     qir: Color(0xFFCFA3FF),
+    mut: Color(0xFF6CB8FF),
+    tintSoft: Color.fromRGBO(98, 205, 182, .07),
   );
 }
 

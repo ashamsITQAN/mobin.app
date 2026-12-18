@@ -6,11 +6,13 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobin/data/ayat.dart';
 import 'package:mobin/data/content.dart';
 import 'package:mobin/data/projects.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
 import 'package:mobin/sheet/content_card.dart';
 import 'package:mobin/sheet/ayah_block.dart';
+import 'package:mobin/sheet/mut_card.dart';
 import 'package:mobin/sheet/place_sheet.dart';
 import 'package:mobin/sheet/rich_text.dart';
 import 'package:mobin/sheet/word_rows.dart';
@@ -26,8 +28,8 @@ void main() {
   const ayah = Place(page: 3, surah: 2, ayah: '2:7');
   final rabt = find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'الربط بين الآيات');
 
-  Future<void> open(WidgetTester tester, {Level level = Level.ayah, Place place = ayah, Map<String, Object> more = const {}, ContentSource? content}) async {
-    await pumpApp(tester, page: 3, more: more, content: content);
+  Future<void> open(WidgetTester tester, {Level level = Level.ayah, Place place = ayah, Map<String, Object> more = const {}, ContentSource? content, AyatSource? ayat}) async {
+    await pumpApp(tester, page: 3, more: more, content: content, ayat: ayat);
     reader(tester).open(place, level);
     await tester.pumpAndSettle();
   }
@@ -348,9 +350,83 @@ void main() {
       expect(await measure(), usual);
     });
 
+    testWidgets('the phrases that recur: each with its count and every ayah that holds it, its words marked; a touch goes to the ayah', (tester) async {
+      await open(tester, ayat: wholeAyat());
+      await press(tester, 'tab-mutashabihat');
+      final list = tester.widget<MutList>(find.byType(MutList)), g = list.groups.single;
+      // (the phrase as it stands in the window's own ayah, its 10th to 12th words)
+      expect(g.phrase, 'وَلَهُمْ عَذَابٌ عَظِيمٌ');
+      expect((g.times, g.ayat), (33, 33));
+      expect(find.text('وردت هذه العبارة أو ما يشبهها ٣٣ مرة في ٣٣ آية.'), findsOneWidget);
+      // every ayah that holds it, in the order of the mushaf, the window's own among them
+      expect(g.rows.length, 33);
+      expect([for (final r in g.rows.take(4)) r.ayah], ['2:7', '2:10', '2:174', '3:77']);
+      int at(String ayah, int part) => int.parse(ayah.split(':')[part]);
+      for (final (i, r) in g.rows.indexed.skip(1)) {
+        final before = g.rows[i - 1].ayah;
+        expect(at(before, 0) < at(r.ayah, 0) || (at(before, 0) == at(r.ayah, 0) && at(before, 1) < at(r.ayah, 1)), isTrue, reason: '$before before ${r.ayah}');
+      }
+      expect(g.rows.first.here, isTrue);
+      expect(g.rows.first.where, 'سورة البقرة · الآية ٧ · الصفحة ٣ (هذه الآية)');
+      expect(g.rows.first.marked, {9, 10, 11});
+      expect(g.rows[1].where, 'سورة البقرة · الآية ١٠ · الصفحة ٣');
+      expect([for (final i in g.rows[1].marked) g.rows[1].words[i]], ['وَلَهُمْ', 'عَذَابٌ', 'أَلِيمٌ']);
+      expect(g.rows.where((r) => r.here).length, 1);
+      // (where the line under a marked word is broken comes with the app: a word with a letter that goes under the line)
+      expect(list.gaps['عَظِيمٌ'], isNotEmpty);
+      // the source is named under the list, as on the web
+      expect(find.text('المصدر: متشابهات القرآن (العبارات)، المكتبة القرآنية الشاملة QUL من ترتيل'), findsOneWidget);
+
+      // the window's own ayah is not a way to anywhere; another ayah closes the window and is shaded on its page
+      await press(tester, 'mut-2:7');
+      expect(reader(tester).place, isNotNull);
+      await press(tester, 'mut-2:10');
+      expect(reader(tester).place, isNull);
+      expect(reader(tester).page, 3);
+      expect(reader(tester).lit.ayahs, {'2:10'});
+    });
+
+    testWidgets('the phrases that recur: an ayah with none has the tab dimmed; a list that cannot be read says so', (tester) async {
+      await open(
+        tester,
+        place: const Place(page: 3, surah: 2, ayah: '2:6'),
+        ayat: wholeAyat(),
+      );
+      final s = sheet(tester), mut = s.widget.projects.all.firstWhere((p) => p.mut);
+      expect(s.isEmpty(mut), isTrue);
+      await press(tester, 'tab-mutashabihat');
+      expect(reader(tester).toastNow, 'لا يوجد محتوى متعلق بهذه الآية.');
+      expect(find.byType(MutList), findsNothing);
+      await press(tester, 'sheet-close');
+
+      await pumpApp(
+        tester,
+        page: 3,
+        content: fixtureContent(down: {'data/mutashabihat.json'}),
+        ayat: wholeAyat(),
+      );
+      reader(tester).open(ayah, Level.ayah);
+      await tester.pumpAndSettle();
+      await press(tester, 'tab-mutashabihat');
+      expect(find.text(CardWord.mutFailed.words), findsOneWidget);
+    });
+
+    test('the phrases of an ayah: each once, by where it begins; phrases that begin at one word keep the order of their numbers', () {
+      final d = Mutashabihat.parse(
+        jsonDecode(
+          '{"p": {"100": [2, 2, ["1:1", 1, 3], {"1:1": [[1, 3]], "7:7": [[4, 6]]}], "3": [3, 2, ["1:1", 1, 2], {"1:1": [[1, 2], [6, 7]], "9:9": [[2, 3]]}], "20": [2, 2, ["1:1", 1, 4], {"1:1": [[1, 4]], "5:5": [[1, 2]]}]}}',
+        ),
+      );
+      // (an ayah that holds a phrase twice lists it once, by the later place, as the web app's list does)
+      expect([for (final r in d.of('1:1')) (r.id, r.from)], [('20', 1), ('100', 1), ('3', 6)]);
+      expect(d.of('2:2'), isEmpty);
+      expect(d.phrases['3']!.where['1:1'], [(1, 2), (6, 7)]);
+    });
+
     testWidgets('the parts this trial does not have yet say so', (tester) async {
       await open(tester);
-      await press(tester, 'tab-mutashabihat');
+      await press(tester, 'tab-tajweed');
+      await press(tester, 'sub-tajweed-colors');
       expect(find.text(CardWord.later.words), findsOneWidget);
       await press(tester, 'sheet-listen');
       expect(reader(tester).toastNow, PlaceSheet.later);

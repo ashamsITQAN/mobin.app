@@ -93,6 +93,12 @@ class Ayat {
   /// Every different word of the mushaf, as compared.
   late final List<String> vocab;
 
+  /// The ayah named [key] ("2:7").
+  AyahRow? row(String key) {
+    final i = _at[key];
+    return i == null ? null : rows[i];
+  }
+
   List<String>? words(String key) {
     final i = _at[key];
     return i == null ? null : rows[i].words;

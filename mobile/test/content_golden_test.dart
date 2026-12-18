@@ -62,6 +62,23 @@ void main() {
     await shot(tester, 'sheet-page-003');
   });
 
+  // The phrases of the ayah that recur elsewhere, with the ayat that hold them (held against the web app's window,
+  // light and dark, at the top of the list and 2400 points down it: the same bands of the picture throughout; the
+  // web's own stop signs differ, see mut_card.dart).
+  testWidgets('sheet-mut-003', (tester) async {
+    await pumpApp(tester, page: 3, ayat: wholeAyat());
+    await open(tester, ayah, Level.ayah);
+    await press(tester, 'tab-mutashabihat');
+    await shot(tester, 'sheet-mut-003');
+  });
+
+  testWidgets('sheet-mut-003-dark', (tester) async {
+    await pumpApp(tester, page: 3, brightness: Brightness.dark, ayat: wholeAyat());
+    await open(tester, ayah, Level.ayah);
+    await press(tester, 'tab-mutashabihat');
+    await shot(tester, 'sheet-mut-003-dark');
+  });
+
   testWidgets('sheet-ayah-003-dark', (tester) async {
     await pumpApp(tester, page: 3, brightness: Brightness.dark);
     await open(tester, ayah, Level.ayah);
