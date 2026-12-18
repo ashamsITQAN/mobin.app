@@ -222,6 +222,9 @@ body.ts-on .art svg .tp-lines{display:none}
 .tj-quick{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px}
 .tj-quick .btn{width:auto;padding:5px 11px;font-size:13.5px}
 #opt-tjrules{display:block}
+#settings .opt.cc:has(> #tj-tree) > h3,#settings .opt.cc > .tj-quick,#settings .opt.cc > #tj-tree{flex:1 1 100%}   /* the hukums coloured: the title on a line of its own, the three buttons and the list under it at full width (on a phone the title broke into three lines beside the buttons, and the list kept half of the card with its names broken word by word) */
+#settings .opt.cc > .tj-quick{margin:0 0 2px}
+#tj-tree .tj-sw{flex:none}
 #tj-tree details{border:1px solid var(--line);border-radius:12px;margin-top:8px;background:var(--paper)}
 #tj-tree summary{list-style:none;display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer}
 #tj-tree summary::-webkit-details-marker{display:none}
