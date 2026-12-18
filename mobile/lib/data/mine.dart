@@ -3,7 +3,7 @@
 // name of its place ("ayah:2:7", "word:2:7:3", "surah:2", "page:3"), a note taken away left as a mark with its time
 // so the taking away reaches the reader's other devices; and the colours of the tags.
 import 'dart:convert';
-import 'dart:ui' show Color;
+import 'dart:ui' show Color, VoidCallback;
 
 import 'plans.dart';
 import 'store.dart';
@@ -21,7 +21,15 @@ Color? colourOf(String? hex) {
 }
 
 class Mine {
-  Mine(this.store) : _notes = _read(store, 'notes'), _act = _read(store, 'activity'), _marks = _read(store, 'marks');
+  Mine(this.store)
+    : _notes = _read(store, 'notes'),
+      // (with the web app's own start: no sittings, and a khatma not begun)
+      _act = {
+        's': <String, dynamic>{},
+        'kh': <String, dynamic>{'n': 0, 'done': <dynamic>[], 'last': -1, 't': 0},
+        ..._read(store, 'activity'),
+      },
+      _marks = _read(store, 'marks');
   final Store store;
   final Map<String, dynamic> _notes, _act, _marks;
 
@@ -39,7 +47,157 @@ class Mine {
   void setMark(String kind, {String? key, int? page, int? now}) {
     final at = now ?? DateTime.now().millisecondsSinceEpoch;
     _marks[kind] = key == null ? {'del': true, 't': at} : {'key': key, 'page': page, 't': at};
-    store.set('marks', jsonEncode(_marks));
+    _save('marks');
+  }
+
+  /// Told after every change the reader makes (the copies elsewhere follow: Drive, Quran.com), not after one that came
+  /// from them.
+  final List<VoidCallback> listeners = [];
+  bool _quiet = false;
+
+  void _save(String key) {
+    store.set(key, jsonEncode(switch (key) {
+      'marks' => _marks,
+      'notes' => _notes,
+      _ => _act,
+    }));
+    if (_quiet) return;
+    for (final f in [...listeners]) {
+      f();
+    }
+  }
+
+  /// Saves what another copy brought, without telling the copies (saveMine(true)).
+  void savedFrom() {
+    _quiet = true;
+    try {
+      _save('marks');
+      _save('notes');
+      _save('activity');
+    } finally {
+      _quiet = false;
+    }
+  }
+
+  /// The raw marks (each kind's place, or its taking away with its time), for a copy elsewhere.
+  Map<String, dynamic> get rawMarks => _marks;
+
+  /// Puts a mark as another copy had it ({key, page, t} or {del, t}), without telling the copies.
+  void takeMark(String kind, Map<String, dynamic> v) {
+    _marks[kind] = v;
+    savedFrom();
+  }
+
+  /// The whole of what the reader made, as the web app's backup file and Drive copy hold it (exportObj).
+  Map<String, dynamic> exportObj({DateTime? now}) => {
+    'app': 'iqra-quran-app',
+    'version': 1,
+    'exported': (now ?? DateTime.now()).toUtc().toIso8601String(),
+    'marks': _marks,
+    'notes': _notes,
+    'activity': _act,
+    'prefs': store.prefsOut(),
+  };
+
+  /// The same, without the time it was made: what the Drive copy is compared by.
+  String sameAs(Map<String, dynamic> d) =>
+      jsonEncode([d['marks'], d['notes'], d['activity'], (d['prefs'] is Map ? d['prefs']['hzsets'] : null) ?? '[]']);
+  String get sameHere => jsonEncode([_marks, _notes, _act, store.get('hzsets', '[]')]);
+
+  /// Takes in another copy (a backup file, or the Drive copy): the newer of each item wins (mergeMine). Returns how many
+  /// changed here, and how many of them were settings (taken only from a file the reader chose). Throws a
+  /// [FormatException] when [d] is not such a copy. Nothing is saved: call [savedFrom] (or save yourself).
+  ({int n, int prefs}) merge(Object? d, {bool fromFile = false}) {
+    var n = 0, prefs = 0;
+    if (d is Map<String, dynamic> && d['prefs'] is Map<String, dynamic>) {
+      final pr = d['prefs'] as Map<String, dynamic>;
+      // the named sets of memorisation settings are joined by name, from a file or from Drive alike
+      try {
+        final theirs = jsonDecode(pr['hzsets'] is String ? pr['hzsets'] as String : '[]') as List;
+        final mine = jsonDecode(store.get('hzsets', '[]')) as List;
+        var ch = false;
+        for (final x in theirs) {
+          if (x is Map && x['name'] != null && !mine.any((y) => y is Map && y['name'] == x['name'])) {
+            mine.add(x);
+            ch = true;
+          }
+        }
+        if (ch) {
+          store.set('hzsets', jsonEncode(mine));
+          n += 1;
+        }
+      } catch (_) {}
+      // the other settings are taken only from a file the reader chose to restore (each device keeps its own look otherwise)
+      if (fromFile) {
+        for (final e in pr.entries) {
+          if (e.key != 'hzsets' && !Store.skip.hasMatch(e.key) && e.value is String && store.raw(e.key) != e.value) {
+            store.set(e.key, e.value as String);
+            prefs += 1;
+          }
+        }
+        n += prefs;
+      }
+    }
+    if (d is! Map<String, dynamic> || d['notes'] is! Map || d['marks'] is! Map) throw const FormatException('shape');
+    int num0(Object? x) => x is num ? x.toInt() : 0;
+    for (final e in (d['notes'] as Map).entries) {
+      final v = e.value;
+      if (v is Map<String, dynamic> && (v['del'] == true || v['t'] is String) && num0(v['u']) > num0((_notes[e.key] as Map?)?['u'])) {
+        _notes[e.key as String] = v;
+        n += 1;
+      }
+    }
+    for (final e in (d['marks'] as Map).entries) {
+      final v = e.value, k = e.key as String;
+      if (v is Map<String, dynamic> &&
+          (v['del'] == true || v['key'] != null) &&
+          (k == 'page' || markKinds.any((x) => x.$1 == k)) &&
+          num0(v['t']) > num0((_marks[k] as Map?)?['t'])) {
+        _marks[k] = v;
+        n += 1;
+      }
+    }
+    // my activity: sessions are joined (a removed one stays removed); the khatma kept is the one touched last
+    final a = d['activity'];
+    if (a is Map<String, dynamic>) {
+      final mineS = _act['s'] is Map<String, dynamic> ? _act['s'] as Map<String, dynamic> : (_act['s'] = <String, dynamic>{});
+      if (a['s'] is Map) {
+        for (final e in (a['s'] as Map).entries) {
+          final v = e.value, here = mineS[e.key];
+          if (v is Map && (here == null || (v['del'] == true && (here as Map)['del'] != true))) {
+            mineS[e.key as String] = v;
+            n += 1;
+          }
+        }
+      }
+      int t(Object? m) => m is Map ? num0(m['t']) : 0;
+      if (a['kh'] is Map && t(a['kh']) > t(_act['kh'])) {
+        _act['kh'] = a['kh'];
+        n += 1;
+      }
+      if (a['lk'] is Map && t(a['lk']) > t(_act['lk'])) {
+        _act['lk'] = a['lk'];
+        n += 1;
+      }
+      if (num0(a['tgt']) > num0(_act['tgt'])) {
+        _act['tagc'] = a['tagc'] ?? <String, dynamic>{};
+        _act['tgt'] = a['tgt'];
+        n += 1;
+      }
+      if (num0(a['pt']) > num0(_act['pt'])) {
+        _act['plans'] = a['plans'] ?? <dynamic>[];
+        _act['rn'] = a['rn'] ?? 0;
+        _act['pt'] = a['pt'];
+        n += 1;
+      }
+      if (num0(a['gt']) > num0(_act['gt'])) {
+        _act['goals'] = a['goals'] ?? <dynamic>[];
+        _act['gd'] = a['gd'] ?? <String, dynamic>{};
+        _act['gt'] = a['gt'];
+        n += 1;
+      }
+    }
+    return (n: n, prefs: prefs);
   }
 
   static Map<String, dynamic> _read(Store store, String key) {
@@ -66,7 +224,7 @@ class Mine {
   void setNote(String id, Map<String, dynamic>? v, {int? now}) {
     final at = now ?? DateTime.now().millisecondsSinceEpoch, old = note(id);
     _notes[id] = v == null ? {'del': true, 'u': at} : {...v, 'u': at, 'c': old?['c'] ?? old?['u'] ?? at};
-    store.set('notes', jsonEncode(_notes));
+    _save('notes');
   }
 
   /// The colour the reader gave each tag (chosen in «بياناتي»).
@@ -157,7 +315,7 @@ class Mine {
       lk['done'] = out;
     }
     _act['lk'] = lk;
-    store.set('activity', jsonEncode(_act));
+    _save('activity');
   }
 
   /// One sitting of recitation in which at least one whole ayah was read (the web app's actSave, `activity.s` and
@@ -210,7 +368,7 @@ class Mine {
       kh['done'] = stretches(all);
     }
     _act['kh'] = kh;
-    store.set('activity', jsonEncode(_act));
+    _save('activity');
   }
 
   // ---------- plans and goals (rawAct.plans, rawAct.goals, rawAct.gd) ----------
@@ -234,7 +392,7 @@ class Mine {
   /// Kept, with the time of the change (the web app's planTouch: `pt`).
   void plansChanged({int? now}) {
     _act['pt'] = now ?? DateTime.now().millisecondsSinceEpoch;
-    store.set('activity', jsonEncode(_act));
+    _save('activity');
   }
 
   /// A new plan, in the place of one of its kind.
@@ -319,7 +477,7 @@ class Mine {
 
   void _goalsChanged(int at) {
     _act['gt'] = at;
-    store.set('activity', jsonEncode(_act));
+    _save('activity');
   }
 
   void addGoal(Map<String, dynamic> gl, {int? now}) {
@@ -356,7 +514,7 @@ class Mine {
   void deleteSession(int t) {
     if (_act['s'] is! Map<String, dynamic>) return;
     (_act['s'] as Map<String, dynamic>)['$t'] = {'del': true, 't': t};
-    store.set('activity', jsonEncode(_act));
+    _save('activity');
   }
 
   Map<String, dynamic> get sessions => _act['s'] is Map<String, dynamic> ? _act['s'] as Map<String, dynamic> : const {};

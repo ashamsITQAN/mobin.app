@@ -1,11 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:http/http.dart' as http;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobin/app.dart';
 import 'package:mobin/audio/player.dart';
 import 'package:mobin/data/reminders.dart';
+import 'package:mobin/sync/drive.dart';
+import 'package:mobin/sync/files.dart';
+import 'package:mobin/sync/quran_id.dart';
 import 'package:mobin/data/ayat.dart';
 import 'package:mobin/data/content.dart';
 import 'package:mobin/data/projects.dart';
@@ -103,6 +107,10 @@ Future<void> pumpApp(
   Mic? mic,
   Future<EngineResult> Function(EngineJob job)? engine,
   Reminders? reminders,
+  Files? files,
+  OpenSignIn? signIn,
+  GoogleAuth? google,
+  http.Client? web,
 }) async {
   tester.view.devicePixelRatio = pixelRatio;
   tester.view.physicalSize = size * pixelRatio;
@@ -127,6 +135,10 @@ Future<void> pumpApp(
       mic: mic,
       engine: engine,
       reminders: reminders,
+      files: files,
+      signIn: signIn,
+      google: google,
+      web: web,
     ),
   );
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200))); // the icons are read off the frame

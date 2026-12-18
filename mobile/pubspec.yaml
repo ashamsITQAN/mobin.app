@@ -23,6 +23,11 @@ dependencies:
   flutter_local_notifications: ^23.2.0
   timezone: ^0.11.2
   flutter_timezone: ^5.1.1
+  file_picker: ^13.6.3
+  flutter_web_auth_2: ^6.1.0
+  google_sign_in: ^7.2.0
+  http: ^1.7.0
+  crypto: ^3.0.8
 dev_dependencies:
   flutter_test:
     sdk: flutter

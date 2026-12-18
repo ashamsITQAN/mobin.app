@@ -64,6 +64,19 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- The sign-in to Quran.com answers at https://mobin.app/, which hands it on to app.mobin://qid: the browser's tab
+             opened for the sign-in gives it back to the app here. -->
+        <activity
+            android:name="com.linusu.flutter_web_auth_2.CallbackActivity"
+            android:exported="true"
+            android:taskAffinity="">
+            <intent-filter android:label="flutter_web_auth_2">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="app.mobin" />
+            </intent-filter>
+        </activity>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

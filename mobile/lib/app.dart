@@ -1,3 +1,4 @@
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'audio/player.dart';
@@ -9,6 +10,9 @@ import 'data/content.dart';
 import 'data/projects.dart';
 import 'data/meta.dart';
 import 'data/reminders.dart';
+import 'sync/drive.dart';
+import 'sync/files.dart';
+import 'sync/quran_id.dart';
 import 'data/store.dart';
 import 'mushaf/page_source.dart';
 import 'mushaf/reader_screen.dart';
@@ -32,6 +36,10 @@ class MobinApp extends StatefulWidget {
     this.reciteSample = false,
     this.engine,
     this.reminders,
+    this.files,
+    this.signIn,
+    this.google,
+    this.web,
   });
   final Meta meta;
   final PageSource source;
@@ -58,6 +66,12 @@ class MobinApp extends StatefulWidget {
   /// Where the plans' reminders go (the phone's notifications; none in a test).
   final Reminders? reminders;
 
+  /// «بياناتي»: a backup file, the sign-in to Quran.com, the Google account of the Drive copy, the way to their servers.
+  final Files? files;
+  final OpenSignIn? signIn;
+  final GoogleAuth? google;
+  final http.Client? web;
+
   @override
   State<MobinApp> createState() => _MobinAppState();
 }
@@ -65,6 +79,13 @@ class MobinApp extends StatefulWidget {
 class _MobinAppState extends State<MobinApp> {
   /// "auto" follows the device; the bar's button chooses the other of what is shown, as in the web app.
   late String _theme = widget.store.get('theme', 'auto');
+
+  /// Counts the starts again (a backup brought back settings: the web app reloads its page).
+  int _start = 0;
+  void _restart() => setState(() {
+    _theme = widget.store.get('theme', 'auto');
+    _start += 1;
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -122,6 +143,7 @@ class _MobinAppState extends State<MobinApp> {
           return DefaultTextStyle(
             style: TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 15, color: look.colors.ink),
             child: ReaderScreen(
+              key: ValueKey(_start),
               meta: widget.meta,
               source: widget.source,
               ayat: widget.ayat,
@@ -139,6 +161,11 @@ class _MobinAppState extends State<MobinApp> {
               reciteSample: widget.reciteSample,
               engine: widget.engine,
               reminders: widget.reminders,
+              files: widget.files,
+              signIn: widget.signIn,
+              google: widget.google,
+              web: widget.web,
+              onRestart: _restart,
               clock: widget.clock,
               ticking: widget.ticking,
             ),

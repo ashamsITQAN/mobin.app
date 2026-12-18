@@ -40,6 +40,11 @@ jobs:
         env:
           QURANLAB_KEY: ${{ secrets.QURANLAB_MOBILE_KEY_DEV }}
         run: python3 -c 'import json,os;open("quranlab.json","w").write(json.dumps({"QURANLAB_KEY":os.environ.get("QURANLAB_KEY","")}))'
+      # Every trial is signed with the same key (android/preview-debug.keystore, Android's usual debug key, not the store's):
+      # a new trial installs over the older one, and Google's sign-in knows the trial by this key's fingerprint.
+      - name: The trial's fixed signing key
+        working-directory: mobile
+        run: mkdir -p ~/.android && cp android/preview-debug.keystore ~/.android/debug.keystore
       - name: Android trial (installs beside the published app)
         working-directory: mobile
         env:

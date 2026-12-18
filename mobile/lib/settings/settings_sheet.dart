@@ -19,7 +19,10 @@ import '../data/store.dart';
 import '../data/tajweed.dart';
 import '../mushaf/page_painter.dart' show PagePainter;
 import '../sheet/note_card.dart' show noteDates, noteText;
-import '../space/space_window.dart' show noteWhere, sortedNotes;
+import '../space/space_window.dart' show fmtTime, noteWhere, sortedNotes;
+import '../sync/drive.dart';
+import '../sync/files.dart';
+import '../sync/quran_id.dart';
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
 import '../ui/on_point.dart';
@@ -65,8 +68,22 @@ class SettingsSheet extends StatefulWidget {
     required this.meta,
     required this.onJump,
     required this.onNote,
+    this.files,
+    this.qid,
+    this.drive,
+    this.onRestored,
   });
   final Store store;
+
+  /// Where a backup file is saved and read from (none: those buttons wait).
+  final Files? files;
+
+  /// The reader's Quran.com account, and the copy in Google Drive (none: their parts wait).
+  final QuranId? qid;
+  final DriveSync? drive;
+
+  /// A backup brought back settings: the app starts again with them (the web app reloads).
+  final VoidCallback? onRestored;
 
   /// What the reader keeps (marks and notes, the name), listed in «بياناتي».
   final Mine mine;
@@ -176,7 +193,20 @@ class SettingsSheetState extends State<SettingsSheet> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    widget.qid?.addListener(_synced);
+    widget.drive?.addListener(_synced);
+  }
+
+  void _synced() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    widget.qid?.removeListener(_synced);
+    widget.drive?.removeListener(_synced);
     for (final t in _closing) {
       t.cancel();
     }
@@ -477,9 +507,10 @@ class SettingsSheetState extends State<SettingsSheet> {
     if (mounted) setState(() => _shareNote = said);
   }
 
-  Widget _note(String text, {double above = 0, double below = 0}) => Padding(
+  Widget _note(String text, {double above = 0, double below = 0, bool bad = false, Key? key}) => Padding(
+    key: key,
     padding: EdgeInsets.only(top: above, bottom: below),
-    child: ExactText(text, style: _ui.copyWith(fontSize: 12, color: c.muted), lineHeight: 18),
+    child: ExactText(text, style: _ui.copyWith(fontSize: 12, color: bad ? const Color(0xFFB3261E) : c.muted), lineHeight: 18),
   );
 
   // ---------- the sections ----------
@@ -970,6 +1001,118 @@ class SettingsSheetState extends State<SettingsSheet> {
     ),
   );
 
+  // ---------- «بياناتي»: the copies elsewhere ----------
+
+  String _mineNote = '';
+  void _sayMine(String t) {
+    if (mounted) setState(() => _mineNote = t);
+  }
+
+  String get _today => DateTime.now().toIso8601String().substring(0, 10);
+
+  /// «حفظ نسخة احتياطية»: the whole of what the reader made, in a file where they choose (backupSave).
+  Future<void> _backupSave() async {
+    final text = const JsonEncoder.withIndent(' ').convert(widget.mine.exportObj());
+    if (await widget.files!.save('mobin.app-backup-$_today.json', utf8.encode(text), 'application/json')) _sayMine('نُزّلت النسخة الاحتياطية.');
+  }
+
+  /// «استرجاع من ملف»: a backup of this app taken in, the newer of each item winning (backupLoad).
+  Future<void> _backupLoad() async {
+    final bytes = await widget.files!.pick();
+    if (bytes == null) return;
+    try {
+      final d = jsonDecode(utf8.decode(bytes));
+      if (d is! Map<String, dynamic> || d['app'] != 'iqra-quran-app') throw const FormatException('shape');
+      final got = widget.mine.merge(d, fromFile: true);
+      widget.mine.savedFrom();
+      widget.mine.listeners.toList().forEach((f) => f());
+      var said = got.n > 0 ? 'استُرجع ${ar(got.n)} عنصرًا من الملف.' : 'الملف لا يحوي شيئًا أحدث مما على هذا الجهاز.';
+      if (got.prefs > 0) said += ' استُرجعت الإعدادات، ويُعاد فتح التطبيق الآن لتظهر.';
+      _sayMine(said);
+      widget.onChanged();
+      if (got.prefs > 0) _closing.add(Timer(const Duration(milliseconds: 1800), () => widget.onRestored?.call()));
+    } catch (_) {
+      _sayMine('تعذّرت قراءة الملف. اختر ملف نسخة احتياطية من هذا التطبيق.');
+    }
+  }
+
+  /// «تصدير نصي»: every mark and note as text, in a file.
+  Future<void> _textSave() async {
+    if (await widget.files!.save('mobin.app-notes-$_today.txt', utf8.encode(await _allText()), 'text/plain')) _sayMine('نُزّل الملف النصي.');
+  }
+
+  /// A row of buttons as the web app's .acts (6 apart, wrapping).
+  Widget _acts(List<Widget> children) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: Wrap(spacing: 6, runSpacing: 6, children: children),
+  );
+
+  Widget _whoLine(String lead, String who, Key key) => Padding(
+    key: key,
+    padding: const EdgeInsets.only(top: 2),
+    child: ExactText('$lead\u2068$who\u2069', style: _ui.copyWith(fontSize: 12, color: c.muted), lineHeight: 18),
+  );
+
+  List<Widget> _driveParts() {
+    final d = widget.drive;
+    if (d == null) {
+      return [
+        _note('غير مربوط. بياناتك على هذا الجهاز فقط.', above: 2),
+        Align(alignment: AlignmentDirectional.centerStart, child: _soon('ربط Google Drive', main: true, key: const ValueKey('dr-link'))),
+      ];
+    }
+    final linked = d.linked, at = d.syncedAt;
+    final status = d.message.isNotEmpty && (d.busy || d.bad || linked)
+        ? d.message
+        : linked
+        ? (at > 0 ? 'آخر مزامنة: ${fmtDate(at)}' : 'مربوط.')
+        : 'غير مربوط. بياناتك على هذا الجهاز فقط.';
+    return [
+      _note(status, above: 2, bad: d.bad, key: const ValueKey('dr-status')),
+      if (d.who.isNotEmpty) _whoLine('عن طريق الحساب: ', d.who, const ValueKey('dr-who')),
+      _acts([
+        if (!linked) PlainButton('ربط Google Drive', key: const ValueKey('dr-link'), colors: c, main: true, onTap: () => d.sync(interactive: true)),
+        if (linked) PlainButton('مزامنة الآن', key: const ValueKey('dr-sync'), colors: c, main: true, onTap: () => d.sync(interactive: true)),
+        if (linked) PlainButton('إلغاء الربط', key: const ValueKey('dr-unlink'), colors: c, onTap: d.unlink),
+      ]),
+    ];
+  }
+
+  List<Widget> _qidParts() {
+    final q = widget.qid;
+    if (q == null) {
+      return [
+        _note('غير مربوط.', above: 2),
+        Align(alignment: AlignmentDirectional.centerStart, child: _soon('الدخول بحساب Quran.com', main: true, key: const ValueKey('qid-link'))),
+      ];
+    }
+    final on = q.linked, at = q.syncedAt, asks = q.asks;
+    final status = q.message.isNotEmpty ? q.message : (on ? (at > 0 ? 'آخر مزامنة مع Quran.com: ${fmtDate(at)}، ${fmtTime(at)}' : 'مربوط.') : 'غير مربوط.');
+    return [
+      _note(status, above: 2, bad: q.bad, key: const ValueKey('qid-status')),
+      if (q.who.isNotEmpty) _whoLine('الحساب: ', q.who, const ValueKey('qid-who')),
+      _acts([
+        if (!on) PlainButton('الدخول بحساب Quran.com', key: const ValueKey('qid-link'), colors: c, main: true, onTap: q.signIn),
+        if (on) PlainButton('مزامنة الآن', key: const ValueKey('qid-sync'), colors: c, main: true, onTap: () => q.sync(interactive: true)),
+        if (on) PlainButton('الخروج من الحساب', key: const ValueKey('qid-unlink'), colors: c, onTap: q.unlink),
+      ]),
+      if (asks.isNotEmpty) ...[
+        _note('هذه العلامات في موضع هنا وفي موضع آخر في Quran.com. اختر لكل منها ما يبقى في التطبيقين:'),
+        for (final x in asks) ...[
+          ExactText(
+            'علامة ${Mine.markKinds.firstWhere((y) => y.$1 == x['k']).$3}: هنا ${q.where(x['here'] as String)}، وفي Quran.com ${q.where(x['there'] as String)}.',
+            style: _ui.copyWith(fontSize: 14),
+            lineHeight: 21,
+          ),
+          _acts([
+            PlainButton('أبقِ ${q.where(x['here'] as String)}', key: ValueKey('qid-keep-${x['k']}'), colors: c, onTap: () => q.resolve(x['k'] as String, true)),
+            PlainButton('خذ ${q.where(x['there'] as String)}', key: ValueKey('qid-take-${x['k']}'), colors: c, onTap: () => q.resolve(x['k'] as String, false)),
+          ]),
+        ],
+      ],
+    ];
+  }
+
   List<Widget> _mine() {
     final mine = widget.mine, meta = widget.meta, marks = mine.marks, notes = mine.notes;
     final rows = <Widget>[];
@@ -1048,11 +1191,7 @@ class SettingsSheetState extends State<SettingsSheet> {
       // (in «بياناتي» a group keeps the browser's older margin above it, 8, and the rows are 10 apart)
       _spaced(
         _group('drive', 'المزامنة عبر Google Drive', [
-          _note('غير مربوط. بياناتك على هذا الجهاز فقط.', above: 2),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: _soon('ربط Google Drive', main: true, key: const ValueKey('dr-link')),
-          ),
+          ..._driveParts(),
           _note('تُحفظ علاماتك وتعليقاتك ونشاطك في مجلد خاص بالتطبيق داخل حسابك، ولا يطّلع التطبيق على بقية ملفاتك.', above: 2),
           _tile(
             'recbk',
@@ -1069,11 +1208,7 @@ class SettingsSheetState extends State<SettingsSheet> {
       ),
       _spaced(
         _group('qid', 'المزامنة مع حساب Quran.com', [
-          _note('غير مربوط.', above: 2),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: _soon('الدخول بحساب Quran.com', main: true, key: const ValueKey('qid-link')),
-          ),
+          ..._qidParts(),
           _note(
             'تُزامَن علامات الحفظ والقراءة والمراجعة مع «مواضع القراءة» الثلاثة في حسابك على Quran.com وتطبيقاته، فتجد موضعك فيها كما تركته هنا، وتجد هنا ما غيّرته هناك. ولا يُرسل غيرها.',
             above: 2,
@@ -1085,14 +1220,21 @@ class SettingsSheetState extends State<SettingsSheet> {
           Wrap(
             spacing: 6,
             runSpacing: 6,
-            children: [
-              _soon('حفظ نسخة احتياطية'),
-              _soon('استرجاع من ملف'),
-              _soon('تصدير نصي'),
-              PlainButton('نسخ الكل', key: const ValueKey('mine-copy'), colors: c, onTap: () async => _copy(await _allText())),
-            ],
+            children: widget.files == null
+                ? [
+                    _soon('حفظ نسخة احتياطية'),
+                    _soon('استرجاع من ملف'),
+                    _soon('تصدير نصي'),
+                    PlainButton('نسخ الكل', key: const ValueKey('mine-copy'), colors: c, onTap: () async => _copy(await _allText())),
+                  ]
+                : [
+                    PlainButton('حفظ نسخة احتياطية', key: const ValueKey('mine-save'), colors: c, onTap: _backupSave),
+                    PlainButton('استرجاع من ملف', key: const ValueKey('mine-load'), colors: c, onTap: _backupLoad),
+                    PlainButton('تصدير نصي', key: const ValueKey('mine-text'), colors: c, onTap: _textSave),
+                    PlainButton('نسخ الكل', key: const ValueKey('mine-copy'), colors: c, onTap: () async => _copy(await _allText())),
+                  ],
           ),
-          const SizedBox(height: 2),
+          if (_mineNote.isNotEmpty) _note(_mineNote, above: 2, key: const ValueKey('mine-note')) else const SizedBox(height: 2),
         ]),
       ),
       _spaced(

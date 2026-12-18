@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app.dart';
@@ -17,6 +18,8 @@ import 'data/store.dart';
 import 'mushaf/page_source.dart';
 import 'recite/phone_mic.dart';
 import 'recite/quranlab_ear.dart';
+import 'sync/drive.dart';
+import 'sync/files.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -54,6 +57,10 @@ Future<void> main() async {
       reciteSample: const bool.fromEnvironment('QURANLAB_SAMPLE'),
       // the plans' reminders: the phone's own notifications
       reminders: PhoneReminders(),
+      // «بياناتي»: files where the reader chooses, Quran.com's sign-in in the phone's browser, the phone's Google account
+      files: PhoneFiles(),
+      signIn: (page, scheme) async => Uri.parse(await FlutterWebAuth2.authenticate(url: page.toString(), callbackUrlScheme: scheme)),
+      google: PhoneGoogle(),
     ),
   );
 }

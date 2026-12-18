@@ -14,6 +14,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../audio/hifz_window.dart';
@@ -28,6 +29,9 @@ import '../data/content.dart';
 import '../data/plans.dart';
 import '../data/projects.dart';
 import '../data/reminders.dart';
+import '../sync/drive.dart';
+import '../sync/files.dart';
+import '../sync/quran_id.dart';
 import '../data/meta.dart';
 import '../data/mine.dart';
 import '../space/space_window.dart';
@@ -75,6 +79,11 @@ class ReaderScreen extends StatefulWidget {
     this.reciteSample = false,
     this.engine,
     this.reminders,
+    this.files,
+    this.signIn,
+    this.google,
+    this.web,
+    this.onRestart,
   });
   final Meta meta;
   final PageSource source;
@@ -110,6 +119,16 @@ class ReaderScreen extends StatefulWidget {
 
   /// Where the plans' reminders go (the phone's notifications; none in a test).
   final Reminders? reminders;
+
+  /// «بياناتي»: where a backup file goes and comes from, the sign-in to Quran.com in the phone's browser, the Google
+  /// account of the Drive copy, and the way to their servers (each none: its part waits).
+  final Files? files;
+  final OpenSignIn? signIn;
+  final GoogleAuth? google;
+  final http.Client? web;
+
+  /// The whole app starts again (a backup brought back settings).
+  final VoidCallback? onRestart;
 
   @override
   State<ReaderScreen> createState() => ReaderScreenState();
@@ -208,6 +227,16 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     WidgetsBinding.instance.addPostFrameCallback((_) => setDock(true));
     // the reminders told the current wird (here, where the plans are in reach)
     if (mine.plans.any((pl) => pl['rem'] is Map && (pl['rem'] as Map)['on'] == true)) _remind();
+    // the copies elsewhere are brought up to date a moment after the start
+    if ((qid?.linked ?? false) || (drive?.linked ?? false)) {
+      _syncFirst = Timer(const Duration(milliseconds: 1500), () {
+        unawaited(drive?.sync());
+        unawaited(qid?.sync());
+      });
+    }
+    // what came from the reader's other copies shows on the page at once (their marks)
+    qid?.addListener(_syncMoved);
+    drive?.addListener(_syncMoved);
   }
 
   @override
@@ -223,6 +252,11 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     _toastTimer?.cancel();
     _wirdTimer?.cancel();
     _reminders.opened.removeListener(_reminderOpened);
+    _syncFirst?.cancel();
+    qid?.removeListener(_syncMoved);
+    drive?.removeListener(_syncMoved);
+    qid?.dispose();
+    drive?.dispose();
     _press?.mark?.cancel();
     _press?.open?.cancel();
     _slide.dispose();
@@ -285,6 +319,14 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   /// The reader's notes: what carries one is shaded on the page in the note's colour while «تمييز ما علّقت عليه» is
   /// on (the web app's paintNoted()).
   late final mine = Mine(widget.store);
+
+  /// The copies of what the reader makes elsewhere: their Quran.com account, and Google Drive.
+  late final QuranId? qid = widget.signIn == null ? null : QuranId(store: widget.store, mine: mine, meta: widget.meta, open: widget.signIn!, client: widget.web);
+  late final DriveSync? drive = widget.google == null ? null : DriveSync(store: widget.store, mine: mine, google: widget.google!, client: widget.web);
+  Timer? _syncFirst;
+  void _syncMoved() {
+    if (mounted) setState(() {});
+  }
 
   /// What the page wears now (for the tests).
   PageGround get ground => _ground;
@@ -981,6 +1023,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
       recital.leaving();
       tasmee.leaving();
+    }
+    if (state == AppLifecycleState.resumed) {
+      drive?.resumed();
+      qid?.resumed();
     }
   }
 
@@ -2048,6 +2094,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     jumpTo(page, ayah);
                                   },
                                   onNote: openNote,
+                                  files: widget.files,
+                                  qid: qid,
+                                  drive: drive,
+                                  onRestored: widget.onRestart,
                                 ),
                               ),
                             ),
