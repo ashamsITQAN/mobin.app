@@ -26,6 +26,12 @@
 <meta name="twitter:description" content="«قد جاءكم من الله نور وكتاب مبين»&#10;تطبيق قرآن عصري وذكي وخفيف بمزايا فريدة: خط مصحف بجودة فائقة، وتسميع بلا إنترنت، وتلقين للحفظ بطريقة مبتكرة، وغيرها الكثير.">
 <meta name="twitter:image" content="https://mobin.app/mobin-card.png?v=4">
 <script>/* the Quran ID trial: its sign-in answers at the one address registered (the app's), and goes on to the trial page */ try { if (sessionStorage.getItem("mobin-qid-pending") === "1" && /[?&](code|error)=/.test(location.search)) location.replace("quran-id-test.html" + location.search); } catch (e) {}</script>
+<script>/* The phone app's sign-in to Quran ID answers here too, at the one address registered (its state begins "app."): it is
+   handed on to the app at once, and nothing of this page is loaded. If the browser does not go on by itself, a button does. */
+try { (() => { const q = new URLSearchParams(location.search); if (!/^app\./.test(q.get("state") || "") || !(q.has("code") || q.has("error"))) return;
+  const to = "app.mobin://qid" + location.search; window.stop();
+  document.documentElement.innerHTML = '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مبين</title></head><body dir="rtl" style="margin:0;padding:56px 22px;text-align:center;font:17px/1.8 system-ui,sans-serif;background:#fbfcf8;color:#1b2321"><p>ارجع إلى تطبيق «مبين» ليُكمل الدخول إلى حسابك في Quran.com.</p><p><a id="go" style="display:inline-block;padding:10px 24px;border-radius:10px;background:#0d6858;color:#fff;text-decoration:none">العودة إلى التطبيق</a></p></body>';
+  document.getElementById("go").href = to; location.replace(to); })(); } catch (e) {}</script>
 <script src="quranlab-key.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
