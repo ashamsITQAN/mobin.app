@@ -55,6 +55,8 @@ import '../ui/icons.dart';
 import '../sheet/name_window.dart';
 import '../sheet/place_sheet.dart';
 import '../ui/top_bar.dart';
+import '../ui/tips.dart';
+import '../ui/tour.dart';
 import 'page_hits.dart';
 import 'page_layout.dart';
 import '../settings/settings_sheet.dart';
@@ -207,6 +209,13 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   /// A finger holds the page aside: the squares of its margin are seen in the strip that opens beside it (gapShow).
   final _gap = ValueNotifier<bool>(false);
 
+  /// The rounds of tips.
+  late final Tours tours = Tours(widget.store)
+    ..addListener(() {
+      if (mounted && tours.on != _tourOn) setState(() => _tourOn = tours.on);
+    });
+  bool _tourOn = false;
+
   /// Where the page stands in the stage on a phone held upright: its top and its foot (the web app's .page box).
   double _shellTop = 0, _shellBottom = 0;
   late final _slide = AnimationController(vsync: this);
@@ -286,6 +295,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     _zoom.dispose();
     _dx.dispose();
     _gap.dispose();
+    tours.dispose();
     super.dispose();
   }
 
@@ -1036,6 +1046,12 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       }
     });
     _footMoved();
+    // the first time: what each tool of the bar is (once the bar is drawn)
+    if (_reciting) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _reciting) tours.start('tstour', reciteSteps);
+      });
+    }
   }
 
   /// The words drawn on each line of a page, as the recitation asks for them.
@@ -1261,6 +1277,48 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       _gone = const {};
       _find = false;
     });
+    _settingsTour(again: false);
+  }
+
+  /// The round of the settings' section shown (setTour): by itself only what a later update added to it; with
+  /// [again] (its «؟»), all of it. (Once the window is drawn.)
+  void _settingsTour({required bool again}) {
+    void go() {
+      final steps = settingsSteps[_settingsTab.name];
+      if (!mounted || !_settings) return;
+      if (steps == null) return again ? toast(SettingsSheet.noTour) : null;
+      tours.start('settour-${_settingsTab.name}', steps, again: again);
+    }
+
+    if (again) return go();
+    WidgetsBinding.instance.addPostFrameCallback((_) => go());
+  }
+
+  /// «تلميحات التطبيق»: every round of the app shown again, beginning with the app's own, once the window is closed
+  /// and the page is drawn; the tools of the bar stand still meanwhile.
+  void appTour() {
+    for (final k in appTourKeys) {
+      widget.store.set(k, '0');
+    }
+    close();
+    tours.asked = true;
+    setDock(true, keep: true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final size = MediaQuery.sizeOf(context);
+      tours.start('apptour', appSteps(finger: true, phone: !TopBar.wideFor(size)));
+    });
+  }
+
+  /// «تلميحات التسميع»: the recitation begins anew, and its bar's round is shown whole.
+  void reciteTour() {
+    widget.store.set('tstour', '0');
+    tours.asked = true;
+    close();
+    unawaited(() async {
+      if (tasmee.on) await tasmee.stop();
+      await tasmee.start();
+    }());
   }
 
   /// «اختيار الأحكام الملوّنة» (under the colours of tajweed in a place's window): the settings open on «المظهر
@@ -1650,11 +1708,11 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     });
   }
 
-  void setDock(bool on) {
+  void setDock(bool on, {bool keep = false}) {
     _dockTimer?.cancel();
     if (!mounted) return;
     if (on != _dock) setState(() => _dock = on);
-    if (on) _dockTimer = Timer(const Duration(seconds: 9), () => setDock(false));
+    if (on && !keep) _dockTimer = Timer(const Duration(seconds: 9), () => setDock(false));
   }
 
   /// The room the bar takes above the page at this moment: all of its height with the bar, none in full screen, and on
@@ -1811,6 +1869,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     final wide = TopBar.wideFor(MediaQuery.sizeOf(context));
     return PopScope(
       canPop:
+          !_tourOn &&
           !_index &&
           !_settings &&
           _place == null &&
@@ -1824,6 +1883,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           !_space, // the device's back closes an open window first
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
+        if (tours.on) {
+          tours.end(); // (the round first: what it rings may be in the window under it)
+          return;
+        }
         if (_over != null) return _closeOver();
         if (_sharing) return closeShare();
         if (_review) return setReview(false);
@@ -2121,7 +2184,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                           child: AnimatedOpacity(
                             opacity: _dock && !_reciting && !wide ? 1 : 0,
                             duration: const Duration(milliseconds: 160),
-                            child: _SearchButton(colors: c, onTap: () => setFind(true)),
+                            child: _SearchButton(key: const ValueKey('find-open'), colors: c, onTap: () => setFind(true)),
                           ),
                         ),
                       ),
@@ -2180,7 +2243,12 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   colors: c,
                                   tab: _settingsTab,
                                   rules: _rulesAsked,
-                                  onTab: (t) => setState(() => _settingsTab = t),
+                                  onTab: (t) {
+                                    setState(() => _settingsTab = t);
+                                    _settingsTour(again: false);
+                                  },
+                                  onHelp: () => _settingsTour(again: true),
+                                  onTour: (n) => n == 0 ? appTour() : reciteTour(),
                                   theme: widget.theme,
                                   onTheme: (v) => widget.onThemeChoice?.call(v),
                                   onChanged: () {
@@ -2243,6 +2311,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   onLevel: setLevel,
                                   onStep: step,
                                   onClose: close,
+                                  onHelp: (steps) => tours.start('sheettour', steps, again: true),
                                   onToast: toast,
                                   onJump: jumpTo,
                                   onRules: openRules,
@@ -2339,6 +2408,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   ayat: widget.ayat,
                                   tab: _spaceTab,
                                   onTab: (t) => setState(() => _spaceTab = t),
+                                  onHelp: (steps) => tours.start('actour', steps, again: true),
                                   onJump: (page, ayah) {
                                     close();
                                     jumpTo(page, ayah);
@@ -2564,6 +2634,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                             ),
                           ),
                         ),
+                      // a round of tips, over everything
+                      TourLayer(tours: tours, colors: c),
                     ],
                   ),
                 );
@@ -2583,12 +2655,6 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     return w < 700 && h > w * 1.25;
   }
 
-  /// A wide screen (the web app's measure()): two pages side by side when the screen is 700 wide and the two are 360
-  /// tall at least («عرض الصفحات»: «تلقائي»), or when «صفحتان» is chosen and they are 400 tall; else one page as wide as
-  /// 620 at most, as tall as that makes it, and never taller than the screen when the screen leaves it room enough. The
-  /// pages stand in the middle of the stage, which scrolls when they are taller (a phone held sideways). The stage's
-  /// padding is 10 16 (6 16 on a phone held sideways, 7 9 in full screen); the two pages are 6 apart, and touch when
-  /// «شكل الكتاب» is on.
   /// The squares of the page's margin while a finger holds the page aside (gapShow), level with their lines on the
   /// page (its head and its foot included, as the web's .page), 4 in from the screen's sides; a right-hand page has
   /// them on its right.
@@ -2615,6 +2681,12 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     );
   }
 
+  /// A wide screen (the web app's measure()): two pages side by side when the screen is 700 wide and the two are 360
+  /// tall at least («عرض الصفحات»: «تلقائي»), or when «صفحتان» is chosen and they are 400 tall; else one page as wide as
+  /// 620 at most, as tall as that makes it, and never taller than the screen when the screen leaves it room enough. The
+  /// pages stand in the middle of the stage, which scrolls when they are taller (a phone held sideways). The stage's
+  /// padding is 10 16 (6 16 on a phone held sideways, 7 9 in full screen); the two pages are 6 apart, and touch when
+  /// «شكل الكتاب» is on.
   Widget _boxedStage(BoxConstraints stage, MobinColors c) {
     final screen = MediaQuery.sizeOf(context), short = TopBar.shortFor(screen);
     final top = _barRoom, foot = _foot, room = stage.maxHeight - top - foot;
@@ -2726,7 +2798,7 @@ class _ReciteSide implements TasmeeScreen {
 }
 
 class _SearchButton extends StatelessWidget {
-  const _SearchButton({required this.colors, required this.onTap});
+  const _SearchButton({super.key, required this.colors, required this.onTap});
   final MobinColors colors;
   final VoidCallback onTap;
 

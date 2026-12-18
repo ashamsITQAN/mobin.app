@@ -333,8 +333,18 @@ void main() {
     expect(find.textContaining('كلاهما مصحف المدينة'), findsOneWidget);
   });
 
-  testWidgets('«؟» says that this section has no hints yet', (tester) async {
+  testWidgets('«؟» shows the section\'s round; where it has none, it says so', (tester) async {
     await open(tester);
+    await tester.tap(key('set-help'));
+    await tester.pumpAndSettle();
+    expect(key('tour-box'), findsOneWidget);
+    await tester.tap(key('tour-skip'));
+    await tester.pumpAndSettle();
+    final news = find.text(settingsTabNames[SettingsTab.news]!);
+    await tester.ensureVisible(news);
+    await tester.pumpAndSettle();
+    await tester.tap(news);
+    await tester.pumpAndSettle();
     await tester.tap(key('set-help'));
     await tester.pump();
     expect(reader(tester).toastNow, SettingsSheet.noTour);

@@ -69,6 +69,8 @@ class SettingsSheet extends StatefulWidget {
     required this.onJump,
     required this.onNote,
     this.onShareItem,
+    this.onHelp,
+    this.onTour,
     this.files,
     this.qid,
     this.drive,
@@ -89,6 +91,12 @@ class SettingsSheet extends StatefulWidget {
   /// What the reader keeps (marks and notes, the name), listed in «بياناتي».
   final Mine mine;
   final Meta meta;
+
+  /// «؟»: the round of the section shown.
+  final VoidCallback? onHelp;
+
+  /// «تلميحات التطبيق» (0) and «تلميحات التسميع» (1): their rounds shown again.
+  final ValueChanged<int>? onTour;
 
   /// «فتح» on a mark: the settings close and the page (and the ayah, when there is one) is shown.
   final void Function(int page, String? ayah) onJump;
@@ -617,7 +625,13 @@ class SettingsSheetState extends State<SettingsSheet> {
         first: false,
         parts: [
           _name('hints', 'التلميحات', room: 22, said: false),
-          _Segments(colors: c, names: const ['تلميحات التطبيق', 'تلميحات التسميع', 'جديد التطبيق', 'جولة الترحيب'], pressed: -1, rounded: true, onPress: (_) => widget.onToast(SettingsSheet.later)),
+          _Segments(
+            colors: c,
+            names: const ['تلميحات التطبيق', 'تلميحات التسميع', 'جديد التطبيق', 'جولة الترحيب'],
+            pressed: -1,
+            rounded: true,
+            onPress: (n) => n < 2 && widget.onTour != null ? widget.onTour!(n) : widget.onToast(SettingsSheet.later),
+          ),
           if (_info.contains('hints')) _explain(const [_hints]),
         ],
       ),
@@ -1407,7 +1421,7 @@ class SettingsSheetState extends State<SettingsSheet> {
                     child: Text('الإعدادات', style: _ui.copyWith(fontSize: 18, height: 1.5, fontWeight: FontWeight.w600)),
                   ),
                   const SizedBox(width: 10),
-                  corner('؟', 'تلميحات هذا القسم', () => widget.onToast(SettingsSheet.noTour), size: 17, color: c.accent, weight: FontWeight.w700, key: const ValueKey('set-help')),
+                  corner('؟', 'تلميحات هذا القسم', widget.onHelp ?? () => widget.onToast(SettingsSheet.noTour), size: 17, color: c.accent, weight: FontWeight.w700, key: const ValueKey('set-help')),
                   const SizedBox(width: 10),
                   corner('×', 'إغلاق الإعدادات', widget.onClose, size: 18, key: const ValueKey('set-close')),
                 ],

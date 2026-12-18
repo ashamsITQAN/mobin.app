@@ -87,8 +87,23 @@ class WindowTop extends StatelessWidget {
 /// A plain button (the web app's .btn): the main one of its row filled in the accent; one that cannot be pressed
 /// now is dimmed, and says [why] when it is touched all the same.
 class PlainButton extends StatelessWidget {
-  const PlainButton(this.name, {super.key, required this.colors, required this.onTap, this.main = false, this.off = false, this.why = '', this.side = 12, this.danger = false});
+  const PlainButton(
+    this.name, {
+    super.key,
+    required this.colors,
+    required this.onTap,
+    this.main = false,
+    this.off = false,
+    this.why = '',
+    this.side = 12,
+    this.danger = false,
+    this.height = 33,
+    this.line = 19,
+  });
   final String name, why;
+
+  /// Its height, and its words' line (19 as a .btn's own; a .btn in a box of a taller line takes that line).
+  final double height, line;
   final MobinColors colors;
   final VoidCallback? onTap;
   final bool main, off, danger;
@@ -112,7 +127,7 @@ class PlainButton extends StatelessWidget {
             color: main ? c.accent : c.paper,
             line: main ? c.accent : (danger ? c.gharib : c.line),
             radius: 8,
-            height: 33,
+            height: height,
             padding: EdgeInsets.symmetric(horizontal: side),
             child: SizedBox(
               child: Center(
@@ -120,7 +135,7 @@ class PlainButton extends StatelessWidget {
                 child: ExactText(
                   name,
                   style: TextStyle(fontFamily: windowFace, fontSize: 13, color: main ? c.panel : (danger ? c.gharib : c.ink), fontWeight: main ? FontWeight.w600 : FontWeight.w400),
-                  lineHeight: 19,
+                  lineHeight: line,
                   hug: true,
                   onPoint: true,
                   oneLine: true,

@@ -55,7 +55,8 @@ class TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width <= 366;
-    Widget tool(String label, MobinIcon icon, VoidCallback? onTap, {bool pressed = false}) => Semantics(
+    Widget tool(String label, MobinIcon icon, VoidCallback? onTap, {bool pressed = false, String? id}) => Semantics(
+      key: id == null ? null : ValueKey(id),
       button: true,
       toggled: pressed ? true : null,
       label: label,
@@ -91,12 +92,12 @@ class TopBar extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, box) {
           final tools = [
-            full ? tool('الخروج من ملء الشاشة', MobinIcon.fullExit, onFull) : tool('الفهرس', MobinIcon.index, onIndex),
-            tool('مساحتي: خططي وأهدافي ونشاطي وعلاماتي وتعليقاتي', MobinIcon.mySpace, onMySpace),
-            tool('الحفظ', MobinIcon.hifz, onHifz),
-            tool('تسميع', MobinIcon.recite, onRecite, pressed: reciting),
-            tool(colors.dark ? 'الوضع النهاري' : 'الوضع الليلي', colors.dark ? MobinIcon.sun : MobinIcon.moon, onTheme),
-            tool('الإعدادات', MobinIcon.settings, onSettings),
+            full ? tool('الخروج من ملء الشاشة', MobinIcon.fullExit, onFull, id: 'full-open') : tool('الفهرس', MobinIcon.index, onIndex, id: 'bar-idx'),
+            tool('مساحتي: خططي وأهدافي ونشاطي وعلاماتي وتعليقاتي', MobinIcon.mySpace, onMySpace, id: 'me-open'),
+            tool('الحفظ', MobinIcon.hifz, onHifz, id: 'hifz-open'),
+            tool('تسميع', MobinIcon.recite, onRecite, pressed: reciting, id: 'ts-go'),
+            tool(colors.dark ? 'الوضع النهاري' : 'الوضع الليلي', colors.dark ? MobinIcon.sun : MobinIcon.moon, onTheme, id: 'theme-go'),
+            tool('الإعدادات', MobinIcon.settings, onSettings, id: 'set-open'),
           ];
           final wide = narrow ? 40.0 : 46.0, step = (box.maxWidth - wide) / (tools.length - 1);
           // (counted from the screen's left edge, 16 points before the first tool's place)
@@ -117,7 +118,7 @@ class TopBar extends StatelessWidget {
   // The web app's .bar past 520 points: padding 8 16 and gaps of 10; up to 640 gaps of 6, sides of 10, the name at 15
   // and no «نسخة تجريبية»; a phone held sideways: padding 4 12, gaps of 6, the name at 14, nothing stretched between
   // the name and the tools. Past 700 the search box is 128 wide; below, it takes the room left, up to 320.
-  Widget _wide(BuildContext context, Size screen, Widget Function(String, MobinIcon, VoidCallback?, {bool pressed}) tool) {
+  Widget _wide(BuildContext context, Size screen, Widget Function(String, MobinIcon, VoidCallback?, {bool pressed, String? id}) tool) {
     final short = shortFor(screen), small = screen.width <= 640;
     final gap = short || small ? 6.0 : 10.0;
     final ui = TextStyle(fontFamily: 'IBM Plex Sans Arabic', color: colors.ink, fontSize: short ? 14 : (small ? 15 : 17), fontWeight: FontWeight.w600);
@@ -170,19 +171,19 @@ class TopBar extends StatelessWidget {
       ),
     );
     final tools = <Widget>[
-      if (full) tool('الخروج من ملء الشاشة', MobinIcon.fullExit, onFull) else tool('ملء الشاشة', MobinIcon.fullEnter, onFull),
-      tool('مساحتي: خططي وأهدافي ونشاطي وعلاماتي وتعليقاتي', MobinIcon.mySpace, onMySpace),
-      tool('الحفظ', MobinIcon.hifz, onHifz),
-      tool('تسميع', MobinIcon.recite, onRecite, pressed: reciting),
-      tool('الفهرس', MobinIcon.index, onIndex),
+      if (full) tool('الخروج من ملء الشاشة', MobinIcon.fullExit, onFull, id: 'full-open') else tool('ملء الشاشة', MobinIcon.fullEnter, onFull, id: 'full-open'),
+      tool('مساحتي: خططي وأهدافي ونشاطي وعلاماتي وتعليقاتي', MobinIcon.mySpace, onMySpace, id: 'me-open'),
+      tool('الحفظ', MobinIcon.hifz, onHifz, id: 'hifz-open'),
+      tool('تسميع', MobinIcon.recite, onRecite, pressed: reciting, id: 'ts-go'),
+      tool('الفهرس', MobinIcon.index, onIndex, id: 'bar-idx'),
       if (screen.width > 700)
         SizedBox(width: 128, child: find)
       else
         Flexible(
           child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 320), child: find),
         ),
-      tool(colors.dark ? 'الوضع النهاري' : 'الوضع الليلي', colors.dark ? MobinIcon.sun : MobinIcon.moon, onTheme),
-      tool('الإعدادات', MobinIcon.settings, onSettings),
+      tool(colors.dark ? 'الوضع النهاري' : 'الوضع الليلي', colors.dark ? MobinIcon.sun : MobinIcon.moon, onTheme, id: 'theme-go'),
+      tool('الإعدادات', MobinIcon.settings, onSettings, id: 'set-open'),
     ];
     return Container(
       decoration: BoxDecoration(

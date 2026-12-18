@@ -26,6 +26,8 @@ import '../ui/dot.dart';
 import '../ui/exact_text.dart';
 import '../ui/icons.dart';
 import '../ui/on_point.dart';
+import '../ui/tips.dart';
+import '../ui/tour.dart' show TourStep;
 import 'ayah_block.dart';
 import 'content_card.dart';
 import 'mut_card.dart';
@@ -67,6 +69,7 @@ class PlaceSheet extends StatefulWidget {
     required this.onShow,
     required this.onNoted,
     this.onShare,
+    this.onHelp,
     this.pageLoad,
     this.onName,
     this.onListen,
@@ -129,6 +132,9 @@ class PlaceSheet extends StatefulWidget {
   /// «مشاركة»: the window of sharing opens over this one with what is shown (none: the ayat alone), and what else it
   /// may offer.
   final void Function(ShareDoc? doc, ShareChoices choices)? onShare;
+
+  /// «؟»: a round of tips on what is shown and on the window's parts (sheetHelp).
+  final void Function(List<TourStep> steps)? onHelp;
 
   /// A page of the mushaf, read when it is not at hand (the lines that ayat shared alone take).
   final Future<MushafPage> Function(int page)? pageLoad;
@@ -589,6 +595,13 @@ class PlaceSheetState extends State<PlaceSheet> {
     );
   }
 
+  /// «؟»: what the service shown is for, then the window's parts; with a note shown, the note's own round.
+  void _help() {
+    final p = _shown?.project;
+    final service = p == null ? null : (tabHelp[p.id] ?? tabHelp[p.group] ?? '«${p.name}»${(p.credit ?? '').isNotEmpty ? '. المصدر: ${p.credit}' : ''}.');
+    widget.onHelp!(sheetSteps(service: service, note: p != null && p.notes));
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.colors, ui = TextStyle(fontFamily: 'IBM Plex Sans Arabic', color: c.ink, fontWeight: FontWeight.w400);
@@ -848,19 +861,22 @@ class PlaceSheetState extends State<PlaceSheet> {
         );
       } else {
         rows.add(
-          ContentCard(
-            key: ValueKey('card-${shown.project!.id}-${shown.level.name}-${ContentSource.keyFor(shown.level, at)}'),
-            project: shown.project!,
-            body: shown.body!,
-            colors: c,
-            ayat: widget.store.get('ayat', '1') == '1',
-            rabt: widget.store.get('rabt', '1') == '1',
-            picked: _picked,
-            reveal: _reveal,
-            onPick: (k) => setState(() => _picked = k),
-            onJump: widget.onJump,
-            onRules: widget.onRules,
-            onShow: widget.onShow,
+          KeyedSubtree(
+            key: const ValueKey('sh-proj'),
+            child: ContentCard(
+              key: ValueKey('card-${shown.project!.id}-${shown.level.name}-${ContentSource.keyFor(shown.level, at)}'),
+              project: shown.project!,
+              body: shown.body!,
+              colors: c,
+              ayat: widget.store.get('ayat', '1') == '1',
+              rabt: widget.store.get('rabt', '1') == '1',
+              picked: _picked,
+              reveal: _reveal,
+              onPick: (k) => setState(() => _picked = k),
+              onJump: widget.onJump,
+              onRules: widget.onRules,
+              onShow: widget.onShow,
+            ),
           ),
         );
       }
@@ -904,7 +920,7 @@ class PlaceSheetState extends State<PlaceSheet> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  square('؟', 'تلميحات هذا القسم', later, size: 17, color: c.accent, weight: FontWeight.w700, key: const ValueKey('sheet-help')),
+                  square('؟', 'تلميحات هذا القسم', widget.onHelp == null ? later : _help, size: 17, color: c.accent, weight: FontWeight.w700, key: const ValueKey('sheet-help')),
                   const SizedBox(width: 10),
                   square('×', 'إغلاق', widget.onClose, size: 18, key: const ValueKey('sheet-close')),
                 ],
@@ -919,6 +935,7 @@ class PlaceSheetState extends State<PlaceSheet> {
                     Expanded(
                       child: levels.length > 1
                           ? Padding(
+                              key: const ValueKey('sheet-levels'),
                               padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                               child: Wrap(spacing: 6, runSpacing: 6, children: [for (final l in levels) chip(levelNames[l]!, l == level, () => widget.onLevel(l), height: 29)]),
                             )
@@ -999,6 +1016,7 @@ class PlaceSheetState extends State<PlaceSheet> {
                   border: Border(bottom: BorderSide(color: c.line)),
                 ),
                 child: SingleChildScrollView(
+                  key: const ValueKey('sheet-tabs'),
                   controller: _tabs,
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1017,6 +1035,7 @@ class PlaceSheetState extends State<PlaceSheet> {
                 child: Align(
                   alignment: AlignmentDirectional.topStart,
                   child: Wrap(
+                    key: const ValueKey('sheet-subs'),
                     spacing: 6,
                     runSpacing: 6,
                     children: [

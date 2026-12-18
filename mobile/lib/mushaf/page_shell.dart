@@ -187,6 +187,7 @@ class PageShell extends StatelessWidget {
                 ),
                 // the drawing's frame: a gold line above (none over a surah's banner), and 6 points clear above the lower one
                 Positioned(
+                  key: const ValueKey('page-art'),
                   top: top + headHeight,
                   bottom: bottom + footHeight,
                   left: side + 3,
@@ -226,6 +227,7 @@ class PageShell extends StatelessWidget {
                   child: Center(
                     child: own(
                       GestureDetector(
+                        key: const ValueKey('pnum'),
                         onTap: onNumber,
                         child: _PageNumber(number: number, right: right, colors: colors, open: lit.foot, noted: lit.ground.page(number)),
                       ),
@@ -419,6 +421,7 @@ class BoxedPage extends StatelessWidget {
                           ),
                         ),
                         Container(
+                          key: const ValueKey('page-art'),
                           height: art,
                           margin: const EdgeInsets.symmetric(horizontal: 6),
                           decoration: BoxDecoration(
@@ -446,6 +449,7 @@ class BoxedPage extends StatelessWidget {
                           child: Center(
                             child: own(
                               GestureDetector(
+                                key: const ValueKey('pnum'),
                                 onTap: onNumber,
                                 child: _PageNumber(number: number, right: right, colors: colors, open: lit.foot, noted: lit.ground.page(number), big: true),
                               ),

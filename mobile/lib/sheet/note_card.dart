@@ -407,7 +407,7 @@ class NoteCardState extends State<NoteCard> {
         ),
         const SizedBox(height: 14),
         // speaking instead of writing: the keyboard's own microphone
-        ExactText(NoteCard.dictation, style: ui.copyWith(fontSize: 13, color: c.muted), lineHeight: 19, onPoint: true),
+        ExactText(NoteCard.dictation, key: const ValueKey('note-dict'), style: ui.copyWith(fontSize: 13, color: c.muted), lineHeight: 19, onPoint: true),
         const SizedBox(height: 8),
         // a note in the reader's voice (comes with the recitation's microphone)
         Align(
@@ -423,6 +423,7 @@ class NoteCardState extends State<NoteCard> {
         const SizedBox(height: 10),
         // its colour on the page, and its tags
         Container(
+          key: const ValueKey('note-meta'),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             border: Border.all(color: c.line),

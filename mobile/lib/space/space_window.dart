@@ -18,6 +18,8 @@ import '../recite/tasmee.dart' show flagNames;
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
 import '../ui/icons.dart';
+import '../ui/tips.dart';
+import '../ui/tour.dart' show TourStep;
 import '../ui/window.dart';
 
 part 'activity_tabs.dart';
@@ -64,6 +66,7 @@ class SpaceWindow extends StatefulWidget {
     required this.onClose,
     this.onResume,
     this.onToast,
+    this.onHelp,
     this.onPlans,
     this.onPlanGo,
     this.onChoices,
@@ -90,6 +93,9 @@ class SpaceWindow extends StatefulWidget {
 
   /// Shows a short word at the foot of the screen (the web's toast).
   final ValueChanged<String>? onToast;
+
+  /// «؟»: a round on the tabs and on the tab shown.
+  final ValueChanged<List<TourStep>>? onHelp;
 
   /// The plans changed (made, taken away, a wird ticked, a reminder set): the page's wird shade and the reminders follow.
   final VoidCallback? onPlans;
@@ -171,7 +177,19 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
               colors: c,
               title: 'مساحتي',
               sub: sessions.isEmpty ? null : '${ar(sessions.length)} جلسة',
-              buttons: [CornerButton(key: const ValueKey('space-close'), sign: '×', label: 'إغلاق', colors: c, onTap: widget.onClose)],
+              buttons: [
+                CornerButton(
+                  key: const ValueKey('ac-help'),
+                  sign: '؟',
+                  label: 'تلميحات هذا القسم',
+                  colors: c,
+                  size: 17,
+                  color: c.accent,
+                  weight: FontWeight.w700,
+                  onTap: () => widget.onHelp?.call(spaceSteps(widget.tab.name)),
+                ),
+                CornerButton(key: const ValueKey('space-close'), sign: '×', label: 'إغلاق', colors: c, onTap: widget.onClose),
+              ],
             ),
             Container(
               height: 40,
