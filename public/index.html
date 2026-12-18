@@ -551,7 +551,10 @@ body.fit:not(.ts-on):not(:has(#player:not([hidden]))) #dock{bottom:calc(46px + e
 .rp-btn b,.rp-item b{font-weight:600;font-size:15px;line-height:1.4}
 .rp-btn small,.rp-item small{font-size:12.5px;color:var(--muted);line-height:1.35}
 .rp-btn small.rp-t,.rp-item small.rp-t{color:var(--mut)}   /* to what it is timed, in blue (Ahmad); the words say it too */
-.hz .rp-btn{max-width:260px}
+/* The reciter takes a row of its own under its name (18 Dec 2026): beside the name, the button's width left the names of this
+   box one word wide on a phone («مقدار / ما / يُلقَّن / كل / مرة»). */
+.hz label[for="hz-reciter"],.hz label[for="hz-reciter-btn"],.hz #hz-reciter,.hz .rp-btn{grid-column:1/-1}
+.hz #hz-reciter,.hz .rp-btn{max-width:none}
 .pl-pick:has(.rp-btn){flex-wrap:wrap}.pl-pick .opt:first-child:has(> .rp-btn){flex:1 1 100%}.opt > .rp-btn{flex:1 1 auto;width:auto}   /* in the ayah window the reciter takes the whole row (the speed under it), so the name and source read on few lines */
 #recpick{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.38)}
 #recpick[hidden]{display:none}
