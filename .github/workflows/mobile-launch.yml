@@ -1,0 +1,51 @@
+name: Mobile app, first launch on an emulator
+# Opens the Android trial on an emulator and writes what Android says when the app stops (a crash at launch) into the
+# run's annotations, so it can be read without a phone. It builds the same trial as mobile.yml, for the emulator's
+# processor (x86_64), with the same identifier, name and Quran Lab development key. Nothing here publishes anything.
+on:
+  push:
+    paths: [".github/workflows/mobile-launch.yml", ".github/scripts/launch_check.sh"]
+  workflow_dispatch:
+concurrency:
+  group: mobile-launch-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "3.50.3", channel: stable, cache: true }
+      - name: Pages and index
+        run: mobile/tool/assets.sh
+      - name: Quran Lab key of the trial (from the repository's secret, never in the repository)
+        working-directory: mobile
+        env:
+          QURANLAB_KEY: ${{ secrets.QURANLAB_MOBILE_KEY_DEV }}
+        run: python3 -c 'import json,os;open("quranlab.json","w").write(json.dumps({"QURANLAB_KEY":os.environ.get("QURANLAB_KEY","")}))'
+      - name: The trial, for the emulator
+        working-directory: mobile
+        env:
+          MOBIN_ID_SUFFIX: .preview
+          MOBIN_APP_NAME: "مبين (تجربة)"
+        run: |
+          flutter pub get
+          flutter build apk --release --target-platform android-x64 --dart-define-from-file=quranlab.json
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Open it and read what Android says
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash .github/scripts/launch_check.sh mobile/build/app/outputs/flutter-apk/app-release.apk mobin.app.preview
