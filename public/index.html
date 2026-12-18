@@ -841,6 +841,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 #mine-list p{margin:4px 0 0;font-family:var(--naskh);font-size:15.5px;line-height:1.8}
 #mine-list .acts{grid-column:2}
 #mine-list .btn,.mynote .btn{padding:3px 10px;font-size:12.5px}
+#mine-list .btn.del{margin-inline-start:auto;background:#c62828;border-color:#c62828;color:#fff;font-weight:600}   /* «حذف» at the far left of each note, red, a word and not a bin (Ahmad, 18 Dec 2026) */
 .mynote .row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
 #idx-backup{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 16px;border-top:1px solid var(--line);flex:none}
 #idx-backup[hidden]{display:none}
@@ -6562,6 +6563,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 41, d: "١٨ ديسمبر ٢٠٢٦", items: [
+    ["حذف التعليق من قائمته", "في الإعدادات ← «بياناتي» ← «مواضع علاماتي وتعليقاتي» صار بجانب كل تعليق زر «حذف» أحمر، يسألك قبل أن يحذفه."]
+  ] },
   { n: 40, d: "١٨ ديسمبر ٢٠٢٦", items: [
     ["علاماتك مع حسابك في Quran.com", "من الإعدادات ← «بياناتي» ← «الدخول بحساب Quran.com» تدخل بحسابك في Quran.com (Quran ID). فتصير علامات الحفظ والقراءة والمراجعة هي «مواضع القراءة» الثلاثة في حسابك، فتجد موضعك في Quran.com وتطبيقاته كما تركته هنا، وتجد هنا ما غيّرته هناك. وإن كان موضع مستعملًا في الجهتين عند أول ربط سألك مبين أيّهما يبقى. ولا يُرسل غير هذه العلامات الثلاث."],
   ] },
@@ -7276,7 +7280,11 @@ function paintMine() {
   if (marks.page) { const m = marks.page, t = "علامة الصفحة: الصفحة " + m.page + " · " + pageSurah(m.page), li = mk("▮", "bm bm-page", "علامة الصفحة", `الصفحة ${ar(m.page)} · ${pageSurah(m.page)} · وُضعت ${fmtDate(m.t)}`, "", () => jump(m.page), null, () => copyText(t));
     li.querySelectorAll(".acts .btn")[1].remove(); rows.push(li); }
   sortedNotes().forEach((k) => { const v = notes[k], lv = k.split(":")[0];
-    rows.push(mk(LEVELS[lv], "lv", noteWhere(k), `الصفحة ${ar(v.page)} · ${noteDates(v)}${v.voice ? ` · تعليق صوتي ${clockMs(v.voice.ms)}` : ""}`, v.t, () => openNote(k), async () => { await openNote(k); openShare(docOf(k)); }, async () => copyText(await itemText(k)))); });
+    const li = mk(LEVELS[lv], "lv", noteWhere(k), `الصفحة ${ar(v.page)} · ${noteDates(v)}${v.voice ? ` · تعليق صوتي ${clockMs(v.voice.ms)}` : ""}`, v.t, () => openNote(k), async () => { await openNote(k); openShare(docOf(k)); }, async () => copyText(await itemText(k)));
+    // «حذف» on every note of the list, red, at the row's far left (Ahmad, 18 Dec 2026); asks first, as deleting a plan does
+    const x = document.createElement("button"); x.type = "button"; x.className = "btn del"; x.textContent = "حذف"; x.setAttribute("aria-label", "حذف التعليق على " + noteWhere(k));
+    x.addEventListener("click", () => { if (!confirm(`حذف تعليقك على ${noteWhere(k)}؟`)) return; const n = notes[k]; if (n && n.voice) vnDel(n.voice.id); setNote(k, null); paintMine(); toast("حُذف التعليق."); });
+    li.querySelector(".acts").append(x); rows.push(li); });
   if (!rows.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = "لا علامات ولا تعليقات بعد."; rows.push(li); }
   list.replaceChildren(...rows);
   $("#mine-count").textContent = `${ar(Object.keys(marks).length)} علامة · ${ar(Object.keys(notes).length)} تعليقًا`;
