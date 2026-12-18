@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart' show Scrollable, ValueKey;
+import 'package:mobin/app.dart';
 import 'package:mobin/data/mine.dart';
 import 'package:mobin/data/store.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
@@ -366,6 +367,38 @@ void main() {
       await tester.pumpAndSettle();
       expect(reader(tester), isNot(same(before)));
       expect(reader(tester).widget.store.get('theme', ''), 'dark');
+    });
+
+    testWidgets('Drive linked from «بياناتي»: the first sync says what is synced, once', (tester) async {
+      Map<String, dynamic>? there;
+      final client = MockClient((r) async {
+        if (r.method == 'GET' && r.url.path == '/drive/v3/files') return _json({'files': []});
+        if (r.method == 'POST') {
+          there = {'id': 'F'};
+          return _json(there);
+        }
+        return _json({});
+      });
+      await open(tester, web: client);
+      expect(find.byKey(const ValueKey('dr-status')), findsOneWidget);
+      expect(find.text('غير مربوط. بياناتك على هذا الجهاز فقط.'), findsOneWidget);
+      await press(tester, 'dr-link');
+      expect(there, isNotNull);
+      expect(reader(tester).syncIntroOpen, isTrue);
+      expect(find.text('تمّت أول مزامنة'), findsOneWidget);
+      // (held to the web app's own panel: /tmp/shots/si.js on main bb5cf5f)
+      await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/syncintro.png'));
+      await tester.tap(find.byKey(const ValueKey('si-ok')));
+      await tester.pumpAndSettle();
+      expect(reader(tester).syncIntroOpen, isFalse);
+      expect(find.byType(SettingsSheet), findsOneWidget);
+      expect(find.text('عن طريق الحساب: \u2068reader@example.com\u2069'), findsOneWidget);
+      await press(tester, 'dr-sync');
+      expect(reader(tester).syncIntroOpen, isFalse);
+      await press(tester, 'dr-unlink');
+      // (as on the web, the section is drawn again at once and says what is so now)
+      expect(find.text('غير مربوط. بياناتك على هذا الجهاز فقط.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('dr-link')), findsOneWidget);
     });
 
     testWidgets('the Quran.com account: in, the marks synced, out', (tester) async {

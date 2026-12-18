@@ -32,6 +32,7 @@ import '../data/reminders.dart';
 import '../sync/drive.dart';
 import '../sync/files.dart';
 import '../sync/quran_id.dart';
+import '../sync/sync_intro.dart';
 import '../data/meta.dart';
 import '../data/mine.dart';
 import '../space/space_window.dart';
@@ -237,6 +238,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     // what came from the reader's other copies shows on the page at once (their marks)
     qid?.addListener(_syncMoved);
     drive?.addListener(_syncMoved);
+    drive?.onFirst = () {
+      if (mounted) setState(() => _syncIntro = true);
+    };
   }
 
   @override
@@ -816,12 +820,13 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   }
 
   void close() {
-    if (_place == null && _gone.isEmpty && !_index && !_settings && _found.isEmpty && !_listen && _over == null && !_hifz && !_review && !_reciteGuide && !_space) return;
+    if (_place == null && _gone.isEmpty && !_index && !_settings && _found.isEmpty && !_listen && _over == null && !_hifz && !_review && !_reciteGuide && !_syncIntro && !_space) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _space = false;
       _review = false;
       _reciteGuide = false;
+      _syncIntro = false;
       _listen = false;
       _over = null;
       _hifz = false;
@@ -940,6 +945,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     },
   );
   bool _reciting = false, _reciteHeld = false, _review = false, _reciteGuide = false;
+
+  /// «تمّت أول مزامنة», once on this device after its first sync with Drive.
+  bool _syncIntro = false;
+  bool get syncIntroOpen => _syncIntro;
   double _reciteHeight = 48;
 
   bool get reciting => _reciting;
@@ -1413,7 +1422,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     wait();
   }
 
-  bool get _windowOpen => _place != null || _index || _settings || _listen || _over != null || _hifz || _review || _reciteGuide || _space || _find;
+  bool get _windowOpen => _place != null || _index || _settings || _listen || _over != null || _hifz || _review || _reciteGuide || _syncIntro || _space || _find;
 
   void _wirdSaid(bool done) {
     final q = _wirdQ;
@@ -1728,12 +1737,13 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
     final wide = TopBar.wideFor(MediaQuery.sizeOf(context));
     return PopScope(
-      canPop: !_index && !_settings && _place == null && !_find && _over == null && !_hifz && !_review && !_reciteGuide && !_space, // the device's back closes an open window first
+      canPop: !_index && !_settings && _place == null && !_find && _over == null && !_hifz && !_review && !_reciteGuide && !_syncIntro && !_space, // the device's back closes an open window first
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (_over != null) return _closeOver();
         if (_review) return setReview(false);
         if (_reciteGuide) return setReciteGuide(false);
+        if (_syncIntro) return setState(() => _syncIntro = false);
         if (_guide) return setGuide(false);
         if (_naming) return _named(null);
         if (_listen) return closeListen();
@@ -2305,11 +2315,11 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                         ],
                       ],
                       // «مواضع للمراجعة» and «كيف أستعمل التسميع؟»: the same veil and frame.
-                      if (_review || _reciteGuide) ...[
+                      if (_review || _reciteGuide || _syncIntro) ...[
                         Positioned.fill(
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
-                            onTap: close,
+                            onTap: _syncIntro ? () => setState(() => _syncIntro = false) : close,
                             child: const ColoredBox(color: Color.fromRGBO(0, 0, 0, .38)),
                           ),
                         ),
@@ -2319,8 +2329,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                               child: ConstrainedBox(
                                 constraints: BoxConstraints(maxHeight: math.min(box.maxHeight * .84, 780)),
                                 child: SizedBox(
-                                  width: math.min(_review ? 560 : 720, box.maxWidth - 24),
-                                  child: _review
+                                  width: math.min(_review || _syncIntro ? 560 : 720, box.maxWidth - 24),
+                                  child: _syncIntro
+                                      ? SyncIntro(colors: c, recordings: widget.store.get('recbk', '0') == '1', onClose: () => setState(() => _syncIntro = false))
+                                      : _review
                                       ? ReviewWindow(flags: tasmee.flags, colors: c, onGo: _goToFlag, onClose: () => setReview(false))
                                       : SizedBox(
                                           height: math.min(box.maxHeight * .84, 780),
