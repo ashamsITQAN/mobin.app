@@ -516,6 +516,7 @@ class PlaceSheetState extends State<PlaceSheet> {
       page: at.page,
       ayah: level == Level.ayah || level == Level.word ? at.ayah ?? '' : '',
       mark: level == Level.word ? 'sel' : (level == Level.ayah && p.mut ? 'mt' : ''),
+      word: level == Level.word ? at.word ?? '' : '',
     );
   }
 

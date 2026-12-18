@@ -35,6 +35,7 @@ class ShareDoc {
     this.page,
     this.ayah = '',
     this.mark = '',
+    this.word = '',
     this.voice,
     this.sections,
     this.range,
@@ -52,6 +53,9 @@ class ShareDoc {
 
   /// What of the ayah is marked on the card: "sel" (the word), "mt" (the recurring phrases), or nothing.
   final String mark;
+
+  /// The word the content is on ("2:7:3"), marked when [mark] is "sel".
+  final String word;
   final Map<String, dynamic>? voice;
   final List<ShareSection>? sections;
   final ShareRange? range;

@@ -33,6 +33,7 @@ import '../sync/drive.dart';
 import '../sync/files.dart';
 import '../sync/quran_id.dart';
 import '../sync/sync_intro.dart';
+import '../share/share_card.dart';
 import '../share/share_doc.dart';
 import '../share/share_window.dart';
 import '../data/meta.dart';
@@ -995,6 +996,13 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     }
     final d = docOf(k, mine, widget.meta, where: (k, v) => noteWhere(widget.meta, k, v));
     if (d != null && mounted) openShare(d, const ShareChoices());
+  }
+
+  /// The card of what is shared: the ayah wears the colours of its page that the content is about.
+  Future<CardPaint> _sharePaint(ShareDoc d, int pageH) async {
+    final all = await widget.ayat.load();
+    final art = CardArt(page: widget.source.page, marks: d.page == null ? PageMarks.none : _marksFor(d.page!), ayat: widget.store.get('ayat', '1') == '1');
+    return paintDoc(d, art, pageH: pageH, pageOfAyah: (k) => all.row(k)?.page ?? 0);
   }
 
   /// The plain writing of what is shared (docText): each ayah's words read from its page.
@@ -2437,6 +2445,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     choices: _shareChoices,
                                     text: _shareText,
                                     sender: widget.sender ?? const NoSender(),
+                                    paint: _sharePaint,
                                     onChoices: _openChoices,
                                     onClose: closeShare,
                                   ),

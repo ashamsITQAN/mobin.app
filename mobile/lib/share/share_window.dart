@@ -12,6 +12,7 @@ import '../ui/colors.dart';
 import '../ui/exact_text.dart';
 import '../ui/on_point.dart';
 import '../ui/window.dart';
+import 'share_card.dart';
 import 'share_doc.dart';
 
 /// Hands a file to the phone's sheet of sharing; says "shared", or "cancelled" when the reader closed it.
@@ -62,6 +63,7 @@ class ShareWindow extends StatefulWidget {
     this.choices = const ShareChoices(),
     required this.text,
     required this.sender,
+    this.paint,
     required this.onChoices,
     required this.onClose,
   });
@@ -74,6 +76,9 @@ class ShareWindow extends StatefulWidget {
   /// The plain writing of a doc (docText).
   final Future<String> Function(ShareDoc d) text;
   final Sender sender;
+
+  /// The card of a doc (paintDoc): one picture of its own height (pageH 0), or the pages of a PDF.
+  final Future<CardPaint> Function(ShareDoc d, int pageH)? paint;
 
   /// A list of choices over the window (a select).
   final void Function(String label, List<(String, String)> choices, String chosen, ValueChanged<String> onPick) onChoices;
@@ -94,6 +99,13 @@ class ShareWindowState extends State<ShareWindow> {
   String msg = '', what = '';
   int _asked = 0;
 
+  /// The picture previewed, and the doc it was made of: handed out as is when «صورة» is chosen (what was seen is what
+  /// is shared). [pngOff]: the picture cannot hold what is chosen.
+  Uint8List? png;
+  ShareDoc? _pngOf;
+  bool pngOff = false;
+  int _pv = 0;
+
   bool get _bareOk => widget.choices.range != null && widget.choices.rangeOf != null;
 
   @override
@@ -101,7 +113,30 @@ class ShareWindowState extends State<ShareWindow> {
     super.initState();
     doc = widget.doc;
     what = doc?.what ?? '';
-    if (bare) unawaited(_make());
+    if (bare) {
+      unawaited(_make());
+    } else {
+      unawaited(_preview());
+    }
+  }
+
+  String get _tooLong => 'الآيات المختارة ${ar(doc!.range!.lines)} سطرًا في المصحف: تُشارَك PDF أو نصًّا. والصورة تتسع لصفحة واحدة (${ar(rangePngLines)} سطرًا).';
+
+  /// The preview of the picture (updatePreview), painted as the picture itself will be.
+  Future<void> _preview() async {
+    final d = doc, me = ++_pv, paint = widget.paint;
+    if (png != null) setState(() => png = _pngOf = null);
+    if (d == null || paint == null || (d.range?.lines ?? 0) > rangePngLines) return;
+    try {
+      final r = await paint(d, 0);
+      if (!mounted || me != _pv || d != doc || r.lines > pngMax) return;
+      final b = await pngOf(r.pages.first);
+      if (!mounted || me != _pv || d != doc) return;
+      setState(() {
+        png = b;
+        _pngOf = d;
+      });
+    } catch (_) {}
   }
 
   /// The doc for the choices made (setShareCount): the ayat alone, several ayat, or the one it opened with.
@@ -109,6 +144,7 @@ class ShareWindowState extends State<ShareWindow> {
     final me = ++_asked;
     setState(() {
       msg = '';
+      pngOff = false;
       if (bare) what = 'جارٍ تجهيز الآيات…';
     });
     final d = bare ? await widget.choices.range!(from, to) : (count > 1 ? await widget.choices.multi!(count) : widget.doc!);
@@ -116,7 +152,12 @@ class ShareWindowState extends State<ShareWindow> {
     setState(() {
       doc = d;
       what = d.what;
+      if ((d.range?.lines ?? 0) > rangePngLines) {
+        pngOff = true;
+        msg = _tooLong;
+      }
     });
+    unawaited(_preview());
   }
 
   Future<void> _share(String kind) async {
@@ -132,6 +173,35 @@ class ShareWindowState extends State<ShareWindow> {
         final r = await widget.sender.send(utf8.encode(await widget.text(d)), '${d.name}.txt', 'text/plain');
         if (mounted) setState(() => msg = r == 'shared' ? 'تمت المشاركة.' : '');
         return;
+      }
+      final paint = widget.paint;
+      if (paint == null) return;
+      void done(String r) {
+        if (mounted) setState(() => msg = r == 'shared' ? 'تمت المشاركة.' : '');
+      }
+
+      if (kind == 'png') {
+        if ((d.range?.lines ?? 0) > rangePngLines) {
+          return setState(() {
+            pngOff = true;
+            msg = 'الصورة تتسع لصفحة واحدة من المصحف (${ar(rangePngLines)} سطرًا)، والآيات المختارة ${ar(d.range!.lines)} سطرًا. اختر PDF أو النص، أو قلّل المدى.';
+          });
+        }
+        if (_pngOf == d && png != null) return done(await widget.sender.send(png!, '${d.name}.png', 'image/png'));
+        setState(() => msg = 'جارٍ التجهيز…');
+        final r = await paint(d, 0);
+        if (r.lines > pngMax) {
+          return setState(() {
+            pngOff = true;
+            msg = 'المحتوى طويل (${ar(r.lines)} سطرًا) ولا يصلح بطاقة واحدة. اختر PDF أو الملف النصي.';
+          });
+        }
+        return done(await widget.sender.send(await pngOf(r.pages.first), '${d.name}.png', 'image/png'));
+      }
+      if (kind == 'pdf') {
+        setState(() => msg = 'جارٍ التجهيز…');
+        final r = await paint(d, pdfPageH);
+        return done(await widget.sender.send(await pdfOf(r.pages), '${d.name}.pdf', 'application/pdf'));
       }
     } catch (_) {
       if (mounted) setState(() => msg = 'تعذّر تجهيز الملف.');
@@ -218,17 +288,18 @@ class ShareWindowState extends State<ShareWindow> {
   );
 
   /// One way out: its name, and what it is good for under it.
-  Widget _way(String id, String name, String sub, {bool off = false}) => Semantics(
+  Widget _way(String id, String name, String sub, {bool off = false, bool disabled = false}) => Semantics(
     button: true,
+    enabled: !disabled,
     label: name,
     hint: off ? ShareWindow.later : sub,
     excludeSemantics: true,
     child: GestureDetector(
       key: ValueKey('shr-$id'),
       behavior: HitTestBehavior.opaque,
-      onTap: off ? () => setState(() => msg = ShareWindow.later) : () => _share(id),
+      onTap: disabled ? null : (off ? () => setState(() => msg = ShareWindow.later) : () => _share(id)),
       child: Opacity(
-        opacity: off ? .45 : 1,
+        opacity: off || disabled ? .45 : 1,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
@@ -259,9 +330,9 @@ class ShareWindowState extends State<ShareWindow> {
   Widget build(BuildContext context) {
     final d = doc, multiOk = widget.choices.multi != null && !(d?.isMark ?? false);
     final ways = [
-      _way('png', 'صورة PNG', 'بطاقة مصمّمة، تناسب واتساب وفيسبوك', off: true),
+      _way('png', 'صورة PNG', 'بطاقة مصمّمة، تناسب واتساب وفيسبوك', off: widget.paint == null, disabled: pngOff),
       _way('print', 'PDF نصي عالي الجودة', 'آيات متجهية ونص حقيقي وهوامش فعّالة؛ يُحفظ من نافذة الطباعة', off: true),
-      _way('pdf', 'PDF سريع', 'صفحات مصوَّرة، ينزل بضغطة واحدة', off: true),
+      _way('pdf', 'PDF سريع', 'صفحات مصوَّرة، ينزل بضغطة واحدة', off: widget.paint == null),
       _way('txt', 'ملف نصي', 'نص خالص يمكن تعديله'),
       _way('copy', 'نسخ النص', 'للصقه في أي مكان'),
     ];
@@ -311,6 +382,39 @@ class ShareWindowState extends State<ShareWindow> {
             unawaited(_make());
           }),
           key: const ValueKey('shr-count-row'),
+        ),
+      if (png case final b?)
+        Padding(
+          key: const ValueKey('shr-preview'),
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Column(
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .42),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEEF1EE),
+                    border: Border.all(color: c.line),
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, .12), offset: Offset(0, 2), blurRadius: 10)],
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(1),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(9),
+                      child: Semantics(
+                        image: true,
+                        label: 'معاينة الصورة قبل حفظها',
+                        child: Image.memory(b, fit: BoxFit.contain, gaplessPlayback: true),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              ExactText('معاينة الصورة', style: _ui.copyWith(fontSize: 12, color: c.muted), lineHeight: 18, align: TextAlign.center, onPoint: true),
+            ],
+          ),
         ),
       // (two in a row, each as tall as the taller of the two)
       for (var i = 0; i < ways.length; i += 2)

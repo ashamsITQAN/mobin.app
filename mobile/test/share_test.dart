@@ -16,9 +16,11 @@ import 'support.dart';
 
 class FakeSender implements Sender {
   final sent = <(String, String, String)>[];
+  final bytes = <Uint8List>[];
   @override
   Future<String> send(Uint8List bytes, String name, String mime, {String? text}) async {
-    sent.add((name, mime, utf8.decode(bytes)));
+    this.bytes.add(bytes);
+    sent.add((name, mime, mime.startsWith('text/') ? utf8.decode(bytes) : ''));
     return 'shared';
   }
 }
@@ -97,6 +99,8 @@ void main() {
     await press(tester, 'sheet-share');
     await press(tester, 'shr-txt');
     expect(sender.sent.single, ('mobin.app-al-mokhtasar-2-7.txt', 'text/plain', web['one']['text']));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
     expect(window(tester).msg, 'تمت المشاركة.');
     await press(tester, 'shr-close');
     expect(reader(tester).shareOpen, isFalse);
@@ -137,13 +141,73 @@ void main() {
     expect(await copied(tester), endsWith('[سورة البقرة · الآية ٧]\n\nعلامة الحفظ\n\n— وُضعت ${window(tester).doc!.foot.substring(6)} · تطبيق مبين · mobin.app'));
   });
 
-  testWidgets('share-look', (tester) async {
-    debugDisableShadows = false;
-    await boot(tester, FakeSender());
+  /// The picture previewed, waited for (it is painted by the engine, out of the test's own clock), and shown.
+  Future<void> previewed(WidgetTester tester) async {
+    await tester.runAsync(() async {
+      for (var i = 0; i < 200 && window(tester).png == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    });
+    await tester.pump();
+    final img = tester.widget<Image>(find.descendant(of: key('shr-preview'), matching: find.byType(Image)));
+    await tester.runAsync(() => precacheImage(img.image, tester.element(key('shr-preview'))));
+    await tester.pumpAndSettle();
+  }
+
+  for (final (name, steps) in <(String, List<String>)>[
+    ('share-1', []),
+    ('share-3', ['shr-count-3']),
+    ('share-bare', ['shr-kind-bare']),
+  ]) {
+    testWidgets(name, (tester) async {
+      debugDisableShadows = false;
+      await boot(tester, FakeSender());
+      reader(tester).open(ayah, Level.ayah);
+      await tester.pumpAndSettle();
+      await press(tester, 'sheet-share');
+      for (final k in steps) {
+        await press(tester, k);
+      }
+      await previewed(tester);
+      await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/$name.png'));
+      debugDisableShadows = true;
+    });
+  }
+
+  testWidgets('the picture previewed is the one shared; a PDF of A4 pages', (tester) async {
+    final sender = FakeSender();
+    await boot(tester, sender);
     reader(tester).open(ayah, Level.ayah);
     await tester.pumpAndSettle();
     await press(tester, 'sheet-share');
-    await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/share-1.png'));
-    debugDisableShadows = true;
-  }, tags: 'look');
+    await previewed(tester);
+    final seen = window(tester).png!;
+    await tester.ensureVisible(key('shr-png'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(key('shr-png'));
+      for (var i = 0; i < 100 && sender.sent.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    });
+    expect(sender.sent.single.$1, 'mobin.app-al-mokhtasar-2-7.png');
+    expect(sender.bytes.single, seen);
+    await tester.ensureVisible(key('shr-pdf'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(key('shr-pdf'));
+      for (var i = 0; i < 600 && sender.sent.length < 2; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    });
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    expect(window(tester).msg, 'تمت المشاركة.');
+    expect((sender.sent.last.$1, sender.sent.last.$2), ('mobin.app-al-mokhtasar-2-7.pdf', 'application/pdf'));
+    final pdf = latin1.decode(sender.bytes.last);
+    expect(pdf, startsWith('%PDF-1.4'));
+    expect(pdf, contains('/Type /Pages /Count 1 '));
+    expect(pdf, contains('/Width 1080 /Height 1528'));
+    expect(pdf.trimRight(), endsWith('%%EOF'));
+  });
 }
