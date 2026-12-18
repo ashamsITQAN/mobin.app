@@ -755,6 +755,7 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #settings .opt.cc > select{max-width:48%}
 #settings .opt.cc:has(> #set-author) > h3{flex:1 1 100%}   /* the name: its title on a line of its own, the field under it at full width (a phone broke the title word by word over the field, Ahmad 18 Dec 2026) */
 #settings .opt.cc > #set-author{flex:1 1 100% !important;width:100%;box-sizing:border-box;margin:0 0 4px}
+#settings .sh-body > .opt.cc{flex-shrink:0}   /* a card never shrinks below its content in the scrolling column: its min-height (52) let the name's card shrink, and the name's field stood out under it */
 #settings .opt.tile{cursor:pointer;user-select:none;-webkit-user-select:none}
 #settings .opt.tile:has(input.sw:disabled){opacity:.6;cursor:default}
 .tile-foot{display:flex;align-items:center;gap:8px;flex:none}
