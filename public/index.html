@@ -1962,8 +1962,8 @@ function remarkMut() { spread.querySelectorAll(".page[data-page] .art svg").forE
 // The phrases of an ayah, with every other place each occurs; the ones holding the tapped word come first.
 let mutFocus = "";
 async function mutCard(key) {
-  const el = document.createElement("div"), h = document.createElement("h3");
-  el.className = "proj"; h.append(tag("نصي"), tag("QUL", "src")); el.append(h);
+  const el = document.createElement("div");
+  el.className = "proj";
   const d = await loadMut(), rows = await loadCorpus().catch(() => null);
   if (!d || !rows) { el.append(para("تعذّر تحميل بيانات المتشابهات.")); return el; }
   const here = d.by[key] || [];
@@ -2818,10 +2818,9 @@ function ayahBlock(key, activeWord, root) {
 /* A word-level project shown for a whole ayah: every word of the ayah with its entry beside it.
    Tapping a word in the printed ayah above jumps to its row; tapping a row marks the word above. */
 async function wordsCard(p, quote) {
-  const el = document.createElement("div"), h = document.createElement("h3");
+  const el = document.createElement("div"), src = sourceLine(p);
   el.className = "proj";
-  h.append(tag(p.kind), tag(p.source, "src")); el.append(h);
-  if (p.credit) { const c = para("المصدر: " + p.credit); c.className = "note"; c.style.marginBottom = "6px"; el.append(c); }
+  if (src) { const c = para(src); c.className = "note"; c.style.marginBottom = "6px"; el.append(c); }
   let data, row;
   try { [data, row] = await Promise.all([entriesOf(p), loadCorpus().then((rows) => { const [s, a] = ctx.ayah.split(":").map(Number); return rows.find((r) => r.s === s && r.a === a); })]); }
   catch (e) { el.append(para(p.surah ? "تعذّر تحميل هذا المحتوى من موقع سورة. تحقق من الاتصال ثم أعد المحاولة." : "تعذّر تحميل محتوى هذا المشروع.")); return el; }
@@ -3027,13 +3026,21 @@ async function hasHere(p, key) {
   if (p.level === "word" && level === "ayah") return Object.keys(data).some((k) => k.startsWith(ctx.ayah + ":") && full(data[k]));
   return full(data[key]);
 }
+/* Where a service's content comes from, in one line over it: its credit, and after it «عبر نظام فنار» when Fanar feeds
+   it. Until 18 Dec 2026 two small tags stood over this line («نصي» and the feeder's name); Ahmad had them removed (they
+   took a row of the window's best room and said little) and the feeder named here. A feeder other than Fanar is named
+   only when the credit does not name it already; the app's own services have no such line. */
+function sourceLine(p) {
+  const own = !p.source || p.source === "اقرأ" || p.source === "مبين";
+  const via = own ? "" : p.source === "فنار" ? "عبر نظام فنار" : (p.credit || "").includes(p.source) ? "" : "عبر " + p.source;
+  const parts = [p.credit, via].filter(Boolean);
+  return parts.length ? "المصدر: " + parts.join("، ") : "";
+}
 async function card(p, key) {
   const el = document.createElement("div");
   el.className = "proj";
-  const h = document.createElement("h3");
-  h.append(tag(p.kind), tag(p.source, "src"));
-  el.append(h);
-  if (p.credit) { const c = para("المصدر: " + p.credit); c.className = "note"; c.style.marginBottom = "6px"; el.append(c); }
+  const src = sourceLine(p);
+  if (src) { const c = para(src); c.className = "note"; c.style.marginBottom = "6px"; el.append(c); }
   if (p.player) return recitationCard(p);
   if (p.notes) return notesCard(p.level, key);
   if (p.act) return actCard(p.level);
@@ -6563,6 +6570,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 42, d: "١٨ ديسمبر ٢٠٢٦", items: [
+    ["سطر المصدر في نافذة المحتوى", "أُزيلت الشارتان الصغيرتان («نصي» واسم الجهة) من أعلى كل خدمة، وصار سطر المصدر يقول من أين يأتي المحتوى: «المصدر: … عبر نظام فنار». فاتسع المكان للنص."]
+  ] },
   { n: 41, d: "١٨ ديسمبر ٢٠٢٦", items: [
     ["حذف التعليق من قائمته", "في الإعدادات ← «بياناتي» ← «مواضع علاماتي وتعليقاتي» صار بجانب كل تعليق زر «حذف» أحمر، يسألك قبل أن يحذفه."]
   ] },
