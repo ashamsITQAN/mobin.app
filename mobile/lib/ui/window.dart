@@ -498,3 +498,68 @@ class CheckSign extends CustomPainter {
   @override
   bool shouldRepaint(CheckSign old) => old.on != on || old.colors != colors;
 }
+
+/// The browser's confirm(), in the app's own look: true when the reader said yes. The yes is red when it takes
+/// something away ([danger]), in the accent otherwise.
+Future<bool> askYesNo(BuildContext context, MobinColors c, String question, String yes, {bool danger = true}) async {
+  final ui = TextStyle(fontFamily: windowFace, color: c.ink, fontWeight: FontWeight.w400);
+  final ground = danger ? const Color(0xFFC62828) : c.accent;
+  final said = await showDialog<bool>(
+    context: context,
+    barrierColor: const Color(0x66000000),
+    builder: (context) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: Center(
+        child: Container(
+          key: const ValueKey('confirm'),
+          width: 300,
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+          decoration: BoxDecoration(
+            color: c.panel,
+            border: Border.all(color: c.line),
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, .28), offset: Offset(0, 12), blurRadius: 33.77)],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ExactText(question, style: ui.copyWith(fontSize: 15), lineHeight: 24),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  PlainButton('إلغاء', key: const ValueKey('confirm-no'), colors: c, onTap: () => Navigator.of(context).pop(false)),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    key: const ValueKey('confirm-yes'),
+                    onTap: () => Navigator.of(context).pop(true),
+                    child: GroundOnPoint(
+                      color: ground,
+                      line: ground,
+                      radius: 8,
+                      height: 33,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Center(
+                        widthFactor: 1,
+                        child: ExactText(
+                          yes,
+                          style: ui.copyWith(fontSize: 13, color: const Color(0xFFFFFFFF), fontWeight: FontWeight.w600),
+                          lineHeight: 19,
+                          hug: true,
+                          onPoint: true,
+                          oneLine: true,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  return said ?? false;
+}

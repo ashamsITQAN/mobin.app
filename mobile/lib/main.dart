@@ -12,6 +12,7 @@ import 'data/ayat.dart';
 import 'data/content.dart';
 import 'data/meta.dart';
 import 'data/projects.dart';
+import 'data/reminders.dart';
 import 'data/store.dart';
 import 'mushaf/page_source.dart';
 import 'recite/phone_mic.dart';
@@ -51,6 +52,8 @@ Future<void> main() async {
       ear: QuranLabEar(),
       mic: PhoneMic(),
       reciteSample: const bool.fromEnvironment('QURANLAB_SAMPLE'),
+      // the plans' reminders: the phone's own notifications
+      reminders: PhoneReminders(),
     ),
   );
 }

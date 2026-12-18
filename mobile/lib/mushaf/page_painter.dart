@@ -102,8 +102,13 @@ class PageLit {
     this.head = false,
     this.foot = false,
     this.bookmarks = const [],
+    this.wird = const {},
   });
   static const none = PageLit();
+
+  /// The ayahs of this page in today's wird of the reading plan (the web app's g.ayah-fragment.wird): a faint gold
+  /// under each of their words, over the other shades of reading.
+  final Set<String> wird;
 
   /// The reader's marks of memorising, reading and revising, each with the ayah it is on (the web app's paintMarks):
   /// a small flag with its letter over the ayah's number, several on one ayah side by side.
@@ -141,7 +146,7 @@ class PageLit {
   final int? surah, pressedSurah;
   final bool head, foot;
 
-  bool get nothingDrawn => recite == null && follow.isEmpty && ayahs.isEmpty && found.isEmpty && word == null && pressedWord == null && surah == null && pressedSurah == null;
+  bool get nothingDrawn => wird.isEmpty && recite == null && follow.isEmpty && ayahs.isEmpty && found.isEmpty && word == null && pressedWord == null && surah == null && pressedSurah == null;
 
   @override
   bool operator ==(Object other) =>
@@ -158,10 +163,12 @@ class PageLit {
       other.pressedSurah == pressedSurah &&
       other.head == head &&
       other.foot == foot &&
-      listEquals(other.bookmarks, bookmarks);
+      listEquals(other.bookmarks, bookmarks) &&
+      setEquals(other.wird, wird);
 
   @override
-  int get hashCode => Object.hash(Object.hashAllUnordered(ayahs), Object.hashAllUnordered(found), word, pressedWord, surah, pressedSurah, head, foot, Object.hashAll(bookmarks));
+  int get hashCode =>
+      Object.hash(Object.hashAllUnordered(ayahs), Object.hashAllUnordered(found), word, pressedWord, surah, pressedSurah, head, foot, Object.hashAll(bookmarks), Object.hashAllUnordered(wird));
 }
 
 /// Draws the printed page inside its frame the way the browser draws the SVG: the shown part of the page is fitted
@@ -217,6 +224,7 @@ class PagePainter extends CustomPainter {
         if (follow.word != null) bands(h.words.where((w) => w.word == follow.word), colors.accent);
       }
       final soft = Paint()..color = colors.tintSoft;
+      final wird = Paint()..color = colors.dark ? const Color.fromRGBO(211, 176, 103, .07) : const Color.fromRGBO(190, 140, 40, .09);
       final shades = <String, Paint?>{};
       Paint? ofAyah(String ayah) => shades['n$ayah'] ??= switch (ground.noted['ayah:$ayah']) {
         final c? => Paint()..color = c.withValues(alpha: .42),
@@ -255,6 +263,7 @@ class PagePainter extends CustomPainter {
         if (w.ayah == follow.now || w.word == follow.word || follow.breath.contains(w.word)) continue;
         final own = ground.noted['word:${w.word}'];
         final shade =
+            (lit.wird.contains(w.ayah) ? wird : null) ??
             (passage ? soft : null) ??
             ofAyah(w.ayah) ??
             (found

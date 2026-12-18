@@ -5,6 +5,7 @@
 import 'dart:convert';
 import 'dart:ui' show Color;
 
+import 'plans.dart';
 import 'store.dart';
 
 /// The colours a note or a tag can be highlighted in, with their names (the web app's NOTE_COLS).
@@ -210,6 +211,141 @@ class Mine {
     }
     _act['kh'] = kh;
     store.set('activity', jsonEncode(_act));
+  }
+
+  // ---------- plans and goals (rawAct.plans, rawAct.goals, rawAct.gd) ----------
+
+  /// The reader's plans, one of each kind at most (the maps themselves: change them, then [plansChanged]).
+  List<Map<String, dynamic>> get plans {
+    if (_act['plans'] is! List) _act['plans'] = <dynamic>[];
+    return [
+      for (final p in _act['plans'] as List)
+        if (p is Map<String, dynamic>) p,
+    ];
+  }
+
+  Map<String, dynamic>? planOf(String kind) {
+    for (final p in plans) {
+      if (p['kind'] == kind) return p;
+    }
+    return null;
+  }
+
+  /// Kept, with the time of the change (the web app's planTouch: `pt`).
+  void plansChanged({int? now}) {
+    _act['pt'] = now ?? DateTime.now().millisecondsSinceEpoch;
+    store.set('activity', jsonEncode(_act));
+  }
+
+  /// A new plan, in the place of one of its kind.
+  void addPlan(Map<String, dynamic> pl, {int? now}) {
+    _act['plans'] = [...plans.where((p) => p['kind'] != pl['kind']), pl];
+    plansChanged(now: now);
+  }
+
+  void deletePlan(Map<String, dynamic> pl, {int? now}) {
+    _act['plans'] = [...plans.where((p) => !identical(p, pl))];
+    plansChanged(now: now);
+  }
+
+  /// A wird said done or not done. When the khatma is complete it is counted, and the next begins tomorrow on the same
+  /// division: then the words to say.
+  String? planMark(Map<String, dynamic> pl, int i, bool done, {int? now}) {
+    final at = now ?? DateTime.now().millisecondsSinceEpoch, d = planDone(pl);
+    String? said;
+    if (done) {
+      d['$i'] = at;
+    } else {
+      d.remove('$i');
+    }
+    if (done && planCur(pl) < 0) {
+      pl['n'] = ((pl['n'] as num?)?.toInt() ?? 0) + 1;
+      if (pl['kind'] == 'read') _act['rn'] = ((_act['rn'] as num?)?.toInt() ?? 0) + 1;
+      pl['done'] = <String, dynamic>{};
+      pl['start'] = dayOf(at) + day;
+      said = 'تمّت الختمة. تقبّل الله منك، والختمة التالية تبدأ غدًا.';
+    }
+    plansChanged(now: at);
+    return said;
+  }
+
+  /// A sitting of recitation counted towards the wird of the recorded khatma (words shown, [k] "r") or of revision
+  /// (hidden, "h"): the wird is done once every ayah of it was read, in one sitting or more. The words to say, if any.
+  List<String> planAuto(String k, List<List<int>> read, {int? now}) {
+    final said = <String>[];
+    for (final pl in plans) {
+      if (!((pl['kind'] == 'voice' && k == 'r') || (pl['kind'] == 'rev' && k == 'h'))) continue;
+      final i = planCur(pl);
+      if (i < 0) continue;
+      final seg = planSegsOf(pl)[i], a = seg[0], b = seg[1];
+      if (pl['gi'] != i) {
+        pl['gi'] = i;
+        pl['got'] = <dynamic>[];
+      }
+      final have = <int>{
+        for (final r in pl['got'] is List ? pl['got'] as List : const [])
+          if (r is List && r.length == 2)
+            for (var g = (r[0] as num).toInt(); g <= (r[1] as num).toInt(); g++) g,
+      };
+      final had = have.length;
+      for (final r in read) {
+        for (var g = r[0] > a ? r[0] : a; g <= (r[1] < b ? r[1] : b); g++) {
+          have.add(g);
+        }
+      }
+      if (have.length == had) continue;
+      if (have.length >= b - a + 1) {
+        pl['got'] = <dynamic>[];
+        pl['gi'] = null;
+        said.add(pl['kind'] == 'rev' ? 'تمّ ورد المراجعة ✓' : 'تمّ ورد الختمة الصوتية ✓');
+        final done = planMark(pl, i, true, now: now);
+        if (done != null) said.add(done);
+      } else {
+        pl['got'] = stretchesOf(have);
+        plansChanged(now: now);
+      }
+    }
+    return said;
+  }
+
+  /// The reader's goals (the maps themselves).
+  List<Map<String, dynamic>> get goals {
+    if (_act['goals'] is! List) _act['goals'] = <dynamic>[];
+    return [
+      for (final g in _act['goals'] as List)
+        if (g is Map<String, dynamic>) g,
+    ];
+  }
+
+  void _goalsChanged(int at) {
+    _act['gt'] = at;
+    store.set('activity', jsonEncode(_act));
+  }
+
+  void addGoal(Map<String, dynamic> gl, {int? now}) {
+    final at = now ?? DateTime.now().millisecondsSinceEpoch;
+    _act['goals'] = [
+      ...goals,
+      {'id': 'g${at.toRadixString(36)}', ...gl},
+    ];
+    _goalsChanged(at);
+  }
+
+  void deleteGoal(String id, {int? now}) {
+    _act['goals'] = [...goals.where((g) => g['id'] != id)];
+    _goalsChanged(now ?? DateTime.now().millisecondsSinceEpoch);
+  }
+
+  /// A goal the reader ticks: done today (this week, this month), or not.
+  void tickGoal(String id, bool done, {int? now}) {
+    final at = now ?? DateTime.now().millisecondsSinceEpoch;
+    final gd = _act['gd'] is Map<String, dynamic> ? _act['gd'] as Map<String, dynamic> : (_act['gd'] = <String, dynamic>{});
+    if (done) {
+      gd[id] = at;
+    } else {
+      gd.remove(id);
+    }
+    _goalsChanged(at);
   }
 
   /// The whole of what is kept of the reader's going through the Quran (the web app's rawAct), to read only.

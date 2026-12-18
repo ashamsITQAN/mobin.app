@@ -8,6 +8,7 @@ import 'data/ayat.dart';
 import 'data/content.dart';
 import 'data/projects.dart';
 import 'data/meta.dart';
+import 'data/reminders.dart';
 import 'data/store.dart';
 import 'mushaf/page_source.dart';
 import 'mushaf/reader_screen.dart';
@@ -30,6 +31,7 @@ class MobinApp extends StatefulWidget {
     this.mic,
     this.reciteSample = false,
     this.engine,
+    this.reminders,
   });
   final Meta meta;
   final PageSource source;
@@ -52,6 +54,9 @@ class MobinApp extends StatefulWidget {
   final Mic? mic;
   final bool reciteSample;
   final Future<EngineResult> Function(EngineJob job)? engine;
+
+  /// Where the plans' reminders go (the phone's notifications; none in a test).
+  final Reminders? reminders;
 
   @override
   State<MobinApp> createState() => _MobinAppState();
@@ -133,6 +138,7 @@ class _MobinAppState extends State<MobinApp> {
               mic: widget.mic,
               reciteSample: widget.reciteSample,
               engine: widget.engine,
+              reminders: widget.reminders,
               clock: widget.clock,
               ticking: widget.ticking,
             ),

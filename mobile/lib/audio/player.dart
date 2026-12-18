@@ -112,6 +112,7 @@ class Hz {
     this.times = 1,
     this.run = 1,
     this.swap = false,
+    this.wird,
   });
   final int surah, from, to;
   final String reciter;
@@ -129,6 +130,32 @@ class Hz {
   final bool hide;
   final bool listen, swap;
   final int times, run;
+
+  /// A wird of the listening or the memorising plan this session plays: the plan's [id], the wird's index [i] and its
+  /// last ayah ([end], counted from 0 in the mushaf). The session plays one surah of it at a time (not kept).
+  final ({String id, int i, int end})? wird;
+
+  /// The same, playing a wird of a plan.
+  Hz forWird(({String id, int i, int end}) w) => Hz(
+    surah: surah,
+    from: from,
+    to: to,
+    reciter: reciter,
+    unit: unit,
+    r1: r1,
+    r2: r2,
+    r3: r3,
+    link: link,
+    mode: mode,
+    gap: gap,
+    speed: speed,
+    hide: hide,
+    listen: listen,
+    times: times,
+    run: run,
+    swap: swap,
+    wird: w,
+  );
 
   static TikrarKind kindOf(Object? v) => switch (v) {
     'plain' || 'none' => TikrarKind.plain,
@@ -227,6 +254,7 @@ class Hz {
     times: times ?? this.times,
     run: run ?? this.run,
     swap: swap ?? this.swap,
+    wird: wird,
   );
 
   /// The method's own settings (the web app's tkOpts()).
@@ -463,6 +491,9 @@ class Recital extends ChangeNotifier {
   /// A short word to the reader.
   final void Function(String words)? say;
 
+  /// A session that played a part of a plan's wird ([Hz.wird]) came to its end.
+  void Function(Hz c)? wirdEnded;
+
   /// The ayah now recited (the page turns to it), and a page to show (the start of a surah heard without moments).
   final void Function(int surah, int ayah)? onAyah;
   final void Function(int page)? onPage;
@@ -618,6 +649,12 @@ class Recital extends ChangeNotifier {
         s.c = c.copyWith(run: c.run + 1);
         s.tk = _listenTk(s.c, s.steps[0]);
         _act(s.tk.start());
+        return;
+      }
+      if (c.wird != null && wirdEnded != null) {
+        // a wird of the listening or the memorising plan: the reader goes on to its next surah, or marks it done
+        _stop();
+        wirdEnded!(c);
         return;
       }
       final goesOn = c.listen && whole && meta.surahs.containsKey(c.surah + 1) && store.get('lnext', '0') == '1';

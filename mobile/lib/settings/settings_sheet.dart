@@ -895,72 +895,10 @@ class SettingsSheetState extends State<SettingsSheet> {
     return out.join('\n');
   }
 
-  /// The browser's confirm(), in the app's own look: true when the reader said yes.
-  Future<bool> _confirm(String question, String yes) async {
-    final said = await showDialog<bool>(
-      context: context,
-      barrierColor: const Color(0x66000000),
-      builder: (context) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: Center(
-          child: Container(
-            key: const ValueKey('confirm'),
-            width: 300,
-            padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
-            decoration: BoxDecoration(
-              color: c.panel,
-              border: Border.all(color: c.line),
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, .28), offset: Offset(0, 12), blurRadius: 33.77)],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ExactText(question, style: _ui.copyWith(fontSize: 15), lineHeight: 24),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    PlainButton('إلغاء', key: const ValueKey('confirm-no'), colors: c, onTap: () => Navigator.of(context).pop(false)),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      key: const ValueKey('confirm-yes'),
-                      onTap: () => Navigator.of(context).pop(true),
-                      child: GroundOnPoint(
-                        color: _red,
-                        line: _red,
-                        radius: 8,
-                        height: 33,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Center(
-                          widthFactor: 1,
-                          child: ExactText(
-                            yes,
-                            style: _ui.copyWith(fontSize: 13, color: const Color(0xFFFFFFFF), fontWeight: FontWeight.w600),
-                            lineHeight: 19,
-                            hug: true,
-                            onPoint: true,
-                            oneLine: true,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    return said ?? false;
-  }
-
   /// «حذف» of a note in the list: asked first, as on the web, then taken away everywhere.
   Future<void> _delete(String k) async {
     final where = noteWhere(widget.meta, k, widget.mine.notes[k]!);
-    if (!await _confirm('حذف تعليقك على $where؟', 'حذف')) return;
+    if (!await askYesNo(context, c, 'حذف تعليقك على $where؟', 'حذف')) return;
     widget.mine.setNote(k, null);
     setState(() {});
     widget.onChanged();

@@ -10,11 +10,14 @@ import '../data/ayat.dart';
 import '../data/dates.dart';
 import '../data/meta.dart';
 import '../data/mine.dart';
+import '../data/plans.dart';
 import '../mushaf/page_painter.dart' show PagePainter;
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
 import '../ui/icons.dart';
 import '../ui/window.dart';
+
+part 'goals_tab.dart';
 
 /// The tabs of «مساحتي», in the web app's order.
 enum SpaceTab { home, goals, log, khatma, hifz, stats, marks, notes }
@@ -56,6 +59,11 @@ class SpaceWindow extends StatefulWidget {
     required this.onNote,
     required this.onClose,
     this.onResume,
+    this.onToast,
+    this.onPlans,
+    this.onPlanGo,
+    this.onChoices,
+    this.onAskReminders,
     this.now,
   });
   final Meta meta;
@@ -76,6 +84,22 @@ class SpaceWindow extends StatefulWidget {
   /// ayah after the last one reached (its place in the mushaf, counted from 0).
   final void Function(String kind, int at)? onResume;
 
+  /// Shows a short word at the foot of the screen (the web's toast).
+  final ValueChanged<String>? onToast;
+
+  /// The plans changed (made, taken away, a wird ticked, a reminder set): the page's wird shade and the reminders follow.
+  final VoidCallback? onPlans;
+
+  /// «ابدأ الورد» of a plan: goes to its wird [i] (the reader reads, recites or listens there as the plan's kind says).
+  final void Function(Map<String, dynamic> plan, int i)? onPlanGo;
+
+  /// Opens a list to choose from over the window (the web's select): its [label], the (value, words) [choices] and the
+  /// [chosen] value; [onPick] gets the value picked.
+  final void Function(String label, List<(String, String)> choices, String chosen, ValueChanged<String> onPick)? onChoices;
+
+  /// Asks the phone to let the app send reminders: true when it may.
+  final Future<bool> Function()? onAskReminders;
+
   /// The moment to count «اليوم» and «هذا الأسبوع» from (the clock's own when not given).
   final DateTime? now;
 
@@ -83,12 +107,14 @@ class SpaceWindow extends StatefulWidget {
   State<SpaceWindow> createState() => _SpaceWindowState();
 }
 
-class _SpaceWindowState extends State<SpaceWindow> {
+class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab {
   late final Future<Ayat> _rows = widget.ayat.load();
   final _tabs = ScrollController();
   String _tag = ''; // the tag the notes are browsed by («الكل»: none)
 
+  @override
   MobinColors get c => widget.colors;
+  @override
   TextStyle get _ui => TextStyle(fontFamily: windowFace, color: c.ink, fontWeight: FontWeight.w400);
 
   final _chosen = GlobalKey();
@@ -117,6 +143,9 @@ class _SpaceWindowState extends State<SpaceWindow> {
   @override
   void dispose() {
     _tabs.dispose();
+    _pDays.dispose();
+    _gTitle.dispose();
+    _gN.dispose();
     super.dispose();
   }
 
@@ -163,11 +192,13 @@ class _SpaceWindowState extends State<SpaceWindow> {
                 future: _rows,
                 builder: (context, snap) => ListView(
                   key: ValueKey('space-body-${widget.tab.name}'),
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+                  // (the last card's own 4 under it, where the list ends in a card)
+                  padding: EdgeInsets.fromLTRB(16, 10, 16, widget.tab == SpaceTab.home || widget.tab == SpaceTab.goals ? 22 : 18),
                   children: switch (widget.tab) {
                     SpaceTab.home => _home(snap.data, sessions),
                     SpaceTab.marks => _marks(),
                     SpaceTab.notes => _notes(snap.data),
+                    SpaceTab.goals => _goals(),
                     _ => [_empty('يأتي هذا التبويب في خطوة قادمة من التطبيق. وهو في الموقع اليوم.')],
                   },
                 ),
@@ -243,14 +274,23 @@ class _SpaceWindowState extends State<SpaceWindow> {
       // where each way through the Quran stopped: the ayah after the last one reached
       int after(Object? k) => k is Map && k['last'] is num && (k['last'] as num) >= 0 ? ((k['last'] as num).toInt() + 1) % rows.rows.length : -1;
       final hifz = sessions.where((x) => x['k'] == 'h').firstOrNull;
+      // a kind with a plan carries on from the start of its wird (the recorded khatma too, when it has one)
+      int wird(String kind) {
+        final pl = widget.mine.planOf(kind), i = pl == null ? -1 : planCur(pl);
+        return i >= 0 ? planSegsOf(pl!)[i][0] : -1;
+      }
+
       final at = {
-        'voice': after(widget.mine.activity['kh']),
+        'read': wird('read'),
+        'voice': widget.mine.planOf('voice') != null ? wird('voice') : after(widget.mine.activity['kh']),
         'listen': after(widget.mine.listening),
         'hifz': hifz == null ? -1 : ((((hifz['r'] as List).last as List)[1] as num).toInt() + 1) % rows.rows.length,
+        'rev': wird('rev'),
+        'mem': wird('mem'),
       };
       for (final (kind, icon, name) in _resumes) {
         final g = at[kind] ?? -1;
-        if (g >= 0) goes.add(_resume(kind, icon, name, rows.rows[g], g));
+        if (g >= 0 && g < rows.rows.length) goes.add(_resume(kind, icon, name, rows.rows[g], g));
       }
     }
     final read = marks['read'];
@@ -263,7 +303,10 @@ class _SpaceWindowState extends State<SpaceWindow> {
     return [
       _card([_smallLine('اليوم: ${fmtDate(now.millisecondsSinceEpoch, local: now)}')]),
       if (goes.isNotEmpty) _card([_head('أكمل من حيث توقفت'), ...goes]),
-      _card([_head('الأهداف', button: _small('أضف هدفًا', () => widget.onTab(SpaceTab.goals), inHead: true)), _smallLine('لا أهداف بعد. ضع وردًا يوميًّا أو مقدار حفظ أو مهمة تتابعها.')]),
+      _card([
+        _head('الأهداف', button: _small(widget.mine.goals.isEmpty ? 'أضف هدفًا' : 'إدارة الأهداف', () => widget.onTab(SpaceTab.goals), inHead: true)),
+        ...[for (final (i, gl) in widget.mine.goals.indexed) _goalRow(gl, withDel: false, first: i == 0)].ifEmpty(_smallLine('لا أهداف بعد. ضع وردًا يوميًّا أو مقدار حفظ أو مهمة تتابعها.')),
+      ]),
       _card([
         _head('نشاطي', button: _small('التفاصيل', () => widget.onTab(SpaceTab.log), inHead: true)),
         _line('اليوم', _sum(sessions, day.millisecondsSinceEpoch)),
@@ -290,21 +333,22 @@ class _SpaceWindowState extends State<SpaceWindow> {
     ];
   }
 
-  static final _resumes = [
-    ('voice', const MobinIcon('0 0 24 24', '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>'), 'أكمل الختمة الصوتية'),
-    (
-      'listen',
-      const MobinIcon('0 0 24 24', '<path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="7" rx="1.5"/><rect x="17" y="13" width="4" height="7" rx="1.5"/>'),
-      'أكمل السماع',
-    ),
-    (
-      'hifz',
-      const MobinIcon(
-        '0 0 24 24',
-        '<path d="M12 5.5a3 3 0 0 0-5.6-1.5A3.2 3.2 0 0 0 4 8.5a3.5 3.5 0 0 0 .5 6.2A3.3 3.3 0 0 0 8 19.5a3 3 0 0 0 4-1.2m0-12.8a3 3 0 0 1 5.6-1.5A3.2 3.2 0 0 1 20 8.5a3.5 3.5 0 0 1-.5 6.2A3.3 3.3 0 0 1 16 19.5a3 3 0 0 1-4-1.2m0-12.8v12.8"/>',
-      ),
-      'أكمل التسميع',
-    ),
+  static const _book = MobinIcon('0 0 24 24', '<path d="M4 5.5c2.5-1 5-1 8 1 3-2 5.5-2 8-1v13c-2.5-1-5-1-8 1-3-2-5.5-2-8-1z"/><path d="M12 6.5v13"/>');
+  static const _ear = MobinIcon('0 0 24 24', '<path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="7" rx="1.5"/><rect x="17" y="13" width="4" height="7" rx="1.5"/>');
+  static const _brain = MobinIcon(
+    '0 0 24 24',
+    '<path d="M12 5.5a3 3 0 0 0-5.6-1.5A3.2 3.2 0 0 0 4 8.5a3.5 3.5 0 0 0 .5 6.2A3.3 3.3 0 0 0 8 19.5a3 3 0 0 0 4-1.2m0-12.8a3 3 0 0 1 5.6-1.5A3.2 3.2 0 0 1 20 8.5a3.5 3.5 0 0 1-.5 6.2A3.3 3.3 0 0 1 16 19.5a3 3 0 0 1-4-1.2m0-12.8v12.8"/>',
+  );
+  static const _mic = MobinIcon('0 0 24 24', '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>');
+
+  /// The ways to carry on, in the web app's order (RESUME).
+  static const _resumes = [
+    ('read', _book, 'أكمل ورد التلاوة'),
+    ('voice', _mic, 'أكمل الختمة الصوتية'),
+    ('listen', _ear, 'أكمل السماع'),
+    ('hifz', _brain, 'أكمل التسميع'),
+    ('rev', _brain, 'أكمل ورد المراجعة'),
+    ('mem', _ear, 'أكمل ورد الحفظ'),
   ];
 
   /// A way to carry on (the web app's .resume): a round sign, what it carries on and from where, and an arrow.
@@ -321,7 +365,8 @@ class _SpaceWindowState extends State<SpaceWindow> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: c.tintSoft,
+            // (the tint laid on the card's paper: the shadow is drawn outside the box only, as the browser draws it)
+            color: Color.alphaBlend(c.tintSoft, c.paper),
             border: Border.all(color: Color.lerp(c.line, c.accent, .35)!),
             borderRadius: BorderRadius.circular(14),
             boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, .14), offset: Offset(0, 1), blurRadius: 1.73)],
@@ -342,13 +387,13 @@ class _SpaceWindowState extends State<SpaceWindow> {
                   children: [
                     Text(
                       name,
-                      style: _ui.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 22.5 / 15),
+                      style: _ui.copyWith(fontSize: 15, fontWeight: FontWeight.w700, height: 22 / 15),
                     ),
                     Text(
                       '${widget.meta.surahName(row.surah)} · الآية ${ar(row.ayah)} · ص ${ar(row.page)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: _ui.copyWith(fontSize: 13, color: c.muted, height: 19.5 / 13),
+                      style: _ui.copyWith(fontSize: 13, color: c.muted, height: 19 / 13),
                     ),
                   ],
                 ),
@@ -480,6 +525,7 @@ class _SpaceWindowState extends State<SpaceWindow> {
 
   // ---------- the pieces ----------
   /// A card of the overview (.idx-list li.card).
+  @override
   Widget _card(List<Widget> children) => Container(
     // (4 above it: the browser lets the 4 under one card and the 4 above the next fall together)
     margin: const EdgeInsets.fromLTRB(2, 4, 2, 0),
@@ -493,6 +539,7 @@ class _SpaceWindowState extends State<SpaceWindow> {
   );
 
   /// A card's title, with its button at the other end.
+  @override
   Widget _head(String title, {Widget? button}) => Padding(
     padding: const EdgeInsets.only(bottom: 6),
     child: Row(
@@ -535,12 +582,13 @@ class _SpaceWindowState extends State<SpaceWindow> {
   );
 
   /// The card's main button, the whole width, filled in the accent.
-  Widget _main(String name, VoidCallback onTap) => Semantics(
+  @override
+  Widget _main(String name, VoidCallback onTap, {Key? key}) => Semantics(
     button: true,
     label: name,
     excludeSemantics: true,
     child: GestureDetector(
-      key: const ValueKey('space-main'),
+      key: key ?? const ValueKey('space-main'),
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
@@ -648,6 +696,7 @@ class _SpaceWindowState extends State<SpaceWindow> {
 
   /// A card's line of small words alone (a `small` in the card's line of 15): its letters stand on the line's
   /// baseline, a point lower than a line of their own size would put them.
+  @override
   Widget _smallLine(String words) => Transform.translate(
     offset: const Offset(0, 1),
     child: ExactText(words, style: _ui.copyWith(fontSize: 12.5), lineHeight: 22),

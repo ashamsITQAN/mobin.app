@@ -25,7 +25,9 @@ import '../audio/reciter_list.dart';
 import '../data/ayat.dart';
 import '../ui/window.dart';
 import '../data/content.dart';
+import '../data/plans.dart';
 import '../data/projects.dart';
+import '../data/reminders.dart';
 import '../data/meta.dart';
 import '../data/mine.dart';
 import '../space/space_window.dart';
@@ -38,6 +40,7 @@ import '../recite/tasmee.dart';
 import '../data/store.dart';
 import '../data/topics.dart';
 import '../find/find_panel.dart';
+import '../ui/exact_text.dart';
 import '../ui/colors.dart';
 import '../ui/icons.dart';
 import '../sheet/name_window.dart';
@@ -71,6 +74,7 @@ class ReaderScreen extends StatefulWidget {
     this.mic,
     this.reciteSample = false,
     this.engine,
+    this.reminders,
   });
   final Meta meta;
   final PageSource source;
@@ -103,6 +107,9 @@ class ReaderScreen extends StatefulWidget {
   final Mic? mic;
   final bool reciteSample;
   final Future<EngineResult> Function(EngineJob job)? engine;
+
+  /// Where the plans' reminders go (the phone's notifications; none in a test).
+  final Reminders? reminders;
 
   @override
   State<ReaderScreen> createState() => ReaderScreenState();
@@ -143,6 +150,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   /// What is shaded on the page at this moment.
   PageLit get lit => _lit();
+  PageLit litOf(int page) => _lit(page);
 
   /// Where on the screen the middle of a word ("2:7:3"), of an ayah's number ("2:7") or of a surah's banner (its
   /// number) is, on the page shown (or the other of the two pages shown).
@@ -192,10 +200,14 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     WidgetsBinding.instance.addObserver(this);
     recital.addListener(_recitalMoved);
     tasmee.addListener(_tasmeeMoved);
+    recital.wirdEnded = _wirdEnded;
+    _reminders.opened.addListener(_reminderOpened);
     _warm();
     _wake();
     // the tools show themselves once at the start, so a reader knows where they are
     WidgetsBinding.instance.addPostFrameCallback((_) => setDock(true));
+    // the reminders told the current wird (here, where the plans are in reach)
+    if (mine.plans.any((pl) => pl['rem'] is Map && (pl['rem'] as Map)['on'] == true)) _remind();
   }
 
   @override
@@ -209,6 +221,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     _footFit.dispose();
     _dockTimer?.cancel();
     _toastTimer?.cancel();
+    _wirdTimer?.cancel();
+    _reminders.opened.removeListener(_reminderOpened);
     _press?.mark?.cancel();
     _press?.open?.cancel();
     _slide.dispose();
@@ -878,6 +892,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     judge: widget.engine ?? engineAside,
     ticking: widget.ticking,
     sample: widget.reciteSample,
+    planned: (said) {
+      if (said.isNotEmpty) toast(said.last);
+      _plansMoved();
+    },
   );
   bool _reciting = false, _reciteHeld = false, _review = false, _reciteGuide = false;
   double _reciteHeight = 48;
@@ -1294,7 +1312,201 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         for (final (kind, _, _) in Mine.markKinds)
           if (mine.marks[kind] case final m?) (kind, m['key'] as String),
       ],
+      wird: _wirdOn(page),
     );
+  }
+
+  // ---------- the plans: today's wird on the page, its end asked about, the reminders, a wird gone to ----------
+  int get _nowMs => widget.clock?.call() ?? DateTime.now().millisecondsSinceEpoch;
+  Mushaf get _mushaf => Mushaf.of(widget.meta);
+  late final Reminders _reminders = widget.reminders ?? NoReminders();
+
+  /// The ayahs of [page] in the reading plan's wird, while it is shaded («تظليل ورد اليوم على الصفحة»).
+  Set<String> _wirdOn(int page) {
+    final pl = mine.planOf('read'), i = pl == null ? -1 : planCur(pl);
+    if (i < 0 || pl!['hl'] == false) return const {};
+    final seg = planSegsOf(pl)[i], m = _mushaf, at = widget.meta.pages.indexWhere((p) => p.page == page);
+    if (at < 0) return const {};
+    final first = m.pageFirst[at], last = at + 1 < m.pageFirst.length ? m.pageFirst[at + 1] - 1 : m.total - 1;
+    return {for (var g = math.max(first, seg[0]); g <= math.min(last, seg[1]); g++) m.keyOf(g)};
+  }
+
+  /// The plans changed: the page's shade, the question at the wird's end and the reminders follow (planTouch).
+  void _plansMoved() {
+    if (!mounted) return;
+    setState(() {});
+    _remind();
+  }
+
+  void _remind() => unawaited(_reminders.set(remindersOf(_mushaf, mine.plans, _nowMs)));
+
+  /// «هل أنهيت وردك؟»: after a few seconds on the page where the wird of the reading plan ends (so a page turned past it
+  /// does not ask), once for each wird (the web app's wirdPaint and wirdAsk).
+  final _wirdAsked = <String>{};
+  Timer? _wirdTimer;
+  String? _wirdWaits; // the wird the timer waits to ask about
+  ({Map<String, dynamic> pl, int i, String key})? _wirdQ; // the question shown
+
+  void _wirdWatch() {
+    final pl = mine.planOf('read'), i = pl == null ? -1 : planCur(pl);
+    ({Map<String, dynamic> pl, int i, String key})? q;
+    if (i >= 0) {
+      final key = '${pl!['id']}:$i:${pl['start']}', end = _mushaf.gPage(planSegsOf(pl)[i][1]);
+      if (_shown.contains(end) && !_wirdAsked.contains(key) && dayOf(_nowMs) >= (pl['start'] as num).toInt()) q = (pl: pl, i: i, key: key);
+    }
+    if (q?.key == (_wirdQ?.key ?? _wirdWaits)) return;
+    _wirdTimer?.cancel();
+    _wirdWaits = q?.key;
+    if (_wirdQ != null) setState(() => _wirdQ = null);
+    if (q == null) return;
+    void wait() => _wirdTimer = Timer(const Duration(seconds: 8), () {
+      if (!mounted || _wirdWaits != q!.key) return;
+      if (_windowOpen) return wait();
+      setState(() => _wirdQ = q);
+    });
+    wait();
+  }
+
+  bool get _windowOpen => _place != null || _index || _settings || _listen || _over != null || _hifz || _review || _reciteGuide || _space || _find;
+
+  void _wirdSaid(bool done) {
+    final q = _wirdQ;
+    if (q == null) return;
+    _wirdAsked.add(q.key);
+    _wirdWaits = null;
+    setState(() => _wirdQ = null);
+    if (!done) return;
+    final said = mine.planMark(q.pl, q.i, true, now: _nowMs);
+    if (said != null) toast(said);
+    _plansMoved();
+  }
+
+  /// A reminder was opened: to the page of its wird.
+  void _reminderOpened() {
+    final page = _reminders.opened.value;
+    if (page != null) unawaited(jumpTo(page));
+  }
+
+  /// Goes to a plan's wird [i] the way its khatma reads it: listened to, memorised (surah after surah), recited from
+  /// memory with the words hidden or read aloud with them shown, or read (the web app's planGo).
+  Future<void> planGo(Map<String, dynamic> pl, int i, [int? from]) async {
+    final segs = planSegsOf(pl), kind = '${pl['kind']}', m = _mushaf;
+    if (i < 0 || i >= segs.length) return;
+    final a = segs[i][0], b = segs[i][1];
+    if (kind == 'listen' || kind == 'mem') {
+      final (su, x) = m.gKey(from ?? a);
+      final (sb, y) = m.gKey(b);
+      close();
+      // (the reciter is the memorising window's; a reader who never opened it has none yet: the first of Fanar's list)
+      try {
+        final list = await recitations.reciters();
+        if (list.isNotEmpty && !list.any((r) => r.id == recital.hz.reciter)) recital.keep(recital.hz.copyWith(reciter: list[0].id));
+      } catch (_) {}
+      if (!mounted) return;
+      var c = recital.hz.copyWith(surah: su, from: x, to: su == sb ? y : widget.meta.surahs[su]!.ayahs);
+      if (kind == 'listen') c = c.copyWith(mode: 'listen', hide: false, listen: true, times: 1, run: 1);
+      recital.start(c.forWird((id: '${pl['id']}', i: i, end: b)));
+      return;
+    }
+    // (the first ayah of the wird not read yet: a wird begun in an earlier sitting goes on from there)
+    var g = a;
+    final got = <int>{
+      if (pl['gi'] == i && pl['got'] is List)
+        for (final r in pl['got'] as List)
+          if (r is List && r.length == 2)
+            for (var q = (r[0] as num).toInt(); q <= (r[1] as num).toInt(); q++) q,
+    };
+    while (got.contains(g) && g < b) {
+      g++;
+    }
+    close();
+    await jumpTo(m.gPage(g), m.keyOf(g));
+    if (kind == 'read' || !mounted) return;
+    tasmee.setHide(kind != 'voice'); // as «أكمل التسميع» (hidden), or the recorded khatma (shown)
+    if (!tasmee.on) unawaited(tasmee.start());
+  }
+
+  Widget _wirdBox(MobinColors c) {
+    final q = _wirdQ!, n = planSegsOf(q.pl).length;
+    return Semantics(
+      key: const ValueKey('wird-ask'),
+      scopesRoute: true,
+      namesRoute: true,
+      label: 'نهاية الورد',
+      explicitChildNodes: true,
+      child: Container(
+        width: 440,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: c.panel,
+          border: Border.all(color: c.accent),
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, .25), offset: Offset(0, 6), blurRadius: 19.92)],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ExactText(
+              'وصلت إلى نهاية وردك (الورد ${ar(q.i + 1)} من ${ar(n)}). هل أنهيت وردك؟',
+              style: TextStyle(fontFamily: windowFace, fontSize: 15, color: c.ink),
+              lineHeight: 22,
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: PlainButton('نعم', key: const ValueKey('wird-yes'), colors: c, main: true, onTap: () => _wirdSaid(true)),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: PlainButton('لا', key: const ValueKey('wird-no'), colors: c, onTap: () => _wirdSaid(false)),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// «أكمل من حيث توقفت» (the web app's resumeBtn): a plan's wird the way its khatma reads it; listening from the ayah
+  /// on to the surah's end; else to the ayah, and the recitation begins there, hidden for «أكمل التسميع».
+  Future<void> resume(String kind, int g) async {
+    if (kind == 'rev' || kind == 'mem' || (kind == 'voice' && mine.planOf('voice') != null)) {
+      final pl = mine.planOf(kind);
+      if (pl != null && planCur(pl) >= 0) return planGo(pl, planCur(pl));
+      return;
+    }
+    final row = (await widget.ayat.load()).rows[g];
+    if (!mounted) return;
+    close();
+    if (kind == 'listen') {
+      recital.start(recital.hz.copyWith(surah: row.surah, from: row.ayah, to: widget.meta.surahs[row.surah]!.ayahs, mode: 'listen', hide: false, listen: true, times: 1, run: 1));
+      return;
+    }
+    await jumpTo(row.page, row.key);
+    if (kind == 'read' || !mounted) return;
+    tasmee.setHide(kind == 'hifz');
+    if (!tasmee.on) unawaited(tasmee.start());
+  }
+
+  /// A part of a listening or memorising wird came to its end: on to its next surah, or the wird is done.
+  void _wirdEnded(Hz c) {
+    final w = c.wird!, listen = c.listen;
+    final pl = mine.plans.where((p) => '${p['id']}' == w.id).firstOrNull, next = _mushaf.gOf('${c.surah}:${c.to}') + 1;
+    if (pl != null && next <= w.end) {
+      unawaited(planGo(pl, w.i, next));
+      return;
+    }
+    if (pl != null && !planDone(pl).containsKey('${w.i}')) {
+      toast(listen ? 'تمّ ورد السماع ✓' : 'تمّ ورد الحفظ ✓ بارك الله في حفظك.');
+      final said = mine.planMark(pl, w.i, true, now: _nowMs);
+      if (said != null) toast(said);
+      _plansMoved();
+    } else {
+      toast(listen ? 'انتهت التلاوة.' : 'تمّت الجلسة. بارك الله في حفظك.');
+    }
   }
 
   // the index window, and the list it was last left on
@@ -1437,6 +1649,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   @override
   Widget build(BuildContext context) {
     final c = widget.colors, meta = widget.meta;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _wirdWatch(); // (the page shown, or the plans, may have changed)
+    });
     final bar = TopBar(
       colors: c,
       onTheme: widget.onTheme,
@@ -1972,11 +2187,12 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   },
                                   onNote: openNote,
                                   now: widget.clock == null ? null : DateTime.fromMillisecondsSinceEpoch(widget.clock!()),
-                                  onResume: (kind, g) async {
-                                    final row = (await widget.ayat.load()).rows[g];
-                                    close();
-                                    await jumpTo(row.page, row.key);
-                                  },
+                                  onResume: resume,
+                                  onToast: toast,
+                                  onPlans: _plansMoved,
+                                  onPlanGo: planGo,
+                                  onChoices: _openChoices,
+                                  onAskReminders: _reminders.ask,
                                   onClose: close,
                                 ),
                               ),
@@ -2122,6 +2338,14 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                           ),
                         ),
                       ],
+                      // «هل أنهيت وردك؟» at the end of the reading plan's wird: 84 above the foot of the screen.
+                      if (_wirdQ != null && !_windowOpen)
+                        Positioned(
+                          left: 12,
+                          right: 12,
+                          bottom: 84 + MediaQuery.viewPaddingOf(context).bottom,
+                          child: Center(child: _wirdBox(c)),
+                        ),
                       // A short word to the reader, over everything: 150 above the foot of the screen, in its middle.
                       if (_toast != null)
                         Positioned(

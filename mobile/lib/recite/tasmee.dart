@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/ayat.dart';
 import '../data/mine.dart';
+import '../data/plans.dart' show stretchesOf;
 import '../data/store.dart';
 import '../ui/colors.dart' show ar;
 import 'ear.dart';
@@ -184,7 +185,11 @@ class Tasmee extends ChangeNotifier implements FollowHost {
     this.today,
     this.ticking = true,
     this.sample = false,
+    this.planned,
   });
+
+  /// A sitting kept moved the wird of the recorded khatma or of revision (the web app's planAuto): the words to say.
+  final void Function(List<String> said)? planned;
 
   final Ear ear;
   final Mic mic;
@@ -593,6 +598,9 @@ class Tasmee extends ChangeNotifier implements FollowHost {
       ],
       now: s.ended,
     );
+    // the recorded khatma's wird (words shown) or revision's (hidden), as far as this sitting read it
+    final said = mine?.planAuto(s.kind, stretchesOf(read), now: s.ended);
+    if (said != null) planned?.call(said);
   }
 
   String _token(int id) {

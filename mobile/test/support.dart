@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobin/app.dart';
 import 'package:mobin/audio/player.dart';
+import 'package:mobin/data/reminders.dart';
 import 'package:mobin/data/ayat.dart';
 import 'package:mobin/data/content.dart';
 import 'package:mobin/data/projects.dart';
@@ -101,6 +102,7 @@ Future<void> pumpApp(
   Ear? ear,
   Mic? mic,
   Future<EngineResult> Function(EngineJob job)? engine,
+  Reminders? reminders,
 }) async {
   tester.view.devicePixelRatio = pixelRatio;
   tester.view.physicalSize = size * pixelRatio;
@@ -124,6 +126,7 @@ Future<void> pumpApp(
       ear: ear,
       mic: mic,
       engine: engine,
+      reminders: reminders,
     ),
   );
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200))); // the icons are read off the frame
