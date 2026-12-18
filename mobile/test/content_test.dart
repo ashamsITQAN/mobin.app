@@ -423,10 +423,11 @@ void main() {
       expect(d.phrases['3']!.where['1:1'], [(1, 2), (6, 7)]);
     });
 
-    testWidgets('the parts this trial does not have yet say so', (tester) async {
+    testWidgets('«إبلاغ عن خطأ» opens its window over the place window', (tester) async {
       await open(tester);
       await press(tester, 'sheet-report');
-      expect(reader(tester).toastNow, PlaceSheet.later);
+      expect(reader(tester).reportOpen, isTrue);
+      expect(reader(tester).place, isNotNull);
     });
 
     testWidgets('the reader\'s choices act: quotations in the mushaf\'s face, the «الربط» box, the ghareeb\'s words in red', (tester) async {

@@ -54,6 +54,7 @@ import '../ui/colors.dart';
 import '../ui/icons.dart';
 import '../sheet/name_window.dart';
 import '../sheet/place_sheet.dart';
+import '../sheet/report_window.dart';
 import '../ui/top_bar.dart';
 import '../ui/tips.dart';
 import '../ui/tour.dart';
@@ -852,9 +853,25 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   }
 
   void close() {
-    if (_place == null && _gone.isEmpty && !_index && !_settings && _found.isEmpty && !_listen && _over == null && !_hifz && !_review && !_reciteGuide && !_syncIntro && !_sharing && !_space) return;
+    if (_place == null &&
+        _gone.isEmpty &&
+        !_index &&
+        !_settings &&
+        _found.isEmpty &&
+        !_listen &&
+        _over == null &&
+        !_hifz &&
+        !_review &&
+        !_reciteGuide &&
+        !_syncIntro &&
+        !_sharing &&
+        !_space &&
+        _report == null) {
+      return;
+    }
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
+      _report = null;
       _space = false;
       _review = false;
       _reciteGuide = false;
@@ -872,6 +889,25 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       _index = false;
       _settings = false;
     });
+  }
+
+  // ---------- «إبلاغ عن خطأ» ----------
+  ReportPlace? _report; // what is being reported, while its window is open (over the place window)
+  int _reportN = 0;
+  late final Reporter reporter = FanarReporter(widget.web ?? http.Client());
+  bool get reportOpen => _report != null;
+
+  void openReport(ReportPlace p) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _report = p;
+      _reportN++;
+    });
+  }
+
+  void closeReport() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _report = null);
   }
 
   // ---------- «مساحتي» ----------
@@ -1550,7 +1586,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     wait();
   }
 
-  bool get _windowOpen => _place != null || _index || _settings || _listen || _over != null || _hifz || _review || _reciteGuide || _syncIntro || _sharing || _space || _find;
+  bool get _windowOpen => _place != null || _report != null || _index || _settings || _listen || _over != null || _hifz || _review || _reciteGuide || _syncIntro || _sharing || _space || _find;
 
   void _wirdSaid(bool done) {
     final q = _wirdQ;
@@ -1880,6 +1916,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           !_reciteGuide &&
           !_syncIntro &&
           !_sharing &&
+          _report == null &&
           !_space, // the device's back closes an open window first
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
@@ -1889,6 +1926,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         }
         if (_over != null) return _closeOver();
         if (_sharing) return closeShare();
+        if (_report != null) return closeReport();
         if (_review) return setReview(false);
         if (_reciteGuide) return setReciteGuide(false);
         if (_syncIntro) return setState(() => _syncIntro = false);
@@ -2312,6 +2350,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   onStep: step,
                                   onClose: close,
                                   onHelp: (steps) => tours.start('sheettour', steps, again: true),
+                                  onReport: openReport,
                                   onToast: toast,
                                   onJump: jumpTo,
                                   onRules: openRules,
@@ -2546,6 +2585,37 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                           ),
                         ),
                       ],
+                      // «إبلاغ عن خطأ», over the place window (whose veil it shares): #report, 520 wide at most
+                      if (_report != null)
+                        Positioned.fill(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: closeReport,
+                            child: LayoutBuilder(
+                              builder: (context, box) => Center(
+                                child: GestureDetector(
+                                  onTap: () {}, // (a touch inside the window is its own)
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(maxHeight: math.min(box.maxHeight * .84, 760)),
+                                    child: SizedBox(
+                                      width: math.min(520, box.maxWidth - 24),
+                                      child: ReportWindow(
+                                        key: ValueKey('report-$_reportN'),
+                                        colors: c,
+                                        place: _report!,
+                                        store: widget.store,
+                                        reporter: reporter,
+                                        onClose: closeReport,
+                                        onToast: toast,
+                                        onChoices: _openChoices,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       // «بحث وتنقّل» rises from the foot of the screen, above the keyboard when there is one, and never
                       // taller than what is left over it less 40. Put away it stays as it was left (what was written,
                       // what was found), out of sight.

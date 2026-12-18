@@ -32,6 +32,7 @@ import 'ayah_block.dart';
 import 'content_card.dart';
 import 'mut_card.dart';
 import 'note_card.dart';
+import 'report_window.dart';
 import 'topics_card.dart';
 import 'word_rows.dart';
 
@@ -70,6 +71,7 @@ class PlaceSheet extends StatefulWidget {
     required this.onNoted,
     this.onShare,
     this.onHelp,
+    this.onReport,
     this.pageLoad,
     this.onName,
     this.onListen,
@@ -135,6 +137,9 @@ class PlaceSheet extends StatefulWidget {
 
   /// «؟»: a round of tips on what is shown and on the window's parts (sheetHelp).
   final void Function(List<TourStep> steps)? onHelp;
+
+  /// «إبلاغ عن خطأ»: the service shown and the place, to report a mistake in its content to its publisher.
+  final ValueChanged<ReportPlace>? onReport;
 
   /// A page of the mushaf, read when it is not at hand (the lines that ayat shared alone take).
   final Future<MushafPage> Function(int page)? pageLoad;
@@ -591,6 +596,51 @@ class PlaceSheetState extends State<PlaceSheet> {
         multi: multiOk ? (k) => _docMulti(p, s.place, k) : null,
         range: bareOk ? (f, t) => _docRange(at.surah, f, t) : null,
         rangeOf: bareOk ? (count: n, from: a == 0 ? 1 : a, to: a == 0 ? n : a) : null,
+      ),
+    );
+  }
+
+  /// «إبلاغ عن خطأ» (openReport): the service, the place in words and as Fanar's context, which depends on the asset
+  /// (by ayah {surah, ayah}; a text by word may add {word}; a mushaf by page {page}), and the words to choose from.
+  void _report() {
+    final p = _shown?.project, asset = p?.asset;
+    if (p == null || asset == null) return;
+    final at = widget.place, s = at.surah, name = widget.meta.surahName(s), ayah = at.ayah == null ? 0 : int.parse(at.ayah!.split(':')[1]);
+    late String where;
+    late Map<String, int> context;
+    if (widget.level == Level.page) {
+      final w = widget.pageOf(at.page)?.root.byClass('word').where((w) => w['data-word-key'] != null).firstOrNull;
+      final k = w == null ? [s, 1] : w['data-word-key']!.split(':').map(int.parse).toList();
+      context = {'surah': k[0], 'ayah': k[1]};
+      where = 'الصفحة ${at.page} (تبدأ بـ ${widget.meta.surahName(k[0])} ${k[0]}:${k[1]})';
+    } else if (ayah == 0) {
+      context = {'surah': s, 'ayah': 1};
+      where = '$name ($s) كاملة';
+    } else {
+      context = {'surah': s, 'ayah': ayah};
+      where = '$name $s:$ayah · الصفحة ${at.page}';
+    }
+    if (p.level == Level.page) context = {'page': at.page}; // a mushaf by page is placed by its page
+    final words = <(String, String)>[];
+    if (p.level == Level.word && ayah > 0) {
+      final seen = <String>{};
+      for (final n in [at.page, at.page + 1]) {
+        for (final w in widget.pageOf(n)?.root.byClass('word') ?? const <MNode>[]) {
+          final k = w['data-word-key'];
+          if (k != null && k.startsWith('$s:$ayah:') && seen.add(k)) words.add((k, '${k.split(':')[2]} · ${w['data-rasm-uthmani'] ?? ''}'));
+        }
+      }
+    }
+    widget.onReport!(
+      ReportPlace(
+        asset: asset,
+        title: p.name,
+        where: where,
+        level: levelNames[p.level]!,
+        context: context,
+        byWord: p.level == Level.word,
+        words: words,
+        word: widget.level == Level.word ? at.word ?? '' : '',
       ),
     );
   }
@@ -1078,7 +1128,7 @@ class PlaceSheetState extends State<PlaceSheet> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   nav(tight ? 'السابقة' : '${levelNames[level]} السابقة', '${levelNames[level]} السابقة', () => widget.onStep(-1), key: const ValueKey('nav-prev')),
-                  if (report) nav('إبلاغ عن خطأ', 'إبلاغ عن خطأ', later, dim: true, key: const ValueKey('sheet-report')),
+                  if (report) nav('إبلاغ عن خطأ', 'إبلاغ عن خطأ', widget.onReport == null ? later : _report, dim: widget.onReport == null, key: const ValueKey('sheet-report')),
                   if (share) nav('مشاركة', 'مشاركة', widget.onShare == null ? later : openShare, dim: widget.onShare == null, key: const ValueKey('sheet-share')),
                   nav(tight ? 'التالية' : '${levelNames[level]} التالية', '${levelNames[level]} التالية', () => widget.onStep(1), key: const ValueKey('nav-next')),
                 ],
