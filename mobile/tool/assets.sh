@@ -8,4 +8,4 @@ cd "$(dirname "$0")/../.."
 [ -f public/pages/604.svg ] && [ -f public/data/meta.json ] || ./scripts/fetch-pages.sh
 mkdir -p mobile/assets/pages mobile/assets/data
 python3 mobile/tool/pages.py public/pages mobile/assets/pages
-cp public/data/meta.json public/data/search.json public/data/projects.json public/data/surah-intro.json mobile/assets/data/
+cp public/data/meta.json public/data/search.json public/data/projects.json public/data/surah-intro.json public/data/letters.json mobile/assets/data/

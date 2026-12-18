@@ -352,6 +352,13 @@ class Mine {
   Map<String, dynamic> get activity => _act;
 
   /// The sittings of recitation kept, by the moment each began.
+  /// A sitting taken away from «الجلسات» (kept as taken away, so that a sync does not bring it back).
+  void deleteSession(int t) {
+    if (_act['s'] is! Map<String, dynamic>) return;
+    (_act['s'] as Map<String, dynamic>)['$t'] = {'del': true, 't': t};
+    store.set('activity', jsonEncode(_act));
+  }
+
   Map<String, dynamic> get sessions => _act['s'] is Map<String, dynamic> ? _act['s'] as Map<String, dynamic> : const {};
 
   /// The name the reader signs notes with (asked for the first time a note is about to be written).

@@ -38,10 +38,10 @@ Meta fixtureMeta() => Meta.parse(File('test/fixtures/meta.json').readAsStringSyn
 PageSource fixturePages() => PageSource((n) async => ByteData.sublistView(File('test/fixtures/${n.toString().padLeft(3, '0')}.mbn').readAsBytesSync()));
 
 /// The opening words of the juz, hizb and quarters (the first six of each ayah), cut from the web app's data/search.json.
-AyatSource fixtureAyat() => AyatSource(() async => File('test/fixtures/search.json').readAsStringSync());
+AyatSource fixtureAyat() => AyatSource(() async => File('test/fixtures/search.json').readAsStringSync(), () async => File('../public/data/letters.json').readAsStringSync());
 
 /// The words of every ayah of the mushaf: the web app's own data/search.json, whole.
-AyatSource wholeAyat() => AyatSource(() async => File('../public/data/search.json').readAsStringSync());
+AyatSource wholeAyat() => AyatSource(() async => File('../public/data/search.json').readAsStringSync(), () async => File('../public/data/letters.json').readAsStringSync());
 
 /// The services of the place window: the web app's own list.
 Projects fixtureProjects() => Projects.parse(File('../public/data/projects.json').readAsStringSync());

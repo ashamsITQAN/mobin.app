@@ -2,7 +2,9 @@
 // lists): one window of one height from tab to tab, its tabs in a row that scrolls sideways, and under them the tab's
 // cards or list. Built here: «نظرة عامة», «علاماتي», «تعليقاتي»; the tabs of plans, sessions, khatmas, memorising and
 // figures say they come in a later step.
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -12,11 +14,13 @@ import '../data/meta.dart';
 import '../data/mine.dart';
 import '../data/plans.dart';
 import '../mushaf/page_painter.dart' show PagePainter;
+import '../recite/tasmee.dart' show flagNames;
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
 import '../ui/icons.dart';
 import '../ui/window.dart';
 
+part 'activity_tabs.dart';
 part 'goals_tab.dart';
 
 /// The tabs of «مساحتي», in the web app's order.
@@ -107,7 +111,7 @@ class SpaceWindow extends StatefulWidget {
   State<SpaceWindow> createState() => _SpaceWindowState();
 }
 
-class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab {
+class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs {
   late final Future<Ayat> _rows = widget.ayat.load();
   final _tabs = ScrollController();
   String _tag = ''; // the tag the notes are browsed by («الكل»: none)
@@ -199,7 +203,12 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab {
                     SpaceTab.marks => _marks(),
                     SpaceTab.notes => _notes(snap.data),
                     SpaceTab.goals => _goals(),
-                    _ => [_empty('يأتي هذا التبويب في خطوة قادمة من التطبيق. وهو في الموقع اليوم.')],
+                    _ when snap.data == null => const [],
+                    SpaceTab.stats => _gapped(_stats(snap.data!, sessions)),
+                    _ when sessions.isEmpty && widget.tab != SpaceTab.khatma => [_empty('لا يوجد نشاط مسجَّل بعد. اضغط «تسميع» في الشريط العلوي واقرأ، فتُسجَّل الجلسة هنا عند انتهائها.')],
+                    SpaceTab.log => _gapped(_log(snap.data!, sessions)),
+                    SpaceTab.khatma => _gapped(_khatma(snap.data!, sessions, map: false)),
+                    SpaceTab.hifz => _gapped(_khatma(snap.data!, sessions, map: true)),
                   },
                 ),
               ),
@@ -271,25 +280,8 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab {
     final marks = widget.mine.marks, notes = widget.mine.notes;
     final goes = <Widget>[];
     if (rows != null) {
-      // where each way through the Quran stopped: the ayah after the last one reached
-      int after(Object? k) => k is Map && k['last'] is num && (k['last'] as num) >= 0 ? ((k['last'] as num).toInt() + 1) % rows.rows.length : -1;
-      final hifz = sessions.where((x) => x['k'] == 'h').firstOrNull;
-      // a kind with a plan carries on from the start of its wird (the recorded khatma too, when it has one)
-      int wird(String kind) {
-        final pl = widget.mine.planOf(kind), i = pl == null ? -1 : planCur(pl);
-        return i >= 0 ? planSegsOf(pl!)[i][0] : -1;
-      }
-
-      final at = {
-        'read': wird('read'),
-        'voice': widget.mine.planOf('voice') != null ? wird('voice') : after(widget.mine.activity['kh']),
-        'listen': after(widget.mine.listening),
-        'hifz': hifz == null ? -1 : ((((hifz['r'] as List).last as List)[1] as num).toInt() + 1) % rows.rows.length,
-        'rev': wird('rev'),
-        'mem': wird('mem'),
-      };
       for (final (kind, icon, name) in _resumes) {
-        final g = at[kind] ?? -1;
+        final g = _resumeAt(kind, rows, sessions);
         if (g >= 0 && g < rows.rows.length) goes.add(_resume(kind, icon, name, rows.rows[g], g));
       }
     }
@@ -341,6 +333,25 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab {
   );
   static const _mic = MobinIcon('0 0 24 24', '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>');
 
+  /// Where a way through the Quran carries on (the web app's resumeG): a kind with a plan from the start of its wird
+  /// (the recorded khatma too, when it has one); else the ayah after the last one reached; -1 for none.
+  @override
+  int _resumeAt(String kind, Ayat rows, List<Map<String, dynamic>> sessions) {
+    final n = rows.rows.length;
+    int after(Object? k) => k is Map && k['last'] is num && (k['last'] as num) >= 0 ? ((k['last'] as num).toInt() + 1) % n : -1;
+    int wird(String kind) {
+      final pl = widget.mine.planOf(kind), i = pl == null ? -1 : planCur(pl);
+      return i >= 0 ? planSegsOf(pl!)[i][0] : -1;
+    }
+
+    if (kind == 'read' || kind == 'rev' || kind == 'mem' || (kind == 'voice' && widget.mine.planOf('voice') != null)) return wird(kind);
+    if (kind == 'hifz') {
+      final x = sessions.where((x) => x['k'] == 'h').firstOrNull;
+      return x == null ? -1 : ((((x['r'] as List).last as List)[1] as num).toInt() + 1) % n;
+    }
+    return after(kind == 'listen' ? widget.mine.listening : widget.mine.activity['kh']);
+  }
+
   /// The ways to carry on, in the web app's order (RESUME).
   static const _resumes = [
     ('read', _book, 'أكمل ورد التلاوة'),
@@ -352,6 +363,7 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab {
   ];
 
   /// A way to carry on (the web app's .resume): a round sign, what it carries on and from where, and an arrow.
+  @override
   Widget _resume(String kind, MobinIcon icon, String name, AyahRow row, int g) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
     child: Semantics(
@@ -702,6 +714,12 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab {
     child: ExactText(words, style: _ui.copyWith(fontSize: 12.5), lineHeight: 22),
   );
 
+  /// The parts of the activity's tabs, 10 apart (the window's body is a column with gaps of 10).
+  static List<Widget> _gapped(List<Widget> parts) => [
+    for (final (i, p) in parts.indexed) ...[if (i > 0) const SizedBox(height: 10), p],
+  ];
+
+  @override
   Widget _empty(String words) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
     child: Text(words, style: _ui.copyWith(fontSize: 14, color: c.muted, height: 1.5)),
