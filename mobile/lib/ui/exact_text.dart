@@ -8,7 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'on_point.dart';
 
 class ExactText extends StatelessWidget {
-  const ExactText(this.text, {super.key, required this.style, required this.lineHeight, this.align, this.hug = false, this.onPoint = false});
+  const ExactText(this.text, {super.key, required this.style, required this.lineHeight, this.align, this.hug = false, this.onPoint = false, this.oneLine = false});
   final String text;
   final TextStyle style;
 
@@ -23,6 +23,9 @@ class ExactText extends StatelessWidget {
   /// draws it: the top of the letters' room is rounded, line by line, so lines 21.25 apart stand 21 or 22 apart. For
   /// the app's own face of writing (IBM Plex Sans Arabic) only: its reach over and under the line is counted here.
   final bool onPoint;
+
+  /// One line only, cut short with «…» when it is longer than its room (with [onPoint]).
+  final bool oneLine;
 
   /// How far over the line the app's own face reaches, as a browser counts it: a whole number of points.
   static double over(double size) => (1.085 * size).roundToDouble();
@@ -43,9 +46,11 @@ class ExactText extends StatelessWidget {
           textDirection: Directionality.of(context),
           textScaler: scaler,
         )..layout(maxWidth: box.maxWidth);
-        final metrics = measure.computeLineMetrics(), lines = metrics.length, wide = measure.width;
+        final metrics = measure.computeLineMetrics(), lines = metrics.length, wide = oneLine ? measure.maxIntrinsicWidth.clamp(0.0, box.maxWidth) : measure.width;
         final parts = <String>[];
-        if (onPoint) {
+        if (onPoint && oneLine) {
+          parts.add(text);
+        } else if (onPoint) {
           for (var at = 0; at < text.length;) {
             final range = measure.getLineBoundary(TextPosition(offset: at));
             if (range.end <= at) break;
@@ -76,8 +81,10 @@ class ExactText extends StatelessWidget {
         // line has over that room, cut down to a whole point (a browser keeps a line's height in 64ths of a point, cut
         // off: 16.9 is 16.890625; so writing of 13 in a line of 16.9 begins 2 above its line, of 12 in 21.6, 1 under)
         final over = (1.085 * size).roundToDouble() * k, room = over + (.415 * size).roundToDouble() * k, rise = (((line * 64).floorToDouble() / 64 - room) / 2).floorToDouble();
-        // (the engine draws a line's letters from the whole point nearest its own count of where they stand)
-        final drawn = (metrics.first.baseline + .5).floorToDouble();
+        // (the engine draws a line's letters from the whole point nearest its own count of where they stand, which is
+        // the line's reach over them: the "baseline" it tells of also carries what it added to make the line's height
+        // a whole number, half a point for a line of 19.5, and the letters do not move by that)
+        final drawn = (metrics.first.ascent + .5).floorToDouble();
         return SizedBox(
           width: hug ? wide : null,
           child: _Said(
@@ -95,7 +102,7 @@ class ExactText extends StatelessWidget {
                       maxHeight: double.infinity,
                       child: Transform.translate(
                         offset: Offset(0, rise + over - drawn),
-                        child: Text(part, style: whole, textAlign: align ?? TextAlign.start, softWrap: false, maxLines: 1),
+                        child: Text(part, style: whole, textAlign: align ?? TextAlign.start, softWrap: false, maxLines: 1, overflow: oneLine ? TextOverflow.ellipsis : null),
                       ),
                     ),
                   ),

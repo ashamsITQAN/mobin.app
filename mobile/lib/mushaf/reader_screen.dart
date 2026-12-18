@@ -16,7 +16,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../audio/hifz_window.dart';
+import '../audio/listen_window.dart';
+import '../audio/player.dart';
+import '../audio/player_bar.dart';
+import '../audio/recitations.dart';
+import '../audio/reciter_list.dart';
 import '../data/ayat.dart';
+import '../ui/window.dart';
 import '../data/content.dart';
 import '../data/projects.dart';
 import '../data/meta.dart';
@@ -51,6 +58,9 @@ class ReaderScreen extends StatefulWidget {
     this.theme = 'auto',
     this.onThemeChoice,
     this.keepAwake,
+    this.audio,
+    this.clock,
+    this.ticking = true,
   });
   final Meta meta;
   final PageSource source;
@@ -69,6 +79,12 @@ class ReaderScreen extends StatefulWidget {
 
   /// Keeps the device's screen lit, or lets it go dark as the device is set to (none: nothing is asked of the device).
   final Future<void> Function(bool on)? keepAwake;
+
+  /// What plays the recitations (none: nothing can be played), and, for the tests, the session's clock and whether
+  /// it keeps its own time.
+  final AudioOut? audio;
+  final int Function()? clock;
+  final bool ticking;
 
   @override
   State<ReaderScreen> createState() => ReaderScreenState();
@@ -89,7 +105,7 @@ class _Press {
   Timer? mark, open;
 }
 
-class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixin {
+class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixin, WidgetsBindingObserver {
   late int _page = (int.tryParse(widget.store.get('page', '1')) ?? 1).clamp(widget.meta.first, widget.meta.last);
 
   /// The page now shown, and whether only the mushaf is shown.
@@ -151,6 +167,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    recital.addListener(_recitalMoved);
     _warm();
     _wake();
     // the tools show themselves once at the start, so a reader knows where they are
@@ -159,6 +177,11 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    recital.removeListener(_recitalMoved);
+    recital.dispose();
+    _footEase.dispose();
+    _footFit.dispose();
     _dockTimer?.cancel();
     _toastTimer?.cancel();
     _press?.mark?.cancel();
@@ -668,9 +691,13 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   }
 
   void close() {
-    if (_place == null && _gone.isEmpty && !_index && !_settings && _found.isEmpty) return;
+    if (_place == null && _gone.isEmpty && !_index && !_settings && _found.isEmpty && !_listen && _over == null && !_hifz) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
+      _listen = false;
+      _over = null;
+      _hifz = false;
+      _guide = false;
       _naming = false;
       _afterName = null;
       _place = null;
@@ -679,6 +706,212 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       _index = false;
       _settings = false;
     });
+  }
+
+  // ---------- the recitations: listening and memorising ----------
+  late final recitations = Recitations(widget.content, widget.store);
+  late final Recital recital = Recital(
+    recitations: recitations,
+    store: widget.store,
+    meta: widget.meta,
+    out: widget.audio ?? NoAudio(),
+    mine: mine,
+    say: toast,
+    onAyah: (surah, ayah) => _show(_pageOf(surah, ayah)),
+    onPage: _show,
+    awake: (hold) {
+      _held = hold;
+      _wake();
+    },
+    clock: widget.clock,
+    ticking: widget.ticking,
+  );
+  bool _held = false; // a recitation keeps the screen lit while it lasts
+
+  // The player's bar stands at the foot of the screen while a recitation goes: the page gives it its room, drawn
+  // smoothly to its new size as it is for full screen.
+  late final _footFit = AnimationController(vsync: this, duration: const Duration(milliseconds: 240));
+  late final _footEase = CurvedAnimation(parent: _footFit, curve: const Cubic(.2, .7, .3, 1));
+  double _playerHeight = 72;
+  bool _playing = false;
+
+  bool get playing => _playing;
+
+  /// The room the player takes under the page at this moment (its height, 4 over it and 6 under it).
+  double get _foot => (_playerHeight + 10) * _footEase.value;
+
+  void _recitalMoved() {
+    if (!mounted || recital.on == _playing) return;
+    setState(() => _playing = recital.on);
+    if (MediaQuery.disableAnimationsOf(context) || _zoomed) {
+      _footFit.value = _playing ? 1 : 0;
+    } else if (_playing) {
+      _footFit.forward();
+    } else {
+      _footFit.reverse();
+    }
+  }
+
+  /// The page comes with no turning (the recitation reached an ayah that is not on the page shown).
+  Future<void> _show(int page) async {
+    if (page == _page || _busy || page < widget.meta.first || page > widget.meta.last) return;
+    try {
+      await widget.source.page(page);
+    } catch (_) {
+      // the page says so itself
+    }
+    if (!mounted || page == _page || _busy) return;
+    _zoom.value = Matrix4.identity();
+    setState(() {
+      _page = page;
+      _zoomed = false;
+    });
+    widget.store.set('page', '$_page');
+    _warm();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // (what was heard is counted before the app may be put away for good)
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) recital.leaving();
+  }
+
+  // A list opened over whatever window is open (the reciters, the choices of a box), with its own veil.
+  WidgetBuilder? _over;
+
+  bool get listOpen => _over != null;
+
+  void _closeOver() {
+    if (_over != null) setState(() => _over = null);
+  }
+
+  void _openChoices(String title, List<(String, String)> choices, String chosen, ValueChanged<String> onPick, {Set<String> off = const {}}) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(
+      () => _over = (context) => ChoiceList(
+        title: title,
+        choices: choices,
+        chosen: chosen,
+        off: off,
+        colors: widget.colors,
+        onPick: (v) {
+          _closeOver();
+          if (v != chosen) onPick(v);
+        },
+        onClose: _closeOver,
+      ),
+    );
+  }
+
+  void _openReciters(List<Reciter> list, String chosen, String Function(Reciter r) timed, ValueChanged<String> onPick) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(
+      () => _over = (context) => ReciterList(
+        reciters: list,
+        chosen: chosen,
+        timed: timed,
+        colors: widget.colors,
+        onPick: (id) {
+          _closeOver();
+          if (id != chosen) onPick(id);
+        },
+        onClose: _closeOver,
+      ),
+    );
+  }
+
+  /// The reciter's name in the player: the list of reciters; another one goes on from the ayah being heard.
+  Future<void> changeReciter() async {
+    final List<Reciter> list;
+    var fine = const <String, List<int>>{};
+    try {
+      list = await recitations.reciters();
+    } catch (_) {
+      return;
+    }
+    try {
+      fine = await recitations.fineSurahs();
+    } catch (_) {
+      // (the lines then say «على مستوى الآية» only)
+    }
+    final now = recital.asked?.reciter;
+    if (!mounted || now == null) return;
+    _openReciters(list, now, (r) => timedDownTo(r, fine[r.id] ?? const [], (s) => widget.meta.surahs[s]!.name), recital.changeReciter);
+  }
+
+  // «استماع» in a place's window (the web app's lisGo and #lisbox).
+  bool _listen = false;
+
+  bool get listenOpen => _listen;
+
+  void openListen() {
+    if (_place != null && !_listen) setState(() => _listen = true);
+  }
+
+  void closeListen() {
+    if (!_listen) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _listen = false);
+  }
+
+  /// «استماع» was pressed: the window opens; or, with «تذكّر إعداداتي» on, the reader's last choice plays at once
+  /// with the settings kept (the small button beside it opens the window to change them).
+  Future<void> listenHere() async {
+    final at = _place, level = _level;
+    if (at == null) return;
+    if (widget.store.get('lmem', '0') != '1') return openListen();
+    final List<Reciter> list;
+    try {
+      list = await recitations.reciters();
+    } catch (_) {
+      return openListen();
+    }
+    if (!mounted || _place != at) return;
+    if (list.isNotEmpty && !list.any((r) => r.id == recital.hz.reciter)) recital.keep(recital.hz.copyWith(reciter: list[0].id));
+    final rec = list.where((r) => r.id == recital.hz.reciter).firstOrNull;
+    if (rec == null) return openListen();
+    final (entries, _) = listenEntries(level: level, place: at, meta: widget.meta, reciter: rec);
+    final ok = entries.where((e) => !e.off && e.kind.isNotEmpty).toList(), want = widget.store.get('lact', '');
+    final e = ok.where((e) => e.kind == want).firstOrNull ?? ok.where((e) => e.main).firstOrNull;
+    if (e == null) return openListen(); // nothing can play here with these settings: the window says why
+    toast('الاستماع بإعداداتك المحفوظة: ${e.label}.');
+    widget.store.set('lact', e.kind);
+    _play(e);
+  }
+
+  void _play(ListenEntry e) {
+    final c = listenOf(recital.hz, widget.store, e);
+    close();
+    recital.start(c);
+  }
+
+  // «الحفظ بالتكرار المتقاطع»: the window where a memorising session is set, and the one that explains the method.
+  bool _hifz = false, _guide = false;
+  ({int surah, int from, int to})? _hifzAt;
+  int _hifzOpened = 0;
+
+  bool get hifzOpen => _hifz;
+  bool get guideOpen => _guide;
+
+  /// Opens the window, on a passage ([at]) or on the one kept. From the bar ([first]), the method is explained the
+  /// first time.
+  void openHifz({({int surah, int from, int to})? at, bool first = false}) {
+    close();
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _find = false;
+      _hifz = true;
+      _hifzAt = at;
+      _hifzOpened++;
+      if (first && widget.store.get('hzguide', '0') != '1') {
+        widget.store.set('hzguide', '1');
+        _guide = true;
+      }
+    });
+  }
+
+  void setGuide(bool on) {
+    if (on != _guide) setState(() => _guide = on);
   }
 
   // ---------- the settings ----------
@@ -711,7 +944,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   /// The screen stays lit while the app is in front of the reader, unless the reader turned that off.
   void _wake() {
-    widget.keepAwake?.call(widget.store.get('awake', '1') == '1').catchError((_) {});
+    widget.keepAwake?.call(_held || widget.store.get('awake', '1') == '1').catchError((_) {});
   }
 
   /// The spine's shade on the screen's own edge («شكل الكتاب» on a phone).
@@ -853,7 +1086,19 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           foot = at.page == _page;
       }
     }
-    return PageLit(ayahs: ayahs, found: _found, marks: marks, ground: _ground, word: word, pressedWord: pressedWord, surah: surah, pressedSurah: pressedSurah, head: head, foot: foot);
+    return PageLit(
+      ayahs: ayahs,
+      found: _found,
+      marks: marks,
+      ground: _ground,
+      follow: recital.following.value,
+      word: word,
+      pressedWord: pressedWord,
+      surah: surah,
+      pressedSurah: pressedSurah,
+      head: head,
+      foot: foot,
+    );
   }
 
   // the index window, and the list it was last left on
@@ -996,14 +1241,17 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   @override
   Widget build(BuildContext context) {
     final c = widget.colors, meta = widget.meta;
-    final bar = TopBar(colors: c, onTheme: widget.onTheme, onIndex: () => setIndex(true), onSettings: () => setSettings(true));
-    final barInFull = TopBar(colors: c, onTheme: widget.onTheme, full: true, onFull: () => setFull(false), onSettings: () => setSettings(true));
+    final bar = TopBar(colors: c, onTheme: widget.onTheme, onIndex: () => setIndex(true), onSettings: () => setSettings(true), onHifz: () => openHifz(first: true));
+    final barInFull = TopBar(colors: c, onTheme: widget.onTheme, full: true, onFull: () => setFull(false), onSettings: () => setSettings(true), onHifz: () => openHifz(first: true));
     final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
     return PopScope(
-      canPop: !_index && !_settings && _place == null && !_find, // the device's back closes an open window first
+      canPop: !_index && !_settings && _place == null && !_find && _over == null && !_hifz, // the device's back closes an open window first
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
+        if (_over != null) return _closeOver();
+        if (_guide) return setGuide(false);
         if (_naming) return _named(null);
+        if (_listen) return closeListen();
         if (_find) return setFind(false);
         close();
       },
@@ -1052,7 +1300,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                               );
                             },
                             child: AnimatedBuilder(
-                              animation: _refitEase,
+                              animation: Listenable.merge([_refitEase, _footEase, recital.following]),
                               builder: (context, _) {
                                 // The page reaches the edges of the screen: 4 points on each side, and 2 spare shared
                                 // above its head and under its foot. The drawing's height is rounded once, for the whole
@@ -1060,7 +1308,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                 // the foot half a point back and forth.
                                 _stageWidth = stage.maxWidth;
                                 final whole = (stage.maxHeight - headHeight - footHeight - 2).roundToDouble();
-                                final spare = (stage.maxHeight - headHeight - footHeight - whole) / 2, barRoom = _barRoom;
+                                final spare = (stage.maxHeight - headHeight - footHeight - whole) / 2, barRoom = _barRoom, foot = _foot;
                                 return PageShell(
                                   key: ValueKey(_page),
                                   number: _page,
@@ -1069,8 +1317,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   colors: c,
                                   side: 4,
                                   top: barRoom + spare,
-                                  bottom: spare,
-                                  room: whole - barRoom,
+                                  bottom: spare + foot,
+                                  room: whole - barRoom - foot,
                                   lit: _lit(),
                                   face: _face,
                                   onSurah: () => open(_placeOf(_page, meta.page(_page).surahs.first), Level.surah),
@@ -1102,6 +1350,48 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                 end: _page.isOdd ? Alignment.centerRight : Alignment.centerLeft,
                                 colors: const [Color.fromRGBO(0, 0, 0, .22), Color.fromRGBO(0, 0, 0, .07), Color.fromRGBO(0, 0, 0, 0)],
                                 stops: const [0, .3, 1],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    // The player's bar at the foot while a recitation goes, on the app's ground colour: it rises into
+                    // its place as the page draws up to give it room.
+                    if (_playing)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: AnimatedBuilder(
+                          animation: _footEase,
+                          builder: (context, child) {
+                            final t = _footEase.value;
+                            return Stack(
+                              alignment: Alignment.bottomCenter,
+                              children: [
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  bottom: 0,
+                                  height: _foot,
+                                  child: ColoredBox(color: c.bg),
+                                ),
+                                Opacity(
+                                  opacity: t,
+                                  child: Transform.translate(offset: Offset(0, 14 * (1 - t)), child: child),
+                                ),
+                              ],
+                            );
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 560),
+                              child: HeightOf(
+                                onHeight: (h) {
+                                  if (mounted && h > 0 && h != _playerHeight) setState(() => _playerHeight = h);
+                                },
+                                child: PlayerBar(key: const ValueKey('player'), recital: recital, colors: c, onReciter: changeReciter),
                               ),
                             ),
                           ),
@@ -1150,7 +1440,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                     Positioned(
                       key: const ValueKey('search'),
                       right: 10,
-                      bottom: 46,
+                      bottom: _playing ? math.max(64, _playerHeight + 9) : 46, // (above the player while it is there)
                       child: IgnorePointer(
                         ignoring: !_dock,
                         child: AnimatedOpacity(
@@ -1269,6 +1559,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                 onRules: openRules,
                                 onShow: showAyat,
                                 mine: mine,
+                                onListen: listenHere,
+                                onListenSet: openListen,
                                 onNoted: () => setState(_reground),
                                 onName: askName,
                                 onWord: (word, text) {
@@ -1280,6 +1572,40 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                           ),
                         ),
                       ),
+                      // «استماع», a window of its own over the place's window: a touch beside it closes it alone
+                      if (_listen) ...[
+                        Positioned.fill(
+                          child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: closeListen),
+                        ),
+                        Positioned.fill(
+                          child: LayoutBuilder(
+                            builder: (context, box) => _overKeyboard(
+                              context,
+                              safeBottom,
+                              (room) => ConstrainedBox(
+                                constraints: BoxConstraints(maxHeight: math.min(math.min(box.maxHeight * .84, 780), room)),
+                                child: SizedBox(
+                                  width: math.min(520, box.maxWidth - 24),
+                                  child: ListenWindow(
+                                    key: ValueKey('listen-${_level.name}-${_place!.page}-${_place!.surah}-${_place!.ayah}'),
+                                    place: _place!,
+                                    level: _level,
+                                    meta: meta,
+                                    colors: c,
+                                    recital: recital,
+                                    onPlay: _play,
+                                    onHifz: (e) => openHifz(at: (surah: e.surah, from: e.from, to: e.to)),
+                                    onReciters: _openReciters,
+                                    onChoices: _openChoices,
+                                    onRemember: () => setState(() {}),
+                                    onClose: closeListen,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                       // «اسمك في تعليقاتك», asked over the window the first time a note is about to be written
                       if (_naming) ...[
                         // (what is under it waits for the answer)
@@ -1294,6 +1620,60 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                               (room) => ConstrainedBox(
                                 constraints: BoxConstraints(maxWidth: math.min(720, box.maxWidth - 24), maxHeight: math.min(math.min(box.maxHeight * .84, 780), room)),
                                 child: NameWindow(colors: c, onDone: _named),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                    // The memorising session's window: the same veil and frame; and over it, when asked, the method.
+                    if (_hifz) ...[
+                      Positioned.fill(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: close,
+                          child: const ColoredBox(color: Color.fromRGBO(0, 0, 0, .38)),
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: LayoutBuilder(
+                          builder: (context, box) => _overKeyboard(
+                            context,
+                            safeBottom,
+                            (room) => SizedBox(
+                              width: math.min(560, box.maxWidth - 24),
+                              height: math.min(math.min(box.maxHeight * .84, 780), room),
+                              child: HifzWindow(
+                                key: ValueKey('hifz-$_hifzOpened'),
+                                meta: meta,
+                                colors: c,
+                                recital: recital,
+                                preset: _hifzAt,
+                                onStart: (session) {
+                                  close();
+                                  recital.start(session);
+                                },
+                                onReciters: _openReciters,
+                                onChoices: _openChoices,
+                                onToast: toast,
+                                onHelp: () => setGuide(true),
+                                onClose: close,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (_guide) ...[
+                        Positioned.fill(
+                          child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => setGuide(false)),
+                        ),
+                        Positioned.fill(
+                          child: LayoutBuilder(
+                            builder: (context, box) => Center(
+                              child: SizedBox(
+                                width: math.min(720, box.maxWidth - 24),
+                                height: math.min(box.maxHeight * .84, 780),
+                                child: HifzGuide(colors: c, onClose: () => setGuide(false)),
                               ),
                             ),
                           ),
@@ -1336,6 +1716,26 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                         ),
                       ),
                     ),
+                    // A list opened over whatever is open: its own veil, and a touch on the veil closes the list alone.
+                    if (_over != null) ...[
+                      Positioned.fill(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _closeOver,
+                          child: const ColoredBox(color: Color.fromRGBO(0, 0, 0, .38)),
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: LayoutBuilder(
+                          builder: (context, box) => Center(
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(maxHeight: math.min(box.maxHeight * .84, 760)),
+                              child: SizedBox(width: math.min(520, box.maxWidth - 24), child: _over!(context)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                     // A short word to the reader, over everything: 150 above the foot of the screen, in its middle.
                     if (_toast != null)
                       Positioned(

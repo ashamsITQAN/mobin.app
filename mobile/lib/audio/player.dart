@@ -48,6 +48,35 @@ abstract class AudioOut {
   Future<void> close();
 }
 
+/// No way to play (a screen made with none): opening a file fails, and the session says the recitation could not
+/// be played.
+class NoAudio implements AudioOut {
+  @override
+  VoidCallback? onEnded, onError, onPlay, onPause;
+  @override
+  String? get url => null;
+  @override
+  Future<void> open(String url) => Future.error(StateError('no audio'));
+  @override
+  Future<void> play() async {}
+  @override
+  Future<void> pause() async {}
+  @override
+  Future<void> seek(int ms) async {}
+  @override
+  Future<void> rate(double speed) async {}
+  @override
+  int get at => 0;
+  @override
+  int? get length => null;
+  @override
+  bool get ended => false;
+  @override
+  void says(String title, String part) {}
+  @override
+  Future<void> close() async {}
+}
+
 /// The settings of a session, as the web app keeps them (its `hz`, under the key "hifz"): the passage, the reciter,
 /// what is taught each time, the counts, the kind of repetition, the way of reciting back, the pause, the speed,
 /// and whether the ayat hide while the learner recites. A session asked for carries besides: that it is plain

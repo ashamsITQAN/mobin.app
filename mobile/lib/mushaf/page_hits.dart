@@ -168,6 +168,21 @@ class PageHits {
     return [for (final u in rows) RRect.fromRectAndRadius(u, Radius.circular(math.min(6 * _unit, u.height / 3)))];
   }
 
+  /// What a recitation shades (the ayah being recited, the reciter's breath in it, the word being said): one band
+  /// on each line from the first of [of] there to the last, its corners gentler than a touched ayah's.
+  static List<RRect> softBands(Iterable<Hit> of) {
+    final rows = <Rect>[];
+    for (final h in of) {
+      final r = h.rect, i = rows.indexWhere((u) => (u.center.dy - r.center.dy).abs() < r.height / 2);
+      if (i < 0) {
+        rows.add(r);
+      } else {
+        rows[i] = rows[i].expandToInclude(r);
+      }
+    }
+    return [for (final u in rows) RRect.fromRectAndRadius(u, Radius.circular(math.min(3.5 * _unit, u.height / 6)))];
+  }
+
   /// A word's own band, when the word itself is shaded: round corners.
   static RRect wordBand(Hit h) => RRect.fromRectAndRadius(h.rect, const Radius.circular(5 * _unit));
 }

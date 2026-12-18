@@ -53,3 +53,46 @@ class _Dot extends CustomPainter {
   @override
   bool shouldRepaint(_Dot old) => old.color != color || old.em != em || old.line != line;
 }
+
+/// «▾», the small mark that a button opens a list: another sign the app's own typeface lacks, drawn as the browser
+/// the app is held against shows it (a full triangle half the writing's size wide, standing on its point just over
+/// the line). In a line [line] high of writing of [size].
+class DownMark extends StatelessWidget {
+  const DownMark({super.key, required this.size, required this.line, required this.color});
+  final double size, line;
+  final Color color;
+
+  static const advance = .502;
+
+  @override
+  Widget build(BuildContext context) {
+    final rise = ExactText.rise(size, line);
+    return SizedBox(
+      width: advance * size,
+      height: line,
+      child: OnPoint(
+        at: rise,
+        child: CustomPaint(painter: _Down(color, size, rise + ExactText.over(size))),
+      ),
+    );
+  }
+}
+
+class _Down extends CustomPainter {
+  _Down(this.color, this.em, this.line);
+  final Color color;
+  final double em, line;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawPath(
+    Path()
+      ..moveTo(.005 * em, line - .51 * em)
+      ..lineTo(.495 * em, line - .51 * em)
+      ..lineTo(.25 * em, line - .015 * em)
+      ..close(),
+    Paint()..color = color,
+  );
+
+  @override
+  bool shouldRepaint(_Down old) => old.color != color || old.em != em || old.line != line;
+}

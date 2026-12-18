@@ -425,7 +425,7 @@ void main() {
 
     testWidgets('the parts this trial does not have yet say so', (tester) async {
       await open(tester);
-      await press(tester, 'sheet-listen');
+      await press(tester, 'sheet-help');
       expect(reader(tester).toastNow, PlaceSheet.later);
     });
 

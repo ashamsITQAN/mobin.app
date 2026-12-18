@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../audio/player.dart' show Following;
 import '../data/tajweed.dart';
 import '../data/topics.dart';
 import '../ui/colors.dart';
@@ -91,6 +92,7 @@ class PageLit {
     this.found = const {},
     this.marks = PageMarks.none,
     this.ground = PageGround.none,
+    this.follow = Following.none,
     this.word,
     this.pressedWord,
     this.surah,
@@ -112,6 +114,11 @@ class PageLit {
   /// The subjects and the reader's notes.
   final PageGround ground;
 
+  /// What a recitation lights: the passage being memorised in the faintest shade (hidden, all but, while the learner
+  /// recites it), the ayah being recited, the reciter's breath in it, and the word being said, each a band with
+  /// gentle corners, one over the other (the web app's paintNow() and paintWords()).
+  final Following follow;
+
   /// The word open in the window ("2:7:3"): a stronger band, and its ink in the accent colour.
   final String? word;
 
@@ -122,7 +129,7 @@ class PageLit {
   final int? surah, pressedSurah;
   final bool head, foot;
 
-  bool get nothingDrawn => ayahs.isEmpty && found.isEmpty && word == null && pressedWord == null && surah == null && pressedSurah == null;
+  bool get nothingDrawn => follow.isEmpty && ayahs.isEmpty && found.isEmpty && word == null && pressedWord == null && surah == null && pressedSurah == null;
 
   @override
   bool operator ==(Object other) =>
@@ -131,6 +138,7 @@ class PageLit {
       setEquals(other.found, found) &&
       identical(other.marks, marks) &&
       identical(other.ground, ground) &&
+      other.follow == follow &&
       other.word == word &&
       other.pressedWord == pressedWord &&
       other.surah == surah &&
@@ -166,7 +174,9 @@ class PagePainter extends CustomPainter {
     canvas.translate(-vb.left, -vb.top);
     final ink = Paint()..color = colors.ink, gold = Paint()..color = colors.mark, accent = Paint()..color = colors.accent;
     final chosen = Set<MNode>.identity(); // the words whose ink is drawn in the accent colour
-    final ground = lit.ground;
+    final ground = lit.ground, follow = lit.follow;
+    MNode? said; // the word being recited: written in the paper's colour on the accent
+    final faint = Set<MNode>.identity(); // the words of a passage hidden while the learner recites it
     PageHits? hits;
     if (!lit.nothingDrawn || !ground.isEmpty) {
       // The shading lies under the writing. A whole ayah under a finger, open or gone to is one band with round ends
@@ -179,6 +189,20 @@ class PagePainter extends CustomPainter {
           canvas.drawRRect(band, tint);
         }
       }
+      if (!follow.isEmpty) {
+        // the recitation's three layers, weakest to strongest, each one band per line
+        void bands(Iterable<Hit> of, Color colour) {
+          final paint = Paint()..color = colour;
+          for (final band in PageHits.softBands(of)) {
+            canvas.drawRRect(band, paint);
+          }
+        }
+
+        if (follow.now != null && !lit.ayahs.contains(follow.now)) bands(h.words.where((w) => w.ayah == follow.now), colors.tint);
+        if (follow.breath.isNotEmpty) bands(h.words.where((w) => follow.breath.contains(w.word)), colors.tintStrong);
+        if (follow.word != null) bands(h.words.where((w) => w.word == follow.word), colors.accent);
+      }
+      final soft = Paint()..color = colors.tintSoft;
       final shades = <String, Paint?>{};
       Paint? ofAyah(String ayah) => shades['n$ayah'] ??= switch (ground.noted['ayah:$ayah']) {
         final c? => Paint()..color = c.withValues(alpha: .42),
@@ -191,9 +215,15 @@ class PagePainter extends CustomPainter {
       for (final w in h.words) {
         final open = w.word == lit.word, found = lit.found.contains(w.word), pressed = w.word == lit.pressedWord;
         if (open || found) chosen.add(w.node);
+        final passage = follow.seg.contains(w.ayah) || follow.segWords.contains(w.word);
+        if (passage && follow.hide) faint.add(w.node);
+        if (w.word == follow.word) said = w.node;
         if (lit.ayahs.contains(w.ayah) && !open) continue;
+        // (what is being recited wears the recitation's bands only)
+        if (w.ayah == follow.now || w.word == follow.word || follow.breath.contains(w.word)) continue;
         final own = ground.noted['word:${w.word}'];
         final shade =
+            (passage ? soft : null) ??
             ofAyah(w.ayah) ??
             (found
                 ? strong
@@ -220,8 +250,10 @@ class PagePainter extends CustomPainter {
     }
     final content = page.content?.box;
     final marks = lit.marks.isEmpty ? null : MarkInk(lit.marks, colors);
-    void draw(MNode n, Paint ink, [Map<int, String>? tj, int? at]) {
+    final paper = Paint()..color = colors.paper, faded = Map<Paint, Paint>.identity();
+    void draw(MNode n, Paint ink, [Map<int, String>? tj, int? at, bool hidden = false]) {
       final dy = layout.moves[n];
+      if (n.isWord && faint.isNotEmpty && faint.contains(n)) hidden = true;
       if (marks != null && n.isWord) {
         final key = n['data-word-key'];
         ink = marks.word(key) ?? ink;
@@ -236,12 +268,19 @@ class PagePainter extends CustomPainter {
         ink = accent;
         tj = null;
       }
+      if (identical(n, said)) {
+        ink = paper;
+        tj = null;
+      }
       if (tj != null) {
         at = int.tryParse(n['data-at'] ?? '') ?? at;
         if (n.path != null) ink = marks!.letter(tj, at) ?? ink;
       }
       if (n.path != null) {
-        canvas.drawPath(n.path!, !identical(ink, accent) && n['data-kind'] == 'ayah_mark_ornament' ? gold : ink);
+        var pen = !identical(ink, accent) && n['data-kind'] == 'ayah_mark_ornament' ? gold : ink;
+        // (hidden: six parts in a hundred of its ink, so the learner sees where the passage lies and no more)
+        if (hidden) pen = faded[pen] ??= (Paint()..color = pen.color.withValues(alpha: pen.color.a * .06));
+        canvas.drawPath(n.path!, pen);
       } else {
         // the surah's banner lies under its name, as wide as the page's writing
         if (n.cls == 'surah-name' && n.box != null && content != null) {
@@ -260,7 +299,7 @@ class PagePainter extends CustomPainter {
           );
         }
         for (final c in n.children) {
-          draw(c, ink, tj, at);
+          draw(c, ink, tj, at, hidden);
         }
       }
       if (dy != null) canvas.restore();

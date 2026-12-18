@@ -21,21 +21,31 @@ class TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width <= 366;
     Widget tool(String label, MobinIcon icon, VoidCallback? onTap) => Semantics(
-          button: true,
-          label: label,
-          excludeSemantics: true,
-          child: Material(
-            color: colors.paper,
-            shape: RoundedRectangleBorder(side: BorderSide(color: colors.line), borderRadius: BorderRadius.circular(8)),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              child: SizedBox(width: narrow ? 40 : 46, height: narrow ? 38 : 42, child: Center(child: icon.draw(narrow ? 26 : 30, colors.ink))),
-            ),
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: colors.paper,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: colors.line),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: narrow ? 40 : 46,
+            height: narrow ? 38 : 42,
+            child: Center(child: icon.draw(narrow ? 26 : 30, colors.ink)),
           ),
-        );
+        ),
+      ),
+    );
     return Container(
-      decoration: BoxDecoration(color: colors.panel, border: Border(bottom: BorderSide(color: colors.line))),
+      decoration: BoxDecoration(
+        color: colors.panel,
+        border: Border(bottom: BorderSide(color: colors.line)),
+      ),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,

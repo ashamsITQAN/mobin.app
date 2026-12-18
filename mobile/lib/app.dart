@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'audio/player.dart';
 import 'data/ayat.dart';
 import 'data/content.dart';
 import 'data/projects.dart';
@@ -10,7 +11,19 @@ import 'mushaf/reader_screen.dart';
 import 'ui/colors.dart';
 
 class MobinApp extends StatefulWidget {
-  const MobinApp({super.key, required this.meta, required this.source, required this.ayat, required this.projects, required this.content, required this.store, this.keepAwake});
+  const MobinApp({
+    super.key,
+    required this.meta,
+    required this.source,
+    required this.ayat,
+    required this.projects,
+    required this.content,
+    required this.store,
+    this.keepAwake,
+    this.audio,
+    this.clock,
+    this.ticking = true,
+  });
   final Meta meta;
   final PageSource source;
   final AyatSource ayat;
@@ -20,6 +33,12 @@ class MobinApp extends StatefulWidget {
 
   /// Keeps the device's screen lit or lets it go dark (the app's entry gives the device's own way; a test gives none).
   final Future<void> Function(bool on)? keepAwake;
+
+  /// What plays the recitations (the app's entry gives the device's player), and, for the tests, the session's
+  /// clock and whether it keeps its own time.
+  final AudioOut? audio;
+  final int Function()? clock;
+  final bool ticking;
 
   @override
   State<MobinApp> createState() => _MobinAppState();
@@ -96,6 +115,9 @@ class _MobinAppState extends State<MobinApp> {
               theme: look.theme,
               onThemeChoice: look.choose,
               keepAwake: widget.keepAwake,
+              audio: widget.audio,
+              clock: widget.clock,
+              ticking: widget.ticking,
             ),
           );
         },

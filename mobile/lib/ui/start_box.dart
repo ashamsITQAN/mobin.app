@@ -17,10 +17,7 @@ class StartBox extends StatelessWidget {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return CustomPaint(
       painter: _StartBoxPainter(fill, line, start, startWidth, radius, rtl),
-      child: Padding(
-        padding: padding + EdgeInsets.fromLTRB(rtl ? 1 : startWidth, 1, rtl ? startWidth : 1, 1),
-        child: child,
-      ),
+      child: Padding(padding: padding + EdgeInsets.fromLTRB(rtl ? 1 : startWidth, 1, rtl ? startWidth : 1, 1), child: child),
     );
   }
 }

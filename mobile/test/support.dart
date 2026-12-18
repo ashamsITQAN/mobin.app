@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobin/app.dart';
+import 'package:mobin/audio/player.dart';
 import 'package:mobin/data/ayat.dart';
 import 'package:mobin/data/content.dart';
 import 'package:mobin/data/projects.dart';
@@ -92,6 +93,8 @@ Future<void> pumpApp(
   Future<void> Function(bool on)? keepAwake,
   ContentSource? content,
   AyatSource? ayat,
+  AudioOut? audio,
+  int Function()? clock,
 }) async {
   tester.view.devicePixelRatio = pixelRatio;
   tester.view.physicalSize = size * pixelRatio;
@@ -101,7 +104,7 @@ Future<void> pumpApp(
   SharedPreferences.setMockInitialValues({'iqra-page': '$page', ...more});
   final store = await Store.open(), source = fixturePages();
   await tester.pumpWidget(
-    MobinApp(meta: fixtureMeta(), source: source, ayat: ayat ?? fixtureAyat(), projects: fixtureProjects(), content: content ?? fixtureContent(), store: store, keepAwake: keepAwake),
+    MobinApp(meta: fixtureMeta(), source: source, ayat: ayat ?? fixtureAyat(), projects: fixtureProjects(), content: content ?? fixtureContent(), store: store, keepAwake: keepAwake, audio: audio, clock: clock, ticking: audio == null),
   );
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200))); // the icons are read off the frame
   await tester.pumpAndSettle();

@@ -63,7 +63,13 @@ class PlaceSheet extends StatefulWidget {
     required this.onShow,
     required this.onNoted,
     this.onName,
+    this.onListen,
+    this.onListenSet,
   });
+
+  /// «استماع» was pressed, and the small button beside it that opens the listening settings (shown while the
+  /// reader has «تذكّر إعداداتي» on).
+  final VoidCallback? onListen, onListenSet;
   final Place place;
   final Level level;
   final Meta meta;
@@ -752,42 +758,67 @@ class PlaceSheetState extends State<PlaceSheet> {
                     ),
                     if (listen) ...[
                       if (levels.length > 1) const SizedBox(width: 8),
-                      // «استماع»: the reciter's voice for this place (comes with the recitation)
+                      // «استماع»: the reciter's voice for this place
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: Semantics(
                           button: true,
                           label: 'استماع',
+                          hint: 'استمع بصوت القارئ: الآية أو السورة أو الصفحة',
                           excludeSemantics: true,
                           child: GestureDetector(
                             key: const ValueKey('sheet-listen'),
                             behavior: HitTestBehavior.opaque,
-                            onTap: later,
-                            child: Opacity(
-                              opacity: .45,
-                              child: Container(
-                                height: 32,
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                decoration: BoxDecoration(
-                                  border: Border.all(color: c.accent), // (the web app asks for 1.5, which a browser draws as 1)
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    MobinIcon.listen.draw(18, c.accent, stroke: 1.5),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      'استماع',
-                                      style: ui.copyWith(fontSize: 14, height: 21 / 14, color: c.accent, fontWeight: FontWeight.w600),
-                                    ),
-                                  ],
-                                ),
+                            onTap: widget.onListen,
+                            child: Container(
+                              height: 32,
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              decoration: BoxDecoration(
+                                border: Border.all(color: c.accent), // (the web app asks for 1.5, which a browser draws as 1)
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  MobinIcon.listen.draw(18, c.accent, stroke: 1.5),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'استماع',
+                                    style: ui.copyWith(fontSize: 14, height: 21 / 14, color: c.accent, fontWeight: FontWeight.w600),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
                         ),
                       ),
+                      // the listening settings, beside it while «تذكّر إعداداتي» is on (the button then plays at once)
+                      if (widget.store.get('lmem', '0') == '1') ...[
+                        const SizedBox(width: 4),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Semantics(
+                            button: true,
+                            label: 'إعدادات الاستماع',
+                            excludeSemantics: true,
+                            child: GestureDetector(
+                              key: const ValueKey('sheet-listen-set'),
+                              behavior: HitTestBehavior.opaque,
+                              onTap: widget.onListenSet,
+                              child: Container(
+                                width: 30,
+                                height: 30,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  border: Border.all(color: c.accent),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: MobinIcon.listenSet.draw(18, c.accent, stroke: 1.5),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ],
                 ),
