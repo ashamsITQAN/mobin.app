@@ -2279,7 +2279,10 @@ function keepInk(n, svg) {
 }
 // Where a page stands: the hizb carries the number, and the quarter is said in words ("نصف الحزب ٢ · الجزء ١").
 const divName = (pm) => ((meta.rub || []).some((r) => r.page === pm.page) ? ["", "الحزب ", "ربع الحزب ", "نصف الحزب ", "ثلاثة أرباع الحزب "][pm.rub] || "الحزب " : "الحزب ") + ar(pm.hizb) + " · الجزء " + ar(pm.juz);
-// A small floating square outside the page, level with the line where a division begins or a prostration falls.
+// Hafs's pauses without breath (سكتات): four that must be made, on the word before the pause, and two that may be
+// (Ahmad, 19 Dec 2026, from islamqa.info/ar/answers/298693): ماليه هلك, and the end of al-Anfal when it is joined to at-Tawba.
+const SAKT = [{ k: "18:1:11" }, { k: "36:52:6" }, { k: "75:27:2" }, { k: "83:14:2" }, { k: "69:28:4", ok: 1 }, { k: "8:75:22", ok: 1 }];
+// A small floating square outside the page, level with the line where a division begins, a prostration or a pause falls.
 // Shown only where the screen has room beside the page.
 function marginTabs(n, svg) {
   const pageEl = svg.closest(".page"), pr = pageEl.getBoundingClientRect(), sr = stage.getBoundingClientRect(), items = [];
@@ -2294,6 +2297,7 @@ function marginTabs(n, svg) {
     items.push(r.n === 1 ? { el: w, small: r.juz ? "الجزء" : "الحزب", big: ar(r.juz || r.hizb), first: "small" } : { el: w, big: ["", "", "١/٤", "١/٢", "٣/٤"][r.n], small: "الحزب" });
   });
   svg.querySelectorAll("g.sajdah-mark").forEach((g) => items.push({ el: g, big: "سجدة", cls: " word" }));
+  SAKT.forEach((s) => { const w = svg.querySelector(`g.word[data-word-key="${s.k}"]`); if (w) items.push(s.ok ? { el: w, big: "سكتة", small: "جائزة", cls: " word" } : { el: w, big: "سكتة", cls: " word" }); });
   let last = -1e9;
   items.map((it) => { const r = it.el.getBoundingClientRect(); return { ...it, y: r.top + r.height / 2 - pr.top }; }).sort((a, b) => a.y - b.y).forEach((it) => {
     const t = document.createElement("span"), b = document.createElement("b"), sm = document.createElement("small");
