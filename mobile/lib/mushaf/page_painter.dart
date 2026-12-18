@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../data/tajweed.dart';
+import '../data/topics.dart';
 import '../ui/colors.dart';
 import 'page_data.dart';
 import 'page_hits.dart';
@@ -54,11 +55,49 @@ class MarkInk {
   }
 }
 
+/// What a page wears whatever is touched: the subjects of the thematic division, each shaded in one of two colours in
+/// turn with a bar before its first word, and the reader's own notes: the ayah or the word a note is on is shaded in
+/// the note's colour, a surah's banner and the page's number the same (the web app's markTopics() and paintNoted()).
+@immutable
+class PageGround {
+  const PageGround({this.topics, this.strength = .32, this.noted = const {}});
+  static const none = PageGround();
+
+  /// The thematic division while the reader has it on.
+  final Topics? topics;
+
+  /// How strong its two colours are («وضوح ألوان التفصيل الموضوعي»): .16, .32 or .52 of the first colour, and four
+  /// fifths of that of the second.
+  final double strength;
+
+  /// The colour of each note, by the note's own name: "ayah:2:7", "word:2:7:3", "surah:2", "page:3".
+  final Map<String, Color> noted;
+
+  bool get isEmpty => topics == null && noted.isEmpty;
+
+  /// The shade of a subject.
+  Color topic(Topic t, MobinColors c) => t.odd ? c.topicB.withValues(alpha: strength * .8) : c.topicA.withValues(alpha: strength);
+
+  /// The page's number, when the page carries a note: its fill over the paper, and its edge.
+  Color? page(int number) => noted['page:$number'];
+}
+
 /// What is shaded on a page: the ayahs under a finger, open in the window or just gone to (one band with round ends on
 /// each of their lines), a word, a surah's banner; and whether the page's own surah name or number is the thing open.
 @immutable
 class PageLit {
-  const PageLit({this.ayahs = const {}, this.found = const {}, this.marks = PageMarks.none, this.word, this.pressedWord, this.surah, this.pressedSurah, this.head = false, this.foot = false});
+  const PageLit({
+    this.ayahs = const {},
+    this.found = const {},
+    this.marks = PageMarks.none,
+    this.ground = PageGround.none,
+    this.word,
+    this.pressedWord,
+    this.surah,
+    this.pressedSurah,
+    this.head = false,
+    this.foot = false,
+  });
   static const none = PageLit();
 
   final Set<String> ayahs;
@@ -69,6 +108,9 @@ class PageLit {
 
   /// The words or letters «تمييز الكلمات» colours.
   final PageMarks marks;
+
+  /// The subjects and the reader's notes.
+  final PageGround ground;
 
   /// The word open in the window ("2:7:3"): a stronger band, and its ink in the accent colour.
   final String? word;
@@ -88,6 +130,7 @@ class PageLit {
       setEquals(other.ayahs, ayahs) &&
       setEquals(other.found, found) &&
       identical(other.marks, marks) &&
+      identical(other.ground, ground) &&
       other.word == word &&
       other.pressedWord == pressedWord &&
       other.surah == surah &&
@@ -123,26 +166,56 @@ class PagePainter extends CustomPainter {
     canvas.translate(-vb.left, -vb.top);
     final ink = Paint()..color = colors.ink, gold = Paint()..color = colors.mark, accent = Paint()..color = colors.accent;
     final chosen = Set<MNode>.identity(); // the words whose ink is drawn in the accent colour
-    if (!lit.nothingDrawn) {
-      // the shading lies under the writing
-      final hits = PageHits.of(page, layout), tint = Paint()..color = colors.tint, strong = Paint()..color = colors.tintStrong;
+    final ground = lit.ground;
+    PageHits? hits;
+    if (!lit.nothingDrawn || !ground.isEmpty) {
+      // The shading lies under the writing. A whole ayah under a finger, open or gone to is one band with round ends
+      // on each of its lines, and its words' own shades give way to it. Elsewhere a word or a number wears one shade,
+      // the first of: its ayah's note, a search's find, its own note, its being open, its subject, a finger on it
+      // (the order the web app's rules come out in).
+      final h = hits = PageHits.of(page, layout), tint = Paint()..color = colors.tint, strong = Paint()..color = colors.tintStrong;
       for (final key in lit.ayahs) {
-        for (final band in hits.ayahBands(key)) {
+        for (final band in h.ayahBands(key)) {
           canvas.drawRRect(band, tint);
         }
       }
-      final pressed = lit.pressedWord == null ? null : hits.word(lit.pressedWord!), open = lit.word == null ? null : hits.word(lit.word!);
-      if (pressed != null && pressed != open) canvas.drawRRect(PageHits.wordBand(pressed), tint);
-      if (open != null) {
-        canvas.drawRRect(PageHits.wordBand(open), strong);
-        chosen.add(open.node);
+      final shades = <String, Paint?>{};
+      Paint? ofAyah(String ayah) => shades['n$ayah'] ??= switch (ground.noted['ayah:$ayah']) {
+        final c? => Paint()..color = c.withValues(alpha: .42),
+        _ => null,
+      };
+      Paint? ofTopic(String ayah) => shades['t$ayah'] ??= switch (ground.topics?.ofKey(ayah)) {
+        final t? => Paint()..color = ground.topic(t, colors),
+        _ => null,
+      };
+      for (final w in h.words) {
+        final open = w.word == lit.word, found = lit.found.contains(w.word), pressed = w.word == lit.pressedWord;
+        if (open || found) chosen.add(w.node);
+        if (lit.ayahs.contains(w.ayah) && !open) continue;
+        final own = ground.noted['word:${w.word}'];
+        final shade =
+            ofAyah(w.ayah) ??
+            (found
+                ? strong
+                : own != null
+                ? (Paint()..color = own.withValues(alpha: .62))
+                : open
+                ? strong
+                : ofTopic(w.ayah) ?? (pressed ? tint : null));
+        if (shade == null) continue;
+        // (the word open or under a finger has round corners)
+        if (open || pressed) {
+          canvas.drawRRect(PageHits.wordBand(w), shade);
+        } else {
+          canvas.drawRect(w.rect, shade);
+        }
       }
-      for (final key in lit.found) {
-        final w = hits.word(key);
-        if (w == null) continue;
-        // (inside a shaded ayah the ayah's own band is the shading: the word keeps only its ink)
-        if (w != open && !lit.ayahs.contains(w.ayah)) canvas.drawRect(w.rect, strong);
-        chosen.add(w.node);
+      if (!ground.isEmpty) {
+        for (final m in h.marks) {
+          if (lit.ayahs.contains(m.ayah)) continue;
+          final shade = ofAyah(m.ayah) ?? ofTopic(m.ayah);
+          if (shade != null) canvas.drawRect(m.rect, shade);
+        }
       }
     }
     final content = page.content?.box;
@@ -175,7 +248,9 @@ class PagePainter extends CustomPainter {
           final u = double.tryParse(n['data-scale'] ?? '') ?? 1, sid = int.tryParse(n['data-sid'] ?? '');
           final r = RRect.fromRectAndRadius(Rect.fromLTRB(content.left, n.box!.top - 3.2 * u, content.right, n.box!.bottom + 3.2 * u), Radius.circular(2.5 * u));
           final open = sid != null && sid == lit.surah, pressed = sid != null && sid == lit.pressedSurah;
-          canvas.drawRRect(r, Paint()..color = open ? colors.tintStrong : (pressed ? colors.tint : colors.banner));
+          // (a surah the reader wrote a note on: its banner in the note's colour)
+          final noted = sid == null ? null : ground.noted['surah:$sid'];
+          canvas.drawRRect(r, Paint()..color = noted?.withValues(alpha: .42) ?? (open ? colors.tintStrong : (pressed ? colors.tint : colors.banner)));
           canvas.drawRRect(
             r,
             Paint()
@@ -192,6 +267,14 @@ class PagePainter extends CustomPainter {
     }
 
     draw(page.root, ink);
+    // A bar before the first word of each subject (on its right, where the reading starts), so the division never
+    // depends on colour alone: 1.2 units of the web app's drawing wide, as high as the word's band.
+    if (ground.topics != null && hits != null) {
+      final bar = Paint()..color = colors.topicBar, wide = 1.2 * PageHits.unit;
+      for (final w in hits.words) {
+        if (ground.topics!.starts.contains(w.word)) canvas.drawRect(Rect.fromLTRB(w.rect.right - wide, w.rect.top, w.rect.right, w.rect.bottom), bar);
+      }
+    }
     canvas.restore();
   }
 

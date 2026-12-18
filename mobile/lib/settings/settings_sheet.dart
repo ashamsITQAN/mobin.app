@@ -220,10 +220,7 @@ class SettingsSheetState extends State<SettingsSheet> {
         // (a row that is itself a switch or a choice says its name once, with its state)
         child: ExcludeSemantics(
           excluding: said,
-          child: Transform.translate(
-            offset: const Offset(0, -.65),
-            child: ExactText(name, style: _ui.copyWith(fontSize: 14, fontWeight: FontWeight.w600), lineHeight: 20.3, hug: true, onPoint: true),
-          ),
+          child: ExactText(name, style: _ui.copyWith(fontSize: 14, fontWeight: FontWeight.w600), lineHeight: 20.3, hug: true, onPoint: true),
         ),
       ),
       const SizedBox(width: 6),

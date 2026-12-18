@@ -65,9 +65,10 @@ class ExactText extends StatelessWidget {
           );
         }
         // the letters' room in a line (the face reaches 1.085 of its size over the line and .415 under it, each a whole
-        // number of points as a browser counts them), and how far under the line's top it begins (a browser keeps a
-        // line's height in 64ths of a point, cut off: 16.9 is 16.890625, which decides a place that falls on a half)
-        final over = (1.085 * size).roundToDouble() * k, room = over + (.415 * size).roundToDouble() * k, rise = ((line * 64).floorToDouble() / 64 - room) / 2;
+        // number of points as a browser counts them), and how far under the line's top it begins: half of what the
+        // line has over that room, cut down to a whole point (a browser keeps a line's height in 64ths of a point, cut
+        // off: 16.9 is 16.890625; so writing of 13 in a line of 16.9 begins 2 above its line, of 12 in 21.6, 1 under)
+        final over = (1.085 * size).roundToDouble() * k, room = over + (.415 * size).roundToDouble() * k, rise = (((line * 64).floorToDouble() / 64 - room) / 2).floorToDouble();
         // (the engine draws a line's letters from the whole point nearest its own count of where they stand)
         final drawn = (metrics.first.baseline + .5).floorToDouble();
         return SizedBox(

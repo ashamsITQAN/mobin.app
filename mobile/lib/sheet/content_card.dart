@@ -11,6 +11,7 @@ import '../ui/start_box.dart';
 import 'mut_card.dart';
 import 'rich_text.dart';
 import 'tajweed_card.dart';
+import 'topics_card.dart';
 import 'word_rows.dart';
 
 /// What a card has to show.
@@ -44,6 +45,13 @@ class CardTajweed extends CardBody {
   const CardTajweed(this.lines, {required this.word, required this.marking});
   final List<TjLine> lines;
   final bool word, marking;
+}
+
+/// The subjects of the thematic division on the page.
+class CardTopics extends CardBody {
+  const CardTopics(this.rows, {required this.proposed});
+  final List<TopicLine> rows;
+  final bool proposed;
 }
 
 /// A line said in place of an entry.
@@ -81,6 +89,7 @@ class ContentCard extends StatelessWidget {
     this.onPick,
     this.onJump,
     this.onRules,
+    this.onShow,
   });
   final Project project;
   final CardBody body;
@@ -99,6 +108,9 @@ class ContentCard extends StatelessWidget {
 
   /// «اختيار الأحكام الملوّنة» under the colours of tajweed.
   final VoidCallback? onRules;
+
+  /// A touch on one of the page's subjects: its ayat on the page.
+  final ValueChanged<Set<String>>? onShow;
 
   @override
   Widget build(BuildContext context) {
@@ -120,6 +132,8 @@ class ContentCard extends StatelessWidget {
       if (p.sourceLine case final line?) rows.add(para(line));
     } else if (b is CardTajweed) {
       rows.add(TajweedCard(lines: b.lines, word: b.word, marking: b.marking, colors: c, onRules: onRules ?? () {}, under: p.sourceLine != null));
+    } else if (b is CardTopics) {
+      rows.add(TopicsCard(rows: b.rows, proposed: b.proposed, colors: c, onShow: onShow ?? (_) {}));
     } else if (b is CardWords) {
       if (b.rows.isEmpty) {
         rows.add(para(b.qiraat ? 'لا خلاف بين القراء في كلمات هذه الآية.' : 'لا يوجد محتوى لهذه الآية.'));

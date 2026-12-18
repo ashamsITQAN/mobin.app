@@ -13,22 +13,29 @@ void main() {
 
   // («تمييز الكلمات»: the ghareeb until the reader chooses; then the recurring phrases, the words the readers differ
   // on, and the hukums of tajweed letter by letter, each held against the web app's page in the same colours)
-  for (final (name, page, brightness, mark) in [
-    ('page-001', 1, Brightness.light, null),
-    ('page-001-dark', 1, Brightness.dark, null),
-    ('page-002', 2, Brightness.light, null),
-    ('page-003', 3, Brightness.light, null),
-    ('page-176', 176, Brightness.light, null),
-    ('page-604', 604, Brightness.light, null),
-    ('page-003-mut', 3, Brightness.light, 'mut'),
-    ('page-003-qir', 3, Brightness.light, 'qir'),
-    ('page-003-tajweed', 3, Brightness.light, 'tj'),
-    ('page-003-tajweed-dark', 3, Brightness.dark, 'tj'),
-    ('page-001-tajweed', 1, Brightness.light, 'tj'),
+  // («التفصيل الموضوعي»: every subject shaded in one of two colours in turn, a bar before its first word, at the three
+  // strengths; held against the web app's page the same way)
+  for (final (name, page, brightness, more) in <(String, int, Brightness, Map<String, Object>)>[
+    ('page-001', 1, Brightness.light, {}),
+    ('page-001-dark', 1, Brightness.dark, {}),
+    ('page-002', 2, Brightness.light, {}),
+    ('page-003', 3, Brightness.light, {}),
+    ('page-176', 176, Brightness.light, {}),
+    ('page-604', 604, Brightness.light, {}),
+    ('page-003-mut', 3, Brightness.light, {'iqra-wmark': 'mut'}),
+    ('page-003-qir', 3, Brightness.light, {'iqra-wmark': 'qir'}),
+    ('page-003-tajweed', 3, Brightness.light, {'iqra-wmark': 'tj'}),
+    ('page-003-tajweed-dark', 3, Brightness.dark, {'iqra-wmark': 'tj'}),
+    ('page-001-tajweed', 1, Brightness.light, {'iqra-wmark': 'tj'}),
+    ('page-003-topics', 3, Brightness.light, {'iqra-wmark': '', 'iqra-topics': '1'}),
+    ('page-003-topics-quiet', 3, Brightness.light, {'iqra-wmark': '', 'iqra-topics': '1', 'iqra-tpi': '1'}),
+    ('page-003-topics-strong', 3, Brightness.light, {'iqra-wmark': '', 'iqra-topics': '1', 'iqra-tpi': '3'}),
+    ('page-003-topics-dark', 3, Brightness.dark, {'iqra-wmark': '', 'iqra-topics': '1'}),
+    ('page-001-topics', 1, Brightness.light, {'iqra-wmark': '', 'iqra-topics': '1'}),
   ]) {
     testWidgets(name, (tester) async {
       debugDisableShadows = false; // the page number and the search button carry real shadows
-      await pumpApp(tester, page: page, brightness: brightness, more: {'iqra-wmark': ?mark});
+      await pumpApp(tester, page: page, brightness: brightness, more: more);
       await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/$name.png'));
       debugDisableShadows = true;
     });

@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'place.dart';
 import 'projects.dart';
 import 'tajweed.dart';
+import 'topics.dart';
 
 /// Reads a file of the site by its path there ("content/al-mokhtasar/003.json"), or a whole address.
 typedef ReadText = Future<String> Function(String path);
@@ -126,6 +127,14 @@ class ContentSource {
 
   /// The hukums on each character of each word of a page: {"2:6:1": [[place, hukum, ...], ...]}.
   Future<Map<String, dynamic>> tajweedPage(int page) async => (await json('content/tajweed/${_pad(page)}.json')) as Map<String, dynamic>;
+
+  Future<Topics>? _topics;
+
+  /// The thematic division (the site's data/topics.json), read once (asked for again if the reading failed).
+  Future<Topics> topics() => _topics ??= json('data/topics.json').then(Topics.parse).onError<Object>((e, s) {
+    _topics = null;
+    return Future<Topics>.error(e, s);
+  });
 
   Future<Map<String, List<double>>>? _gaps;
 

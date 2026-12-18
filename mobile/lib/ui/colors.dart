@@ -19,6 +19,9 @@ class MobinColors {
     required this.qir,
     required this.mut,
     required this.tintSoft,
+    required this.topicA,
+    required this.topicB,
+    required this.topicBar,
   });
   final bool dark;
   final Color bg, paper, ink, muted, line, accent, mark, panel, banner, tint, tintStrong;
@@ -35,6 +38,10 @@ class MobinColors {
 
   /// The faintest shade of the accent: the row of the ayah being read, in a list.
   final Color tintSoft;
+
+  /// The thematic division: neighbouring subjects alternate between these two (orange and blue, which stay apart
+  /// for the common kinds of colour blindness), and the bar before a subject's first word.
+  final Color topicA, topicB, topicBar;
 
   /// The surah and juz at the head of a page: color-mix(in srgb, ink 60%, muted).
   Color get headInk => Color.lerp(muted, ink, 0.6)!;
@@ -56,6 +63,9 @@ class MobinColors {
     qir: Color(0xFF7A35B5),
     mut: Color(0xFF0B5CAD),
     tintSoft: Color.fromRGBO(13, 104, 88, .06),
+    topicA: Color(0xFFE69F00),
+    topicB: Color(0xFF0072B2),
+    topicBar: Color(0xFF1B2321),
   );
   static const night = MobinColors(
     dark: true,
@@ -74,6 +84,9 @@ class MobinColors {
     qir: Color(0xFFCFA3FF),
     mut: Color(0xFF6CB8FF),
     tintSoft: Color.fromRGBO(98, 205, 182, .07),
+    topicA: Color(0xFFF0B840),
+    topicB: Color(0xFF56B4E9),
+    topicBar: Color(0xFFE7ECE8),
   );
 }
 

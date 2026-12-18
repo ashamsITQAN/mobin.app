@@ -127,4 +127,24 @@ void main() {
     await press(tester, 'tab-tajweed');
     await shot(tester, 'sheet-tajweed-word-003');
   });
+
+  // «موضوعات الصفحة»: the subjects on the page, each with its colour, and the subject named in an ayah's window while
+  // the page is shaded by subjects (held against the web app's window: the same bands of the picture).
+  testWidgets('sheet-topics-003', (tester) async {
+    await pumpApp(tester, page: 3, more: const {'iqra-wmark': '', 'iqra-topics': '1'});
+    await open(tester, ayah, Level.page);
+    await shot(tester, 'sheet-topics-003');
+  });
+
+  testWidgets('sheet-topics-003-dark', (tester) async {
+    await pumpApp(tester, page: 3, brightness: Brightness.dark, more: const {'iqra-wmark': '', 'iqra-topics': '1'});
+    await open(tester, ayah, Level.page);
+    await shot(tester, 'sheet-topics-003-dark');
+  });
+
+  testWidgets('sheet-ayah-topic-003', (tester) async {
+    await pumpApp(tester, page: 3, more: const {'iqra-wmark': '', 'iqra-topics': '1'});
+    await open(tester, ayah, Level.ayah);
+    await shot(tester, 'sheet-ayah-topic-003');
+  });
 }

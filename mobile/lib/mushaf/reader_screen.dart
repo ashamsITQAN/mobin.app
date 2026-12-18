@@ -21,6 +21,7 @@ import '../data/projects.dart';
 import '../data/meta.dart';
 import '../index/index_sheet.dart';
 import '../data/store.dart';
+import '../data/topics.dart';
 import '../find/find_panel.dart';
 import '../ui/colors.dart';
 import '../ui/icons.dart';
@@ -175,6 +176,45 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       if (n >= widget.meta.first && n <= widget.meta.last) widget.source.page(n).ignore();
     }
     _mark(_page);
+    _reground();
+  }
+
+  // ---------- what the page wears whatever is touched: the subjects of the thematic division ----------
+  // «التفصيل الموضوعي» (the web app's markTopics()): every subject shaded in one of two colours in turn, a bar
+  // before its first word. The division is read the first time it is wanted.
+  Topics? _topics;
+  PageGround _ground = PageGround.none;
+
+  /// What the page wears now (for the tests).
+  PageGround get ground => _ground;
+
+  bool get _topicsOn => widget.store.get('topics', '0') == '1';
+
+  void _reground() {
+    final on = _topicsOn;
+    if (on && _topics == null) {
+      widget.content
+          .topics()
+          .then((t) {
+            if (!mounted || _topics != null) return;
+            _topics = t;
+            setState(_reground);
+          })
+          .catchError((_) {}); // (asked for again the next time a page is shown)
+    }
+    final strength = switch (widget.store.get('tpi', '2')) {
+      '1' => .16,
+      '3' => .52,
+      _ => .32,
+    };
+    final topics = on ? _topics : null;
+    if (!identical(topics, _ground.topics) || strength != _ground.strength) _ground = PageGround(topics: topics, strength: strength, noted: _ground.noted);
+  }
+
+  /// The ayat of a subject chosen among the page's subjects: the window closes and they are shaded on the page.
+  void showAyat(Set<String> ayat) {
+    close();
+    setState(() => _gone = ayat);
   }
 
   // ---------- the words and letters coloured on the page («تمييز الكلمات») ----------
@@ -363,7 +403,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     if (!mounted) return;
     setState(() {
       _page += dir;
-      _gone = null;
+      _gone = const {};
       _found = const {};
     });
     widget.store.set('page', '$_page'); // the app opens next time where the reading was
@@ -377,17 +417,17 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   /// [ayah] gone to is shaded; the words a search [found] are marked.
   Future<void> jumpTo(int page, [String? ayah, Set<String> found = const {}]) async {
     _slides++; // (a page the slider was still bringing is not waited for)
-    if (_index || _place != null || _find || _gone != null || _found.isNotEmpty || found.isNotEmpty) {
+    if (_index || _place != null || _find || _gone.isNotEmpty || _found.isNotEmpty || found.isNotEmpty) {
       setState(() {
         _index = false;
         _place = null;
         _find = false;
-        _gone = null;
+        _gone = const {};
         _found = found;
       });
     }
     FocusManager.instance.primaryFocus?.unfocus();
-    if (page == _page && ayah != null && !_busy) setState(() => _gone = ayah); // already on its page: only shaded
+    if (page == _page && ayah != null && !_busy) setState(() => _gone = {ayah}); // already on its page: only shaded
     if (page == _page || page < widget.meta.first || page > widget.meta.last || _busy) return;
     _busy = true;
     try {
@@ -405,7 +445,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       });
       widget.store.set('page', '$_page');
       _warm();
-      if (ayah != null) setState(() => _gone = ayah); // the ayah gone to is shaded (the web app's jump())
+      if (ayah != null) setState(() => _gone = {ayah}); // the ayah gone to is shaded (the web app's jump())
       _cue = true;
       await _slideTo(-dir * 42, 0);
       await _slideTo(0, 320);
@@ -441,9 +481,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   Future<void> slideToPage(int page, {required bool last}) async {
     final step = ++_slides;
     if (page < widget.meta.first || page > widget.meta.last || _busy) return;
-    if (_gone != null || _found.isNotEmpty) {
+    if (_gone.isNotEmpty || _found.isNotEmpty) {
       setState(() {
-        _gone = null;
+        _gone = const {};
         _found = const {};
       });
     }
@@ -480,7 +520,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   Object? _pressShown; // the target, once it is shaded
   Place? _place;
   Level _level = Level.ayah;
-  String? _gone; // the ayah gone to from the index: shaded until the reader does something else
+  Set<String> _gone = const {}; // the ayah gone to from the index, or the ayat of a subject chosen: shaded until the reader does something else
   bool _stepping = false;
 
   /// What one touch selects: the whole ayah (the web app's own default), or a single word.
@@ -569,18 +609,18 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   void open(Place place, Level level) {
     setState(() {
       _index = false;
-      _gone = null;
+      _gone = const {};
       _place = place;
       _level = place.levels.contains(level) ? level : place.levels.first;
     });
   }
 
   void close() {
-    if (_place == null && _gone == null && !_index && !_settings && _found.isEmpty) return;
+    if (_place == null && _gone.isEmpty && !_index && !_settings && _found.isEmpty) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _place = null;
-      _gone = null;
+      _gone = const {};
       _found = const {};
       _index = false;
       _settings = false;
@@ -598,7 +638,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       _settings = true;
       _index = false; // the settings take the place of whatever window was open
       _place = null;
-      _gone = null;
+      _gone = const {};
       _find = false;
     });
   }
@@ -732,7 +772,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   }
 
   PageLit _lit() {
-    final ayahs = <String>{?_gone};
+    final ayahs = <String>{..._gone};
     String? word, pressedWord;
     int? surah, pressedSurah;
     var head = false, foot = false;
@@ -759,7 +799,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           foot = at.page == _page;
       }
     }
-    return PageLit(ayahs: ayahs, found: _found, marks: marks, word: word, pressedWord: pressedWord, surah: surah, pressedSurah: pressedSurah, head: head, foot: foot);
+    return PageLit(ayahs: ayahs, found: _found, marks: marks, ground: _ground, word: word, pressedWord: pressedWord, surah: surah, pressedSurah: pressedSurah, head: head, foot: foot);
   }
 
   // the index window, and the list it was last left on
@@ -773,7 +813,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       _index = on;
       if (on) {
         _find = false; // the index takes the panel's place
-        _gone = null;
+        _gone = const {};
       }
     });
   }
@@ -856,7 +896,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       if (_zoomed) return;
       // a finger's quick tap, on nothing that answers a tap of its own
       if (!onButton && dx.abs() < 10 && dy.abs() < 10 && ms < 400) {
-        if (_gone != null && _face.at(e.position) == null) setState(() => _gone = null); // a tap off the writing lets the shaded ayah go
+        if (_gone.isNotEmpty && _face.at(e.position) == null) setState(() => _gone = const {}); // a tap off the writing lets the shaded ayah go
         setDock(!_dock);
       }
       // a quick swipe up or down, not from the screen's edges (the system's own gestures)
@@ -1125,7 +1165,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                 onTheme: (v) => widget.onThemeChoice?.call(v),
                                 onChanged: () {
                                   _wake();
-                                  setState(() {});
+                                  setState(_reground);
                                   _mark(_page);
                                 },
                                 onToast: toast,
@@ -1170,6 +1210,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                 onToast: toast,
                                 onJump: jumpTo,
                                 onRules: openRules,
+                                onShow: showAyat,
                                 onWord: (word, text) {
                                   final at = _place;
                                   if (at != null) setState(() => _place = Place(page: at.page, surah: at.surah, ayah: at.ayah, word: word, text: text));

@@ -37,6 +37,9 @@ class PageHits {
   final List<Hit> words, marks;
   final List<SurahBanner> banners;
 
+  /// One unit of the web app's drawing, in the page's own.
+  static const unit = _unit;
+
   static final _made = Expando<PageHits>();
 
   /// The bands of [page] as [layout] sets it out (made once for a layout).

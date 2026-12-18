@@ -13,6 +13,7 @@ import '../data/meta.dart';
 import '../data/place.dart';
 import '../data/projects.dart';
 import '../data/store.dart';
+import '../data/topics.dart';
 import '../mushaf/page_data.dart';
 import '../mushaf/page_painter.dart' show PageMarks;
 import '../ui/colors.dart';
@@ -22,6 +23,7 @@ import '../ui/on_point.dart';
 import 'ayah_block.dart';
 import 'content_card.dart';
 import 'mut_card.dart';
+import 'topics_card.dart';
 import 'word_rows.dart';
 
 export '../data/place.dart';
@@ -54,6 +56,7 @@ class PlaceSheet extends StatefulWidget {
     required this.onWord,
     required this.onJump,
     required this.onRules,
+    required this.onShow,
   });
   final Place place;
   final Level level;
@@ -93,6 +96,9 @@ class PlaceSheet extends StatefulWidget {
   /// «اختيار الأحكام الملوّنة»: the window closes and the settings open where the hukums coloured are chosen.
   final VoidCallback onRules;
 
+  /// A touch on one of the page's subjects: the window closes and the subject's ayat are shaded on the page.
+  final ValueChanged<Set<String>> onShow;
+
   /// What is said of a part of the window this trial does not have yet.
   static const later = 'يأتي في مرحلة قادمة من نسخة التجربة.';
 
@@ -120,6 +126,10 @@ class PlaceSheetState extends State<PlaceSheet> {
   /// The word chosen among the rows of an ayah's words (marked on its row and on the printed copy).
   String? _picked;
   int _reveal = 0;
+
+  /// The subject of the ayah open, named in the window's head while the reader has the thematic division on.
+  Topic? _topic;
+  String? _topicOf;
 
   String? get picked => _picked;
   int _token = 0;
@@ -180,8 +190,24 @@ class PlaceSheetState extends State<PlaceSheet> {
     return done.future;
   }
 
+  /// «الصفحة ٣ · الموضوع: … (الآيات ٦–٧)» under an ayah's name, while the page is shaded by subjects.
+  void _nameTopic() {
+    final ayah = widget.level == Level.ayah && widget.store.get('topics', '0') == '1' ? widget.place.ayah : null;
+    if (ayah == _topicOf) return;
+    _topicOf = ayah;
+    _topic = null;
+    if (ayah == null) return;
+    widget.content
+        .topics()
+        .then((t) {
+          if (mounted && _topicOf == ayah) setState(() => _topic = t.ofKey(ayah));
+        })
+        .catchError((_) {});
+  }
+
   Future<void> _paint() async {
     final token = ++_token, at = widget.place, level = widget.level;
+    _nameTopic();
     final lang = widget.store.get('lang', 'ar');
     final list = widget.projects.listFor(level, byAyah: _byAyah, hidden: _hidden, lang: lang);
     // A service with nothing for this place keeps its tab, dimmed: a tap on it says there is nothing here. The chosen
@@ -247,8 +273,46 @@ class PlaceSheetState extends State<PlaceSheet> {
 
   /// The entry of [p] for the place, or the line that stands for it.
   Future<CardBody> _card(Project p, Level level, Place at) async {
-    // (services this trial does not show yet: the reader's notes, the topics)
-    if (p.notes || p.topics) return CardWord.later;
+    // (a service this trial does not show yet: the reader's notes)
+    if (p.notes) return CardWord.later;
+    if (p.topics) {
+      // The subjects that fall on the page (the web app's topicsCard()): of each surah on it, those that hold any of
+      // its ayat here.
+      final Topics topics;
+      try {
+        topics = await widget.content.topics();
+      } catch (_) {
+        return const CardWord(TopicsCard.failed);
+      }
+      final pm = widget.meta.page(at.page);
+      int part(String k, int i) => int.parse(k.split(':')[i]);
+      final rows = <TopicLine>[];
+      var proposed = false;
+      for (final s in pm.surahs) {
+        final lo = s == part(pm.first, 0) ? part(pm.first, 1) : 1, hi = s == part(pm.last, 0) ? part(pm.last, 1) : widget.meta.surahs[s]!.ayahs;
+        for (final t in topics.by[s] ?? const <Topic>[]) {
+          if (t.to < lo || t.from > hi) continue;
+          if (t.proposed) proposed = true;
+          final before = t.from < lo, after = t.to > hi;
+          rows.add(
+            TopicLine(
+              title: t.title.isEmpty ? TopicsCard.untitled : t.title,
+              where:
+                  '${widget.meta.surahName(s)} · ${t.range}${before && after
+                      ? ' · يبدأ قبل هذه الصفحة ويمتد بعدها'
+                      : before
+                      ? ' · يبدأ قبل هذه الصفحة'
+                      : after
+                      ? ' · يمتد بعد هذه الصفحة'
+                      : ''}',
+              odd: t.odd,
+              ayat: {for (var a = t.from < lo ? lo : t.from; a <= (t.to > hi ? hi : t.to); a++) '$s:$a'},
+            ),
+          );
+        }
+      }
+      return rows.isEmpty ? const CardWord(TopicsCard.none) : CardTopics(rows, proposed: proposed);
+    }
     if (p.tj) {
       // The hukums of tajweed on the ayah or the word, with their colours (the web app's tajweedCard()).
       try {
@@ -365,7 +429,13 @@ class PlaceSheetState extends State<PlaceSheet> {
     final an = place.ayah == null ? '' : ar(place.ayah!.split(':')[1]);
     final (String big, String sub) = switch (level) {
       Level.word => (place.text ?? '', '${meta.surahName(place.surah)} · الآية $an · الكلمة ${ar(place.word!.split(':')[2])}'),
-      Level.ayah => ('${meta.surahName(place.surah)} · الآية $an', 'الصفحة ${ar(place.page)}'),
+      Level.ayah => (
+        '${meta.surahName(place.surah)} · الآية $an',
+        'الصفحة ${ar(place.page)}${switch (_topic) {
+          final t? when _topicOf == place.ayah => ' · ${t.title.isEmpty ? TopicsCard.untitled : 'الموضوع: ${t.title}'} (${t.range})',
+          _ => '',
+        }}',
+      ),
       Level.surah => (meta.surahName(place.surah), '${ar(meta.surahs[place.surah]!.ayahs)} آية'),
       Level.page => ('الصفحة ${ar(place.page)}', divisionName(meta, meta.page(place.page))),
     };
@@ -567,6 +637,7 @@ class PlaceSheetState extends State<PlaceSheet> {
             onPick: (k) => setState(() => _picked = k),
             onJump: widget.onJump,
             onRules: widget.onRules,
+            onShow: widget.onShow,
           ),
         );
       }
