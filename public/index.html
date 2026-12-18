@@ -595,7 +595,7 @@ body.fit:not(.ts-on):not(:has(#player:not([hidden]))) #dock{bottom:calc(46px + e
 .news-one b{font-size:18px;color:var(--accent)}
 .news-one p{margin:0;font-size:15.5px;line-height:1.85}
 #news .sh-nav{align-items:center}#news-prev[hidden]{visibility:hidden;display:inline-block}
-#sheet.docked{transform:none;max-height:none;border-radius:10px;box-shadow:0 2px 14px rgba(0,0,0,.14);z-index:3}   /* in the place of the facing page */
+#sheet.docked{transform:none;max-height:none;box-sizing:border-box;padding-top:var(--barroom,0px);transition:padding-top .2s ease-out;border-radius:10px;box-shadow:0 2px 14px rgba(0,0,0,.14);z-index:3}   /* in the place of the facing page */
 body.kb .modal{top:calc(var(--vvt,0px) + var(--vvh,100vh) / 2);max-height:calc(var(--vvh,100vh) - 10px)}
 #settings{height:min(84%,780px)}   /* the same size as the ayah window and «مساحتي» (Ahmad, 8 Dec 2026) */
 #settings .sh-body{flex:1 1 auto;min-height:0}
@@ -2504,7 +2504,14 @@ function dockSheet() {
   sheet.classList.toggle("docked", !!ok);
   if (ok) Object.assign(sheet.style, { top: r.top + "px", left: (r.left - dx) + "px", width: r.width + "px", height: r.height + "px" });
   else ["top", "left", "width", "height"].forEach((k) => (sheet.style[k] = ""));
-  veil.hidden = !document.querySelector(".modal.open:not(.docked)");
+  veil.hidden = !document.querySelector(".modal.open:not(.docked)"); barRoom();
+}
+// In full screen the top bar comes back over the page (the pointer at the top edge, or a tap): the window in the facing page's
+// place then gives its top to the bar, so its × and title stay in sight below it (Ahmad, 18 Dec 2026).
+function barRoom() {
+  const b = document.body.classList, bar = document.querySelector("body>.bar"), shown = b.contains("full") && (b.contains("peek") || b.contains("dock-on")) && bar && bar.offsetHeight;
+  const room = shown && sheet.classList.contains("docked") ? Math.max(0, bar.getBoundingClientRect().bottom + 6 - sheet.getBoundingClientRect().top) : 0;
+  sheet.style.setProperty("--barroom", room + "px");
 }
 /* The round-ended bands of a shaded ayah (Ahmad): for each page drawing, the lines of every ayah that is pointed at, pressed
    or open, each line one band from its first word to its last (and its number), with round ends, under the writing. Kept
@@ -3214,7 +3221,7 @@ function refit(from) {   // from: where the pages stood before the change, when 
 /* Full screen: hides the bars; uses the browser's own full screen where it is offered (not on iPhone). */
 function setFull(on) {
   const before = spread.getBoundingClientRect();   // (the pages are drawn from here to their new size, as when a bar comes or goes)
-  document.body.classList.toggle("full", on); document.body.classList.remove("peek");
+  document.body.classList.toggle("full", on); document.body.classList.remove("peek"); barRoom();
   if (on && dockOn) setDock(false);   // entering full screen puts the bar and the floating tools away; a tap brings them
   { const b = $("#full-open"), t = on ? "الخروج من ملء الشاشة" : "ملء الشاشة"; b.setAttribute("aria-label", t); b.title = t; }
   // On a phone or tablet the browser's own full screen is not asked for: it answers with a notice of its own every time, and
@@ -3229,8 +3236,8 @@ $("#full-open").addEventListener("click", () => setFull(!document.body.classList
 document.addEventListener("mousemove", (e) => {
   if (!document.body.classList.contains("full")) return;
   const bar = document.querySelector("body>.bar"), h = bar && bar.offsetHeight ? bar.offsetHeight + 24 : 80;
-  if (e.clientY < 40) { clearTimeout(setFull.peek); document.body.classList.add("peek"); }
-  else if (e.clientY > h && document.body.classList.contains("peek")) { clearTimeout(setFull.peek); setFull.peek = setTimeout(() => document.body.classList.remove("peek"), 600); }
+  if (e.clientY < 40) { clearTimeout(setFull.peek); if (!document.body.classList.contains("peek")) { document.body.classList.add("peek"); barRoom(); } }
+  else if (e.clientY > h && document.body.classList.contains("peek")) { clearTimeout(setFull.peek); setFull.peek = setTimeout(() => { document.body.classList.remove("peek"); barRoom(); }, 600); }
 });
 $("#full-exit").addEventListener("click", () => setFull(false));
 $("#full-next").addEventListener("click", () => go(1));
@@ -7848,7 +7855,7 @@ let down = null;
 // A short tap on the page puts the page-turning bar away and brings it back: on a phone the system's own bottom
 // strip sits over it, and the page number is printed on the page itself, so nothing is lost while it is away.
 function setDock(on, keep) {
-  dockOn = on; document.body.classList.toggle("dock-on", on); clearTimeout(dockTimer);
+  dockOn = on; document.body.classList.toggle("dock-on", on); barRoom(); clearTimeout(dockTimer);
   if (on && !keep) dockTimer = setTimeout(function later() {   // they step aside again on their own, but not while something of theirs is open
     if (document.querySelector(".modal.open") || FOL.on || !findBox.hidden) { dockTimer = setTimeout(later, 4000); return; }
     setDock(false);
