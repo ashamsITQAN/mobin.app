@@ -3754,7 +3754,7 @@ async function qtTurn(me) {
   if (!live()) return;
   const m = QT.mic; if (m.ctx && m.ctx.state === "suspended") { try { await m.ctx.resume(); } catch (e) {} }
   const ses = model.session({ sampleRate: m.rate, context: QT.ctx }); QT.ses = ses;
-  m.queue.length = 0; m.quietMs = 0; m.spoke = false; m.sink = ses;   // (what the microphone heard while the sheikh recited is dropped)
+  m.queue.length = 0; m.quietMs = 0; m.spoke = false; m.level = 0; m.sink = ses;   // (what the microphone heard while the sheikh recited is dropped, and the loudness learnt from him too: a phone's loudspeaker beside its microphone is far louder than the learner, whose voice was then taken for quiet and the turn never ended; Ahmad, 19 Dec 2026)
   const t0 = performance.now(), blank = model.tokens.blank, bar = model.tokens.wordBar; let heard = 0, waited = false;
   QT.say = "دورك"; paintPlayer(); qtTip(me.final ? "دورك، وهي الأخيرة: اقرأ وأنا أستمع" : "دورك: اقرأ وأنا أستمع");
   const bars = [...document.querySelectorAll("#pl-mic .lv i")], shape = [0.5, 0.8, 1, 0.8, 0.5];
