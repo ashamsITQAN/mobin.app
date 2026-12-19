@@ -16,6 +16,9 @@ import '../data/content.dart';
 import '../data/dates.dart';
 import '../data/meta.dart';
 import '../data/mine.dart';
+import '../data/offline.dart';
+import '../data/place.dart' show Level;
+import '../data/projects.dart';
 import '../data/store.dart';
 import '../data/tajweed.dart';
 import '../mushaf/page_painter.dart' show PagePainter;
@@ -32,6 +35,7 @@ import '../ui/news_window.dart';
 import '../ui/on_point.dart';
 import '../ui/window.dart';
 
+part 'content_tab.dart';
 part 'tajweed_rules.dart';
 
 enum SettingsTab { mushaf, look, recite, content, mine, news, contact }
@@ -81,8 +85,14 @@ class SettingsSheet extends StatefulWidget {
     this.web,
     this.page = 1,
     this.openLink,
+    this.projects,
+    this.offline,
   });
   final Store store;
+
+  /// «المحتوى»: the services offered (none: the section waits), and what is kept for use without a connection.
+  final Projects? projects;
+  final Offline? offline;
 
   /// «تواصل معنا»: the way to the project's server (none: the section waits), the page open (said with a fault), and
   /// what opens a page of the site in the browser.
@@ -155,7 +165,7 @@ class SettingsSheet extends StatefulWidget {
   State<SettingsSheet> createState() => SettingsSheetState();
 }
 
-class SettingsSheetState extends State<SettingsSheet> {
+class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
   final _info = <String>{}, _picks = <String>{};
 
   // «أحكام التجويد الملوّنة»: the topics and the kinds left open, and the hukums once read
@@ -165,8 +175,11 @@ class SettingsSheetState extends State<SettingsSheet> {
   final _tabKeys = {for (final t in SettingsTab.values) t: GlobalKey()};
   final _closing = <Timer>[];
 
+  @override
   MobinColors get c => widget.colors;
+  @override
   Store get store => widget.store;
+  @override
   TextStyle get _ui => TextStyle(fontFamily: 'IBM Plex Sans Arabic', color: c.ink);
 
   bool _on(String key, bool fallback) => store.get(key, fallback ? '1' : '0') == '1';
@@ -251,6 +264,7 @@ class SettingsSheetState extends State<SettingsSheet> {
     if (shift != 0) _tabs.jumpTo((p.pixels - shift).clamp(p.minScrollExtent, p.maxScrollExtent));
   });
 
+  @override
   void _change(VoidCallback write) {
     write();
     setState(() {});
@@ -356,6 +370,7 @@ class SettingsSheetState extends State<SettingsSheet> {
   );
 
   /// A setting turned on or off: a press anywhere on its row turns it, and the row says which it is in a word.
+  @override
   Widget _tile(String id, String name, {required bool on, required ValueChanged<bool> onTurn, required List<String> info, bool first = false}) => Semantics(
     container: true,
     toggled: on,
@@ -527,6 +542,7 @@ class SettingsSheetState extends State<SettingsSheet> {
     if (mounted) setState(() => _shareNote = said);
   }
 
+  @override
   Widget _note(String text, {double above = 0, double below = 0, bool bad = false, Key? key}) => Padding(
     key: key,
     padding: EdgeInsets.only(top: above, bottom: below),
@@ -1504,6 +1520,7 @@ class SettingsSheetState extends State<SettingsSheet> {
       SettingsTab.look => _look(),
       SettingsTab.recite => _recite(),
       SettingsTab.mine => _mine(),
+      SettingsTab.content when widget.projects != null => _content(),
       SettingsTab.news => newsSection(c),
       SettingsTab.contact when widget.web != null => [
         ContactForm(
@@ -1579,7 +1596,7 @@ class SettingsSheetState extends State<SettingsSheet> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (final (n, w) in rows.indexed) ...[
-                        if (n > 0) SizedBox(height: const {SettingsTab.mine, SettingsTab.news, SettingsTab.contact}.contains(widget.tab) ? 10 : 6),
+                        if (n > 0) SizedBox(height: const {SettingsTab.content, SettingsTab.mine, SettingsTab.news, SettingsTab.contact}.contains(widget.tab) ? 10 : 6),
                         w,
                       ],
                     ],

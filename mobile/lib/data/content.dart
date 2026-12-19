@@ -170,6 +170,20 @@ class ContentSource {
   static String _surahText(Object? t) => '${t ?? ''}'.replaceAll(RegExp(r'\r\n?'), '\n').replaceAllMapped(RegExp(r'\*([^*\n]+)\*'), (m) => '﴿${m[1]}﴾').trim();
 
   /// The mushaf shown, when it is not the one the content is filed by (the 1405 print): an ayah's files are found by it.
+  /// How much of each Surah site service the site's files hold: a '1' for each ayah held, '0' for one not yet
+  /// (data/surah-site.json; nothing when it cannot be read).
+  Future<Map<String, String>> surahHave() async {
+    try {
+      _have ??= await json('data/surah-site.json');
+    } catch (_) {}
+    final h = _have is Map ? _have['have'] : null;
+    return {
+      if (h is Map)
+        for (final e in h.entries)
+          if (e.value is String) '${e.key}': e.value as String,
+    };
+  }
+
   Edition? edition;
   int _filed(String? key, int page) => edition?.filedAt(key, page) ?? page;
 

@@ -87,7 +87,7 @@ void main() {
     expect(r.center.dy, closeTo(422, .01));
   });
 
-  testWidgets('seven sections; the ones whose parts are not built yet say so; the section is kept when the window comes back', (tester) async {
+  testWidgets('seven sections, each built; the section is kept when the window comes back', (tester) async {
     await open(tester);
     for (final t in SettingsTab.values) {
       expect(find.descendant(of: find.byType(SingleChildScrollView).first, matching: find.text(settingsTabNames[t]!, skipOffstage: false)), findsOneWidget);
@@ -111,10 +111,9 @@ void main() {
     reader(tester).setSettings(true);
     await tester.pumpAndSettle();
     expect(key('ct-form'), findsOneWidget);
-    // (what waits for its part says so)
     await tester.tap(find.text('المحتوى'));
     await tester.pumpAndSettle();
-    expect(find.text('قسم «المحتوى» ${SettingsSheet.later}'), findsOneWidget);
+    expect(key('set-sub'), findsOneWidget);
   });
 
   testWidgets('a switch: the whole row turns it, it says «مفعّل» or «موقوف», and it is kept under the web app\'s key', (tester) async {

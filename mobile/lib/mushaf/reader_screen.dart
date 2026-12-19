@@ -41,6 +41,7 @@ import '../share/share_video.dart';
 import '../share/share_window.dart';
 import '../data/meta.dart';
 import '../data/mine.dart';
+import '../data/offline.dart';
 import '../space/space_window.dart';
 import '../index/index_sheet.dart';
 import 'margin_tabs.dart';
@@ -51,6 +52,7 @@ import '../recite/recite_windows.dart';
 import '../recite/tasmee.dart';
 import '../data/store.dart';
 import '../data/topics.dart';
+import '../data/waqf.dart';
 import '../find/find_panel.dart';
 import '../ui/exact_text.dart';
 import '../ui/colors.dart';
@@ -92,6 +94,7 @@ class ReaderScreen extends StatefulWidget {
     this.mic,
     this.sounds,
     this.soundFiles,
+    this.offline,
     this.reciteSample = false,
     this.engine,
     this.reminders,
@@ -135,6 +138,9 @@ class ReaderScreen extends StatefulWidget {
   final Mic? mic;
   final Sounds? sounds;
   final SoundFiles? soundFiles;
+
+  /// What is kept on the phone for use without a connection («دون اتصال» in the settings).
+  final Offline? offline;
   final bool reciteSample;
   final Future<EngineResult> Function(EngineJob job)? engine;
 
@@ -369,6 +375,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   // «التفصيل الموضوعي» (the web app's markTopics()): every subject shaded in one of two colours in turn, a bar
   // before its first word. The division is read the first time it is wanted.
   Topics? _topics;
+  Waqf? _waqfGuide;
+  bool _waqfAsked = false;
   PageGround _ground = PageGround.none;
 
   /// The reader's notes: what carries one is shaded on the page in the note's colour while «تمييز ما علّقت عليه» is
@@ -409,8 +417,25 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       '3' => .52,
       _ => .32,
     };
-    final topics = on ? _topics : null, noted = widget.store.get('nhl', '1') == '1' ? mine.noted : const <String, Color>{};
-    if (!identical(topics, _ground.topics) || strength != _ground.strength || !mapEquals(noted, _ground.noted)) _ground = PageGround(topics: topics, strength: strength, noted: noted);
+    // «مرشد»: al-Husary's stops, read once (with every ayah's number of words)
+    final wqOn = widget.store.get('waqf', '0') == '1';
+    if (wqOn && _waqfGuide == null && !_waqfAsked) {
+      _waqfAsked = true;
+      () async {
+        try {
+          final all = await widget.ayat.load(), j = await widget.content.json('data/waqf.json');
+          if (!mounted) return;
+          _waqfGuide = Waqf.parse(j, (a) => all.row(a)?.words.length ?? 0);
+          setState(_reground);
+        } catch (_) {
+          _waqfAsked = false; // (asked for again the next time a page is shown)
+        }
+      }();
+    }
+    final topics = on ? _topics : null, noted = widget.store.get('nhl', '1') == '1' ? mine.noted : const <String, Color>{}, waqf = wqOn ? _waqfGuide : null;
+    if (!identical(topics, _ground.topics) || strength != _ground.strength || !mapEquals(noted, _ground.noted) || !identical(waqf, _ground.waqf)) {
+      _ground = PageGround(topics: topics, strength: strength, noted: noted, waqf: waqf);
+    }
   }
 
   /// The ayat of a subject chosen among the page's subjects: the window closes and they are shaded on the page.
@@ -2531,6 +2556,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   web: _web,
                                   page: _page,
                                   openLink: widget.openLink,
+                                  projects: widget.projects,
+                                  offline: widget.offline,
                                 ),
                               ),
                             ),

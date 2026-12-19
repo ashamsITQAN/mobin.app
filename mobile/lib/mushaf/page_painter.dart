@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../audio/player.dart' show Following;
 import '../data/tajweed.dart';
 import '../data/topics.dart';
+import '../data/waqf.dart';
 import '../recite/tasmee.dart' show ReciteLit;
 import '../ui/colors.dart';
 import 'page_data.dart';
@@ -62,7 +63,7 @@ class MarkInk {
 /// the note's colour, a surah's banner and the page's number the same (the web app's markTopics() and paintNoted()).
 @immutable
 class PageGround {
-  const PageGround({this.topics, this.strength = .32, this.noted = const {}});
+  const PageGround({this.topics, this.strength = .32, this.noted = const {}, this.waqf});
   static const none = PageGround();
 
   /// The thematic division while the reader has it on.
@@ -75,7 +76,11 @@ class PageGround {
   /// The colour of each note, by the note's own name: "ayah:2:7", "word:2:7:3", "surah:2", "page:3".
   final Map<String, Color> noted;
 
-  bool get isEmpty => topics == null && noted.isEmpty;
+  /// «مرشد» while the reader has it on: the sentences of the ayat shaded in two tones in turn, and the subjects drawn as
+  /// lines under their words instead of shading.
+  final Waqf? waqf;
+
+  bool get isEmpty => topics == null && noted.isEmpty && waqf == null;
 
   /// The shade of a subject.
   Color topic(Topic t, MobinColors c) => t.odd ? c.topicB.withValues(alpha: strength * .8) : c.topicA.withValues(alpha: strength);
@@ -195,7 +200,8 @@ class PagePainter extends CustomPainter {
     canvas.translate(-vb.left, -vb.top);
     final ink = Paint()..color = colors.ink, gold = Paint()..color = colors.mark, accent = Paint()..color = colors.accent;
     final chosen = Set<MNode>.identity(); // the words whose ink is drawn in the accent colour
-    final rc = lit.recite, ground = rc != null ? PageGround.none : lit.ground, follow = lit.follow;
+    // (in the recitation the guide stays, and the reader's word is shaded over it)
+    final rc = lit.recite, ground = rc != null ? (lit.ground.waqf == null ? PageGround.none : PageGround(waqf: lit.ground.waqf)) : lit.ground, follow = lit.follow;
     MNode? said; // the word being recited: written in the paper's colour on the accent
     final faint = Set<MNode>.identity(); // the words of a passage hidden while the learner recites it
     PageHits? hits;
@@ -205,6 +211,8 @@ class PagePainter extends CustomPainter {
       // the first of: its ayah's note, a search's find, its own note, its being open, its subject, a finger on it
       // (the order the web app's rules come out in).
       final h = hits = PageHits.of(page, layout), tint = Paint()..color = colors.tint, strong = Paint()..color = colors.tintStrong;
+      if (ground.waqf case final wq?) _waqf(canvas, h, wq);
+      if (ground.waqf != null && ground.topics != null && rc == null) _topicLines(canvas, h, ground.topics!);
       for (final key in lit.ayahs) {
         for (final band in h.ayahBands(key)) {
           canvas.drawRRect(band, tint);
@@ -230,7 +238,7 @@ class PagePainter extends CustomPainter {
         final c? => Paint()..color = c.withValues(alpha: .42),
         _ => null,
       };
-      Paint? ofTopic(String ayah) => shades['t$ayah'] ??= switch (ground.topics?.ofKey(ayah)) {
+      Paint? ofTopic(String ayah) => shades['t$ayah'] ??= switch (ground.waqf != null ? null : ground.topics?.ofKey(ayah)) {
         final t? => Paint()..color = ground.topic(t, colors),
         _ => null,
       };
@@ -385,6 +393,57 @@ class PagePainter extends CustomPainter {
   /// The marks' flags, in points of the screen whatever the page's size: 17 high, as wide as their letter and 3 on
   /// each side (17 at least), rounded but for the corner that points down at the number, with a ring of the paper's
   /// colour 1.5 wide; standing on the number's top, 3 into it, the second of one ayah 19 to the right.
+  /// One box for each line a run of bands lies on, from its first to its last there (the web app's bandRows).
+  static List<Rect> _rows(Iterable<Rect> of) {
+    final rows = <Rect>[];
+    for (final r in of) {
+      final mid = r.center.dy, u = rows.indexWhere((x) => (x.center.dy - mid).abs() < r.height / 2);
+      if (u >= 0) {
+        rows[u] = rows[u].expandToInclude(r);
+      } else {
+        rows.add(r);
+      }
+    }
+    return rows;
+  }
+
+  // «مرشد»: each sentence of an ayah on its lines, in its tone, a little inside the line's channel
+  void _waqf(Canvas canvas, PageHits h, Waqf wq) {
+    final dark = colors.dark;
+    final a = Paint()..color = dark ? const Color.fromRGBO(134, 168, 242, .16) : const Color.fromRGBO(59, 111, 216, .13);
+    final b = Paint()..color = dark ? const Color.fromRGBO(104, 201, 150, .15) : const Color.fromRGBO(46, 157, 106, .15);
+    final ayat = <String, Map<int, Rect>>{};
+    for (final w in h.words) {
+      if (!wq.guide.containsKey(w.ayah)) continue;
+      ayat.putIfAbsent(w.ayah, () => {})[int.parse(w.word!.substring(w.ayah.length + 1))] = w.rect;
+    }
+    ayat.forEach((ayah, words) {
+      for (final (f, t, tone) in wq.sentences(ayah, words: words.keys.reduce((x, y) => x > y ? x : y))) {
+        for (final u in _rows([for (var n = f; n <= t; n++) ?words[n]])) {
+          final r = Rect.fromLTWH(u.left, u.top + u.height * .06, u.width, u.height * .88), rad = math.min(3.5 * PageHits.unit, u.height / 6);
+          canvas.drawRRect(RRect.fromRectAndRadius(r, Radius.circular(rad)), tone.isOdd ? b : a);
+        }
+      }
+    });
+  }
+
+  // with the guide on, each subject is a line under its words in its colour (the web app's topicLines)
+  void _topicLines(Canvas canvas, PageHits h, Topics topics) {
+    final by = <String, (int, List<Rect>)>{};
+    for (final x in [...h.words, ...h.marks]) {
+      final t = topics.ofKey(x.ayah);
+      if (t == null) continue;
+      by.putIfAbsent('${t.surah}:${t.index}', () => (t.index, [])).$2.add(x.rect);
+    }
+    for (final (i, rs) in by.values) {
+      final p = Paint()..color = i.isOdd ? colors.topicB : colors.topicA;
+      for (final u in _rows(rs)) {
+        final hh = math.max(1.2 * PageHits.unit, u.height * .09);
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(u.left, u.bottom - hh, u.width, hh), Radius.circular(hh / 2)), p);
+      }
+    }
+  }
+
   void _flags(Canvas canvas, Size size, double k) {
     final vb = layout.viewBox, dx = (size.width - vb.width * k) / 2, dy = (size.height - vb.height * k) / 2;
     final hits = PageHits.of(page, layout), at = <String, int>{};

@@ -14,6 +14,7 @@ class Project {
       name = j['name'] ?? '',
       groupName = j['groupName'],
       group = j['group'],
+      family = j['family'],
       short = j['short'],
       kind = j['kind'] ?? '',
       source = j['source'] ?? '',
@@ -30,7 +31,8 @@ class Project {
       mut = j['mut'] == true,
       player = j['player'] == true,
       topics = j['topics'] == true,
-      notes = j['notes'] == true;
+      notes = j['notes'] == true,
+      act = j['act'] == true;
 
   final String id, name, kind, source;
 
@@ -48,6 +50,10 @@ class Project {
   final Level level;
   final String? groupName, group, short, credit, lang;
 
+  /// The services of one work shown in several windows (the Mukhtasar: its tafsir, the surahs' aims, the pages'
+  /// benefits), set out together in the settings.
+  final String? family;
+
   /// Where its entries are: a file of the site for each page ("content/al-mokhtasar/{page}.json"), or one file for
   /// the whole mushaf, of which [field] names the part that is this service's.
   final String? file, field;
@@ -59,7 +65,10 @@ class Project {
 
   /// The ghareeb: it names the words it explains (they are coloured on the page).
   final bool marksWords;
-  final bool qiraat, tj, mut, player, topics, notes;
+  final bool qiraat, tj, mut, player, topics, notes, act;
+
+  /// Whether the app has anything to show of it yet (the settings say «(لم يُربط بعد)» of one that has not).
+  bool get linked => file != null || player || topics || surah != null || notes || act || mut;
 
   /// The tab it sits under by itself.
   String get home => group ?? id;

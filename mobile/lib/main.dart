@@ -15,6 +15,7 @@ import 'data/ayat.dart';
 import 'data/content.dart';
 import 'data/edition.dart';
 import 'data/meta.dart';
+import 'data/offline.dart';
 import 'data/projects.dart';
 import 'data/reminders.dart';
 import 'data/store.dart';
@@ -41,6 +42,8 @@ Future<void> main() async {
     // (nowhere to keep it: it is read from the site each time)
   }
   final site = SiteFiles(kept);
+  // «دون اتصال»: what the reader chose to keep, brought up to date with its sources after each start
+  final offline = Offline(kept, site.fetchNow);
   AudioOut audio;
   try {
     audio = PhoneAudio();
@@ -89,6 +92,7 @@ Future<void> main() async {
         mic: mic,
         sounds: sounds,
         soundFiles: soundFiles,
+        offline: offline,
         reciteSample: const bool.fromEnvironment('QURANLAB_SAMPLE'),
         // the plans' reminders: the phone's own notifications
         reminders: reminders,
@@ -104,6 +108,10 @@ Future<void> main() async {
         reboot: () => unawaited(start()),
       ),
     );
+    Timer(const Duration(seconds: 6), () async {
+      final have = await content.surahHave();
+      await offline.sync(projects, old: edition != null, have: (s) => have[s]);
+    });
   }
 
   await start();
