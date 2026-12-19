@@ -55,9 +55,10 @@ SHORT_GAP = 180                                 # between words of a line that i
 # the print begins line 13 of page 443 with it (Ahmad's page, 19 Dec 2026); on line 12 it ran the line over its width and
 # the words into one another, and left line 13 short. 8:6:10 «وَهُمْ» begins line 12 of page 177 (his page of 19 Dec; the source has «بَعْدَمَا» as one word, so 8:6 has 11 words there).
 # Words whose glyphs the page font groups otherwise than the source's code_v1 (word -> its number of glyphs in the font).
-# The codes of a page run in order; the font of page 254 draws 13:37:8 «بَعْدَ مَا» as two glyphs and 13:42:8 «جَمِيعًا ۖ» as
-# one, so the source gave every word between them the glyph of the word before it (Ahmad's page 254, 19 Dec 2026).
-CODE_COUNT = {'13:37:8': 2, '13:42:8': 1}
+# The codes of a page run in order; the font of page 254 draws 13:37:8 «بَعْدَ مَا» as two glyphs, so the source gave every
+# word after it the glyph of the word before it, and its last code (the mark of 13:42) was never drawn (Ahmad's page 254,
+# 19 Dec 2026). The page's codes are given out again in order, with the codes that follow the last one where more are needed.
+CODE_COUNT = {'13:37:8': 2}
 
 LINE_FIX = {'36:52:11': 13, '8:6:10': 12}
 
@@ -103,6 +104,9 @@ def build(cache, pub):
         if any(w['location'] in CODE_COUNT for v in verses for w in v['words']):   # regroup the page's codes (see CODE_COUNT)
             ws_ = [w for v in verses for w in v['words']]
             stream = [c for w in ws_ for c in w['code_v1'] if c != ' ']
+            need = sum(CODE_COUNT.get(w['location'], len([c for c in w['code_v1'] if c != ' '])) for w in ws_)
+            while len(stream) < need:
+                stream.append(chr(ord(stream[-1]) + 1)); assert ord(stream[-1]) in cmap, f'page {p} font has no {ord(stream[-1]):x}'
             at = 0
             for w in ws_:
                 own = [c for c in w['code_v1'] if c != ' ']
