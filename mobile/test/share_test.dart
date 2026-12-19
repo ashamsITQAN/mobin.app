@@ -3,11 +3,13 @@
 // made with Playwright by pressing «نسخ النص» in its own window).
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobin/app.dart';
+import 'package:mobin/mushaf/page_data.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
 import 'package:mobin/share/share_window.dart';
 import 'package:mobin/sheet/place_sheet.dart';
@@ -23,6 +25,10 @@ class FakeSender implements Sender {
     sent.add((name, mime, mime.startsWith('text/') ? utf8.decode(bytes) : ''));
     return 'shared';
   }
+
+  final printed = <(String, String)>[];
+  @override
+  Future<void> printDoc(String html, String name) async => printed.add((html, name));
 }
 
 void main() {
@@ -209,5 +215,78 @@ void main() {
     expect(pdf, contains('/Type /Pages /Count 1 '));
     expect(pdf, contains('/Width 1080 /Height 1528'));
     expect(pdf.trimRight(), endsWith('%%EOF'));
+  });
+
+  // «PDF نصي»: the document handed to the print window is the web app's printDoc, tag by tag; each ayah drawn as
+  // vector outlines, as wide and as framed as the web's, in the same colours.
+  testWidgets('«PDF نصي»: the document to print is the web\'s, ayah drawings included', (tester) async {
+    final sender = FakeSender(), want = jsonDecode(File('test/fixtures/print-docs.json').readAsStringSync()) as Map<String, dynamic>;
+    await boot(tester, sender);
+    reader(tester).open(ayah, Level.ayah);
+    await tester.pumpAndSettle();
+    await press(tester, 'sheet-share');
+    final svg = RegExp(r'<svg [^>]*viewBox="([^"]*)" width="([^"]*)">(.*?)</svg>');
+    for (final (name, steps) in [
+      ('one', <String>[]),
+      ('three', ['shr-count-3']),
+      ('bare', ['shr-kind-bare']),
+    ]) {
+      for (final s in steps) {
+        await press(tester, s);
+      }
+      await tester.ensureVisible(key('shr-print'));
+      await tester.pumpAndSettle();
+      final n = sender.printed.length;
+      await tester.tap(key('shr-print'));
+      for (var i = 0; i < 400 && sender.printed.length == n; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+      final w = want[name] as Map<String, dynamic>;
+      final (html, title) = sender.printed.last;
+      expect(window(tester).msg, w['msg'], reason: name);
+      expect(title, w['title'], reason: name);
+      // the fonts go in whole, each from the app's own files
+      for (final f in ['Amiri', 'Amiri Quran', 'IBM Plex Sans Arabic']) {
+        expect(html, contains('@font-face{font-family:"$f";'), reason: name);
+      }
+      final body = RegExp(r'<div id="printdoc">(.*)</div></body>', dotAll: true).firstMatch(html)![1]!;
+      // (widths to a hundredth of a per cent: the web's are of the drawing as laid out, cut to 64ths of a point)
+      final cut = RegExp(r'\[svg [0-9.]+%\]');
+      expect(body.replaceAllMapped(svg, (m) => '[svg]'), (w['html'] as String).replaceAll(cut, '[svg]'), reason: name);
+      final drawn = svg.allMatches(body).toList(), web = (w['svgs'] as List).cast<Map<String, dynamic>>();
+      expect(drawn.length, web.length, reason: name);
+      for (final (i, m) in drawn.indexed) {
+        // (the surah's name, from its first page, a framed one: its band reaches 2 points of the screen above and below
+        // its ink on the web, 2 units of the page here, as on the card; and the web measures it against that page's
+        // frame as drawn)
+        final hdr = name == 'bare' && i == 0;
+        final vb = m[1]!.split(' ').map(double.parse).toList(), wvb = (web[i]['vb'] as String).split(' ').map(double.parse).toList();
+        for (var j = 0; j < 4; j++) {
+          expect(vb[j], closeTo(wvb[j], hdr ? .75 : .05), reason: '$name svg $i viewBox');
+        }
+        expect(double.parse(m[2]!.replaceAll('%', '')), closeTo(double.parse((web[i]['w'] as String).replaceAll('%', '')), hdr ? .3 : .015), reason: '$name svg $i width');
+        final paths = RegExp(r'<path fill="(#[0-9a-f]{6})"').allMatches(m[3]!).toList();
+        expect({for (final p in paths) p[1]}, (web[i]['fills'] as List).toSet(), reason: '$name svg $i fills');
+        expect(RegExp(r' d="M[-0-9.]+ [-0-9.]+[LQCZM]').allMatches(m[3]!).length, paths.length, reason: '$name svg $i outlines');
+      }
+    }
+  });
+
+  test('an outline written for SVG is the outline drawn', () {
+    final page = MushafPage.parse(File('test/fixtures/003.mbn').readAsBytesSync());
+    var count = 0;
+    for (final n in page.root.all.where((n) => n.path != null).take(200)) {
+      final nums = RegExp(r'-?\d+(\.\d+)?').allMatches(n.svgPath!).map((m) => double.parse(m[0]!)).toList();
+      final xs = [for (var i = 0; i < nums.length; i += 2) nums[i]], ys = [for (var i = 1; i < nums.length; i += 2) nums[i]];
+      final b = n.path!.getBounds();
+      // (the control points of a curve may stand outside the ink; the ends of each step never do)
+      expect(xs.reduce(math.min), lessThanOrEqualTo(b.left + .002));
+      expect(xs.reduce(math.max), greaterThanOrEqualTo(b.right - .002));
+      expect(ys.reduce(math.min), lessThanOrEqualTo(b.top + .002));
+      expect(ys.reduce(math.max), greaterThanOrEqualTo(b.bottom - .002));
+      count++;
+    }
+    expect(count, 200);
   });
 }

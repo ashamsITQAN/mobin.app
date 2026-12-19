@@ -6,6 +6,8 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdf/pdf.dart' show PdfPageFormat;
+import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../audio/recitations.dart';
@@ -17,9 +19,11 @@ import 'share_card.dart';
 import 'share_doc.dart';
 import 'share_video.dart';
 
-/// Hands a file to the phone's sheet of sharing; says "shared", or "cancelled" when the reader closed it.
+/// Hands a file to the phone's sheet of sharing; says "shared", or "cancelled" when the reader closed it. And opens the
+/// phone's print window on a document ([printDoc]), where it is saved as a PDF.
 abstract class Sender {
   Future<String> send(Uint8List bytes, String name, String mime, {String? text});
+  Future<void> printDoc(String html, String name);
 }
 
 class PhoneSender implements Sender {
@@ -34,6 +38,18 @@ class PhoneSender implements Sender {
     );
     return r.status == ShareResultStatus.dismissed ? 'cancelled' : 'shared';
   }
+
+  // (the page made by the phone's own web view, as the browser makes it on the web; the document carries its margins.
+  // convertHtml is marked as going away, yet it is the only way to have the phone's web engine set the same HTML)
+  @override
+  Future<void> printDoc(String html, String name) async {
+    await Printing.layoutPdf(
+      name: name,
+      format: PdfPageFormat.a4,
+      // ignore: deprecated_member_use
+      onLayout: (f) => Printing.convertHtml(format: PdfPageFormat(f.width, f.height), html: html),
+    );
+  }
 }
 
 /// No sheet of sharing (tests, and a phone that has none): nothing goes out.
@@ -41,6 +57,8 @@ class NoSender implements Sender {
   const NoSender();
   @override
   Future<String> send(Uint8List bytes, String name, String mime, {String? text}) async => 'cancelled';
+  @override
+  Future<void> printDoc(String html, String name) async {}
 }
 
 /// What the window may offer besides the doc it opened with.
@@ -66,6 +84,7 @@ class ShareWindow extends StatefulWidget {
     required this.text,
     required this.sender,
     this.paint,
+    this.print,
     this.reciters,
     this.video,
     this.rvKept = '',
@@ -85,6 +104,9 @@ class ShareWindow extends StatefulWidget {
 
   /// The card of a doc (paintDoc): one picture of its own height (pageH 0), or the pages of a PDF.
   final Future<CardPaint> Function(ShareDoc d, int pageH)? paint;
+
+  /// The document of a doc to print (printDoc), as HTML.
+  final Future<String> Function(ShareDoc d)? print;
 
   /// The recitations timed for a surah, offered for a video of ayat shared alone (none: no such video).
   final Future<List<Reciter>> Function(int surah)? reciters;
@@ -234,6 +256,13 @@ class ShareWindowState extends State<ShareWindow> {
         } finally {
           if (mounted) setState(() => busy = null);
         }
+      }
+      if (kind == 'print') {
+        final make = widget.print;
+        if (make == null) return;
+        setState(() => msg = 'في نافذة الطباعة اختر الوجهة «حفظ بتنسيق PDF» ثم اضغط «حفظ».');
+        await widget.sender.printDoc(await make(d), d.name);
+        return;
       }
       final paint = widget.paint;
       if (paint == null) return;
@@ -459,7 +488,7 @@ class ShareWindowState extends State<ShareWindow> {
       _way('png', 'صورة PNG', 'بطاقة مصمّمة، تناسب واتساب وفيسبوك', off: widget.paint == null, disabled: pngOff),
       if (rv.isNotEmpty) _way('rv', 'فيديو بصوت القارئ', 'ملف MP4 يناسب واتساب وبقية التطبيقات: بطاقة الآيات وتلاوتها، وما يُتلى يتلوّن'),
       if (d?.voice != null && widget.video != null) _way('video', 'فيديو بتعليقك الصوتي', 'بطاقة الآية خلفيةً وصوتك عليها، يُنشر أو يُحفظ'),
-      _way('print', 'PDF نصي عالي الجودة', 'آيات متجهية ونص حقيقي وهوامش فعّالة؛ يُحفظ من نافذة الطباعة', off: true),
+      _way('print', 'PDF نصي عالي الجودة', 'آيات متجهية ونص حقيقي وهوامش فعّالة؛ يُحفظ من نافذة الطباعة', off: widget.print == null),
       _way('pdf', 'PDF سريع', 'صفحات مصوَّرة، ينزل بضغطة واحدة', off: widget.paint == null),
       _way('txt', 'ملف نصي', 'نص خالص يمكن تعديله'),
       _way('copy', 'نسخ النص', 'للصقه في أي مكان'),

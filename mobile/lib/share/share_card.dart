@@ -3,12 +3,14 @@
 // word by word in Amiri and justified, the link to what follows on a tinted band, the source, and the app's name. One
 // picture of its own height for «صورة»; pages of a fixed height for a PDF, each a picture, put together as the web
 // app's pdfOf() does (here each page's pixels go in deflated, where the web app's go as JPEG).
+import 'dart:convert';
 import 'dart:io' show ZLibCodec;
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart' show AssetBundle;
 
 import '../data/tajweed.dart';
 import '../mushaf/page_data.dart';
@@ -18,6 +20,8 @@ import '../mushaf/page_painter.dart' show PageMarks;
 import '../sheet/ayah_block.dart';
 import '../ui/colors.dart' show ar;
 import 'share_doc.dart';
+
+part 'print_doc.dart';
 
 /// What the card needs from the app: the pages of the mushaf, the colours of the page the ayah is on (the card wears
 /// only what the content is about), and whether the Quran's words are set apart in the text.
@@ -222,12 +226,8 @@ class _Piece {
   final double w, h;
   final boxes = <(String, int, Rect)>[];
 
-  void paint(Canvas g, Offset at, Paint Function(MNode word) wordInk, Paint? Function(MNode word, MNode path, int? letter) letterInk) {
-    g.save();
-    g.translate(at.dx, at.dy);
-    g.clipRect(Rect.fromLTWH(0, 0, w, h));
-    g.scale(w / view.width, h / view.height);
-    g.translate(-view.left, -view.top);
+  /// Each outline under the piece with the paint it is drawn in, in the order of the page.
+  void each(Paint Function(MNode word) wordInk, Paint? Function(MNode word, MNode path, int? letter) letterInk, void Function(MNode path, Paint p) out) {
     final gold = Paint()..color = _gold;
     void draw(MNode n, Paint p, MNode? word, int? at) {
       if (n.isWord) {
@@ -237,7 +237,7 @@ class _Piece {
       if (n.cls == 'banner') return;
       at = int.tryParse(n['data-at'] ?? '') ?? at;
       if (n.path != null) {
-        g.drawPath(n.path!, n['data-kind'] == 'ayah_mark_ornament' ? gold : ((word == null ? null : letterInk(word, n, at)) ?? p));
+        out(n, n['data-kind'] == 'ayah_mark_ornament' ? gold : ((word == null ? null : letterInk(word, n, at)) ?? p));
         return;
       }
       for (final c in n.children) {
@@ -249,6 +249,15 @@ class _Piece {
     for (final n in nodes) {
       draw(n, ink, null, null);
     }
+  }
+
+  void paint(Canvas g, Offset at, Paint Function(MNode word) wordInk, Paint? Function(MNode word, MNode path, int? letter) letterInk) {
+    g.save();
+    g.translate(at.dx, at.dy);
+    g.clipRect(Rect.fromLTWH(0, 0, w, h));
+    g.scale(w / view.width, h / view.height);
+    g.translate(-view.left, -view.top);
+    each(wordInk, letterInk, (n, p) => g.drawPath(n.path!, p));
     g.restore();
   }
 }
@@ -379,22 +388,7 @@ Future<CardPaint> paintDoc(ShareDoc d, CardArt art, {int pageH = 0, required int
   if (d.source.isNotEmpty) items.add(_Item(52, (g, y) => _fill(g, d.source, _plex(28, _green, FontWeight.w500), _w - _p, y + 34)));
   final sections = d.range != null ? const <ShareSection>[] : (d.sections ?? [ShareSection(key: d.ayah, page: d.page ?? 0, body: d.body)]);
   // what a single ayah marks (none for several ayat): the word, or the recurring phrases; and the tajweed colours
-  final mark = d.sections == null ? d.mark : '', marks = d.sections == null ? art.marks : PageMarks.none;
-  Paint wordInk(MNode w) {
-    final k = w['data-word-key'];
-    final kind = marks.words.contains(k) ? _kindInk[marks.kind] : null;
-    if (mark == 'sel' && k != null && k == d.word) return Paint()..color = kind ?? _selInk;
-    if (mark == 'mt' && marks.kind == 'mut' && kind != null) return Paint()..color = kind;
-    return Paint()..color = _ink;
-  }
-
-  Paint? letterInk(MNode w, MNode path, int? at) {
-    final k = w['data-word-key'];
-    if (mark == 'sel' && k != null && k == d.word) return null;
-    final cat = at == null ? null : marks.letters[k]?[at];
-    final c = cat == null ? null : tjColor(cat, dark: false);
-    return c == null ? null : (Paint()..color = c);
-  }
+  final (:wordInk, :letterInk) = _inksOf(d, art);
 
   for (final sec in sections) {
     final page = sec.key.isEmpty || sec.page == 0 ? null : await art.page(sec.page), ink = page == null ? null : AyahInk.of(page, sec.key);

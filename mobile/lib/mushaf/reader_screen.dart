@@ -1421,6 +1421,19 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     return paintDoc(d, art, pageH: pageH, pageOfAyah: (k) => all.row(k)?.page ?? 0);
   }
 
+  /// The document to print of what is shared (printDoc), in the app's own fonts.
+  Future<String> _sharePrint(ShareDoc d) async {
+    final all = await widget.ayat.load();
+    final quran = widget.store.get('ayat', '1') == '1';
+    final art = CardArt(page: widget.source.page, marks: d.page == null ? PageMarks.none : _marksFor(d.page!), ayat: quran);
+    return printHtml(
+      d,
+      art,
+      pageOfAyah: (k) => all.row(k)?.page ?? 0,
+      fonts: await PrintFonts.load(rootBundle, quran: quran),
+    );
+  }
+
   /// A video of what is shared (the web app's reciteVideo and videoOf), made in the app's own folder and handed back.
   Future<Uint8List> _shareVideo(ShareDoc d, String? reciter, void Function(double frac) onTick) async {
     final s = widget.sounds, files = widget.soundFiles, dir = files?.dir;
@@ -2805,7 +2818,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                               // (a phone held sideways: the whole screen but a margin, as the web app's landscape and max-height 520)
                               (room) => SizedBox(
                                 width: box.maxWidth > box.maxHeight && MediaQuery.sizeOf(context).height <= 520 ? box.maxWidth - 16 : math.min(520, box.maxWidth - 24),
-                                height: box.maxWidth > box.maxHeight && MediaQuery.sizeOf(context).height <= 520 ? math.min(box.maxHeight - 12, room) : math.min(math.min(box.maxHeight * .84, 780), room),
+                                height: box.maxWidth > box.maxHeight && MediaQuery.sizeOf(context).height <= 520
+                                    ? math.min(box.maxHeight - 12, room)
+                                    : math.min(math.min(box.maxHeight * .84, 780), room),
                                 child: PlaceSheet(
                                   place: _place!,
                                   level: _level,
@@ -3055,6 +3070,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     text: _shareText,
                                     sender: widget.sender ?? const NoSender(),
                                     paint: _sharePaint,
+                                    print: _sharePrint,
                                     reciters: (_) => recitations.reciters(),
                                     video: widget.sounds == null ? null : _shareVideo,
                                     rvKept: widget.store.get('rvreciter', ''),
@@ -3408,6 +3424,7 @@ class _ReciteSide implements TasmeeScreen {
     s._followed = ''; // (the word reached is looked for again on the page now shown)
     s._followWord();
   }
+
   @override
   void closeWindows() => s.close();
   @override

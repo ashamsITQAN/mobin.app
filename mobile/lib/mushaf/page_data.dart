@@ -17,6 +17,36 @@ class MNode {
   final Path? path;
   MNode? parent;
 
+  // (where the outline is written in the page's file, read again for [svgPath])
+  Uint8List? _src;
+  int _at = 0;
+  double _scale = 1;
+
+  /// The outline as the "d" of an SVG path, in page units (for the printed document).
+  String? get svgPath {
+    final b = _src;
+    if (b == null) return null;
+    final r = _Reader(b)..at = _at, out = StringBuffer();
+    var x = 0, y = 0;
+    String nx() => _num((x += r.z()) / _scale);
+    String ny() => _num((y += r.z()) / _scale);
+    for (var n = r.v(); n > 0; n--) {
+      switch (b[r.at++]) {
+        case 0:
+          out.write('M${nx()} ${ny()}');
+        case 1:
+          out.write('L${nx()} ${ny()}');
+        case 2:
+          out.write('Q${nx()} ${ny()} ${nx()} ${ny()}');
+        case 3:
+          out.write('C${nx()} ${ny()} ${nx()} ${ny()} ${nx()} ${ny()}');
+        case 4:
+          out.write('Z');
+      }
+    }
+    return out.toString();
+  }
+
   bool get isLine => cls == 'line';
   bool get isWord => cls == 'word';
   String? operator [](String name) => attrs[name];
@@ -72,6 +102,7 @@ class MushafPage {
       final box = x1 > x0 || y1 > y0 ? Rect.fromLTRB(x0 / 10000, y0 / 10000, x1 / 10000, y1 / 10000) : null;
       if (tag == 'path') {
         final p = Path()..fillType = attrs['fill-rule'] == 'nonzero' ? PathFillType.nonZero : PathFillType.evenOdd;
+        final from = r.at;
         var x = 0, y = 0;
         double nx() => (x += r.z()) / scale;
         double ny() => (y += r.z()) / scale;
@@ -95,7 +126,10 @@ class MushafPage {
               throw const FormatException('unknown outline step');
           }
         }
-        return MNode(tag, cls, attrs, box, const [], p);
+        return MNode(tag, cls, attrs, box, const [], p)
+          .._src = bytes
+          .._at = from
+          .._scale = scale;
       }
       final kids = List<MNode>.generate(r.v(), (_) => node());
       final n = MNode(tag, cls, attrs, box, kids, null);
@@ -107,6 +141,13 @@ class MushafPage {
 
     return MushafPage(number, w, h, node());
   }
+}
+
+/// A number as short as SVG takes it (at most 3 decimals, no trailing zeros).
+String _num(double v) {
+  var t = v.toStringAsFixed(3);
+  if (t.contains('.')) t = t.replaceFirst(RegExp(r'\.?0+$'), '');
+  return t == '-0' ? '0' : t;
 }
 
 class _Reader {
