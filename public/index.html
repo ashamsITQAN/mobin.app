@@ -7080,7 +7080,8 @@ async function backupLoad(file, note) {
    turns away and comes back the same day (Ahmad). Two pages side by side share the minute's time, so each needs a minute
    of its own. Each page counts once a day, with the letters of the ayat that begin on it (data/letters.json).
    The other counts (STAT_EV), each a plain number for the day:
-     ar ayat of the pages read (those that begin on them)   at ayat recited in «تسميع» (each read whole once a session)
+     ar ayat of the pages read by the eye (those that begin on them; not while «تسميع» is on)   at ayat recited in «تسميع»,
+     heard by the app (each read whole once a session)
      ah ayat heard from a reciter (each ayah once a session)   ls seconds of a reciter heard   pl letters of the pages read
      cv contents viewed, and c.<project id> the views of each content (the name of the content, never the place)
      sha an ayah shared alone   shr ayat shared with a reciter's voice   shc shared with a content or a note
@@ -7114,7 +7115,8 @@ function statFlush() { if (!statOn) return; statPlayCut(); const q = statAdd({})
 var statPages = [], statMs = { d: "" };
 function statSee(pages) { statPages = pages.slice(); }
 setInterval(async () => {
-  if (!statOn || document.visibilityState !== "visible" || !statPages.length || sheet.classList.contains("open") || document.querySelector(".modal.open")) return;
+  // (a page read in «تسميع» is recited, not read by the eye: its ayat are counted as recited, not here; Ahmad, 19 Dec 2026)
+  if (!statOn || document.visibilityState !== "visible" || !statPages.length || FOL.on || sheet.classList.contains("open") || document.querySelector(".modal.open")) return;
   if (statMs.d !== statDay()) statMs = { d: statDay() };
   const share = 1000 / statPages.length, ready = [];
   statPages.forEach((n) => { statMs[n] = (statMs[n] || 0) + share; if (statMs[n] >= 60000 && statMs[n] - share < 60000) ready.push(n); });
