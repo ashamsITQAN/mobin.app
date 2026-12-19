@@ -4576,7 +4576,7 @@ $("#idx-page").addEventListener("submit", (e) => { e.preventDefault(); const n =
 /* ---------- my bookmarks (one place each for memorising, reading and revising) and my notes ----------
    Kept on this device; a removed item stays as a dated tombstone so that syncing does not bring it back. */
 const KINDS = [["hifz", "ح", "الحفظ"], ["read", "ق", "القراءة"], ["rev", "م", "المراجعة"]];
-const GOOGLE_CLIENT_ID = "777166406494-smbg9a0tfged63te8ql1q97rmelc558t.apps.googleusercontent.com" || store.get("gcid", "");   // OAuth client id (public, not a secret) of the Google Cloud project that owns the Drive link
+const GOOGLE_CLIENT_ID = "211770488344-avd9qseh2p1nspfb18gidlg0frd6n775.apps.googleusercontent.com" || store.get("gcid", "");   // OAuth client id (public, not a secret) of the Google Cloud project that owns the Drive link (mobin-518204, on Ahmad's personal account since 19 Dec 2026)
 const readJ = (k) => { try { return JSON.parse(store.get(k, "{}")) || {}; } catch (e) { return {}; } };
 // Every date is given with its weekday, in the Hijri calendar (Umm al-Qura) and the Gregorian one together.
 const fmtDate = (ms) => {
