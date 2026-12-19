@@ -628,7 +628,7 @@ body.kb .modal{top:calc(var(--vvt,0px) + var(--vvh,100vh) / 2);max-height:calc(v
 #ts-bar #ts-fb,#ts-bar #ts-jump,#ts-bar #ts-imam{flex:none;padding:5px 8px;font-size:12.5px}
 #ts-bar #ts-imam[aria-pressed="true"]{border-width:2px;border-color:var(--accent);font-weight:700}
 #ts-bar #ts-imam[aria-pressed="true"]::before{content:"✓ "}   /* on: a mark and a bolder word, not the colour alone */
-body.imam #ts-eye,body.imam #ts-fb,body.imam #ts-jump{display:none}   /* the imam: the words stay in sight, and nothing to look at again */
+body.imam #ts-fb,body.imam #ts-jump{display:none}   /* the imam: nothing to look at again. The words are in sight when Fateh begins, and the eye hides them if he wishes (Ahmad, 19 Dec 2026) */
 #ts-eye .e-open,#ts-eye.show .e-shut{display:none}#ts-eye.show .e-open{display:inline}   /* the eye shows the state: open while the ayat are shown, shut while hidden (Ahmad) */
 body.ts-on #dock{display:none}   /* while reciting, the floating search button steps aside: the page is the reader's */
 /* the hints shown the first time: a ring round the thing spoken of, and a few words beside it */
@@ -1235,6 +1235,11 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <div class="opt"><h3><label for="set-tsmark">إخفاء أرقام الآيات أيضًا</label></h3><input id="set-tsmark" type="checkbox" class="sw"></div>
     <div class="opt"><h3><label for="set-tsstrict">التسميع الصارم</label></h3><input id="set-tsstrict" type="checkbox" class="sw"></div>
     <div class="opt"><h3><label for="set-tshint">تلقين الكلمة التالية</label></h3><input id="set-tshint" type="checkbox" class="sw"></div>
+    <div class="opt"><h3><label for="set-tsvoice">تلقين «فاتح» بصوت القارئ</label></h3><input id="set-tsvoice" type="checkbox" class="sw"></div>
+    <div class="opt" id="tsvoicew-row"><h3>السكوت قبل التلقين بالصوت</h3>
+      <div class="seg" id="seg-tsvoicew" role="group" aria-label="السكوت قبل التلقين بالصوت">
+        <button type="button" data-v="3">٣ ثوانٍ</button><button type="button" data-v="5">٥ ثوانٍ</button><button type="button" data-v="8">٨ ثوانٍ</button>
+      </div></div>
     <div class="opt"><h3><label for="set-tsfb">مواضع المراجعة بعد كل آية</label></h3><input id="set-tsfb" type="checkbox" class="sw"></div>
     <div class="opt"><h3><label for="set-tsrec">تسجيل جلساتي على هذا الجهاز</label></h3><input id="set-tsrec" type="checkbox" class="sw"></div>
     <p class="note">التسجيل ملف m4a بجودة ٩٦ كيلوبت في الثانية (نحو ٠٫٧ ميغابايت للدقيقة)؛ وفي المتصفحات التي لا تكتب m4a يُحفظ بصيغة webm أو ogg بالجودة نفسها. ولحفظ التسجيلات في نسختك الاحتياطية على Google Drive فعّل خيارها في قسم «بياناتي».</p>
@@ -1561,6 +1566,7 @@ const QID_BACK = (() => { try {
 const MOVE_IN = /^#move=/.test(location.hash) ? location.hash.slice(6) : null;
 if (MOVE_IN !== null) try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
 let tsHint = store.get("tshint", "1") === "1";   // prompt the next word when the reader stops or goes astray
+let tsVoice = store.get("tsvoice", "0") === "1", tsVoiceWait = ["3", "5", "8"].includes(store.get("tsvoicew", "5")) ? store.get("tsvoicew", "5") : "5";   // Fateh: the next phrase in a reciter's voice after a silence (Ahmad, 19 Dec 2026)
 let tsFb = store.get("tsfb", "1") === "1", tsRec = store.get("tsrec", "0") === "1";   // recitation: places to look at again after each ayah; keep a recording
 let tsHide = store.get("tshide", "1") === "1", tsNoMark = store.get("tsmark", "0") === "1";   // recitation: hide the words until read, and the ayah numbers too
 let tsStrict = store.get("tsstrict", "0") === "1";   // strict recitation (Ahmad, 13 Dec 2026): no word passed over, none shown before it is read
@@ -6088,6 +6094,35 @@ function folPageOn() {
   render().then(() => { FOL.turning = false; folPaint(false); const e = at(k); if (e && stage.scrollHeight > stage.clientHeight + 4) e.scrollIntoView({ block: "center" }); });
 }
 setInterval(folPageOn, 500);
+// Fateh's prompt in a reciter's voice (Ahmad, 19 Dec 2026): when the imam has fallen quiet for the time chosen while reading
+// (not after a takbir: the place is then held until he reads on, so no sound comes in the bowing or the prostration), the
+// phrase («جملة», the reciter's own breath group) that begins with the next word is played once, from that word to the
+// phrase's end: at the end of an ayah, the first phrase of the next. The reciter is the one chosen for listening when its
+// recitation is timed word by word in that surah, else the first that is. While it plays the microphone gives silence, so the
+// reciter is never followed as the imam.
+const FV = { pos: null, busy: false, audio: null };
+async function fvReciter(su) {
+  const have = await getJSON("data/timings.json").catch(() => ({}));
+  return [hz && hz.reciter, ...Object.keys(have)].find((id) => id && (have[id] || []).includes(su)) || null;
+}
+async function fvPrompt(pos) {
+  const r = FOL.rows[FOL.ug[pos]], su = r[0], ay = r[1], w = FOL.uw[pos] + 1, id = await fvReciter(su); if (!id) return;
+  const [f, t] = await Promise.all([loadFine(id, su), loadTrack(id, su)]);
+  const wd = f && (f.ayahs[ay] || []).find((x) => x[0] === w); if (!wd || !t || !t.url) return;
+  const grp = f.groups.find((x) => wd[1] >= x[0] && wd[1] < x[1]), st = wd[1], en = grp ? grp[1] : (f.ayahs[ay][f.ayahs[ay].length - 1] || wd)[2];
+  if (!imam || !FOL.on || FOL.pos !== pos || !mic) return;   // (the reading went on while the files were read)
+  const a = FV.audio || (FV.audio = new Audio()); a.preload = "auto";
+  if (a.dataset.url !== t.url) { a.src = t.url; a.dataset.url = t.url; await once(a, "loadedmetadata"); }
+  a.currentTime = st / 1000; const m = mic; m.mute = true;
+  try { await a.play(); await new Promise((res) => { const h = setInterval(() => { if (a.paused || a.currentTime * 1000 >= en || !FOL.on) { clearInterval(h); res(); } }, 40); }); }
+  finally { a.pause(); m.mute = false; m.loudAt = performance.now(); }
+}
+setInterval(() => {
+  if (!imam || !tsVoice || !FOL.on || !mic || FV.busy || FOL.pos == null || FOL.pos >= FOL.n || FOL.away || FOL.tbHold || !mic.loudAt) return;
+  if (FV.pos === FOL.pos || performance.now() - mic.loudAt < +tsVoiceWait * 1000) return;
+  const pos = FOL.pos; FV.pos = pos; FV.busy = true;   // (once at a place)
+  fvPrompt(pos).catch((e) => console.warn("[fateh voice]", e)).finally(() => { FV.busy = false; });
+}, 250);
 if (navigator.webdriver) window.__iqra = { FOL, folHeard: (d) => folHeard(d), folHint: () => folHint(), drive: (t) => { gToken = t; gExp = Date.now() + 3e6; }, recPut: (id, b) => recPut(id, b), recKeys: () => recKeys(), act: () => rawAct, sync: () => syncNow(true), paintDoc: (d, h) => paintDoc(d, h), open: (c, lv) => open(c, lv), shown: () => docShown(), track: (r, s) => loadTrack(r, s), audio: () => audio };   // for the automated tests only
 const folName = (g) => `${surahName(FOL.rows[g][0])}، الآية ${ar(FOL.rows[g][1])}`;
 function folAway(hit) {   // null: back on track; undefined: off the place, the other place not known yet; else the other place
@@ -6176,6 +6211,7 @@ function recStart(m) {
   }
 }
 function micTap(m, b) {   // one block of 2048 samples from the microphone
+  if (m.mute) { b = new Float32Array(b.length); if (m.sink) m.sink.push(b); else if (m.queue.length < 400) m.queue.push(b); return; }   // the reciter's prompt playing: heard as silence, never as the imam
   let sum = 0; for (let k = 0; k < b.length; k++) sum += b[k] * b[k];
   const rms = Math.sqrt(sum / b.length); m.rms = rms; m.level = Math.max(m.level * 0.997, rms);
   if (rms < Math.max(0.004, m.level * 0.1)) m.quietMs += (b.length / m.rate) * 1000; else { m.quietMs = 0; m.spoke = true; m.loudAt = performance.now(); }
@@ -6459,14 +6495,14 @@ $("#ts-fb").addEventListener("click", fbOpen);
 $("#fb-close").addEventListener("click", () => show($("#fb"), false));
 function imamSet(on) {
   if (on === imam) return;
-  imam = on; document.body.classList.toggle("imam", on); $("#ts-imam").setAttribute("aria-pressed", on ? "true" : "false");
+  imam = on; FV.pos = null; document.body.classList.toggle("imam", on); $("#ts-imam").setAttribute("aria-pressed", on ? "true" : "false");
   if (on) { imamHide = tsHide; tsHide = false; } else if (imamHide != null) { tsHide = imamHide; imamHide = null; }   // (the setting kept on the device is not changed)
   tsClasses(); FOL.hist = []; FOL.tk = null;
   if (on) { $("#ts-bar").classList.remove("away"); $("#ts-jump").hidden = true; if (FOL.away) FOL.away.shown = true; tsSay("فاتح: أظلّل ما تقرؤه، فإن تردّدت رأيت موضعك والكلمة التالية. وأبقى على موضعك في التكبير والركوع والسجود والفاتحة. أنهِ الجلسة بعد الصلاة."); }
   else if (FOL.on) tsSay(FOL.pos != null ? "أتابعك. تظهر الكلمات كلما قرأتها." : "");
 }
 $("#ts-imam").addEventListener("click", () => imamSet(!imam));
-$("#ts-eye").addEventListener("click", () => { tsHide = !tsHide; store.set("tshide", tsHide ? "1" : "0"); tsClasses(); });
+$("#ts-eye").addEventListener("click", () => { tsHide = !tsHide; if (!imam) store.set("tshide", tsHide ? "1" : "0"); tsClasses(); });   // (in Fateh, for this sitting only)
 $("#ts-act").addEventListener("click", () => { if (FOL.on) folStop(); openActivity(); });
 
 /* ---------- kept for use without a connection. The reader chooses packs (the mushaf, a tafsir…); their files go into a
@@ -6654,7 +6690,7 @@ const NEWS = [
     ["مرشد", "مرشد الوقف والابتداء بناءً على وقوف المصحف المعلّم للشيخ محمود خليل الحصري رحمه الله. يظلّل جمل الآيات التي وقف الشيخ داخلها: تأخذ كل جملة لونًا، فاقرأ حتى ينتهي اللون. وحيث يغمق اللون فذلك موضع إعادة: تقف على آخر الكلمات الغامقة، ثم تعود إلى أولها وتكمل حتى ينتهي اللون. شغّله من الإعدادات: «المظهر والتلوين» ← «مرشد»."],
   ] },
   { n: 31, d: "١١ ديسمبر ٢٠٢٦", items: [
-    ["فاتح، مرشد الإمام", "للإمام في التراويح وقيام الليل والنوافل، دون أن يلمس الشاشة: افتح التسميع، واضغط «فاتح» ثم «ابدأ التلاوة» قبل الصلاة. يتابع قراءتك كلمة كلمة والآيات ظاهرة، ويبقى على موضعك في التكبير والركوع والسجود، ولا يتبع الفاتحة بل يكمل بعدها من حيث وقفت أو من حيث تقرأ. لا رسائل ولا مراجعة ولا اهتزاز، وأنهِ الجلسة بعد الصلاة. ويحسن أن تصله بلاقط صغير على ثوبك. ولتحفظ تلاوتك في سجل الجلسات فعّل «الاحتفاظ بتسجيل صوتي لجلساتي» في الإعدادات."],
+    ["فاتح، مرشد الإمام", "للإمام في التراويح وقيام الليل والنوافل، دون أن يلمس الشاشة: افتح التسميع، واضغط «فاتح» ثم «ابدأ التلاوة» قبل الصلاة. يتابع قراءتك كلمة كلمة والآيات ظاهرة، ويبقى على موضعك في التكبير والركوع والسجود، ولا يتبع الفاتحة بل يكمل بعدها من حيث وقفت أو من حيث تقرأ. لا رسائل ولا مراجعة ولا اهتزاز، وأنهِ الجلسة بعد الصلاة. ويحسن أن تصله بلاقط صغير على ثوبك. ولتحفظ تلاوتك في سجل الجلسات فعّل «الاحتفاظ بتسجيل صوتي لجلساتي» في الإعدادات. وتستطيع أن تخفي الآيات بزر العين، وأن تفعّل في الإعدادات «تلقين «فاتح» بصوت القارئ»: إذا سكتّ أسمعك الجملة التالية."],
     ["متابعة الإعادة", "إذا أعدت كلمات من الآية التي تقرؤها أو من الآية قبلها (إلى سطرين فوق سطرك)، رجع التظليل معك إلى حيث أعدت، ثم مشى معك."],
   ] },
   { n: 29, d: "٨ ديسمبر ٢٠٢٦", items: [
@@ -7512,6 +7548,8 @@ $("#mine-copy").addEventListener("click", async () => copyText(await allText()))
 let setSec = "mushaf", setTab = "mokhtasar";   // the section of the panel, and inside "content" the kind of content
 $("#set-lang").addEventListener("change", (e) => { store.set("lang", e.target.value); });
 $("#set-tshint").addEventListener("change", (e) => { tsHint = e.target.checked; store.set("tshint", tsHint ? "1" : "0"); });
+$("#set-tsvoice").addEventListener("change", (e) => { tsVoice = e.target.checked; store.set("tsvoice", tsVoice ? "1" : "0"); paintSettings(); });
+$("#seg-tsvoicew").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; tsVoiceWait = b.dataset.v; store.set("tsvoicew", tsVoiceWait); paintSettings(); });
 $("#set-tsfb").addEventListener("change", (e) => { tsFb = e.target.checked; store.set("tsfb", tsFb ? "1" : "0"); });
 $("#set-tsrec").addEventListener("change", (e) => { tsRec = e.target.checked; store.set("tsrec", tsRec ? "1" : "0"); });
 $("#set-tshide").addEventListener("change", (e) => { tsHide = e.target.checked; store.set("tshide", tsHide ? "1" : "0"); tsClasses(); });
@@ -7543,6 +7581,8 @@ const SET_INFO = {
   "set-tsmark": "مع إخفاء الكلمات تختفي أرقام الآيات أيضًا، فلا تدلّك على نهاية الآية.",
   "set-tsstrict": "لا تتقدّم المتابعة حتى تقرأ الكلمة التي أنت عندها: إن تجاوزت كلمة، ولو واحدة، بقي موضعك عندها ولم يظهر ما بعدها، ونبّهك التطبيق لترجع إليها. ولا تظهر كلمة قبل أن تقرأها: الكلمات مخفية، ولا تلقين للكلمة التالية. في التسميع المعتاد تمرّ كلمة أو كلمتان لم يلتقطهما التطبيق، لأن أكثر ذلك أصوات فاتت النموذج؛ أما هنا فقد يقف بك عند كلمة قرأتها ولم يلتقطها جيدًا، فأعدها بوضوح.",
   "set-tshint": "إذا سكتّ ست ثوانٍ أو خرجت عن موضعك والكلمات مخفية، ظهرت الكلمة التالية لحظة ثم اختفت، كما يلقّن الشيخ. لا يعمل مع التسميع الصارم.",
+  "seg-tsvoicew": "كم ثانية يسكت الإمام وسط قراءته قبل أن يُسمعه التطبيق الجملة التالية بصوت القارئ.",
+  "set-tsvoice": "في «فاتح»: إذا سكت الإمام وسط قراءته أسمعه التطبيق بصوت قارئ الجملة التي تبدأ بالكلمة التالية، وإن سكت في آخر آية فأول جملة من الآية التالية. يعمل والآيات ظاهرة أو مخفية، فينفع المكفوف أيضًا. لا يلقّن بعد تكبيرة حتى يقرأ الإمام، ولا يلقّن الموضع الواحد مرتين، ولا يُحسب صوت القارئ قراءةً للإمام. القارئ هو الذي اخترته للاستماع إن كانت تلاوته مزمّنة بالكلمة، وإلا أول قارئ مزمّن بالكلمة. ويحسن أن تسمعه في سمّاعة أذن.",
   "set-tsfb": "بعد كل آية تقرؤها كاملة من أولها إلى آخرها مرة واحدة، يشير النموذج الآلي إلى مواضع قد تحتاج مراجعة. إرشاد لا حكم، والمرجع فيه شيخك.",
   "set-lang-row": "لغة «المختصر في تفسير القرآن الكريم» التي تظهر في نافذة الآية.",
   "set-rabt-row": "يُظهر مع المختصر بيان الربط بين الآية وما قبلها.",
@@ -7598,7 +7638,7 @@ function paintSettings() {
   WTAP_ALL.forEach(([id]) => { $("#wtap-" + id).checked = wtap.includes(id); });
   press("seg-ed", ED); press("seg-mode", mode); press("seg-theme", theme); press("seg-touch", touch); press("seg-dock", sheetDock); press("seg-tpi", tpi);
   $("#touch-hint").textContent = touch === "word" ? "لمس الكلمة يفتح ما يخصها، ولمس رأس الآية يفتح ما يخص الآية." : "لمس أي موضع في الآية يفتح ما يخصها كلها، ومعاني كلماتها تظهر مجتمعة في تبويب داخل نافذة الآية.";
-  $("#set-tsfb").checked = tsFb; $("#set-tsrec").checked = tsRec; $("#set-tshint").checked = tsHint;
+  $("#set-tsfb").checked = tsFb; $("#set-tsrec").checked = tsRec; $("#set-tshint").checked = tsHint; $("#set-tsvoice").checked = tsVoice; press("seg-tsvoicew", tsVoiceWait); $("#tsvoicew-row").hidden = !tsVoice;
   $("#set-nhl").checked = noteHl;
   $("#set-tshide").checked = tsHide; $("#set-tsmark").checked = tsNoMark; $("#set-tsstrict").checked = tsStrict; $("#set-ruku").checked = showRuku;
   { const ok = "wakeLock" in navigator || IOS_WAKE; $("#set-awake").checked = awake && ok; $("#set-awake").disabled = !ok; $("#awake-note").textContent = ok ? "لا تنطفئ الشاشة ما دام التطبيق ظاهرًا أمامك. قد يزيد استهلاك البطارية." : "متصفحك لا يدعم هذه الخاصية."; }
