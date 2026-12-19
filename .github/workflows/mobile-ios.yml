@@ -52,3 +52,31 @@ jobs:
             echo "::error title=ios-launch::not running after 30 s: $(tail -c 1500 launch.log | tr '\n' ' ')"
             exit 1
           fi
+  # The same app for a real iPhone, NOT signed: an .ipa that a tool on the owner's computer (Sideloadly on Windows) signs
+  # with his own Apple ID and installs over a cable. Apple's free signing lasts 7 days; nothing here is sent to Apple.
+  ios-device-unsigned:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "3.50.3", channel: stable, cache: true }
+      - name: Pages and index (the web app's own download and script)
+        run: mobile/tool/assets.sh
+      - name: Quran Lab key of the trial (from the repository's secret, never in the repository)
+        working-directory: mobile
+        env:
+          QURANLAB_KEY: ${{ secrets.QURANLAB_MOBILE_KEY_DEV }}
+        run: python3 -c 'import json,os;open("quranlab.json","w").write(json.dumps({"QURANLAB_KEY":os.environ.get("QURANLAB_KEY","")}))'
+      - name: Build for a real iPhone, unsigned
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter build ios --release --no-codesign --dart-define-from-file=quranlab.json
+      - name: The .ipa
+        working-directory: mobile/build/ios/iphoneos
+        run: |
+          mkdir Payload && cp -R Runner.app Payload/
+          zip -qry mobin-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: mobin-ios-unsigned-ipa, path: mobile/build/ios/iphoneos/mobin-unsigned.ipa, retention-days: 30 }
