@@ -4008,6 +4008,7 @@ R("submit").addEventListener("click", async () => {
     } else if (name === "throttled") rpMsg("أُرسلت بلاغات كثيرة في ساعة واحدة. انتظر قليلًا ثم أرسل، أو انسخ نص البلاغ.", true);
     else if (name === "invalid_contact_email") { R("email").focus(); rpMsg("لم يقبل فنار البريد" + said + ". صحّحه أو اتركه فارغًا.", true); }
     else if (["access_denied", "asset_not_found", "authentication_required", "invalid_api_key", "no_key"].includes(name)) rpMsg("لا يقبل فنار البلاغ عن هذا المحتوى من التطبيق الآن" + said + ". انسخ نص البلاغ وأرسله إلى فريق فنار.", true);
+    else if (!j && r.status === 404) rpMsg("خدمة إرسال البلاغات إلى فنار لم تُفعَّل بعد. انسخ نص البلاغ وأرسله إلى فريق فنار.", true);   // the app's go-between (the Cloudflare worker) is not there yet (Ahmad, 19 Dec 2026)
     else rpMsg("لم يقبل فنار البلاغ (" + r.status + ")" + said + ". يمكنك نسخ نصه.", true);
   } catch (e) { rpMsg("تعذّر الاتصال. بلاغك لم يُرسل؛ حاول ثانية أو انسخ نصه.", true); }
   R("submit").disabled = false;
