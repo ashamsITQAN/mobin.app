@@ -43,13 +43,14 @@ td.bar{min-width:120px}.bar i{display:inline-block;height:10px;background:var(--
 const STATS_URL = "https://mobin-stats.a-shams.workers.dev";
 const fmt = (n) => Math.round(n).toLocaleString("ar-EG");
 let all = [], ev = [], names = {}, span = 30;
-const MORE = [["ar", "آية مقروءة (في الصفحات المقروءة)"], ["at", "آية قُرئت في التسميع"], ["ah", "آية مسموعة من قارئ"], ["ls", "دقيقة استماع إلى قارئ", 60], ["pl", "حرف في الصفحات المقروءة"], ["cv", "مرة استعراض للمحتوى"], ["sha", "مشاركة آية فقط"], ["shr", "مشاركة آية مع صوت قارئها"], ["shc", "مشاركة آية مع محتوى أو تعليق"], ["nt", "تعليق مكتوب جديد"], ["nv", "تعليق صوتي مسجّل"], ["tg", "وسم أضافه القرّاء"], ["rp", "جلسة حفظ بالتكرار"]];
+const MORE = [["ls", "دقيقة استماع إلى قارئ", 60], ["pl", "حرف في الصفحات المقروءة"], ["cv", "مرة استعراض للمحتوى"], ["sha", "مشاركة آية فقط"], ["shr", "مشاركة آية مع صوت قارئها"], ["shc", "مشاركة آية مع محتوى أو تعليق"], ["nt", "تعليق مكتوب جديد"], ["nv", "تعليق صوتي مسجّل"], ["tg", "وسم أضافه القرّاء"], ["rp", "جلسة حفظ بالتكرار"]];
 function paint() {
   const days = all.slice(0, span), sum = (k) => days.reduce((t, d) => t + (d[k] || 0), 0);
-  const cards = [[sum("devices"), "زيارة (جهاز في يوم)"], [sum("opens"), "مرة فتح للتطبيق"], [sum("pages"), "صفحة مقروءة"], [sum("view_s") / 60, "دقيقة قراءة"], [sum("sessions"), "جلسة تسميع"], [sum("recite_s") / 60, "دقيقة تسميع"], [sum("letters"), "حرف مقروء في التسميع"]];
-  document.getElementById("cards").replaceChildren(...cards.map(([n, t]) => { const c = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span"); c.className = "card"; b.textContent = fmt(n); s.textContent = t; c.append(b, s); return c; }));
   const inSpan = new Set(days.map((d) => d.d)), tot = {};
   ev.forEach((x) => { if (inSpan.has(x.d)) tot[x.k] = (tot[x.k] || 0) + x.n; });
+  // the ayat read, heard and recited stand with the main counts (Ahmad, 19 Dec 2026; counted from that day)
+  const cards = [[sum("devices"), "زيارة (جهاز في يوم)"], [sum("opens"), "مرة فتح للتطبيق"], [tot.ar || 0, "آية مقروءة"], [tot.ah || 0, "آية مسموعة من قارئ"], [tot.at || 0, "آية متلوّة في التسميع"], [sum("pages"), "صفحة مقروءة"], [sum("view_s") / 60, "دقيقة قراءة"], [sum("sessions"), "جلسة تسميع"], [sum("recite_s") / 60, "دقيقة تسميع"], [sum("letters"), "حرف مقروء في التسميع"]];
+  document.getElementById("cards").replaceChildren(...cards.map(([n, t]) => { const c = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span"); c.className = "card"; b.textContent = fmt(n); s.textContent = t; c.append(b, s); return c; }));
   document.getElementById("more").replaceChildren(...MORE.map(([k, t, div]) => { const c = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span"); c.className = "card"; b.textContent = fmt((tot[k] || 0) / (div || 1)); s.textContent = t; c.append(b, s); return c; }));
   const views = Object.keys(tot).filter((k) => k.startsWith("c.")).map((k) => [k.slice(2), tot[k]]).sort((a, b) => b[1] - a[1]), vtop = Math.max(1, ...views.map((v) => v[1]));
   const ol = document.getElementById("top");
