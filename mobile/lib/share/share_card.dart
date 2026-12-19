@@ -26,11 +26,22 @@ part 'print_doc.dart';
 /// What the card needs from the app: the pages of the mushaf, the colours of the page the ayah is on (the card wears
 /// only what the content is about), and whether the Quran's words are set apart in the text.
 class CardArt {
-  const CardArt({required this.page, this.marks = PageMarks.none, this.ayat = true});
+  const CardArt({required this.page, this.marks = PageMarks.none, this.ayat = true, this.tj = const {}});
   final Future<MushafPage?> Function(int n) page;
   final PageMarks marks;
   final bool ayat;
+
+  /// While the page is coloured by tajweed: each word's coloured letters, on every page of what is shared (the web
+  /// app's inkAyah: a shared ayah wears the colours shown, as in the light mode — Ahmad, 19 Dec 2026).
+  final Map<String, Map<int, String>> tj;
 }
+
+/// The tajweed colour of a letter of the ayat shared alone (none: the word's own ink).
+Paint? Function(MNode w, MNode path, int? at) _tjInk(CardArt art) => (w, _, at) {
+  final c = at == null ? null : art.tj[w['data-word-key']]?[at];
+  final k = c == null ? null : tjColor(c, dark: false);
+  return k == null ? null : (Paint()..color = k);
+};
 
 class CardPaint {
   CardPaint(this.lines, this.pages, [this.boxes = const []]);
@@ -368,7 +379,7 @@ Future<CardPaint> paintDoc(ShareDoc d, CardArt art, {int pageH = 0, required int
                 ..style = PaintingStyle.stroke
                 ..strokeWidth = 2.5,
             );
-            x.paint(g, Offset((_w - x.w) / 2, y + 18), plain, (_, _, _) => null);
+            x.paint(g, Offset((_w - x.w) / 2, y + 18), plain, _tjInk(art));
           }),
         );
         items.add(_Item(22, (_, _) {}));
@@ -376,7 +387,7 @@ Future<CardPaint> paintDoc(ShareDoc d, CardArt art, {int pageH = 0, required int
         items.add(
           _Item(x.h + (kind == 'basm' ? 14 : 6), (g, y) {
             final at = Offset((_w - x.w) / 2, y);
-            x.paint(g, at, plain, (_, _, _) => null);
+            x.paint(g, at, plain, _tjInk(art));
             for (final (key, ayah, b) in x.boxes) {
               boxes.add(CardBox(key, ayah, si, b.shift(at), y + x.h));
             }

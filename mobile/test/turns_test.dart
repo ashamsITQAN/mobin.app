@@ -133,6 +133,23 @@ void main() {
     expect(toasts, isEmpty);
   });
 
+  test('the sheikh heard loud through the loudspeaker does not drown the learner: a softer voice is still heard (Ahmad, 19 Dec)', () async {
+    await make();
+    await r.start(turns);
+    await settle();
+    mic.line.speak(3000, amp: 20000); // the phone's loudspeaker beside its microphone, while the sheikh recites
+    await run(4240);
+    expect(r.phase, 'wait');
+    final take = ear.takes.single;
+    mic.line.speak(1000, amp: 1500); // the learner, many times softer
+    take.hear(ayah(2));
+    await run(120);
+    expect(r.levels.value, [5, 8, 10, 8, 5]);
+    mic.line.speak(800, loud: false);
+    await run(160);
+    expect(r.phase, 'play');
+  });
+
   test('a learner who stops long before the end is not kept waiting: six seconds of quiet end the turn', () async {
     await make();
     final take = await toTheTurn();

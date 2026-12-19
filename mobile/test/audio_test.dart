@@ -401,7 +401,12 @@ void main() {
       await listen(tester, place: const Place(page: 3, surah: 2, ayah: '2:13'));
       await press(tester, 'lis-toEnd');
       final r = reader(tester);
-      double scrolled() => tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('stage-scroll')), matching: find.byType(Scrollable)).first).position.pixels;
+      double scrolled() => tester
+          .state<ScrollableState>(
+            find.descendant(of: find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('stage-scroll')), matching: find.byType(Scrollable)).first,
+          )
+          .position
+          .pixels;
       await settle(tester);
       expect(scrolled(), greaterThan(100)); // (the ayah is low on the page: the page went up to show it)
       final at = scrolled();
@@ -410,7 +415,7 @@ void main() {
       }
       await settle(tester);
       expect(scrolled(), greaterThanOrEqualTo(at));
-      final mid = tester.getRect(find.byKey(const ValueKey('stage-scroll')));
+      final mid = tester.getRect(find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('stage-scroll')));
       final word = r.whereIs('2:14:1')!;
       expect(word.dy, inInclusiveRange(mid.top, mid.bottom));
     });

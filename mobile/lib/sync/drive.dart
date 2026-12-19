@@ -27,6 +27,8 @@ class GoogleQuiet implements Exception {
 
 /// The phone's own Google sign-in. Google knows the app by its identifier and the fingerprint of its signing key (an
 /// Android client of the Google Cloud project that owns the web app's client), and by the web app's client id here.
+/// That Android client was made by Ahmad on 19 Dec 2026 for the trial builds (mobin.app.preview, the trial key's SHA-1):
+/// 777166406494-q6e9nkc26dcmg5netme5v5qfghn9v6n8. The app does not name it: Google finds it by the two.
 class PhoneGoogle implements GoogleAuth {
   static const webClient = '777166406494-smbg9a0tfged63te8ql1q97rmelc558t.apps.googleusercontent.com';
   static const scopes = ['https://www.googleapis.com/auth/drive.appdata'];

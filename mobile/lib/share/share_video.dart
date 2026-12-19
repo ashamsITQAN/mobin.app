@@ -150,7 +150,7 @@ Future<Uint8List> _rgba(int w, int h, void Function(Canvas g) draw) async {
 Future<bool> reciteVideo(RecitedLayers layers, String audio, Sounds sounds, String path, {void Function(double frac)? onTick}) async {
   const fps = 15;
   final src = layers.card.pages.first, w = src.width, h = src.height + src.height % 2;
-  final job = await sounds.video(path, w: w, h: h, fps: fps, bitRate: 2500000, audio: audio, from: layers.st, to: layers.en);
+  final job = await sounds.video(path, w: w, h: h, fps: fps, bitRate: 6000000, audio: audio, from: layers.st, to: layers.en);
   var ok = false;
   try {
     final frames = math.max(1, ((layers.en - layers.st) / 1000 * fps).ceil());
@@ -173,7 +173,7 @@ Future<bool> reciteVideo(RecitedLayers layers, String audio, Sounds sounds, Stri
 Future<bool> voiceVideo(ui.Image src, String audio, int ms, Sounds sounds, String path, {void Function(double frac)? onTick}) async {
   const fps = 10, w = 1080;
   final h = math.min(1920, math.max(1080, src.height + src.height % 2));
-  final job = await sounds.video(path, w: w, h: h, fps: fps, bitRate: 1200000, audio: audio, from: 0, to: ms);
+  final job = await sounds.video(path, w: w, h: h, fps: fps, bitRate: 3000000, audio: audio, from: 0, to: ms);
   var ok = false;
   try {
     final k = math.min(w / src.width, h / src.height), dw = src.width * k, dh = src.height * k;

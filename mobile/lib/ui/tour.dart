@@ -165,9 +165,10 @@ class _TourLayerState extends State<TourLayer> with WidgetsBindingObserver {
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !t.on) return;
-      final e = spotOf(t.steps![t.at].spot);
+      final e = spotOf(t.steps![t.at].spot), r = e == null ? null : spotRect(e), me = context.findRenderObject();
       setState(() {
-        _ring = e == null ? null : spotRect(e);
+        // (measured on the screen; the layer may stand lower than the screen's top, under the phone's status bar)
+        _ring = r == null || me is! RenderBox || !me.hasSize ? r : Rect.fromPoints(me.globalToLocal(r.topLeft), me.globalToLocal(r.bottomRight));
         _asked = t.at;
         _of = t.steps;
       });
@@ -182,7 +183,7 @@ class _TourLayerState extends State<TourLayer> with WidgetsBindingObserver {
       // (until the step's widget is measured, the screen is held all the same)
       return Positioned.fill(child: t.on ? const AbsorbPointer() : const IgnorePointer());
     }
-    final screen = MediaQuery.sizeOf(context);
+    final me = context.findRenderObject(), screen = me is RenderBox && me.hasSize ? me.size : MediaQuery.sizeOf(context);
     final r = _ring!, top = math.max(2.0, r.top - 4), left = math.max(2.0, r.left - 4);
     final ring = Rect.fromLTWH(left, top, math.min(screen.width - 4 - left, r.width + 8), math.min(screen.height - 4 - top, r.height + 8));
     final step = t.steps![t.at], last = t.at == t.steps!.length - 1;
@@ -234,7 +235,7 @@ class _TourLayerState extends State<TourLayer> with WidgetsBindingObserver {
               child: TweenAnimationBuilder<Rect?>(
                 tween: RectTween(end: ring),
                 duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
-                builder: (context, r, _) => CustomPaint(painter: _Ring(r ?? ring, c.accent)),
+                builder: (context, r, _) => CustomPaint(key: const ValueKey('tour-ring'), painter: _Ring(r ?? ring, c.accent)),
               ),
             ),
             CustomSingleChildLayout(delegate: _CardPlace(ring), child: card),

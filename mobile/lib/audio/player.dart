@@ -802,7 +802,9 @@ class Recital extends ChangeNotifier {
       return;
     }
     q.take = take;
-    // (what the microphone heard while the sheikh recited is dropped)
+    // (what the microphone heard while the sheikh recited is dropped, and so is the loudness it learnt from him: on a
+    // phone the loudspeaker beside the microphone is far louder than the learner, whose voice was then taken for quiet,
+    // so the turn never ended — Ahmad, 19 Dec 2026)
     feed
       ..fresh(keepQueue: false)
       ..sink = take;

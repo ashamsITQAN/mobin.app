@@ -5,6 +5,7 @@ import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import io.flutter.plugin.common.MethodCall
@@ -175,17 +176,53 @@ class Mp4Job(
     private val v = ByteArray((w / 2) * (h / 2))
     private var frames = 0L
     private var any = false
+
+    /// The encoder and the mode it was given (for the self test's report).
+    var modeSaid = ""
+    private fun MediaFormat.getIntegerOr(k: String) = if (containsKey(k)) getInteger(k) else -1
     private val info = MediaCodec.BufferInfo()
 
     fun open() {
         cutAudio()
-        val f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h)
-        f.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
-        f.setInteger(MediaFormat.KEY_BIT_RATE, bitRate)
-        f.setInteger(MediaFormat.KEY_FRAME_RATE, fps)
-        f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
+        fun plain(): MediaFormat {
+            val f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h)
+            f.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+            f.setInteger(MediaFormat.KEY_BIT_RATE, bitRate)
+            f.setInteger(MediaFormat.KEY_FRAME_RATE, fps)
+            f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
+            return f
+        }
         video = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-        video.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        // A phone's own encoder, left to itself, keeps the baseline profile and a rate that blurs the card's writing
+        // (Ahmad, 19 Dec 2026: «جودة الفيديو ردئية جدا», the web's was sharp). So: the high profile where the encoder has
+        // it, and a quality held constant where it can hold one (the picture barely moves: a still card costs little),
+        // else a rate that varies. An encoder that refuses these is given the plain format.
+        val best = plain()
+        try {
+            val caps = video.codecInfo.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            caps.videoCapabilities?.bitrateRange?.let { best.setInteger(MediaFormat.KEY_BIT_RATE, it.clamp(bitRate)) }
+            caps.profileLevels.filter { it.profile == MediaCodecInfo.CodecProfileLevel.AVCProfileHigh }.maxByOrNull { it.level }?.let {
+                best.setInteger(MediaFormat.KEY_PROFILE, it.profile)
+                best.setInteger(MediaFormat.KEY_LEVEL, it.level)
+            }
+            val enc = caps.encoderCapabilities
+            if (Build.VERSION.SDK_INT >= 28 && enc.isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CQ)) {
+                best.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CQ)
+                val q = enc.qualityRange
+                best.setInteger(MediaFormat.KEY_QUALITY, q.lower + (q.upper - q.lower) * 9 / 10)
+            } else if (enc.isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)) {
+                best.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
+            }
+        } catch (e: Exception) {}
+        var used = best
+        try {
+            video.configure(best, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        } catch (e: Exception) {
+            video.reset()
+            used = plain()
+            video.configure(used, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        }
+        modeSaid = "${video.name} ${if (used.containsKey(MediaFormat.KEY_PROFILE)) "high" else "plain"} mode ${used.getIntegerOr(MediaFormat.KEY_BITRATE_MODE)}"
         video.start()
     }
 

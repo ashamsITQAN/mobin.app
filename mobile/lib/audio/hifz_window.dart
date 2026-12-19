@@ -736,22 +736,29 @@ class _Box extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(13, 10, 13, 11),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, (words, what)) in rows.indexed) ...[
-                    if (i > 0) const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(child: ExactText(words, style: ui.copyWith(fontSize: 14), lineHeight: 21, onPoint: true)),
-                        const SizedBox(width: 12),
-                        SizedBox(width: second, child: what),
+              // (the names keep 84 at least, the width they have on a phone 390 wide: on a narrower one the choices give
+              // way, else the names stood one word a line, «إخفاء / الآيات / وقت / الترديد» (Ahmad, 19 Dec))
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final col = math.max(0.0, math.min(second, box.maxWidth - 12 - 84));
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (i, (words, what)) in rows.indexed) ...[
+                        if (i > 0) const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(child: ExactText(words, style: ui.copyWith(fontSize: 14), lineHeight: 21, onPoint: true)),
+                            const SizedBox(width: 12),
+                            SizedBox(width: col, child: what),
+                          ],
+                        ),
                       ],
-                    ),
-                  ],
-                  if (under.isNotEmpty) const SizedBox(height: 8),
-                  ...under,
-                ],
+                      if (under.isNotEmpty) const SizedBox(height: 8),
+                      ...under,
+                    ],
+                  );
+                },
               ),
             ),
           ],

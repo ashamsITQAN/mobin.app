@@ -46,6 +46,28 @@ void main() {
     expect(reader(tester).place, isNotNull);
   });
 
+  // (Ahmad, 19 Dec: on his phone every ring stood lower than its part, by the height of the phone's status bar)
+  testWidgets('under the phone\'s status bar each ring stands round its own part', (tester) async {
+    tester.view.viewPadding = const FakeViewPadding(top: 102, bottom: 53);
+    tester.view.padding = const FakeViewPadding(top: 102, bottom: 53);
+    addTearDown(tester.view.resetViewPadding);
+    addTearDown(tester.view.resetPadding);
+    await pumpApp(tester, page: 3);
+    reader(tester).open(const Place(page: 3, surah: 2, ayah: '2:7'), Level.ayah);
+    await tester.pumpAndSettle();
+    await tester.tap(key('sheet-help'));
+    await tester.pumpAndSettle();
+    final tours = reader(tester).tours, n = tours.steps!.length;
+    for (var i = 0; i < n; i++) {
+      final at = tester.getTopLeft(key('tour')), ring = (tester.widget<CustomPaint>(key('tour-ring')).painter as dynamic).ring as Rect;
+      final part = spotRect(spotOf(tours.steps![tours.at].spot)!)!;
+      expect(ring.shift(at).center.dy, closeTo(part.center.dy, 4.5), reason: 'step ${i + 1}');
+      expect(ring.shift(at).center.dx, closeTo(part.center.dx, 4.5), reason: 'step ${i + 1}');
+      await tester.tap(key('tour-next'));
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('the device\'s back ends the round first, then closes the window', (tester) async {
     await pumpApp(tester, page: 3);
     reader(tester).open(const Place(page: 3, surah: 2, ayah: '2:7'), Level.ayah);

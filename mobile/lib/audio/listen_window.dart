@@ -329,6 +329,8 @@ class ListenWindowState extends State<ListenWindow> {
                               children: [
                                 label('التكرار'),
                                 const SizedBox(width: 8),
+                                SwitchWord(on: _repeat, colors: c, minWidth: 0),
+                                const SizedBox(width: 8),
                                 Semantics(
                                   toggled: _repeat,
                                   label: _repeat ? 'التكرار مفعّل' : 'التكرار متوقف',
@@ -472,6 +474,9 @@ class ListenWindowState extends State<ListenWindow> {
                   ],
                 ),
               ),
+              const SizedBox(width: 14),
+              SwitchWord(on: on, colors: c, minWidth: 0),
+              const SizedBox(width: 14),
               const SizedBox(width: 14),
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 3, 3, 3),

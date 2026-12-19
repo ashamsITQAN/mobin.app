@@ -389,23 +389,8 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
                 height: 32,
                 child: Row(
                   children: [
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minWidth: 43.2),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // (the state is said by a word and a tick, not by the switch's colour alone; the tick is
-                          // drawn, so it is the same sign on every device)
-                          Text(
-                            on ? 'مفعّل' : 'موقوف',
-                            key: ValueKey('st-$id'),
-                            style: _ui.copyWith(fontSize: 12, height: 1.5, color: on ? c.ink : c.muted, fontWeight: on ? FontWeight.w600 : FontWeight.w400),
-                          ),
-                          if (on) ...[const SizedBox(width: 4), CustomPaint(size: const Size(8.5, 18), painter: _TickSign(c.ink))],
-                        ],
-                      ),
-                    ),
+                    // (the state is said by a word and a tick, not by the switch's colour alone)
+                    SwitchWord(on: on, colors: c, wordKey: ValueKey('st-$id')),
                     const SizedBox(width: 11),
                     _Switch(on: on, colors: c),
                     const SizedBox(width: 4),
@@ -1659,27 +1644,6 @@ class _Switch extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// The tick after «مفعّل».
-class _TickSign extends CustomPainter {
-  const _TickSign(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) => canvas.drawPath(
-    Path()
-      ..moveTo(.7, 9.4)
-      ..lineTo(3.2, 11.9)
-      ..lineTo(8, 6.6),
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..color = color,
-  );
-
-  @override
-  bool shouldRepaint(_TickSign old) => old.color != color;
 }
 
 /// A small box to tick with its word after it, as a browser draws one.

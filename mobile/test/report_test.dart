@@ -19,7 +19,13 @@ void main() {
   Finder key(String k) => find.byKey(ValueKey(k));
   String said(WidgetTester tester, String k) => tester.widget<ExactText>(key(k)).text;
 
-  Future<List<http.Request>> open(WidgetTester tester, {int status = 201, Map<String, dynamic> answer = const {'id': 1, 'created': true}, Brightness brightness = Brightness.light}) async {
+  Future<List<http.Request>> open(
+    WidgetTester tester, {
+    int status = 201,
+    Map<String, dynamic> answer = const {'id': 1, 'created': true},
+    String? raw,
+    Brightness brightness = Brightness.light,
+  }) async {
     final sent = <http.Request>[];
     await pumpApp(
       tester,
@@ -28,7 +34,7 @@ void main() {
       more: const {'iqra-wmark': ''},
       web: MockClient((r) async {
         sent.add(r);
-        return http.Response.bytes(utf8.encode(jsonEncode(answer)), status, headers: {'content-type': 'application/json'});
+        return http.Response.bytes(utf8.encode(raw ?? jsonEncode(answer)), status, headers: {'content-type': raw == null ? 'application/json' : 'text/html'});
       }),
     );
     reader(tester).open(const Place(page: 3, surah: 2, ayah: '2:7'), Level.ayah);
@@ -94,5 +100,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(reader(tester).reportOpen, isFalse);
     expect(reader(tester).place, isNotNull);
+  });
+
+  testWidgets('no go-between at the address (a 404 that is not Fanar\'s answer): said in words, not as a number', (tester) async {
+    await open(tester, status: 404, raw: '<html>There is nothing here yet</html>');
+    await tester.enterText(key('rp-text'), 'وصف الخطأ هنا');
+    await send(tester);
+    expect(said(tester, 'rp-msg'), 'خدمة إرسال البلاغات إلى فنار لم تُفعَّل بعد. انسخ نص البلاغ وأرسله إلى فريق فنار.');
   });
 }

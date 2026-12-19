@@ -267,9 +267,13 @@ class BoxedPage extends StatelessWidget {
     this.onButtonDown,
     this.flow,
     this.body,
+    this.bare = false,
   });
   final int number;
   final Meta meta;
+
+  /// The page alone, without the line, the leaves and the shadow round it (a phone held sideways).
+  final bool bare;
   final PageSource source;
   final MobinColors colors;
   final double artHeight;
@@ -356,25 +360,30 @@ class BoxedPage extends StatelessWidget {
         width: widthFor(artHeight),
         height: grows ? null : heightFor(artHeight),
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: paper,
-            border: Border.all(color: line),
-            borderRadius: !joined
-                ? BorderRadius.circular(10)
-                : right
-                ? const BorderRadius.horizontal(right: Radius.circular(10))
-                : const BorderRadius.horizontal(left: Radius.circular(10)),
-            // the leaves under it, their edges on the outer side, and its shadow (.page.rt / .page.lt; the browser draws
-            // the first of its list on top, Flutter the last)
-            boxShadow: [
-              BoxShadow(color: const Color.fromRGBO(0, 0, 0, .22), offset: Offset(13 * side, 3), blurRadius: 11.26),
-              BoxShadow(color: line, offset: Offset(7 * side, 0)),
-              BoxShadow(color: paper, offset: Offset(6 * side, 0)),
-              BoxShadow(color: line, offset: Offset(4 * side, 0)),
-              BoxShadow(color: paper, offset: Offset(3 * side, 0)),
-              BoxShadow(color: line, offset: Offset(1 * side, 0)),
-            ],
-          ),
+          decoration: bare
+              ? BoxDecoration(
+                  color: paper,
+                  border: Border.all(color: paper),
+                )
+              : BoxDecoration(
+                  color: paper,
+                  border: Border.all(color: line),
+                  borderRadius: !joined
+                      ? BorderRadius.circular(10)
+                      : right
+                      ? const BorderRadius.horizontal(right: Radius.circular(10))
+                      : const BorderRadius.horizontal(left: Radius.circular(10)),
+                  // the leaves under it, their edges on the outer side, and its shadow (.page.rt / .page.lt; the browser draws
+                  // the first of its list on top, Flutter the last)
+                  boxShadow: [
+                    BoxShadow(color: const Color.fromRGBO(0, 0, 0, .22), offset: Offset(13 * side, 3), blurRadius: 11.26),
+                    BoxShadow(color: line, offset: Offset(7 * side, 0)),
+                    BoxShadow(color: paper, offset: Offset(6 * side, 0)),
+                    BoxShadow(color: line, offset: Offset(4 * side, 0)),
+                    BoxShadow(color: paper, offset: Offset(3 * side, 0)),
+                    BoxShadow(color: line, offset: Offset(1 * side, 0)),
+                  ],
+                ),
           child: FutureBuilder<MushafPage>(
             future: source.page(number),
             initialData: source.peek(number),

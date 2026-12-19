@@ -35,8 +35,15 @@ class MicFeed {
   int get rate => line.rate;
 
   /// A new take begins: what was heard before it is forgotten.
+  /// With [keepQueue] false nothing of before is kept: not the waiting blocks, not the block half filled, and not the
+  /// loudness learnt from them (the sheikh through the loudspeaker, far louder than the learner who comes next).
   void fresh({bool keepQueue = true}) {
-    if (!keepQueue) queue.clear();
+    if (!keepQueue) {
+      queue.clear();
+      _block = null;
+      _filled = 0;
+      level = 0;
+    }
     quietMs = 0;
     spoke = false;
   }

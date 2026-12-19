@@ -5,10 +5,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'dart:ui' as ui;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobin/app.dart';
+import 'package:mobin/data/tajweed.dart';
 import 'package:mobin/mushaf/page_data.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
 import 'package:mobin/share/share_window.dart';
@@ -289,4 +292,32 @@ void main() {
     }
     expect(count, 200);
   });
+
+  // While the page wears the tajweed colours, the ayat shared alone wear them too, as the web app shares what is shown
+  // (Ahmad, 19 Dec 2026: the app shared them in black).
+  for (final wmark in ['tj', '']) {
+    testWidgets('ayat alone shared with the tajweed colouring ${wmark.isEmpty ? 'off: in ink' : 'on: in its colours'}', (tester) async {
+      await boot(tester, FakeSender(), more: {'iqra-wmark': wmark});
+      reader(tester).open(ayah, Level.ayah);
+      await tester.pumpAndSettle();
+      await press(tester, 'sheet-share');
+      await press(tester, 'shr-kind-bare');
+      await previewed(tester);
+      final png = window(tester).png!;
+      final rgba = (await tester.runAsync(() async {
+        final codec = await ui.instantiateImageCodec(png), im = (await codec.getNextFrame()).image;
+        return (await im.toByteData(format: ui.ImageByteFormat.rawRgba))!.buffer.asUint8List();
+      }))!;
+      final colours = {for (final (light, _) in tjColors.values) (light.r * 255).round() << 16 | (light.g * 255).round() << 8 | (light.b * 255).round()};
+      var n = 0;
+      for (var i = 0; i < rgba.length; i += 4) {
+        if (colours.contains(rgba[i] << 16 | rgba[i + 1] << 8 | rgba[i + 2])) n++;
+      }
+      if (wmark == 'tj') {
+        expect(n, greaterThan(200));
+      } else {
+        expect(n, lessThan(20));
+      }
+    });
+  }
 }

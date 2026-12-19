@@ -134,7 +134,7 @@ Future<String> printHtml(ShareDoc d, CardArt art, {required int Function(String 
     final got = await _rangeStrips(r, art.page, pageOfAyah);
     cell.write('<div class="mushaf">');
     for (final (kind, x) in got.strips) {
-      final svg = _svgOf(x, x.w / (_inner - 80) * 100, plain, (_, _, _) => null);
+      final svg = _svgOf(x, x.w / (_inner - 80) * 100, plain, _tjInk(art));
       cell.write(kind == 'hdr' ? '<div class="hdr">$svg</div>' : svg);
     }
     cell.write('</div>');
@@ -191,7 +191,7 @@ Future<String> printHtml(ShareDoc d, CardArt art, {required int Function(String 
   Paint? letterInk(MNode w, MNode path, int? at) {
     final k = w['data-word-key'];
     if (mark == 'sel' && k != null && k == d.word) return null;
-    final cat = at == null ? null : marks.letters[k]?[at];
+    final cat = at == null ? null : (marks.letters[k] ?? art.tj[k])?[at];
     final c = cat == null ? null : tjColor(cat, dark: false);
     return c == null ? null : (Paint()..color = c);
   }

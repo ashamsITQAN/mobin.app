@@ -193,6 +193,54 @@ class SlideSwitch extends StatelessWidget {
   );
 }
 
+/// «مفعّل ✓» or «موقوف» beside a switch (the web app's .tile-st): its state in a word, not by the switch's colour and side
+/// alone. The tick is drawn, so it is the same sign on every device. [minWidth] is the web's 3.6em; 0 where the web sets none.
+class SwitchWord extends StatelessWidget {
+  const SwitchWord({super.key, required this.on, required this.colors, this.minWidth = 43.2, this.wordKey});
+  final bool on;
+  final Key? wordKey;
+  final MobinColors colors;
+  final double minWidth;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(minWidth: minWidth),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          on ? 'مفعّل' : 'موقوف',
+          key: wordKey,
+          style: TextStyle(fontFamily: windowFace, fontSize: 12, height: 1.5, color: on ? colors.ink : colors.muted, fontWeight: on ? FontWeight.w600 : FontWeight.w400),
+        ),
+        if (on) ...[const SizedBox(width: 4), CustomPaint(size: const Size(8.5, 18), painter: _TickSign(colors.ink))],
+      ],
+    ),
+  );
+}
+
+/// The tick after «مفعّل».
+class _TickSign extends CustomPainter {
+  const _TickSign(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawPath(
+    Path()
+      ..moveTo(.7, 9.4)
+      ..lineTo(3.2, 11.9)
+      ..lineTo(8, 6.6),
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = color,
+  );
+
+  @override
+  bool shouldRepaint(_TickSign old) => old.color != color;
+}
+
 /// The small arrow of a box that opens a list.
 class Chevron extends CustomPainter {
   Chevron(this.color);

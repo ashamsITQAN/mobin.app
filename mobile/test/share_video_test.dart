@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobin/media/sounds.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
+import 'package:mobin/audio/reciter_list.dart';
 import 'package:mobin/share/share_window.dart';
 import 'package:mobin/sheet/place_sheet.dart';
 
@@ -59,6 +60,17 @@ void main() {
     expect(key('shr-rv-row'), findsOneWidget);
     expect(window(tester).rc, '11');
     expect(window(tester).rv.every((r) => r.timedIn(2)), isTrue);
+    // the reciter as in every other list of them: the source and how far it is timed under the name (Ahmad, 19 Dec 2026)
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: key('shr-rv-reciter'), matching: find.textContaining('مزمّنة على مستوى', findRichText: true)), findsOneWidget);
+    await tester.ensureVisible(key('shr-rv-reciter'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('shr-rv-reciter'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReciterList), findsOneWidget);
+    await tester.tap(key('rp-11'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReciterList), findsNothing);
 
     await tester.ensureVisible(key('shr-rv'));
     await tester.pumpAndSettle();

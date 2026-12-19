@@ -183,6 +183,9 @@ class _Down {
   bool leafAsked = false;
   Future<Leaf?>? leaf;
   int ldir = 0;
+
+  /// Where a page that scrolls up and down stood as the finger came down: at its top, at its foot (or neither).
+  bool atTop = true, atFoot = true;
 }
 
 /// A finger that came down on the writing: what is under it, and the two moments that follow if it stays.
@@ -1414,10 +1417,35 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     if (d != null && mounted) openShare(d, const ShareChoices());
   }
 
+  /// While the page is coloured by tajweed: the coloured letters of every page what is shared stands on (the web app's
+  /// inkAyah shares the colours shown: Ahmad, 19 Dec 2026).
+  Future<Map<String, Map<int, String>>> _shareTj(ShareDoc d, int Function(String key) pageOfAyah) async {
+    final pages = <int>{
+      if (d.range case final r?)
+        for (var a = r.from; a <= r.to; a++) pageOfAyah('${r.surah}:$a'),
+      for (final s in d.sections ?? const <ShareSection>[]) s.page,
+      ?d.page,
+    }..remove(0);
+    final out = <String, Map<int, String>>{};
+    for (final p in pages) {
+      try {
+        out.addAll((await _tajweedOf(p))?.letters ?? const {});
+      } catch (_) {
+        // (that page's colours could not be read: its letters stay in ink)
+      }
+    }
+    return out;
+  }
+
   /// The card of what is shared: the ayah wears the colours of its page that the content is about.
   Future<CardPaint> _sharePaint(ShareDoc d, int pageH) async {
     final all = await widget.ayat.load();
-    final art = CardArt(page: widget.source.page, marks: d.page == null ? PageMarks.none : _marksFor(d.page!), ayat: widget.store.get('ayat', '1') == '1');
+    final art = CardArt(
+      page: widget.source.page,
+      marks: d.page == null ? PageMarks.none : _marksFor(d.page!),
+      ayat: widget.store.get('ayat', '1') == '1',
+      tj: widget.store.wordMark == 'tj' ? await _shareTj(d, (k) => all.row(k)?.page ?? 0) : const {},
+    );
     return paintDoc(d, art, pageH: pageH, pageOfAyah: (k) => all.row(k)?.page ?? 0);
   }
 
@@ -1425,7 +1453,12 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   Future<String> _sharePrint(ShareDoc d) async {
     final all = await widget.ayat.load();
     final quran = widget.store.get('ayat', '1') == '1';
-    final art = CardArt(page: widget.source.page, marks: d.page == null ? PageMarks.none : _marksFor(d.page!), ayat: quran);
+    final art = CardArt(
+      page: widget.source.page,
+      marks: d.page == null ? PageMarks.none : _marksFor(d.page!),
+      ayat: quran,
+      tj: widget.store.wordMark == 'tj' ? await _shareTj(d, (k) => all.row(k)?.page ?? 0) : const {},
+    );
     return printHtml(
       d,
       art,
@@ -2206,6 +2239,12 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     _pointers++;
     if (_pointers == 1 && !_busy) {
       _down = _Down(e.position, e.timeStamp);
+      if (_stageScroll.hasClients && _stageScroll.position.maxScrollExtent > 4) {
+        final p = _stageScroll.position;
+        _down!
+          ..atTop = p.pixels <= p.minScrollExtent + 1
+          ..atFoot = p.pixels >= p.maxScrollExtent - 1;
+      }
       if (!_onButton) _pressStart(e.position);
     } else {
       _pressEnd();
@@ -2265,11 +2304,12 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       }
       // a quick swipe up or down, not from the screen's edges (the system's own gestures)
       final h = MediaQuery.sizeOf(context).height;
-      // (not where the page scrolls up and down: its swipe is for scrolling)
-      final scrolls = _stageScroll.hasClients && _stageScroll.position.maxScrollExtent > 4;
-      if (ms <= 700 && dy.abs() >= 70 && dy.abs() >= dx.abs() * 1.5 && d.at.dy >= 40 && d.at.dy <= h - 40 && !scrolls) {
-        if (dy < 0 && !_full) setFull(true);
-        if (dy > 0 && _full) setFull(false);
+      // (where the page scrolls up and down, a phone held sideways, its swipe is for scrolling: only one made at its
+      // foot goes into full screen, and one made at its top comes out of it; Ahmad, 19 Dec: «لا يمكن الخروج من وضع ملء
+      // الشاشة في الوضع الأفقي»)
+      if (ms <= 700 && dy.abs() >= 70 && dy.abs() >= dx.abs() * 1.5 && d.at.dy >= 40 && d.at.dy <= h - 40) {
+        if (dy < 0 && !_full && d.atFoot) setFull(true);
+        if (dy > 0 && _full && d.atTop) setFull(false);
       }
       return;
     }
@@ -3075,6 +3115,11 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     video: widget.sounds == null ? null : _shareVideo,
                                     rvKept: widget.store.get('rvreciter', ''),
                                     onRv: (v) => widget.store.set('rvreciter', v),
+                                    timed: () async {
+                                      final fine = await recitations.fineSurahs().catchError((Object _) => const <String, List<int>>{});
+                                      return (r) => timedDownTo(r, fine[r.id] ?? const [], (s) => widget.meta.surahs[s]!.name);
+                                    },
+                                    onReciters: _openReciters,
                                     onChoices: _openChoices,
                                     onClose: closeShare,
                                   ),
@@ -3295,6 +3340,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   /// «شكل الكتاب» is on.
   Widget _boxedStage(BoxConstraints stage, MobinColors c) {
     final screen = MediaQuery.sizeOf(context), short = TopBar.shortFor(screen);
+    final sideways = screen.width > screen.height, tabletSide = sideways && screen.shortestSide >= 600;
+    // a phone held sideways: the mushaf's page alone, without the box that makes it a book's leaf (the web app's
+    // phoneDev(); Ahmad, 19 Dec: the page's edges are for a tablet)
+    final bare = sideways && screen.shortestSide < 600;
     final top = _barRoom, foot = _foot, room = stage.maxHeight - top - foot;
     final w = stage.maxWidth - (_full ? 18 : 32), h = room - (_full ? 14 : 20);
     final mode = widget.store.get('mode', 'auto'), fitTwo = ((w - 6) / 2 - 14) / BoxedPage.ratio, two = math.min(h - 99, fitTwo);
@@ -3310,6 +3359,11 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     } else if (mode == 'auto' && w >= 700 && two >= 360) {
       _cols = 2;
       art = two;
+    } else if (tabletSide && mode != '1' && w >= 700) {
+      // a tablet held sideways shows the two pages of the open mushaf, «تلقائي» or «صفحتان», each as tall as the
+      // screen allows (Ahmad, 19 Dec)
+      _cols = 2;
+      art = math.min(fitTwo, h - 99);
     } else {
       _cols = 1;
       art = (math.min(w, 620) - 14) / BoxedPage.ratio;
@@ -3327,8 +3381,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       source: widget.source,
       colors: c,
       artHeight: art,
-      spine: spine,
+      spine: spine && !bare,
       joined: joined,
+      bare: bare,
       marked: _marked(n),
       onMark: () => pageMark(n),
       lit: _lit(n),
@@ -3378,10 +3433,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     return Padding(
       padding: EdgeInsets.only(top: top, bottom: foot),
       child: ColoredBox(
-        color: c.bg,
+        color: bare ? c.paper : c.bg,
         child: SingleChildScrollView(
-          // (a page turned in a view that scrolls starts at its top)
-          key: scrolls ? ValueKey('stage-scroll-$_page') : const ValueKey('stage-scroll'),
+          // (a page turned starts at its top, also a printed page taller than the screen, held sideways: Ahmad, 19 Dec)
+          key: ValueKey('stage-scroll-$_start'),
           controller: _stageScroll, // (also a printed page taller than the screen, held sideways)
           padding: pad,
           // (in the middle of the stage on whole points, as the browser sets the pages by their margins, auto: half

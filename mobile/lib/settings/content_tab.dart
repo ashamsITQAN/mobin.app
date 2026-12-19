@@ -238,7 +238,9 @@ mixin _ContentTab on State<SettingsSheet> {
         child: Row(
           children: [
             Expanded(child: ExactText(name, style: _ui.copyWith(fontSize: 14), lineHeight: 21)),
-            const SizedBox(width: 13),
+            const SizedBox(width: 10),
+            SwitchWord(on: on, colors: c),
+            const SizedBox(width: 11),
             _Switch(on: on, colors: c),
             const SizedBox(width: 4),
           ],

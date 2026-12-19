@@ -162,6 +162,9 @@ class ReportWindowState extends State<ReportWindow> {
         _say('لم يقبل فنار البريد$said. صحّحه أو اتركه فارغًا.', bad: true);
       } else if (const ['access_denied', 'asset_not_found', 'authentication_required', 'invalid_api_key', 'no_key'].contains(name)) {
         _say('لا يقبل فنار البلاغ عن هذا المحتوى من التطبيق الآن$said. انسخ نص البلاغ وأرسله إلى فريق فنار.', bad: true);
+      } else if (j == null && status == 404) {
+        // the app's go-between (the Cloudflare worker) is not there yet (Ahmad, 19 Dec 2026)
+        _say('خدمة إرسال البلاغات إلى فنار لم تُفعَّل بعد. انسخ نص البلاغ وأرسله إلى فريق فنار.', bad: true);
       } else {
         _say('لم يقبل فنار البلاغ ($status)$said. يمكنك نسخ نصه.', bad: true);
       }

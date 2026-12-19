@@ -10,6 +10,7 @@ import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../audio/reciter_list.dart';
 import '../audio/recitations.dart';
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
@@ -89,6 +90,8 @@ class ShareWindow extends StatefulWidget {
     this.video,
     this.rvKept = '',
     this.onRv,
+    this.timed,
+    this.onReciters,
     required this.onChoices,
     required this.onClose,
   });
@@ -118,6 +121,10 @@ class ShareWindow extends StatefulWidget {
   /// The reciter chosen last time (rvreciter), and the one chosen now.
   final String rvKept;
   final ValueChanged<String>? onRv;
+
+  /// «مزمّنة على مستوى …» of each reciter (read once the list is), and the list of reciters over the window (recPicker).
+  final Future<String Function(Reciter r)> Function()? timed;
+  final void Function(List<Reciter> list, String chosen, String Function(Reciter r) timed, ValueChanged<String> onPick)? onReciters;
 
   /// A list of choices over the window (a select).
   final void Function(String label, List<(String, String)> choices, String chosen, ValueChanged<String> onPick) onChoices;
@@ -150,6 +157,7 @@ class ShareWindowState extends State<ShareWindow> {
   /// The reciters offered for a video of the ayat (rvFill), and the one chosen.
   List<Reciter> rv = const [];
   late String rc = widget.rvKept;
+  String Function(Reciter r) _timed = (r) => timedDownTo(r, const [], (_) => '');
 
   /// The video being made: how far it is (none: nothing is being made).
   double? busy;
@@ -160,7 +168,10 @@ class ShareWindowState extends State<ShareWindow> {
     if (!ok || list == null) return;
     final got = (await list(r.surah).catchError((Object _) => <Reciter>[])).where((x) => x.timedIn(r.surah)).toList();
     if (!mounted || d != doc || got.isEmpty) return;
+    final said = await (widget.timed?.call() ?? Future.value(_timed)).catchError((Object _) => _timed);
+    if (!mounted || d != doc) return;
     setState(() {
+      _timed = said;
       rv = got;
       if (!got.any((x) => x.id == rc)) rc = got.first.id;
     });
@@ -187,7 +198,14 @@ class ShareWindowState extends State<ShareWindow> {
     if (d == null || paint == null || (d.range?.lines ?? 0) > rangePngLines) return;
     try {
       final r = await paint(d, 0);
-      if (!mounted || me != _pv || d != doc || r.lines > pngMax) return;
+      if (!mounted || me != _pv || d != doc) return;
+      if (r.lines > pngMax) {
+        // too long for one card: said before the button is pressed (Ahmad, 19 Dec 2026)
+        return setState(() {
+          pngOff = true;
+          msg = 'المحتوى طويل (${ar(r.lines)} سطرًا) ولا يصلح بطاقة واحدة: تُشارَك PDF أو نصًّا.';
+        });
+      }
       final b = await pngOf(r.pages.first);
       if (!mounted || me != _pv || d != doc) return;
       setState(() {
@@ -545,14 +563,23 @@ class ShareWindowState extends State<ShareWindow> {
                   Text('القارئ', style: _ui.copyWith(fontSize: 14, height: 21 / 14)),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: ChoiceBox(
-                      key: const ValueKey('shr-rv-reciter'),
-                      shown: (rv.where((x) => x.id == rc).firstOrNull ?? rv.first).label,
-                      label: 'القارئ',
-                      colors: c,
-                      height: 40,
-                      start: 8,
-                      onTap: () => widget.onChoices('القارئ', [for (final x in rv) (x.id, x.label)], rc, (v) => setState(() => rc = v)),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: KeyedSubtree(
+                        key: const ValueKey('shr-rv-reciter'),
+                        child: Builder(
+                          builder: (context) {
+                            final r = rv.where((x) => x.id == rc).firstOrNull ?? rv.first;
+                            void pick(String v) => setState(() => rc = v);
+                            return ReciterButton(
+                              reciter: r,
+                              timed: _timed(r),
+                              colors: c,
+                              onTap: () => widget.onReciters != null ? widget.onReciters!(rv, r.id, _timed, pick) : widget.onChoices('القارئ', [for (final x in rv) (x.id, x.label)], r.id, pick),
+                            );
+                          },
+                        ),
+                      ),
                     ),
                   ),
                 ],
