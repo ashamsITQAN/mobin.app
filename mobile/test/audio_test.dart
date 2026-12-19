@@ -393,6 +393,28 @@ void main() {
       expect([r.listOpen, r.playing], [false, true]);
     });
 
+    testWidgets('a phone held sideways: the page scrolls to keep the ayah heard in sight', (tester) async {
+      clock = FakeClock();
+      out = FakeOut(clock);
+      await pumpApp(tester, page: 3, size: const Size(844, 390), audio: out, clock: () => clock.ms, more: {'iqra-hifz': '{"reciter":"11"}'});
+      out.lengths[url('11', 2)] = 1 << 30;
+      await listen(tester, place: const Place(page: 3, surah: 2, ayah: '2:13'));
+      await press(tester, 'lis-toEnd');
+      final r = reader(tester);
+      double scrolled() => tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('stage-scroll')), matching: find.byType(Scrollable)).first).position.pixels;
+      await settle(tester);
+      expect(scrolled(), greaterThan(100)); // (the ayah is low on the page: the page went up to show it)
+      final at = scrolled();
+      for (var i = 0; i < 400 && r.recital.following.value.now != '2:14'; i++) {
+        await run(tester, 500, step: 500);
+      }
+      await settle(tester);
+      expect(scrolled(), greaterThanOrEqualTo(at));
+      final mid = tester.getRect(find.byKey(const ValueKey('stage-scroll')));
+      final word = r.whereIs('2:14:1')!;
+      expect(word.dy, inInclusiveRange(mid.top, mid.bottom));
+    });
+
     testWidgets('another reciter chosen in the player goes on from the ayah being heard, and is kept', (tester) async {
       await start(tester);
       await listen(tester);

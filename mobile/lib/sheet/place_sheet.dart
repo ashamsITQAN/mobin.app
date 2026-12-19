@@ -679,7 +679,10 @@ class PlaceSheetState extends State<PlaceSheet> {
       Level.page => ('الصفحة ${ar(place.page)}', divisionName(meta, meta.page(place.page))),
     };
     void later() => widget.onToast(PlaceSheet.later);
-    Widget square(String sign, String label, VoidCallback? onTap, {required double size, Color? color, FontWeight weight = FontWeight.w400, Key? key}) => Semantics(
+    // A phone held sideways (short and wide, as the web app's landscape and max-height 520): the window takes the whole
+    // screen, its title, levels, tabs, services and buttons in one row, the ayah beside its content.
+    final screen = MediaQuery.sizeOf(context), short = screen.width > screen.height && screen.height <= 520;
+    Widget square(String sign, String label, VoidCallback? onTap, {required double size, Color? color, FontWeight weight = FontWeight.w400, Key? key, double side = 34}) => Semantics(
       button: true,
       label: label,
       excludeSemantics: true,
@@ -688,8 +691,8 @@ class PlaceSheetState extends State<PlaceSheet> {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
-          width: 34,
-          height: 34,
+          width: side,
+          height: side,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             border: Border.all(color: c.line),
@@ -703,7 +706,7 @@ class PlaceSheetState extends State<PlaceSheet> {
       ),
     );
     // a round choice: a level, or a service under its tab
-    Widget chip(String name, bool on, VoidCallback onTap, {required double height, bool dim = false, Key? key}) => Semantics(
+    Widget chip(String name, bool on, VoidCallback onTap, {required double height, bool dim = false, Key? key, double side = 14, double size = 13}) => Semantics(
       button: true,
       selected: on,
       enabled: !dim,
@@ -718,7 +721,7 @@ class PlaceSheetState extends State<PlaceSheet> {
           opacity: dim ? .45 : 1,
           child: Container(
             height: height,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: EdgeInsets.symmetric(horizontal: side),
             decoration: BoxDecoration(
               color: on ? c.accent : c.paper,
               border: Border.all(color: on ? c.accent : c.line),
@@ -729,8 +732,8 @@ class PlaceSheetState extends State<PlaceSheet> {
               child: Text(
                 name,
                 style: ui.copyWith(
-                  fontSize: 13,
-                  height: 19 / 13,
+                  fontSize: size,
+                  height: 19 / size,
                   color: on ? c.panel : c.ink,
                   fontWeight: on ? FontWeight.w500 : FontWeight.w400,
                   decoration: dim ? TextDecoration.lineThrough : null,
@@ -763,7 +766,7 @@ class PlaceSheetState extends State<PlaceSheet> {
           child: Opacity(
             opacity: dim ? .45 : 1,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: EdgeInsets.symmetric(horizontal: short ? 9 : 12, vertical: 8),
               decoration: BoxDecoration(
                 border: Border(bottom: BorderSide(color: on ? c.accent : const Color(0x00000000), width: 2)),
               ),
@@ -775,8 +778,8 @@ class PlaceSheetState extends State<PlaceSheet> {
                   ],
                 ),
                 style: ui.copyWith(
-                  fontSize: 13.5,
-                  height: 21 / 13.5,
+                  fontSize: short ? 13 : 13.5,
+                  height: short ? 19 / 13 : 21 / 13.5,
                   color: colour,
                   fontWeight: on ? FontWeight.w600 : FontWeight.w400,
                   decoration: dim ? TextDecoration.lineThrough : null,
@@ -802,8 +805,8 @@ class PlaceSheetState extends State<PlaceSheet> {
         child: Opacity(
           opacity: dim ? .45 : 1,
           child: Container(
-            height: 33,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            height: short ? 27 : 33,
+            padding: EdgeInsets.symmetric(horizontal: short ? 12 : 14),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: c.paper,
@@ -829,8 +832,63 @@ class PlaceSheetState extends State<PlaceSheet> {
         ? widget.mine.note(NoteCard.idOf(shown!.level, shown.place)) != null
         : !on.tj || level != Level.page;
 
+    // «استماع», and its settings beside it while «تذكّر إعداداتي» is on (the button then plays at once)
+    final listenButton = Semantics(
+      button: true,
+      label: 'استماع',
+      hint: 'استمع بصوت القارئ: الآية أو السورة أو الصفحة',
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: const ValueKey('sheet-listen'),
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onListen,
+        child: Container(
+          height: short ? 30 : 32,
+          padding: EdgeInsets.symmetric(horizontal: short ? 10 : 12),
+          decoration: BoxDecoration(
+            border: Border.all(color: c.accent), // (the web app asks for 1.5, which a browser draws as 1)
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              MobinIcon.listen.draw(18, c.accent, stroke: 1.5),
+              const SizedBox(width: 6),
+              Text(
+                'استماع',
+                style: ui.copyWith(fontSize: short ? 13 : 14, height: short ? 19 / 13 : 21 / 14, color: c.accent, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final listenSet = widget.store.get('lmem', '0') != '1'
+        ? null
+        : Semantics(
+            button: true,
+            label: 'إعدادات الاستماع',
+            excludeSemantics: true,
+            child: GestureDetector(
+              key: const ValueKey('sheet-listen-set'),
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onListenSet,
+              child: Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  border: Border.all(color: c.accent),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: MobinIcon.listenSet.draw(18, c.accent, stroke: 1.5),
+              ),
+            ),
+          );
+
     // the body: the ayah as printed (with the reader's marks under it), then the service's entry
     final rows = <Widget>[];
+    var beside = 0; // (how many of the rows are the ayah's own: beside its content when the window is short)
     if (shown != null) {
       final at = shown.place, page = at.ayah == null ? null : widget.pageOf(at.page);
       final ink = page == null || (shown.level != Level.ayah && shown.level != Level.word) ? null : AyahInk.of(page, at.ayah!);
@@ -841,7 +899,8 @@ class PlaceSheetState extends State<PlaceSheet> {
               colors: c,
               word: shown.level == Level.word ? at.word : _picked,
               marks: widget.marks,
-              maxHeight: MediaQuery.sizeOf(context).height * .46,
+              maxHeight: short ? double.infinity : screen.height * .46,
+              maxWidth: short ? double.infinity : 500,
               onWord: shown.level == Level.word
                   ? (w) {
                       final k = w['data-word-key'];
@@ -889,6 +948,7 @@ class PlaceSheetState extends State<PlaceSheet> {
       } else if (block != null) {
         rows.add(Center(child: block));
       }
+      beside = rows.length;
       if (shown.project == null) {
         rows.add(ExactText('لا توجد مشروعات معروضة لهذا المستوى. يمكنك إظهارها من الإعدادات.', style: ui.copyWith(fontSize: 15), lineHeight: 22));
       } else if (shown.body is CardNote) {
@@ -944,6 +1004,149 @@ class PlaceSheetState extends State<PlaceSheet> {
       }
     }
 
+    final navRow = Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        nav(tight ? 'السابقة' : '${levelNames[level]} السابقة', '${levelNames[level]} السابقة', () => widget.onStep(-1), key: const ValueKey('nav-prev')),
+        if (report) nav('إبلاغ عن خطأ', 'إبلاغ عن خطأ', widget.onReport == null ? later : _report, dim: widget.onReport == null, key: const ValueKey('sheet-report')),
+        if (share) nav('مشاركة', 'مشاركة', widget.onShare == null ? later : openShare, dim: widget.onShare == null, key: const ValueKey('sheet-share')),
+        nav(tight ? 'التالية' : '${levelNames[level]} التالية', '${levelNames[level]} التالية', () => widget.onStep(1), key: const ValueKey('nav-next')),
+      ],
+    );
+    Widget? shortLayout;
+    if (short) {
+      final ratio = MediaQuery.devicePixelRatioOf(context), content = rows.sublist(beside);
+      // a part of the body that scrolls by itself, as tall as what it holds (up to the room there is)
+      Widget column(List<Widget> items, {ScrollController? controller, Key? key}) => LayoutBuilder(
+        builder: (context, room) => SingleChildScrollView(
+          key: key,
+          controller: controller,
+          child: PointOrigin(
+            pixelRatio: ratio,
+            viewport: room.maxHeight,
+            child: RepaintBoundary(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, w) in items.indexed) ...[if (i > 0) const SizedBox(height: 10), w],
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      shortLayout = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // (seven places in the row, 8 apart, whether or not each has something in it, as the web app's grid)
+          SizedBox(
+            height: 38,
+            child: Row(
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 12),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: screen.width * .34 - 12),
+                    child: Text(
+                      big,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: level == Level.word ? TextStyle(fontFamily: 'Amiri Quran', fontSize: 20, height: 1.5, color: c.ink) : ui.copyWith(fontSize: 14, height: 1.5, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (levels.length > 1)
+                  Row(
+                    key: const ValueKey('sheet-levels'),
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [for (final l in levels) chip(levelNames[l]!, l == level, () => widget.onLevel(l), height: 25, side: 10, size: 12.5)],
+                  ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _groups.isEmpty
+                      ? const SizedBox()
+                      : SizedBox(
+                          key: _tabsKey,
+                          height: 37,
+                          child: SingleChildScrollView(
+                            key: const ValueKey('sheet-tabs'),
+                            controller: _tabs,
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (final (i, g) in _groups.indexed) ...[if (i > 0) const SizedBox(width: 2), tab(g)],
+                              ],
+                            ),
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 8),
+                if (group != null && group.items.length > 1)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: screen.width * .3),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        key: const ValueKey('sheet-subs'),
+                        spacing: 6,
+                        children: [
+                          for (final p in group.items)
+                            () {
+                              final name = Projects.subName(p, _list), dim = !identical(p, active) && _empty.contains(p);
+                              return chip(name, identical(p, active), dim ? _nothing : () => chooseSub(p), height: 25, side: 10, dim: dim, key: ValueKey('sub-${p.id}'));
+                            }(),
+                        ],
+                      ),
+                    ),
+                  ),
+                const SizedBox(width: 8),
+                if (listen) ...[
+                  listenButton,
+                  if (listenSet != null) ...[const SizedBox(width: 4), listenSet],
+                ],
+                const SizedBox(width: 8),
+                square('؟', 'تلميحات هذا القسم', widget.onHelp == null ? later : _help, size: 17, color: c.accent, weight: FontWeight.w700, key: const ValueKey('sheet-help'), side: 30),
+                const SizedBox(width: 8),
+                square('×', 'إغلاق', widget.onClose, size: 18, key: const ValueKey('sheet-close'), side: 30),
+                const SizedBox(width: 10),
+              ],
+            ),
+          ),
+          Container(height: 1, color: c.line),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: beside == 0 || content.isEmpty
+                  ? Align(
+                      alignment: Alignment.topCenter,
+                      child: column(rows, controller: _body, key: const ValueKey('sheet-body')),
+                    )
+                  : LayoutBuilder(
+                      builder: (context, box) => Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: box.maxWidth * .42,
+                            child: column(rows.sublist(0, beside), key: const ValueKey('sheet-ayah')),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: column(content, controller: _body, key: const ValueKey('sheet-body')),
+                          ),
+                        ],
+                      ),
+                    ),
+            ),
+          ),
+          Container(height: 1, color: c.line),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), child: navRow),
+        ],
+      );
+    }
+
     return Semantics(
       scopesRoute: true,
       namesRoute: true,
@@ -957,197 +1160,130 @@ class PlaceSheetState extends State<PlaceSheet> {
           boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, .28), offset: Offset(0, 12), blurRadius: 33.77)],
         ),
         clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // a word is shown as the mushaf writes it; the other titles are plain
-                        level == Level.word
-                            ? ExactText(
-                                big,
-                                style: TextStyle(fontFamily: 'Amiri Quran', fontSize: 30, color: c.ink),
-                                lineHeight: 57,
-                              )
-                            : ExactText(big, style: ui.copyWith(fontSize: 18, fontWeight: FontWeight.w600), lineHeight: 27),
-                        ExactText(sub, style: ui.copyWith(fontSize: 13, color: c.muted), lineHeight: 19),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  square('؟', 'تلميحات هذا القسم', widget.onHelp == null ? later : _help, size: 17, color: c.accent, weight: FontWeight.w700, key: const ValueKey('sheet-help')),
-                  const SizedBox(width: 10),
-                  square('×', 'إغلاق', widget.onClose, size: 18, key: const ValueKey('sheet-close')),
-                ],
-              ),
-            ),
-            if (levels.length > 1 || listen)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: levels.length > 1
-                          ? Padding(
-                              key: const ValueKey('sheet-levels'),
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                              child: Wrap(spacing: 6, runSpacing: 6, children: [for (final l in levels) chip(levelNames[l]!, l == level, () => widget.onLevel(l), height: 29)]),
-                            )
-                          : const SizedBox(),
-                    ),
-                    if (listen) ...[
-                      if (levels.length > 1) const SizedBox(width: 8),
-                      // «استماع»: the reciter's voice for this place
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Semantics(
-                          button: true,
-                          label: 'استماع',
-                          hint: 'استمع بصوت القارئ: الآية أو السورة أو الصفحة',
-                          excludeSemantics: true,
-                          child: GestureDetector(
-                            key: const ValueKey('sheet-listen'),
-                            behavior: HitTestBehavior.opaque,
-                            onTap: widget.onListen,
-                            child: Container(
-                              height: 32,
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
-                              decoration: BoxDecoration(
-                                border: Border.all(color: c.accent), // (the web app asks for 1.5, which a browser draws as 1)
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  MobinIcon.listen.draw(18, c.accent, stroke: 1.5),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'استماع',
-                                    style: ui.copyWith(fontSize: 14, height: 21 / 14, color: c.accent, fontWeight: FontWeight.w600),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
+        child:
+            shortLayout ??
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // a word is shown as the mushaf writes it; the other titles are plain
+                            level == Level.word
+                                ? ExactText(
+                                    big,
+                                    style: TextStyle(fontFamily: 'Amiri Quran', fontSize: 30, color: c.ink),
+                                    lineHeight: 57,
+                                  )
+                                : ExactText(big, style: ui.copyWith(fontSize: 18, fontWeight: FontWeight.w600), lineHeight: 27),
+                            ExactText(sub, style: ui.copyWith(fontSize: 13, color: c.muted), lineHeight: 19),
+                          ],
                         ),
                       ),
-                      // the listening settings, beside it while «تذكّر إعداداتي» is on (the button then plays at once)
-                      if (widget.store.get('lmem', '0') == '1') ...[
-                        const SizedBox(width: 4),
-                        Padding(
-                          padding: const EdgeInsets.only(top: 1),
-                          child: Semantics(
-                            button: true,
-                            label: 'إعدادات الاستماع',
-                            excludeSemantics: true,
-                            child: GestureDetector(
-                              key: const ValueKey('sheet-listen-set'),
-                              behavior: HitTestBehavior.opaque,
-                              onTap: widget.onListenSet,
-                              child: Container(
-                                width: 30,
-                                height: 30,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  border: Border.all(color: c.accent),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: MobinIcon.listenSet.draw(18, c.accent, stroke: 1.5),
-                              ),
-                            ),
-                          ),
+                      const SizedBox(width: 10),
+                      square('؟', 'تلميحات هذا القسم', widget.onHelp == null ? later : _help, size: 17, color: c.accent, weight: FontWeight.w700, key: const ValueKey('sheet-help')),
+                      const SizedBox(width: 10),
+                      square('×', 'إغلاق', widget.onClose, size: 18, key: const ValueKey('sheet-close')),
+                    ],
+                  ),
+                ),
+                if (levels.length > 1 || listen)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 16),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: levels.length > 1
+                              ? Padding(
+                                  key: const ValueKey('sheet-levels'),
+                                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                                  child: Wrap(spacing: 6, runSpacing: 6, children: [for (final l in levels) chip(levelNames[l]!, l == level, () => widget.onLevel(l), height: 29)]),
+                                )
+                              : const SizedBox(),
                         ),
+                        if (listen) ...[
+                          if (levels.length > 1) const SizedBox(width: 8),
+                          // «استماع»: the reciter's voice for this place
+                          Padding(padding: const EdgeInsets.only(bottom: 10), child: listenButton),
+                          if (listenSet != null) ...[const SizedBox(width: 4), Padding(padding: const EdgeInsets.only(top: 1), child: listenSet)],
+                        ],
                       ],
-                    ],
-                  ],
-                ),
-              ),
-            if (_groups.isNotEmpty)
-              Container(
-                key: _tabsKey,
-                height: 40,
-                decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: c.line)),
-                ),
-                child: SingleChildScrollView(
-                  key: const ValueKey('sheet-tabs'),
-                  controller: _tabs,
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    children: [
-                      for (final (i, g) in _groups.indexed) ...[if (i > 0) const SizedBox(width: 2), tab(g)],
-                    ],
+                    ),
                   ),
-                ),
-              )
-            else
-              Container(height: 1, color: c.line),
-            if (group != null && group.items.length > 1)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Align(
-                  alignment: AlignmentDirectional.topStart,
-                  child: Wrap(
-                    key: const ValueKey('sheet-subs'),
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final p in group.items)
-                        () {
-                          final name = Projects.subName(p, _list), dim = !identical(p, active) && _empty.contains(p);
-                          return chip(name, identical(p, active), dim ? _nothing : () => chooseSub(p), height: 27, dim: dim, key: ValueKey('sub-${p.id}'));
-                        }(),
-                    ],
-                  ),
-                ),
-              ),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, room) => SingleChildScrollView(
-                  key: const ValueKey('sheet-body'),
-                  controller: _body,
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
-                  // (the lines of writing are drawn from whole points of this content, as a browser draws them)
-                  child: PointOrigin(
-                    pixelRatio: MediaQuery.devicePixelRatioOf(context),
-                    viewport: room.maxHeight - 28,
-                    // (drawn once and moved as one picture while the reader scrolls: a long tafsir is hundreds of lines)
-                    child: RepaintBoundary(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                if (_groups.isNotEmpty)
+                  Container(
+                    key: _tabsKey,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      border: Border(bottom: BorderSide(color: c.line)),
+                    ),
+                    child: SingleChildScrollView(
+                      key: const ValueKey('sheet-tabs'),
+                      controller: _tabs,
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
                         children: [
-                          for (final (i, w) in rows.indexed) ...[if (i > 0) const SizedBox(height: 10), w],
+                          for (final (i, g) in _groups.indexed) ...[if (i > 0) const SizedBox(width: 2), tab(g)],
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  Container(height: 1, color: c.line),
+                if (group != null && group.items.length > 1)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Align(
+                      alignment: AlignmentDirectional.topStart,
+                      child: Wrap(
+                        key: const ValueKey('sheet-subs'),
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final p in group.items)
+                            () {
+                              final name = Projects.subName(p, _list), dim = !identical(p, active) && _empty.contains(p);
+                              return chip(name, identical(p, active), dim ? _nothing : () => chooseSub(p), height: 27, dim: dim, key: ValueKey('sub-${p.id}'));
+                            }(),
                         ],
                       ),
                     ),
                   ),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, room) => SingleChildScrollView(
+                      key: const ValueKey('sheet-body'),
+                      controller: _body,
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+                      // (the lines of writing are drawn from whole points of this content, as a browser draws them)
+                      child: PointOrigin(
+                        pixelRatio: MediaQuery.devicePixelRatioOf(context),
+                        viewport: room.maxHeight - 28,
+                        // (drawn once and moved as one picture while the reader scrolls: a long tafsir is hundreds of lines)
+                        child: RepaintBoundary(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (final (i, w) in rows.indexed) ...[if (i > 0) const SizedBox(height: 10), w],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+                Container(height: 1, color: c.line),
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: navRow),
+              ],
             ),
-            Container(height: 1, color: c.line),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  nav(tight ? 'السابقة' : '${levelNames[level]} السابقة', '${levelNames[level]} السابقة', () => widget.onStep(-1), key: const ValueKey('nav-prev')),
-                  if (report) nav('إبلاغ عن خطأ', 'إبلاغ عن خطأ', widget.onReport == null ? later : _report, dim: widget.onReport == null, key: const ValueKey('sheet-report')),
-                  if (share) nav('مشاركة', 'مشاركة', widget.onShare == null ? later : openShare, dim: widget.onShare == null, key: const ValueKey('sheet-share')),
-                  nav(tight ? 'التالية' : '${levelNames[level]} التالية', '${levelNames[level]} التالية', () => widget.onStep(1), key: const ValueKey('nav-next')),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

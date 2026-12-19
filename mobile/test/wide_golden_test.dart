@@ -4,6 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mobin/app.dart';
+import 'package:mobin/data/place.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
 
 import 'support.dart';
@@ -18,6 +19,24 @@ void main() {
       debugDisableShadows = true;
     });
   }
+
+  // The place window on a phone held sideways: the whole screen, one row on top, the ayah beside its content (the web
+  // app's landscape and max-height 520; its picture: mobin.app, 19 Dec 2026, a long press on 2:7).
+  testWidgets('sheet-land-003', (tester) async {
+    debugDisableShadows = false;
+    await pumpApp(tester, page: 3, size: const Size(844, 390), more: {'iqra-wmark': ''});
+    tester.state<ReaderScreenState>(find.byType(ReaderScreen)).open(const Place(page: 3, surah: 2, ayah: '2:7'), Level.ayah);
+    for (var i = 0; i < 30; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pumpAndSettle();
+    final sheet = tester.getRect(find.byKey(const ValueKey('sheet-close')));
+    expect(sheet.top, 11); // (the row 38 high under the window's line, the button 30 in its middle)
+    expect(tester.getRect(find.byKey(const ValueKey('sheet-ayah'))).right, closeTo(823, .5));
+    await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/sheet-land-003.png'));
+    debugDisableShadows = true;
+  });
 
   group('two pages side by side (a tablet)', () {
     ReaderScreenState reader(WidgetTester tester) => tester.state<ReaderScreenState>(find.byType(ReaderScreen));
