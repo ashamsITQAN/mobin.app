@@ -53,8 +53,8 @@ MID = 561.5                                     # a line's middle above its base
 SHORT_GAP = 180                                 # between words of a line that is not full
 # Words the source puts on the wrong line, against the printed page (word -> its line in the print). 36:52:11 «وَصَدَقَ»:
 # the print begins line 13 of page 443 with it (Ahmad's page, 19 Dec 2026); on line 12 it ran the line over its width and
-# the words into one another, and left line 13 short. 8:6:11 «وَهُمْ» begins line 12 of page 177 (his page of 19 Dec).
-LINE_FIX = {'36:52:11': 13, '8:6:11': 12, '13:41:15': 13}   # 13:41:15 «سريع» ends line 13 of p254 (Ahmad's photo, 19 Dec)
+# the words into one another, and left line 13 short. 8:6:10 «وَهُمْ» begins line 12 of page 177 (his page of 19 Dec; the source has «بَعْدَمَا» as one word, so 8:6 has 11 words there).
+LINE_FIX = {'36:52:11': 13, '8:6:10': 12, '13:41:15': 13}   # 13:41:15 «سريع» ends line 13 of p254 (Ahmad's photo, 19 Dec)
 
 def balanced(s, start):
     """The <g …>…</g> that opens at start."""
@@ -132,6 +132,9 @@ def build(cache, pub):
             nat = sum(hmtx[g][0] for _, gl in ws for g in gl)
             full = not small and nat > 0.86 * LINE_UNITS
             if full and nat > LINE_UNITS: over.append(f'{p}:{n} {nat}')   # (a line wider than the line: see LINE_FIX)
+            if full and nat > LINE_UNITS * 1.02:   # (clearly over, not a page set wide: its words and its neighbours', for LINE_FIX)
+                for m in (n - 1, n, n + 1):
+                    print(f'  {p}:{m}', ' '.join(f"{w['location']}={w.get('text_uthmani', '')}" for w in lines.get(m, []) if w['char_type_name'] == 'word'))
             gap = (LINE_UNITS - nat) / max(1, len(ws) - 1) if full else SHORT_GAP
             width = (nat + gap * (len(ws) - 1)) * k
             x = (X0 + TEXT_W) if full else (172.0 + width / 2)
