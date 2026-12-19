@@ -7080,6 +7080,7 @@ async function backupLoad(file, note) {
    turns away and comes back the same day (Ahmad). Two pages side by side share the minute's time, so each needs a minute
    of its own. Each page counts once a day, with the letters of the ayat that begin on it (data/letters.json).
    The other counts (STAT_EV), each a plain number for the day:
+     ar ayat of the pages read (those that begin on them)   at ayat recited in «تسميع» (each read whole once a session)
      ah ayat heard from a reciter (each ayah once a session)   ls seconds of a reciter heard   pl letters of the pages read
      cv contents viewed, and c.<project id> the views of each content (the name of the content, never the place)
      sha an ayah shared alone   shr ayat shared with a reciter's voice   shc shared with a content or a note
@@ -7089,7 +7090,7 @@ const STATS_URL = "https://mobin-stats.a-shams.workers.dev";
 const statOn = true;   // always on, no switch (Ahmad, 8 Dec 2026: plain counts like a site's visit counter; a switch only worries the reader)
 store.set("stats", "");
 const statDay = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
-const STAT_KEYS = ["o", "p", "s", "rs", "rm", "l"], STAT_EV = /^(ah|ls|pl|cv|sha|shr|shc|nt|nv|tg|rp)$|^c\.[A-Za-z0-9_-]{1,60}$/;
+const STAT_KEYS = ["o", "p", "s", "rs", "rm", "l"], STAT_EV = /^(ar|at|ah|ls|pl|cv|sha|shr|shc|nt|nv|tg|rp)$|^c\.[A-Za-z0-9_-]{1,60}$/;
 function statQ() { let q; try { q = JSON.parse(store.get("statq", "{}")) || {}; } catch (e) { q = {}; } return q; }
 function statSend(q) {
   if (!statOn || location.hostname !== "mobin.app" || !q.d) return;
@@ -7121,13 +7122,14 @@ setInterval(async () => {
   const q = statAdd({}); if (!q) return; q.seen = q.seen || [];
   const fresh = ready.filter((n) => !q.seen.includes(n)); if (!fresh.length) return;
   q.seen.push(...fresh); q.p = (q.p || 0) + fresh.length; store.set("statq", JSON.stringify(q));
-  try { const [rows, L] = await Promise.all([getJSON("data/search.json"), getJSON("data/letters.json")]); let l = 0; rows.forEach((r, g) => { if (fresh.includes(r[2])) l += L[g] || 0; }); statEv("pl", l); } catch (e) {}
+  try { const [rows, L] = await Promise.all([getJSON("data/search.json"), getJSON("data/letters.json")]); let l = 0, a = 0; rows.forEach((r, g) => { if (fresh.includes(r[2])) { l += L[g] || 0; a++; } }); statEv("pl", l); statEv("ar", a); } catch (e) {}
 }, 1000);
 async function statSession(x) {
   if (!statOn || !x || !x.r) return;
-  let l = 0;
+  let l = 0, n = 0;
+  x.r.forEach(([a, b]) => { n += b - a + 1; });
   try { const L = await getJSON("data/letters.json"); x.r.forEach(([a, b]) => { for (let g = a; g <= b; g++) l += L[g] || 0; }); } catch (e) {}
-  statAdd({ rs: 1, rm: x.d || 0, l });
+  statAdd({ rs: 1, rm: x.d || 0, l }, { at: n });
 }
 // a reciter heard: the time the player's sound actually plays, and each ayah once a session
 var statPlayT = 0;
