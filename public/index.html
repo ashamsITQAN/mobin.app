@@ -1676,7 +1676,7 @@ function measure() {
   // a tablet held sideways shows the two pages of the open mushaf, «تلقائي» or «صفحتان», each as tall as the screen allows (Ahmad, 19 Dec 2026)
   if (mode !== "1" && w >= 700 && tabletSide()) return { cols: 2, artH: Math.min(fitTwo, h - FURN) };
   // a phone held sideways with «صفحتان» chosen shows the two pages as a tablet does, the book with them (Ahmad, 19 Dec 2026: to try the tablet's look on a phone)
-  if (phoneTwo() && w >= 500) return { cols: 2, artH: Math.min(fitTwo, h - FURN) };
+  if (phoneTwo() && w >= 500) return { cols: 2, artH: fitTwo };   // (each as wide as half the screen: the stage scrolls, as it does for one page on a phone held sideways)
   let one = (Math.min(w, 620) - 14) / RATIO;
   // a phone held upright: the page takes the whole screen, its side margins trimmed and its lines spread down the height
   if (w < 700 && h > w * 1.25) { const fw = Math.min(stage.clientWidth, screen.width || 1e9, document.documentElement.clientWidth || 1e9) - 8, fh = stage.clientHeight - furn() - 2; return { cols: 1, artH: fh, artW: fw - 6, fit: true }; }
