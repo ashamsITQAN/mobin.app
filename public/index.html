@@ -173,6 +173,8 @@ body.full .fs{display:grid}
 /* paper thickness on the outer side of each page: a few sheet edges, then a soft grey shadow */
 .page.rt{box-shadow:1px 0 0 var(--line),3px 0 0 var(--paper),4px 0 0 var(--line),6px 0 0 var(--paper),7px 0 0 var(--line),13px 3px 14px rgba(0,0,0,.22)}
 .page.lt{box-shadow:-1px 0 0 var(--line),-3px 0 0 var(--paper),-4px 0 0 var(--line),-6px 0 0 var(--paper),-7px 0 0 var(--line),-13px 3px 14px rgba(0,0,0,.22)}
+/* a phone held sideways: the mushaf's page alone, without the box that makes it a book's leaf (Ahmad, 19 Dec 2026: the page's edges are for a tablet) */
+body.bare #stage{background:var(--paper)}body.bare .page,body.bare .page.rt,body.bare .page.lt{border-color:var(--paper);border-radius:0;box-shadow:none}body.bare .page::after{display:none}
 .head{height:57px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-family:var(--naskh);font-size:17px;color:color-mix(in srgb,var(--ink) 60%,var(--muted));flex:none}   /* the top margin is one and a half of the foot (38), so the bar over a full screen covers the margin, not the text; the surah and juz in it larger and darker (Ahmad, Dec 2026) */
 .head button,.foot button{background:none;border:0;padding:4px 8px;border-radius:6px;color:inherit}
 .head button:hover,.foot button:hover{background:var(--tint)}
@@ -400,10 +402,10 @@ input[dir="auto"]:placeholder-shown,textarea[dir="auto"]:placeholder-shown{direc
 .notes li.hot{background:var(--tint-strong);color:var(--ink)}
 .more{background:none;border:1px solid var(--line);border-radius:999px;padding:2px 12px;font-size:12px;margin-top:6px;color:var(--accent)}
 #hifz{width:min(560px,calc(100% - 24px))}
-.hz fieldset{border:1px solid var(--line);border-radius:10px;margin:0;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center}
+.hz fieldset{border:1px solid var(--line);border-radius:10px;margin:0;padding:10px 12px;display:grid;grid-template-columns:minmax(84px,1fr) minmax(0,auto);gap:8px 12px;align-items:center}   /* the names keep 84px (their width on a phone 390 wide): on a narrower one the choices give way, else a name stood one word a line (Ahmad, 19 Dec 2026) */
 .hz legend{font-size:12px;color:var(--muted);padding:0 6px}
 .hz label{font-size:14px}
-.hz select,.hz input.num{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-width:210px}
+.hz select,.hz input.num{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-width:210px}.hz select{min-width:0}
 .hz input.num{width:76px;text-align:center}
 .hz input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);justify-self:end}
 .hz .inl{display:flex;align-items:center;gap:6px}.hz .hz-eg{grid-column:1/-1;margin:-2px 0 0;font-size:13px;color:var(--muted);line-height:1.7}.hz .hz-eg b{color:var(--ink);font-weight:600}.hz small{color:var(--muted);font-size:12px}
@@ -1664,6 +1666,8 @@ function measure() {
   // a wide screen of modest height (a tablet in landscape, a short window) still takes two pages, each as tall as the screen
   // allows, rather than one page taller than the screen (Ahmad's Huawei tablet, Dec 2026)
   if (mode === "auto" && w >= 700 && two >= 360) return { cols: 2, artH: two };
+  // a tablet held sideways shows the two pages of the open mushaf, «تلقائي» or «صفحتان», each as tall as the screen allows (Ahmad, 19 Dec 2026)
+  if (mode !== "1" && w >= 700 && tabletSide()) return { cols: 2, artH: Math.min(fitTwo, h - FURN) };
   let one = (Math.min(w, 620) - 14) / RATIO;
   // a phone held upright: the page takes the whole screen, its side margins trimmed and its lines spread down the height
   if (w < 700 && h > w * 1.25) { const fw = Math.min(stage.clientWidth, screen.width || 1e9, document.documentElement.clientWidth || 1e9) - 8, fh = stage.clientHeight - furn() - 2; return { cols: 1, artH: fh, artW: fw - 6, fit: true }; }
@@ -1681,7 +1685,8 @@ async function render() {
   const m = measure();
   cols = m.cols; render.artH = m.artH; render.fit = !!m.fit; render.artW = m.artW || 0;
   document.body.classList.toggle("fit", render.fit); document.body.classList.toggle("one", cols === 1); document.body.classList.toggle("book", bookOn()); document.body.classList.toggle("spine", spineOn());
-  if (view !== "print" && render.last !== cur) stage.scrollTop = 0;
+  if (render.last !== cur) stage.scrollTop = 0;   // a page turned starts at its top (also a printed page taller than the screen, held sideways: Ahmad, 19 Dec 2026)
+  document.body.classList.toggle("bare", phoneDev() && sideways());
   cur = Math.max(meta.first, Math.min(meta.last, cur));
   const start = firstOfSpread(cur);
   const want = cols === 2 ? [start, start + 1] : [cur];
@@ -3183,6 +3188,8 @@ let book = store.get("book", "0") === "1";
 // The choice is offered on every device; on a phone it gives only the shade toward the spine, and the page turns as before
 // (Ahmad, 12 Dec 2026: the leaf's turn is for tablets and computers, the shade for everyone).
 const phoneDev = () => matchMedia("(pointer:coarse)").matches && Math.min(screen.width, screen.height) < 600;
+const sideways = () => innerWidth > innerHeight;
+const tabletSide = () => matchMedia("(pointer:coarse)").matches && Math.min(screen.width, screen.height) >= 600 && sideways();
 const bookOn = () => book && view === "print" && !phoneDev();
 const spineOn = () => book && view === "print";
 const pagesLR = () => [...spread.querySelectorAll(".page")].map((el) => ({ el, r: el.getBoundingClientRect() })).sort((a, b) => a.r.left - b.r.left);
