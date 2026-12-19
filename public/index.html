@@ -678,7 +678,7 @@ body.ts-on .art svg g.word.fb .hit{fill:color-mix(in srgb,var(--gharib) 34%,tran
 .resume .ic{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--paper)}
 .resume .tx{flex:1;min-width:0}.resume b{display:block;font-size:15px}.resume small{display:block;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .resume .chev{flex:none;font-size:24px;line-height:1;color:var(--accent)}
-#find-recent{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 6px}#find-recent:empty{display:none}#find-recent button{border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);padding:2px 10px;font:inherit;font-size:13px;cursor:pointer}
+#find-recent{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 6px}#find-recent:empty{display:none}#find-recent button{border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);padding:2px 10px;font:inherit;font-size:13px;cursor:pointer}#find-recent .lead{flex-basis:100%;margin:0;font-size:13px;color:var(--ink)}#find-recent .lead.was{color:var(--muted);margin-top:2px}
 #results li.place button{border-inline-start:3px solid var(--accent)}
 .ac-list audio{width:100%;margin-top:6px;height:34px}
 /* ayah and tafsir */
@@ -869,6 +869,12 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 #idx-backup[hidden]{display:none}
 #ql-share-box{margin-top:8px;--ql-accent:var(--accent);--ql-accent-fg:var(--paper);--ql-bg:var(--panel);--ql-fg:var(--ink);--ql-muted:var(--muted);--ql-radius:10px;--ql-font:inherit;--ql-title-font:inherit}
 #idx-page[hidden]{display:none}
+#idx-page .pg-in{display:flex;align-items:center;gap:6px}#idx-page.ayah .pg-in{display:none}
+#idx-mode button{padding:5px 7px}#idx-page .pg-in input{width:46px}
+#idx-ayah{display:flex;flex-wrap:wrap;padding:0 16px 10px;gap:6px 8px}#idx-ayah[hidden]{display:none}
+#idx-ayah select{flex:1 1 0;min-width:0;max-width:300px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:14px}
+#idx-ayah input{width:56px}
+#idx-ayah .note{flex-basis:100%;margin:0;font-size:12.5px}#idx-ayah .note.bad{color:var(--ink);font-weight:600}
 .idx-list li.card{border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:10px 12px;margin:4px 2px}
 .idx-list li.card h4{margin:0 0 6px;font-size:14px;color:var(--muted);font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .idx-list li.card .btn{display:inline-block;width:auto;border:1px solid var(--line);padding:3px 10px;font-size:13px;text-align:center}
@@ -1103,7 +1109,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 <section id="find" role="dialog" aria-label="البحث في القرآن" hidden>
   <div class="find-grab" aria-hidden="true"></div>
   <div class="find-top">
-    <input id="q" type="search" placeholder="كلمة أو جزء من آية، أو اسم سورة، أو رقم جزء أو حزب أو صفحة" autocomplete="off" aria-label="نص البحث">
+    <input id="q" type="search" placeholder="كلمة أو جزء من آية، أو سورة وآية مثل: البقرة ٢٥٥، أو رقم جزء أو حزب أو صفحة" autocomplete="off" aria-label="نص البحث">
     <button class="sh-close" id="find-close" type="button" aria-label="إغلاق البحث">×</button>
   </div>
   <nav class="pager" aria-label="تقليب الصفحات">
@@ -1323,9 +1329,14 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 <section id="index" class="modal" role="dialog" aria-label="الفهرس" aria-hidden="true">
   <div class="sh-top">
     <div class="sh-title"><p class="big plain" id="idx-title">الفهرس</p></div>
-    <form id="idx-page" class="pagejump"><label for="idx-num">صفحة</label><input id="idx-num" type="text" inputmode="numeric" pattern="[0-9٠-٩۰-۹]*" autocomplete="off" class="num" dir="ltr" min="1" max="604"><button type="submit" class="btn">انتقال</button></form>
+    <form id="idx-page" class="pagejump"><div class="seg" id="idx-mode" role="group" aria-label="الانتقال إلى"><button type="button" data-v="page" aria-pressed="true">صفحة</button><button type="button" data-v="ayah" aria-pressed="false">آية</button></div><span class="pg-in"><input id="idx-num" type="text" inputmode="numeric" pattern="[0-9٠-٩۰-۹]*" autocomplete="off" class="num" dir="ltr" min="1" max="604" aria-label="رقم الصفحة"><button type="submit" class="btn">انتقال</button></span></form>
     <button class="sh-close" id="idx-close" type="button" aria-label="إغلاق الفهرس">×</button>
   </div>
+  <form id="idx-ayah" class="pagejump" hidden>   <!-- an ayah by its surah and number (Ahmad's choice, 20 Dec 2026) -->
+    <label for="idx-sura">سورة</label><select id="idx-sura"></select>
+    <label for="idx-ayn">آية</label><input id="idx-ayn" type="text" inputmode="numeric" pattern="[0-9٠-٩۰-۹]*" autocomplete="off" class="num" dir="ltr" min="1"><button type="submit" class="btn">انتقال</button>
+    <p class="note" id="idx-ayh" aria-live="polite"></p>
+  </form>
   <div class="tabs" id="idx-tabs" role="tablist">
     <button type="button" role="tab" data-v="surah">السور</button><button type="button" role="tab" data-v="juz">الأجزاء</button><button type="button" role="tab" data-v="hizb">الأحزاب</button>
   </div>
@@ -4568,10 +4579,35 @@ function paintIndex(into, tab) {   // into, tab: one of my own lists (marks, not
 }
 $("#me-open").addEventListener("click", () => openActivity());
 $("#bar-idx").addEventListener("click", () => $("#idx-open").click());
-$("#idx-open").addEventListener("click", () => { findBox.hidden = true; ctx = null; show(sheet, false); show(settings, false); applySelection(); show(indexBox, true); $("#idx-num").value = cur; paintIndex(); });
+$("#idx-open").addEventListener("click", () => { findBox.hidden = true; ctx = null; show(sheet, false); show(settings, false); applySelection(); show(indexBox, true); $("#idx-num").value = cur; $("#idx-sura").dataset.set = ""; idxGo(); paintIndex(); });
 $("#idx-close").addEventListener("click", close);
 $("#idx-tabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; idxTab = b.dataset.v; paintIndex(); });
 $("#idx-page").addEventListener("submit", (e) => { e.preventDefault(); const n = Math.round(num($("#idx-num").value)); if (n >= meta.first && n <= meta.last) jump(n); });
+/* «صفحة | آية» (Ahmad's choice, 20 Dec 2026): a page by its number, or an ayah by its surah and number, which opens its page with
+   the ayah shaded. The surah offered is the one of the page shown; the choice stays (store idxgo). */
+function idxGo(v) {
+  if (v) store.set("idxgo", v); const ayah = store.get("idxgo", "page") === "ayah";
+  document.querySelectorAll("#idx-mode button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.v === "ayah") === ayah)));
+  $("#idx-page").classList.toggle("ayah", ayah); $("#idx-ayah").hidden = !ayah;
+  if (!ayah) return;
+  const sel = $("#idx-sura");
+  if (!sel.options.length) Object.keys(meta.surahs).forEach((k) => sel.append(new Option(`${ar(k)} ${meta.surahs[k].name}`, k)));
+  if (!v || !sel.dataset.set) { const h = pageMeta(cur); sel.value = String((h && h.surahs[0]) || 1); sel.dataset.set = "1"; $("#idx-ayn").value = ""; }
+  idxHint();
+}
+function idxHint(bad) {
+  const x = meta.surahs[$("#idx-sura").value], h = $("#idx-ayh");
+  h.className = "note" + (bad ? " bad" : "");
+  h.textContent = (bad ? `لا توجد في سورة ${x.name} آية بهذا الرقم. ` : "") + `آيات سورة ${x.name}: من ١ إلى ${ar(x.ayahs)}. ويمكنك أن تكتب في البحث: ${x.name} ${ar(Math.min(x.ayahs, 5))}`;
+}
+$("#idx-mode").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (b) { idxGo(b.dataset.v); if (b.dataset.v === "ayah" && !matchMedia("(pointer:coarse)").matches) $("#idx-ayn").focus(); } });
+$("#idx-sura").addEventListener("change", () => { idxHint(); });
+$("#idx-ayah").addEventListener("submit", async (e) => {
+  e.preventDefault(); const s = +$("#idx-sura").value, a = Math.round(num($("#idx-ayn").value));
+  if (!(a >= 1 && a <= meta.surahs[s].ayahs)) { idxHint(true); $("#idx-ayn").focus(); return; }
+  try { await loadCorpus(); } catch (err) { toast("تعذّر تحميل مواضع الآيات. أعد المحاولة."); return; }
+  const at = ayahAt(s, a); if (at) jump(at.page, at.key);
+});
 
 /* ---------- my bookmarks (one place each for memorising, reading and revising) and my notes ----------
    Kept on this device; a removed item stays as a dated tombstone so that syncing does not bring it back. */
@@ -7823,7 +7859,7 @@ function search(query) {
 }
 const findBox = $("#find"), qInput = $("#q"), resultsEl = $("#results"), findInfo = $("#find-info");
 // The full hint does not fit the search box on a phone: there it takes a shorter one, and the whole stays as its label.
-{ const full = qInput.placeholder, mq = matchMedia("(max-width:600px)"), fit = () => { qInput.placeholder = mq.matches ? "كلمة أو آية أو سورة أو رقم صفحة" : full; }; fit(); mq.addEventListener("change", fit); qInput.title = full; }
+{ const full = qInput.placeholder, mq = matchMedia("(max-width:600px)"), fit = () => { qInput.placeholder = mq.matches ? "كلمة، أو سورة وآية مثل: البقرة ٢٥٥" : full; }; fit(); mq.addEventListener("change", fit); qInput.title = full; }
 const HELP = findInfo.textContent, MAX = 150;
 let findTimer;
 // A surah by its name or number, a juz, a hizb or a page by its number: offered above the ayat found.
@@ -7835,6 +7871,13 @@ function searchPlaces(query) {
     if ((!kind || kind === "صفحه" || kind === "ص") && n >= 1 && n <= 604) out.push([`الصفحة ${ar(n)}`, "", () => jump(n)]);
     if ((!kind || kind === "سوره") && meta.surahs[n]) sur(n);
     ["hizb", "juz"].forEach((t) => { const d = (!kind || kind === (t === "juz" ? "جز" : "حزب")) && meta[t].find((x) => x.n === n); if (d) out.push([(t === "juz" ? "الجزء " : "الحزب ") + ar(n), `الصفحة ${ar(d.page)}`, () => jump(d.page, d.ayah)]); });
+  } else if (corpus && (out.refs = ayahRef(q)).length) {
+    out.ayat = [];
+    out.refs.forEach(({ s, a, ok }) => {
+      const x = meta.surahs[s], at = ok && ayahAt(s, a);
+      if (at) { out.ayat.push(at); out.push([`سورة ${x.name} · الآية ${ar(a)}`, `الصفحة ${ar(at.page)} · الجزء ${ar(at.juz)}`, () => jump(at.page, at.key)]); }
+      else sur(s);
+    });
   } else {
     const name = q.replace(/^(سوره|السوره)\s+/, ""), bare = (t) => fold(t).replace(/^ال/, "");
     if (name.length >= 2) Object.keys(meta.surahs).filter((k) => fold(meta.surahs[k].name).includes(name) || (name.replace(/^ال/, "").length >= 2 && bare(meta.surahs[k].name).includes(name.replace(/^ال/, "")))).slice(0, 8).forEach(sur);   // «الم» is not «م»: a bare letter would match half the surahs (Ahmad's video, Dec 2026)
@@ -7858,28 +7901,63 @@ function searchPlaces(query) {
   }
   return out;
 }
+/* An ayah by its surah and its number (Ahmad's choice, 20 Dec 2026): «البقرة ٢٥٥»، «سورة البقرة آية ٢٥٥»، «٢:٢٥٥»، «2 255».
+   q is folded, with western digits. A name is the surah's own (without «ال»), or the start of one, or a part of one, three
+   letters or more: «حم ١» is no surah. Gives [{s, a, ok}] (ok: the surah has that ayah), or [] when q is not such a reference. */
+function ayahRef(q) {
+  q = q.replace(/^(ال)?سوره\s+/, "");
+  let m = /^(\d{1,3})\s*(?:[:：/.\-]|\s)\s*(\d{1,3})$/.exec(q), ks = [];
+  if (m) ks = meta.surahs[+m[1]] ? [+m[1]] : [];
+  else {
+    m = /^([^\d:،,]*?[^\d\s:،,])\s*[:،,]?\s*(?:(?:ال)?ايه\s*)?(\d{1,3})$/.exec(q);
+    if (!m) return [];
+    const bare = (t) => fold(t).replace(/^ال/, "").replace(/\s+/g, " ").trim(), name = bare(m[1]), all = Object.keys(meta.surahs);
+    ks = all.filter((k) => bare(meta.surahs[k].name) === name);
+    if (!ks.length && name.length >= 3) ks = all.filter((k) => bare(meta.surahs[k].name).startsWith(name));
+    if (!ks.length && name.length >= 3) ks = all.filter((k) => bare(meta.surahs[k].name).includes(name));
+    ks = ks.slice(0, 4).map(Number);
+  }
+  const a = +m[2];
+  return ks.map((s) => ({ s, a, ok: a >= 1 && a <= meta.surahs[s].ayahs }));
+}
+// Where an ayah is: its page (of the mushaf shown) and its juz. Needs the search file (loadCorpus).
+function ayahAt(s, a) {
+  if (!searchPlaces.at) { searchPlaces.at = new Map(); corpus.forEach((r, i) => searchPlaces.at.set(r.s + ":" + r.a, i)); }
+  const i = searchPlaces.at.get(s + ":" + a), r = corpus[i];
+  if (!r) return null;
+  let juz = meta.juz[0].n;
+  meta.juz.forEach((d) => { const [s0, a0] = d.ayah.split(":").map(Number); if (s0 < s || (s0 === s && a0 <= a)) juz = d.n; });
+  return { i, page: r.page, juz, key: s + ":" + a };
+}
 const recentQ = () => { try { return JSON.parse(store.get("recentq", "[]")) || []; } catch (e) { return []; } };
 // After a result is chosen the box is emptied for the next search; what was searched stays among the recent searches under it.
 function findClear() { qInput.value = ""; resultsEl.replaceChildren(); findInfo.textContent = HELP; paintRecent(); }
 function keepQuery(q) { q = q.trim(); if (q.length < 2) return; store.set("recentq", JSON.stringify([q, ...recentQ().filter((x) => x !== q)].slice(0, 8))); }
+/* Under the empty box, always: what can be typed, and examples a touch tries (Ahmad, 20 Dec 2026: taught without tips,
+   by the line under the box). Then the reader's own recent searches. */
+const FIND_EG = ["البقرة ٢٥٥", "٢:٢٥٥", "الكهف", "صفحة ٤٢", "سيقول السفهاء"];
 function paintRecent() {
-  const box = $("#find-recent"), list = qInput.value.trim() ? [] : recentQ();
-  box.replaceChildren(...list.map((q) => { const b = document.createElement("button"); b.type = "button"; b.textContent = q; b.addEventListener("click", () => { qInput.value = q; runSearch(); }); return b; }));
-  if (list.length) { const c = document.createElement("button"); c.type = "button"; c.textContent = "مسح السابق ×"; c.addEventListener("click", () => { store.set("recentq", "[]"); paintRecent(); }); box.append(c); }
+  const box = $("#find-recent"), empty = !qInput.value.trim(), list = empty ? recentQ() : [];
+  const chip = (q) => { const b = document.createElement("button"); b.type = "button"; b.textContent = q; b.addEventListener("click", () => { qInput.value = q; runSearch(); }); return b; };
+  const lead = (t, cls) => { const e = document.createElement("p"); e.className = "lead" + (cls ? " " + cls : ""); e.textContent = t; return e; };
+  if (!empty) { box.replaceChildren(); return; }
+  box.replaceChildren(lead("اكتب كلمة من آية، أو سورة ورقم آيتها، أو رقم صفحة. أمثلة تضغطها:"), ...FIND_EG.map(chip));
+  if (list.length) { const c = document.createElement("button"); c.type = "button"; c.textContent = "مسح السابق ×"; c.addEventListener("click", () => { store.set("recentq", "[]"); paintRecent(); }); box.append(lead("بحثت عنه من قبل:", "was"), ...list.map(chip), c); }
 }
 async function runSearch() {
   const query = qInput.value.trim(); paintRecent();
   if (!query) { resultsEl.replaceChildren(); findInfo.textContent = HELP; return; }
   try { await loadCorpus(); } catch (e) { findInfo.textContent = "تعذّر تحميل فهرس البحث. أعد المحاولة."; jsonCache.delete("data/search.json"); return; }
   if (qInput.value.trim() !== query) return;
-  const { hits, fuzzy } = search(query), places = searchPlaces(query);
-  findInfo.textContent = !hits.length ? (places.length ? "مواضع توافق ما كتبت:" : "لا توجد نتائج. جرّب كلمة أقل أو تهجئة أخرى.")
+  const places = searchPlaces(query), refs = places.refs || [], { hits, fuzzy } = refs.length ? { hits: places.ayat.map((t) => ({ r: corpus[t.i], idx: [], at: t })), fuzzy: false } : search(query);
+  const said = (t) => `الآية ${ar(t.a)} من سورة ${meta.surahs[t.s].name}`, miss = refs.find((t) => !t.ok);
+  findInfo.textContent = refs.length ? (refs.length === 1 ? (miss ? `سورة ${meta.surahs[miss.s].name} آياتها من ١ إلى ${ar(meta.surahs[miss.s].ayahs)}.` : said(refs[0])) : "مواضع توافق ما كتبت:") : !hits.length ? (places.length ? "مواضع توافق ما كتبت:" : "لا توجد نتائج. جرّب كلمة أقل أو تهجئة أخرى.")
     : `عدد الآيات: ${ar(hits.length)}${fuzzy ? "، بتهجئة قريبة مما كتبت" : ""}${hits.length > MAX ? `، المعروض أول ${ar(MAX)}` : ""}`;
   resultsEl.replaceChildren(...places.map(([title, sub, go]) => {
     const li = document.createElement("li"), b = document.createElement("button"), where = document.createElement("span"), ay = document.createElement("span");
     li.className = "place"; b.type = "button"; where.className = "where"; ay.className = "ay"; where.textContent = sub; ay.textContent = title; b.append(ay, where);
     b.addEventListener("click", () => { keepQuery(query); findBox.hidden = true; findClear(); go(); }); li.append(b); return li;
-  }), ...hits.slice(0, MAX).map(({ r, idx }) => {
+  }), ...hits.slice(0, MAX).map(({ r, idx, at }) => {
     const li = document.createElement("li"), b = document.createElement("button"), where = document.createElement("span"), ay = document.createElement("span");
     b.type = "button"; where.className = "where"; ay.className = "ay";
     where.textContent = `${surahName(r.s)} · الآية ${ar(r.a)} · الصفحة ${ar(r.page)}`;
@@ -7889,6 +7967,7 @@ async function runSearch() {
     b.append(where, ay);
     b.addEventListener("click", async () => {
       keepQuery(query); findBox.hidden = true; findClear();
+      if (at) { found = []; jump(at.page, at.key); return; }   // an ayah asked by its number: its page, the ayah shaded
       cur = r.page; ctx = null; show(sheet, false);
       found = idx.map((i) => `${r.s}:${r.a}:${i + 1}`);
       await render();
