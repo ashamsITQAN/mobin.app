@@ -20,8 +20,8 @@ h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 10px}
 .wrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}th{color:var(--muted);font-weight:600}
-ol.top{padding:0;margin:8px 0 0;list-style:none;counter-reset:t}ol.top li{display:grid;grid-template-columns:2em minmax(8em,16em) 1fr;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}
-ol.top li::before{counter-increment:t;content:counter(t);color:var(--muted);font-variant-numeric:tabular-nums}ol.top .n{font-variant-numeric:tabular-nums}
+ol.top{padding:0;margin:8px 0 0;list-style:none;counter-reset:t}ol.top li{display:grid;grid-template-columns:2em minmax(6em,16em) 1fr;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}
+ol.top li::before{counter-increment:t;content:counter(t);color:var(--muted);font-variant-numeric:tabular-nums}ol.top .n{font-variant-numeric:tabular-nums;white-space:nowrap}
 td.bar{min-width:120px}.bar i{display:inline-block;height:10px;background:var(--accent);border-radius:3px;vertical-align:middle;margin-inline-start:6px}
 </style>
 </head>
@@ -35,6 +35,9 @@ td.bar{min-width:120px}.bar i{display:inline-block;height:10px;background:var(--
 <div class="cards" id="more"></div>
 <h2>أكثر المحتوى استعراضًا</h2>
 <ol class="top" id="top"></ol>
+<h2>البلدان</h2>
+<p class="note">عدد الزيارات (جهاز في يوم) من كل بلد، بحسب ما تعرفه Cloudflare من الاتصال، دون حفظ عنوان أحد. يبدأ العدّ من ١٩ ديسمبر ٢٠٢٦.</p>
+<ol class="top" id="lands"></ol>
 <h2>كل يوم</h2>
 <div class="wrap"><table><thead><tr><th>اليوم</th><th>الأجهزة</th><th>مرات الفتح</th><th>صفحات مقروءة</th><th>دقائق القراءة</th><th>جلسات التسميع</th><th>دقائق التسميع</th><th>حروف مقروءة</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p class="note" style="margin-top:20px"><a href="./">العودة إلى المصحف</a> · <a href="privacy.html">الخصوصية</a></p>
@@ -53,9 +56,16 @@ function paint() {
   document.getElementById("cards").replaceChildren(...cards.map(([n, t]) => { const c = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span"); c.className = "card"; b.textContent = fmt(n); s.textContent = t; c.append(b, s); return c; }));
   document.getElementById("more").replaceChildren(...MORE.map(([k, t, div]) => { const c = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span"); c.className = "card"; b.textContent = fmt((tot[k] || 0) / (div || 1)); s.textContent = t; c.append(b, s); return c; }));
   const views = Object.keys(tot).filter((k) => k.startsWith("c.")).map((k) => [k.slice(2), tot[k]]).sort((a, b) => b[1] - a[1]), vtop = Math.max(1, ...views.map((v) => v[1]));
+  // the countries: each device's first report of a day, by the country Cloudflare sees (g.<code>)
+  const lands = Object.keys(tot).filter((k) => k.startsWith("g.")).map((k) => [k.slice(2), tot[k]]).sort((a, b) => b[1] - a[1]), ltop = Math.max(1, ...lands.map((v) => v[1]));
+  let rn = null; try { rn = new Intl.DisplayNames(["ar"], { type: "region" }); } catch (e) {}
+  const landName = (c) => { if (c === "ZZ") return "غير معروف"; try { return (rn && rn.of(c)) || c; } catch (e) { return c; } };
+  const ll = document.getElementById("lands");
+  if (!lands.length) { const p = document.createElement("p"); p.className = "note"; p.textContent = "لا أعداد للبلدان في هذه المدة بعد."; ll.replaceChildren(p); }
+  else ll.replaceChildren(...lands.slice(0, 30).map(([c, n]) => { const li = document.createElement("li"), nm = document.createElement("span"), v = document.createElement("span"), bar = document.createElement("i"); nm.textContent = landName(c); v.className = "n bar"; v.textContent = fmt(n); bar.style.width = Math.round(90 * n / ltop) + "px"; v.append(bar); li.append(nm, v); return li; }));
   const ol = document.getElementById("top");
   if (!views.length) { const li = document.createElement("p"); li.className = "note"; li.textContent = "لا استعراض للمحتوى في هذه المدة."; ol.replaceChildren(li); }
-  else ol.replaceChildren(...views.slice(0, 15).map(([id, n]) => { const li = document.createElement("li"), nm = document.createElement("span"), v = document.createElement("span"), bar = document.createElement("i"); nm.textContent = names[id] || id; v.className = "n bar"; v.textContent = fmt(n); bar.style.width = Math.round(160 * n / vtop) + "px"; v.append(bar); li.append(nm, v); return li; }));
+  else ol.replaceChildren(...views.slice(0, 15).map(([id, n]) => { const li = document.createElement("li"), nm = document.createElement("span"), v = document.createElement("span"), bar = document.createElement("i"); nm.textContent = names[id] || id; v.className = "n bar"; v.textContent = fmt(n); bar.style.width = Math.round(90 * n / vtop) + "px"; v.append(bar); li.append(nm, v); return li; }));
   const top = Math.max(1, ...days.map((d) => d.pages || 0));
   document.getElementById("rows").replaceChildren(...days.map((d) => {
     const tr = document.createElement("tr");

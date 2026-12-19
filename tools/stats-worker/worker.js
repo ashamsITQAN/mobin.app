@@ -5,6 +5,8 @@
 //                rs: recitation sessions   rm: seconds of recitation   l: letters recited
 //                e: {key: count} the day's other counts (ayat heard, shares, notes, tags, views of each content...):
 //                   short names of letters, or c.<content id>; see the app's STAT_EV
+//                The country of a device's first report of the day (n:1) is counted too, as g.<two letters> (g.ZZ when not
+//                known), from the country Cloudflare gives the request (request.cf.country): no address is kept.
 //   GET  /stats?days=90   the daily sums, newest first, and the other counts of those days, for the statistics page
 // Requests from readers (the app's settings, «تواصل»): a development request, a change, or a problem.
 //   POST /req           {type: dev|edit|bug, title, body, email, name, env}   ->  {id, key}
@@ -215,6 +217,8 @@ export default {
         for (const k of Object.keys(CAP)) { const x = Math.floor(Number(b[k]) || 0); v[k] = Math.max(0, Math.min(CAP[k], x)); }
         const ev = Object.entries(b.e && typeof b.e === "object" ? b.e : {}).filter(([k]) => EV_KEY.test(k)).slice(0, EV_MAX)
           .map(([k, x]) => [k, Math.max(0, Math.min(EV_CAP, Math.floor(Number(x) || 0)))]).filter(([, x]) => x > 0);
+        // the countries (Ahmad, 19 Dec 2026): once a device a day, by the country Cloudflare sees; never the address
+        if (v.n === 1) { const c = String((req.cf && req.cf.country) || ""); ev.push(["g." + (/^[A-Z]{2}$/.test(c) && c !== "XX" ? c : "ZZ"), 1]); }
         if (!Object.values(v).some(Boolean) && !ev.length) return json(req, { ok: true });
         await ensure(env.DB);
         const cols = Object.keys(CAP).map((k) => COLS[k]);
