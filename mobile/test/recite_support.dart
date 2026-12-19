@@ -250,6 +250,16 @@ class FakeSounds implements Sounds {
   bool denied = false;
   final written = <String, List<int>>{};
 
+  /// The videos made: what was asked, and each picture (null: the one before again).
+  final videos = <({String path, int w, int h, int fps, String audio, int from, int to, List<Uint8List?> frames})>[];
+
+  @override
+  Future<VideoJob> video(String path, {required int w, required int h, required int fps, required int bitRate, required String audio, required int from, required int to}) async {
+    final v = (path: path, w: w, h: h, fps: fps, audio: audio, from: from, to: to, frames: <Uint8List?>[]);
+    videos.add(v);
+    return _FakeVideo(v.frames, path);
+  }
+
   @override
   Future<VoiceTake> record(String path) async {
     if (denied) throw const SoundError('microphone_denied');
@@ -273,6 +283,22 @@ class _FakeTake implements VoiceTake {
   @override
   Future<bool> stop() async {
     File(path).writeAsBytesSync([1, 2, 3]);
+    return true;
+  }
+}
+
+class _FakeVideo implements VideoJob {
+  _FakeVideo(this.frames, this.path);
+  final List<Uint8List?> frames;
+  final String path;
+  @override
+  Future<void> frame(Uint8List? rgba) async => frames.add(rgba);
+  @override
+  Future<bool> close({bool keep = true}) async {
+    if (!keep) return false;
+    File(path)
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync([0, 0, 0, 24, ...'ftypmp42'.codeUnits]);
     return true;
   }
 }

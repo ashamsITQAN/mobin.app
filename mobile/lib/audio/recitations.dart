@@ -69,7 +69,7 @@ class Breath {
 
 /// The moments of every word and of every stop of the reciter's in one surah.
 class Fine {
-  Fine({required this.words, required this.groups, required this.count, this.at});
+  Fine({required this.words, required this.groups, required this.count, this.at, this.ends = const {}});
 
   /// Each ayah's words: the word's number and the moment it begins.
   final Map<int, List<(int word, int start)>> words;
@@ -78,6 +78,9 @@ class Fine {
   /// How many stops begin in each ayah.
   final Map<int, int> count;
   final Map<int, (int, int)>? at;
+
+  /// Where each word of an ayah ends (the same order as [words]; empty where the file does not say).
+  final Map<int, List<int>> ends;
 
   static Fine parse(Object? j) {
     final m = j as Map<String, dynamic>, count = <int, int>{};
@@ -95,6 +98,9 @@ class Fine {
           }(),
       ],
       count: count,
+      ends: {
+        for (final e in (m['ayahs'] as Map<String, dynamic>).entries) int.parse(e.key): [for (final r in e.value as List) (r as List).length > 2 ? (r[2] as num).toInt() : -1],
+      },
       at: m['at'] is Map ? {for (final e in (m['at'] as Map<String, dynamic>).entries) int.parse(e.key): pair(e.value)} : null,
     );
   }

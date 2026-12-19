@@ -29,6 +29,7 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.getStringExtra("selftest") == "mp4") MediaSelfTest.run(applicationContext)
         // The mushaf's pages are turned by a finger moving sideways, and a finger that starts at the screen's edge is
         // taken by the system for its "back" gesture, which draws the app away. The middle of each edge is the page's
         // (the system allows 200dp of an edge at most); back keeps the rest of the edge above and below it.

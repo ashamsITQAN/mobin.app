@@ -15,4 +15,11 @@ echo "::error title=causes::$(grep -E 'Caused by|UnsatisfiedLinkError|NoSuchMeth
 echo "::error title=native::$(grep -E 'Fatal signal|F DEBUG|Abort message|libc   :' logcat.txt | head -40 | block)"
 echo "::error title=app::$(grep -iE 'mobin|flutter' logcat.txt | grep -v 'I ActivityManager: Start proc' | head -40 | block)"
 grep -c . logcat.txt
+# The app's own sound and video files, made and read back on this Android (MediaSelfTest.kt)
+adb shell am force-stop "$app"
+adb logcat -c
+adb shell am start -n "$app/app.mobin.mobin.MainActivity" --es selftest mp4
+for i in $(seq 1 30); do sleep 3; adb logcat -d | grep -q MP4SELFTEST && break; done
+r=$(adb logcat -d | grep MP4SELFTEST | tail -1)
+case "$r" in *"MP4SELFTEST ok"*) echo "::notice title=mp4::$r";; *) echo "::error title=mp4::${r:-no answer from the self test}$(adb logcat -d | grep -E 'MobinMedia|MediaCodec|CCodec|AndroidRuntime' | tail -30 | block)";; esac
 exit 0

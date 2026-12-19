@@ -8,12 +8,14 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../audio/recitations.dart';
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
 import '../ui/on_point.dart';
 import '../ui/window.dart';
 import 'share_card.dart';
 import 'share_doc.dart';
+import 'share_video.dart';
 
 /// Hands a file to the phone's sheet of sharing; says "shared", or "cancelled" when the reader closed it.
 abstract class Sender {
@@ -64,6 +66,10 @@ class ShareWindow extends StatefulWidget {
     required this.text,
     required this.sender,
     this.paint,
+    this.reciters,
+    this.video,
+    this.rvKept = '',
+    this.onRv,
     required this.onChoices,
     required this.onClose,
   });
@@ -79,6 +85,17 @@ class ShareWindow extends StatefulWidget {
 
   /// The card of a doc (paintDoc): one picture of its own height (pageH 0), or the pages of a PDF.
   final Future<CardPaint> Function(ShareDoc d, int pageH)? paint;
+
+  /// The recitations timed for a surah, offered for a video of ayat shared alone (none: no such video).
+  final Future<List<Reciter>> Function(int surah)? reciters;
+
+  /// Makes a video of a doc: with a reciter, the ayat in that reciter's voice; without, the doc's voice comment.
+  /// [onTick] says how far it is (0–1). A [VideoError] says why it cannot be made.
+  final Future<Uint8List> Function(ShareDoc d, String? reciter, void Function(double frac) onTick)? video;
+
+  /// The reciter chosen last time (rvreciter), and the one chosen now.
+  final String rvKept;
+  final ValueChanged<String>? onRv;
 
   /// A list of choices over the window (a select).
   final void Function(String label, List<(String, String)> choices, String chosen, ValueChanged<String> onPick) onChoices;
@@ -107,6 +124,25 @@ class ShareWindowState extends State<ShareWindow> {
   int _pv = 0;
 
   bool get _bareOk => widget.choices.range != null && widget.choices.rangeOf != null;
+
+  /// The reciters offered for a video of the ayat (rvFill), and the one chosen.
+  List<Reciter> rv = const [];
+  late String rc = widget.rvKept;
+
+  /// The video being made: how far it is (none: nothing is being made).
+  double? busy;
+
+  Future<void> _rvFill() async {
+    final d = doc, r = d?.range, list = widget.reciters, ok = widget.video != null && r != null && r.lines <= rangePngLines;
+    if (rv.isNotEmpty) setState(() => rv = const []);
+    if (!ok || list == null) return;
+    final got = (await list(r.surah).catchError((Object _) => <Reciter>[])).where((x) => x.timedIn(r.surah)).toList();
+    if (!mounted || d != doc || got.isEmpty) return;
+    setState(() {
+      rv = got;
+      if (!got.any((x) => x.id == rc)) rc = got.first.id;
+    });
+  }
 
   @override
   void initState() {
@@ -158,6 +194,7 @@ class ShareWindowState extends State<ShareWindow> {
       }
     });
     unawaited(_preview());
+    unawaited(_rvFill());
   }
 
   Future<void> _share(String kind) async {
@@ -174,11 +211,32 @@ class ShareWindowState extends State<ShareWindow> {
         if (mounted) setState(() => msg = r == 'shared' ? 'تمت المشاركة.' : '');
         return;
       }
-      final paint = widget.paint;
-      if (paint == null) return;
       void done(String r) {
         if (mounted) setState(() => msg = r == 'shared' ? 'تمت المشاركة.' : '');
       }
+
+      // made on the phone, faster than it plays: the recitation of the ayat, or the reader's voice, under the card
+      if (kind == 'rv' || kind == 'video') {
+        final make = widget.video;
+        if (make == null || busy != null) return;
+        final who = kind == 'rv' ? rc : null;
+        if (who != null) widget.onRv?.call(who);
+        setState(() {
+          msg = 'جارٍ التجهيز…';
+          busy = 0;
+        });
+        try {
+          final bytes = await make(d, who, (f) {
+            if (mounted) setState(() => busy = f);
+          });
+          if (mounted) setState(() => busy = null);
+          return done(await widget.sender.send(bytes, who != null ? '${d.name}-r$who.mp4' : '${d.name}.mp4', 'video/mp4'));
+        } finally {
+          if (mounted) setState(() => busy = null);
+        }
+      }
+      final paint = widget.paint;
+      if (paint == null) return;
 
       if (kind == 'png') {
         if ((d.range?.lines ?? 0) > rangePngLines) {
@@ -203,10 +261,78 @@ class ShareWindowState extends State<ShareWindow> {
         final r = await paint(d, pdfPageH);
         return done(await widget.sender.send(await pdfOf(r.pages), '${d.name}.pdf', 'application/pdf'));
       }
+    } on VideoError catch (e) {
+      if (mounted) setState(() => msg = e.say);
     } catch (_) {
       if (mounted) setState(() => msg = 'تعذّر تجهيز الملف.');
     }
   }
+
+  /// While a video is made, over the window (#shr-busy): what is being done and how far it is.
+  Widget _busy(double f) => Positioned.fill(
+    child: ColoredBox(
+      key: const ValueKey('shr-busy'),
+      color: c.panel.withValues(alpha: .7),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Container(
+            width: 320,
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
+            decoration: BoxDecoration(
+              color: c.panel,
+              border: Border.all(color: c.accent, width: 2),
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, .25), offset: Offset(0, 8), blurRadius: 28)],
+            ),
+            child: Semantics(
+              liveRegion: true,
+              label: 'جارٍ صنع الفيديو',
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 30,
+                    height: 30,
+                    child: CircularProgressIndicator(strokeWidth: 3, color: c.accent, backgroundColor: c.accent.withValues(alpha: .25)),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'جارٍ صنع الفيديو',
+                    textAlign: TextAlign.center,
+                    style: _ui.copyWith(fontSize: 18, height: 1.5, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('إنتاج ملف الفيديو', textAlign: TextAlign.center, style: _ui.copyWith(fontSize: 14.5, height: 1.5)),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(5),
+                    child: Container(
+                      height: 10,
+                      color: c.accent.withValues(alpha: .18),
+                      alignment: AlignmentDirectional.centerStart,
+                      child: FractionallySizedBox(
+                        widthFactor: f.clamp(0, 1),
+                        child: ColoredBox(color: c.accent, child: const SizedBox.expand()),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('${ar((f * 100).floor().clamp(0, 100))}٪', key: const ValueKey('shr-busy-num'), style: _ui.copyWith(fontSize: 15, height: 1.5)),
+                  const SizedBox(height: 8),
+                  Text(
+                    'لا تغلق النافذة ولا تنتقل إلى تطبيق آخر حتى ينتهي.',
+                    textAlign: TextAlign.center,
+                    style: _ui.copyWith(fontSize: 12.5, height: 1.5, color: c.muted),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 
   TextStyle get _ui => TextStyle(fontFamily: windowFace, color: c.ink, fontWeight: FontWeight.w400);
 
@@ -331,6 +457,8 @@ class ShareWindowState extends State<ShareWindow> {
     final d = doc, multiOk = widget.choices.multi != null && !(d?.isMark ?? false);
     final ways = [
       _way('png', 'صورة PNG', 'بطاقة مصمّمة، تناسب واتساب وفيسبوك', off: widget.paint == null, disabled: pngOff),
+      if (rv.isNotEmpty) _way('rv', 'فيديو بصوت القارئ', 'ملف MP4 يناسب واتساب وبقية التطبيقات: بطاقة الآيات وتلاوتها، وما يُتلى يتلوّن'),
+      if (d?.voice != null && widget.video != null) _way('video', 'فيديو بتعليقك الصوتي', 'بطاقة الآية خلفيةً وصوتك عليها، يُنشر أو يُحفظ'),
       _way('print', 'PDF نصي عالي الجودة', 'آيات متجهية ونص حقيقي وهوامش فعّالة؛ يُحفظ من نافذة الطباعة', off: true),
       _way('pdf', 'PDF سريع', 'صفحات مصوَّرة، ينزل بضغطة واحدة', off: widget.paint == null),
       _way('txt', 'ملف نصي', 'نص خالص يمكن تعديله'),
@@ -374,6 +502,35 @@ class ShareWindowState extends State<ShareWindow> {
             ],
           ),
         ),
+      if (rv.isNotEmpty)
+        Padding(
+          key: const ValueKey('shr-rv-row'),
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ExactText('فيديو بصوت قارئ', style: _ui.copyWith(fontSize: 14, fontWeight: FontWeight.w600), lineHeight: 21, onPoint: true),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Text('القارئ', style: _ui.copyWith(fontSize: 14, height: 21 / 14)),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: ChoiceBox(
+                      key: const ValueKey('shr-rv-reciter'),
+                      shown: (rv.where((x) => x.id == rc).firstOrNull ?? rv.first).label,
+                      label: 'القارئ',
+                      colors: c,
+                      height: 40,
+                      start: 8,
+                      onTap: () => widget.onChoices('القارئ', [for (final x in rv) (x.id, x.label)], rc, (v) => setState(() => rc = v)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       if (!bare && multiOk)
         _opt(
           'عدد الآيات المتتالية',
@@ -412,7 +569,13 @@ class ShareWindowState extends State<ShareWindow> {
                 ),
               ),
               const SizedBox(height: 4),
-              ExactText('معاينة الصورة', style: _ui.copyWith(fontSize: 12, color: c.muted), lineHeight: 18, align: TextAlign.center, onPoint: true),
+              ExactText(
+                'معاينة الصورة',
+                style: _ui.copyWith(fontSize: 12, color: c.muted),
+                lineHeight: 18,
+                align: TextAlign.center,
+                onPoint: true,
+              ),
             ],
           ),
         ),
@@ -445,33 +608,38 @@ class ShareWindowState extends State<ShareWindow> {
       child: Container(
         decoration: windowFrame(c),
         clipBehavior: Clip.antiAlias,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Stack(
           children: [
-            WindowTop(
-              title: 'مشاركة',
-              sub: what,
-              colors: c,
-              buttons: [CornerButton(key: const ValueKey('shr-close'), sign: '×', label: 'إغلاق', colors: c, onTap: widget.onClose)],
-            ),
-            Flexible(
-              child: SingleChildScrollView(
-                key: const ValueKey('shr-body'),
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
-                child: PointOrigin(
-                  pixelRatio: MediaQuery.devicePixelRatioOf(context),
-                  viewport: double.infinity,
-                  // (the body is a column with 10 between its parts, and the grid of the ways 8 between its rows)
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final (i, w) in rows.indexed) ...[if (i > 0) SizedBox(height: i > 0 && rows[i - 1] is IntrinsicHeight && w is IntrinsicHeight ? 8 : 10), w],
-                    ],
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                WindowTop(
+                  title: 'مشاركة',
+                  sub: what,
+                  colors: c,
+                  buttons: [CornerButton(key: const ValueKey('shr-close'), sign: '×', label: 'إغلاق', colors: c, onTap: widget.onClose)],
+                ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    key: const ValueKey('shr-body'),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+                    child: PointOrigin(
+                      pixelRatio: MediaQuery.devicePixelRatioOf(context),
+                      viewport: double.infinity,
+                      // (the body is a column with 10 between its parts, and the grid of the ways 8 between its rows)
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final (i, w) in rows.indexed) ...[if (i > 0) SizedBox(height: i > 0 && rows[i - 1] is IntrinsicHeight && w is IntrinsicHeight ? 8 : 10), w],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
+            if (busy case final f?) _busy(f),
           ],
         ),
       ),

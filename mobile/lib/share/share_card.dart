@@ -12,6 +12,8 @@ import 'package:flutter/painting.dart';
 
 import '../data/tajweed.dart';
 import '../mushaf/page_data.dart';
+import '../mushaf/page_hits.dart';
+import '../mushaf/page_layout.dart';
 import '../mushaf/page_painter.dart' show PageMarks;
 import '../sheet/ayah_block.dart';
 import '../ui/colors.dart' show ar;
@@ -27,11 +29,24 @@ class CardArt {
 }
 
 class CardPaint {
-  CardPaint(this.lines, this.pages);
+  CardPaint(this.lines, this.pages, [this.boxes = const []]);
 
   /// How many lines of text (and of the mushaf, for ayat alone) the card holds.
   final int lines;
   final List<ui.Image> pages;
+
+  /// Ayat shared alone: each printed word's band on the card, and each ayah's number (for colouring what is recited).
+  final List<CardBox> boxes;
+}
+
+/// A printed word on the card ([key] "2:7:3"; "" for an ayah's number, and for the basmala, [ayah] 0), the printed
+/// line it sits on ([strip]), its band, and the foot of its line's picture.
+class CardBox {
+  const CardBox(this.key, this.ayah, this.strip, this.rect, this.foot);
+  final String key;
+  final int ayah, strip;
+  final Rect rect;
+  final double foot;
 }
 
 /// A picture holds at most a page of the mushaf (RANGE_PNG_LINES); one card, at most this many lines (PNG_MAX).
@@ -193,10 +208,19 @@ void _drawLine(Canvas g, _Line ln, double y, Color ink) {
 
 /// A piece of a printed page: the part [view] of it (in page units), the outlines [nodes] under it, drawn [w] wide.
 class _Piece {
-  _Piece(this.view, this.nodes, this.w) : h = w * view.height / view.width;
+  _Piece(this.view, this.nodes, this.w, [List<(String, int, Rect)> bands = const []]) : h = w * view.height / view.width {
+    // each word's band (the web app's .hit), in the piece's own picture
+    final k = w / view.width;
+    for (final (key, ayah, r) in bands) {
+      final x0 = math.max(0.0, (r.left - view.left) * k), y0 = math.max(0.0, (r.top - view.top) * k);
+      final x1 = math.min(w, (r.right - view.left) * k), y1 = math.min(h, (r.bottom - view.top) * k);
+      if (x1 > x0 && y1 > y0) boxes.add((key, ayah, Rect.fromLTRB(x0, y0, x1, y1)));
+    }
+  }
   final Rect view;
   final List<MNode> nodes;
   final double w, h;
+  final boxes = <(String, int, Rect)>[];
 
   void paint(Canvas g, Offset at, Paint Function(MNode word) wordInk, Paint? Function(MNode word, MNode path, int? letter) letterInk) {
     g.save();
@@ -263,11 +287,11 @@ Future<({List<(String, _Piece)> strips, int lines})> _rangeStrips(ShareRange r, 
     }
   }
   // the lines: ink across; up and down, the channel of the line's words (the same for every line)
-  final lineGeo = <(Rect ink, double mid, double up, double dn, List<MNode> nodes, double cw)>[];
+  final lineGeo = <(Rect ink, double mid, double up, double dn, List<MNode> nodes, double cw, List<(String, int, Rect)> bands)>[];
   for (final pg in pages) {
     final page = await pageOf(pg);
     if (page == null) continue;
-    final cw = page.content?.box?.width ?? page.width, lastLine = <String, MNode>{};
+    final cw = page.content?.box?.width ?? page.width, lastLine = <String, MNode>{}, hits = PageHits.of(page, PageLayout.printed(page, page.height));
     for (final f in page.root.byClass('ayah-fragment')) {
       final k = f['data-ayah-key'];
       if (want.contains(k)) lastLine[k!] = f.closest('line') ?? f;
@@ -289,13 +313,24 @@ Future<({List<(String, _Piece)> strips, int lines})> _rangeStrips(ShareRange r, 
       }
       band ??= ink;
       final mid = band.center.dy;
-      lineGeo.add((ink, mid, mid - math.min(band.top, ink.top), math.max(band.bottom, ink.bottom) - mid, nodes, cw));
+      // (the words of the range on the line and their ayat's numbers, each with its band)
+      final bands = <(String, int, Rect)>[
+        for (final n in nodes)
+          for (final w in [...n.byClass('word'), if (n.cls == 'ayah-mark') n])
+            if (w.box != null)
+              (
+                w['data-word-key'] ?? '',
+                int.tryParse((w['data-word-key'] ?? w['data-ayah-key'] ?? '').split(':').elementAtOrNull(1) ?? '') ?? 0,
+                (w.cls == 'ayah-mark' ? hits.marks.where((m) => identical(m.node, w)).firstOrNull?.rect : hits.word(w['data-word-key'] ?? '')?.rect) ?? w.box!,
+              ),
+      ];
+      lineGeo.add((ink, mid, mid - math.min(band.top, ink.top), math.max(band.bottom, ink.bottom) - mid, nodes, cw, bands));
     }
   }
   final up = lineGeo.fold(0.0, (n, g) => math.max(n, g.$3)), dn = lineGeo.fold(0.0, (n, g) => math.max(n, g.$4));
   final strips = <(String, _Piece)>[
-    for (final (kind, b, nodes, cw) in out) (kind, _Piece(b.inflate(1), nodes, (_inner - 80) * math.min(1, b.width / cw))),
-    for (final g in lineGeo) ('line', _Piece(Rect.fromLTRB(g.$1.left - 1, g.$2 - up - 1, g.$1.right + 1, g.$2 + dn + 1), g.$5, (_inner - 80) * math.min(1, g.$1.width / g.$6))),
+    for (final (kind, b, nodes, cw) in out) (kind, _Piece(b.inflate(1), nodes, (_inner - 80) * math.min(1, b.width / cw), [if (kind == 'basm') ('', 0, b.inflate(1))])),
+    for (final g in lineGeo) ('line', _Piece(Rect.fromLTRB(g.$1.left - 1, g.$2 - up - 1, g.$1.right + 1, g.$2 + dn + 1), g.$5, (_inner - 80) * math.min(1, g.$1.width / g.$6), g.$7)),
   ];
   return (strips: strips, lines: lineGeo.length);
 }
@@ -306,11 +341,12 @@ Future<CardPaint> paintDoc(ShareDoc d, CardArt art, {int pageH = 0, required int
   final items = <_Item>[];
   if (d.range == null) items.add(_Item(64, (g, y) => _fill(g, d.title, _plex(40, _ink, FontWeight.w600), _w - _p, y + 44)));
   var count = 0;
+  final boxes = <CardBox>[];
   if (d.range case final r?) {
     final got = await _rangeStrips(r, art.page, pageOfAyah);
     count = got.lines;
     Paint plain(MNode w) => Paint()..color = _ink;
-    for (final (kind, x) in got.strips) {
+    for (final (si, (kind, x)) in got.strips.indexed) {
       if (kind == 'hdr') {
         items.add(
           _Item(x.h + 40, (g, y) {
@@ -328,7 +364,15 @@ Future<CardPaint> paintDoc(ShareDoc d, CardArt art, {int pageH = 0, required int
         );
         items.add(_Item(22, (_, _) {}));
       } else {
-        items.add(_Item(x.h + (kind == 'basm' ? 14 : 6), (g, y) => x.paint(g, Offset((_w - x.w) / 2, y), plain, (_, _, _) => null)));
+        items.add(
+          _Item(x.h + (kind == 'basm' ? 14 : 6), (g, y) {
+            final at = Offset((_w - x.w) / 2, y);
+            x.paint(g, at, plain, (_, _, _) => null);
+            for (final (key, ayah, b) in x.boxes) {
+              boxes.add(CardBox(key, ayah, si, b.shift(at), y + x.h));
+            }
+          }),
+        );
       }
     }
   }
@@ -463,7 +507,7 @@ Future<CardPaint> paintDoc(ShareDoc d, CardArt art, {int pageH = 0, required int
     if (pages.length > 1) _fill(g, '${ar(n + 1)} / ${ar(pages.length)}', _plex(22, _grey), _p, h - 44, align: 'left');
     out.add(await rec.endRecording().toImage(_w.toInt(), h.toInt()));
   }
-  return CardPaint(lines, out);
+  return CardPaint(lines, out, boxes);
 }
 
 /// The picture as a PNG file.

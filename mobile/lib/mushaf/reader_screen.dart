@@ -10,6 +10,7 @@
 // Over the page stand the windows: the index, the place touched, and the panel «بحث وتنقّل» rising from the foot.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show File;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -36,6 +37,7 @@ import '../sync/quran_id.dart';
 import '../sync/sync_intro.dart';
 import '../share/share_card.dart';
 import '../share/share_doc.dart';
+import '../share/share_video.dart';
 import '../share/share_window.dart';
 import '../data/meta.dart';
 import '../data/mine.dart';
@@ -1214,6 +1216,31 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     final all = await widget.ayat.load();
     final art = CardArt(page: widget.source.page, marks: d.page == null ? PageMarks.none : _marksFor(d.page!), ayat: widget.store.get('ayat', '1') == '1');
     return paintDoc(d, art, pageH: pageH, pageOfAyah: (k) => all.row(k)?.page ?? 0);
+  }
+
+  /// A video of what is shared (the web app's reciteVideo and videoOf), made in the app's own folder and handed back.
+  Future<Uint8List> _shareVideo(ShareDoc d, String? reciter, void Function(double frac) onTick) async {
+    final s = widget.sounds, files = widget.soundFiles, dir = files?.dir;
+    if (s == null || files == null || dir == null) throw const VideoError('هذا الجهاز لا يصنع الفيديو.');
+    final out = File('${dir.path}/videos/share-${DateTime.now().millisecondsSinceEpoch}.mp4');
+    try {
+      bool ok;
+      if (reciter == null) {
+        final v = d.voice, f = v == null ? null : files.voice('${v['id']}');
+        if (v == null || f == null || !await f.exists()) throw const VideoError('التعليق الصوتي ليس على هذا الجهاز بعد.');
+        final card = await _sharePaint(d, 0);
+        ok = await voiceVideo(card.pages.first, f.path, (v['ms'] as num).toInt(), s, out.path, onTick: onTick);
+      } else {
+        final r = d.range!, tr = await recitations.track(reciter, r.surah), fine = await recitations.fine(reciter, r.surah);
+        final who = (await recitations.reciters()).where((x) => x.id == reciter).firstOrNull;
+        final card = await _sharePaint(who == null ? d : d.withFoot(reciterFoot(who)), 0);
+        ok = await reciteVideo(RecitedLayers(card, r, tr, fine), tr.url, s, out.path, onTick: onTick);
+      }
+      if (!ok) throw const VideoError('تعذّر تجهيز الملف.');
+      return await out.readAsBytes();
+    } finally {
+      if (await out.exists()) await out.delete();
+    }
   }
 
   /// The plain writing of what is shared (docText): each ayah's words read from its page.
@@ -2776,6 +2803,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     text: _shareText,
                                     sender: widget.sender ?? const NoSender(),
                                     paint: _sharePaint,
+                                    reciters: (_) => recitations.reciters(),
+                                    video: widget.sounds == null ? null : _shareVideo,
+                                    rvKept: widget.store.get('rvreciter', ''),
+                                    onRv: (v) => widget.store.set('rvreciter', v),
                                     onChoices: _openChoices,
                                     onClose: closeShare,
                                   ),

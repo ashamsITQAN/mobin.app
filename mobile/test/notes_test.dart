@@ -182,7 +182,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('تعليق صوتي (٣ دقائق)'), findsOneWidget);
       await tester.tap(key('note-voice'));
-      for (var i = 0; i < 5 || (i < 40 && find.bySemanticsLabel('■ إيقاف التسجيل').evaluate().isEmpty); i++) {
+      // (the recording begins once the device answers, however slowly; then it goes on for more than the shortest kept)
+      for (var i = 0, after = 0; after < 4 && i < 60; i++) {
+        if (find.bySemanticsLabel('■ إيقاف التسجيل').evaluate().isNotEmpty) after++;
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
         await tester.pump(const Duration(milliseconds: 300));
       }

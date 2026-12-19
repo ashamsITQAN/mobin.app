@@ -39,6 +39,19 @@ abstract class Sounds {
   Future<VoiceTake> record(String path);
   Future<SoundWriter> writer(String path, int rate);
   SoundPlay player();
+
+  /// Starts an MP4 at [path]: [w] by [h] pictures, [fps] a second, and as its sound [audio] (a file or an address)
+  /// from [from] to [to] thousandths of a second.
+  Future<VideoJob> video(String path, {required int w, required int h, required int fps, required int bitRate, required String audio, required int from, required int to});
+}
+
+/// A video being made: its pictures one by one, then the file.
+abstract class VideoJob {
+  /// The next picture (RGBA, the video's size); none: the same as the one before.
+  Future<void> frame(Uint8List? rgba);
+
+  /// Ends it; with [keep] false nothing is written. Whether the file was written.
+  Future<bool> close({bool keep = true});
 }
 
 /// Where the sounds are kept.
@@ -85,6 +98,25 @@ class PhoneSounds implements Sounds {
 
   @override
   SoundPlay player() => _PhonePlay();
+
+  @override
+  Future<VideoJob> video(String path, {required int w, required int h, required int fps, required int bitRate, required String audio, required int from, required int to}) async {
+    await File(path).parent.create(recursive: true);
+    final id = await _channel.invokeMethod<int>('mp4Open', {'path': path, 'w': w, 'h': h, 'fps': fps, 'bitRate': bitRate, 'audio': audio, 'from': from, 'to': to});
+    return _PhoneVideo(_channel, id!);
+  }
+}
+
+class _PhoneVideo implements VideoJob {
+  _PhoneVideo(this._channel, this._id);
+  final MethodChannel _channel;
+  final int _id;
+
+  @override
+  Future<void> frame(Uint8List? rgba) => _channel.invokeMethod<void>('mp4Frame', {'id': _id, 'rgba': rgba});
+
+  @override
+  Future<bool> close({bool keep = true}) async => await _channel.invokeMethod<bool>('mp4Close', {'id': _id, 'keep': keep}) ?? false;
 }
 
 class SoundError implements Exception {
