@@ -98,7 +98,9 @@ def build(cache, pub):
         lines = {}
         for v in verses:
             nw = sum(1 for w in v['words'] if w['char_type_name'] == 'word')
-            if counts.get(v['verse_key']) != nw: mism.append((v['verse_key'], nw, counts.get(v['verse_key'])))
+            if counts.get(v['verse_key']) != nw:
+                mism.append((v['verse_key'], nw, counts.get(v['verse_key'])))
+                print(f'  codes p{p}:', ' '.join(f"{w['location'].split(':', 1)[1]}={'.'.join(f'{ord(c):x}' for c in w['code_v1'])}" for x in verses for w in x['words']))
             for w in v['words']:
                 lines.setdefault(LINE_FIX.get(w['location'], w['line_number']), []).append(w)
         small = p <= 2
