@@ -165,6 +165,9 @@ class Follow {
   List<_Kept> _hist = [];
   _Kept? _tbHold;
 
+  /// The place is held after a takbir until the imam reads on.
+  bool get tbHold => _tbHold != null;
+
   String _key(int g) => '${rows[g].surah}:${rows[g].ayah}';
   String name(int g) => '${host.surahName(rows[g].surah)}، الآية ${ar(rows[g].ayah)}';
   void _fSay(String t) {

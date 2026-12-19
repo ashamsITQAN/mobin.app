@@ -1097,6 +1097,37 @@ class Recital extends ChangeNotifier {
 
   void stop() => _stop();
 
+  /// Fateh's prompt in a reciter's voice (the recitation's following asks it; the web app's fvPrompt): the phrase
+  /// («جملة», the reciter's own breath group) that begins with word [word] of ayah [ayah], from that word to the
+  /// phrase's end, played once. The reciter is the one chosen for listening when his recitation is timed word by word
+  /// in that surah, else the first that is. [ready] is asked just before the sound starts (false: nothing is played),
+  /// and [still] while it plays. Nothing is played while a listening or a memorising goes.
+  Future<void> phrase(int surah, int ayah, int word, {required bool Function() ready, required bool Function() still}) async {
+    if (_s != null) return;
+    final have = await recitations.fineSurahs();
+    final id = [hz.reciter, ...have.keys].where((id) => id.isNotEmpty && (have[id] ?? const []).contains(surah)).firstOrNull;
+    if (id == null) return;
+    final (t, f) = await (recitations.track(id, surah), recitations.fine(id, surah)).wait;
+    final ws = f?.words[ayah] ?? const <(int, int)>[], i = ws.indexWhere((x) => x.$1 == word);
+    if (f == null || i < 0 || t.url.isEmpty) return;
+    final st = ws[i].$2, ends = f.ends[ayah] ?? const <int>[];
+    final grp = f.groups.where((g) => st >= g.start && st < g.end).firstOrNull;
+    final en = grp?.end ?? (ends.isNotEmpty && ends.last >= 0 ? ends.last : (i < ends.length && ends[i] >= 0 ? ends[i] : st));
+    if (_s != null) return;
+    await _open(t.url);
+    if (_s != null || !ready()) return;
+    try {
+      await out.rate(1);
+      await out.seek(st);
+      await out.play();
+      while (_s == null && still() && !out.ended && out.at < en) {
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+      }
+    } finally {
+      if (_s == null) await out.pause().catchError((_) {});
+    }
+  }
+
   void _stop({bool rest = true}) {
     final s = _s;
     if (s != null) {

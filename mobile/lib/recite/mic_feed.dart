@@ -57,7 +57,21 @@ class MicFeed {
     sink = take;
   }
 
+  /// Fateh's prompt in a reciter's voice is playing: the microphone is heard as silence (never the reciter taken for
+  /// the imam), and nothing of it is loud.
+  bool mute = false;
+
   void _heard(Int16List b) {
+    if (mute) {
+      b = Int16List(b.length);
+      final s = sink;
+      if (s != null) {
+        s.push(b);
+      } else if (queue.length < 400) {
+        queue.add(b);
+      }
+      return;
+    }
     var sum = 0.0;
     for (final v in b) {
       final x = v / 32768;

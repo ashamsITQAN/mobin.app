@@ -1384,6 +1384,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       if (said.isNotEmpty) toast(said.last);
       _plansMoved();
     },
+    voice: recital.phrase,
   );
   bool _reciting = false, _reciteHeld = false, _review = false, _reciteGuide = false;
 

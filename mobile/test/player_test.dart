@@ -180,6 +180,35 @@ void main() {
     });
   });
 
+  test('Fateh\'s prompt: the phrase that begins with the word, from it to the phrase\'s end, once; nothing when it is not ready', () async {
+    var ready = false, still = true;
+    out.lengths['https://example.invalid/recitations/11/002.mp3'] = 200000;
+    await r.phrase(2, 7, 3, ready: () => ready, still: () => still);
+    expect(out.log, ['open https://example.invalid/recitations/11/002.mp3']); // (the file is made ready, no sound)
+    ready = true;
+    out.log.clear();
+    final going = r.phrase(2, 7, 3, ready: () => ready, still: () => still);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    // the reciter chosen has none, so the first timed word by word in the surah: from word 3 to the end of its phrase
+    expect(out.log, ['seek 69640', 'play']);
+    clock.ms += 73140 - 69640 - 200;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(out.playing, isTrue);
+    clock.ms += 300;
+    await going;
+    expect(out.playing, isFalse);
+    expect(out.log.last, 'pause@73240');
+    // the last phrase of an ayah, and one stopped by the sitting's end
+    out.log.clear();
+    final next = r.phrase(2, 7, 7, ready: () => true, still: () => still);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(out.log, ['seek 73630', 'play']);
+    still = false;
+    await next;
+    expect(out.playing, isFalse);
+    expect(r.on, isFalse);
+  });
+
   group('listening', () {
     test('to one ayah: the bar\'s words, the ayah, the breath and the word lit, and its end', () async {
       await r.start(listen(2, 2));

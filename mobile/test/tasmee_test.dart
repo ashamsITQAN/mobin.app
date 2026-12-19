@@ -1,5 +1,6 @@
 // One sitting of recitation, from «تسميع» to its end: the model made ready, the microphone, the takes cut where the
 // reader stops at the end of an ayah, what the engine gives to look at again, and the session kept.
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 
@@ -27,11 +28,13 @@ void main() {
     Sounds? sounds,
     SoundFiles? soundFiles,
     void Function(String)? told,
+    double Function()? clock,
+    Future<void> Function(int surah, int ayah, int word, {required bool Function() ready, required bool Function() still})? voice,
   }) async {
     SharedPreferences.setMockInitialValues({for (final e in kept.entries) 'iqra-${e.key}': e.value});
     final ear = FakeEar(ready: ready), mic = FakeMic(), screen = FakeScreen(data), store = await Store.open(), mine = Mine(store);
     final jobs = <EngineJob>[], awake = <bool>[];
-    var clock = 0.0, today = 1000000;
+    var tick = 0.0, today = 1000000;
     final t = Tasmee(
       ear: ear,
       mic: mic,
@@ -48,13 +51,14 @@ void main() {
         jobs.add(job);
         return says?.call() ?? engineSays(word: 1);
       },
-      clock: () => clock += 1,
+      clock: clock ?? () => tick += 1,
       today: () => today += 1000,
       ticking: false,
       sample: sample,
       sounds: sounds,
       soundFiles: soundFiles,
       told: told,
+      voice: voice,
     );
     return (t: t, ear: ear, mic: mic, screen: screen, store: store, mine: mine, jobs: jobs, awake: awake);
   }
@@ -253,6 +257,99 @@ void main() {
     expect(m.store.get('tshide', ''), '0');
     await m.t.stop();
     await settle();
+  });
+
+  test('Fateh: the eye hides the ayat for the sitting only, the kept choice left as it is', () async {
+    final m = await make(ready: true, kept: {'tshide': '0'});
+    await m.t.start();
+    await settle();
+    m.t.setImam(true);
+    expect(m.t.hide, isFalse);
+    m.t.setHide(true);
+    expect(m.t.hide, isTrue);
+    expect(m.t.lit!.hide, isTrue);
+    expect(m.store.get('tshide', ''), '0');
+    m.t.setImam(false);
+    expect(m.t.hide, isFalse);
+    await m.t.stop();
+    await settle();
+  });
+
+  test('Fateh in a reciter\'s voice: after the silence chosen the next phrase is asked once, the microphone silent while it plays', () async {
+    var ms = 0.0;
+    final asked = <String>[];
+    Completer<void>? playing;
+    final m = await make(
+      ready: true,
+      kept: {'tshide': '0', 'tsvoice': '1', 'tsvoicew': '3'},
+      clock: () => ms,
+      voice: (surah, ayah, word, {required ready, required still}) async {
+        asked.add('$surah:$ayah:$word');
+        if (!ready()) return;
+        playing = Completer<void>();
+        await playing!.future;
+      },
+    );
+    await m.t.start();
+    m.t.pressBegin();
+    await settle();
+    m.t.setImam(true);
+    m.screen.page = 2;
+    final take = m.ear.takes.single..heads = someHeads();
+    m.mic.line.speak(430);
+    await settle();
+    // (not al-Fatiha, which the imam's guide does not follow)
+    take.hear([...said(data.units[8]), ...said(data.units[9])]);
+    await settle();
+    ms += 2900;
+    m.t.tick();
+    expect(asked, isEmpty); // (not quiet long enough yet)
+    ms += 200;
+    m.t.tick();
+    expect(asked, ['2:4:1']); // the end of an ayah: the first phrase of the next
+    await settle();
+    // while it plays the microphone is heard as silence
+    final before = take.pushed.length;
+    m.mic.line.speak(430);
+    await settle();
+    expect(take.pushed.length, greaterThan(before));
+    expect(take.pushed.skip(before).every((b) => b.every((v) => v == 0)), isTrue);
+    playing!.complete();
+    await settle();
+    // the same place is not prompted twice
+    ms += 10000;
+    m.t.tick();
+    expect(asked, ['2:4:1']);
+    // the microphone is heard again
+    final after = take.pushed.length;
+    m.mic.line.speak(430);
+    await settle();
+    expect(take.pushed.skip(after).any((b) => b.any((v) => v != 0)), isTrue);
+    await m.t.stop();
+    await settle();
+  });
+
+  test('Fateh in a reciter\'s voice: nothing when it is off, or for a reader who is not the imam', () async {
+    for (final (imam, on) in [(true, '0'), (false, '1')]) {
+      var ms = 0.0;
+      final asked = <String>[];
+      final m = await make(ready: true, kept: {'tshide': '0', 'tsvoice': on}, clock: () => ms, voice: (surah, ayah, word, {required ready, required still}) async => asked.add('$surah:$ayah:$word'));
+      await m.t.start();
+      m.t.pressBegin();
+      await settle();
+      if (imam) m.t.setImam(true);
+      m.screen.page = 2;
+      final take = m.ear.takes.single..heads = someHeads();
+      m.mic.line.speak(430);
+      await settle();
+      take.hear([...said(data.units[8]), ...said(data.units[9])]);
+      await settle();
+      ms += 20000;
+      m.t.tick();
+      expect(asked, isEmpty);
+      await m.t.stop();
+      await settle();
+    }
   });
 
   test('a sitting that ends by itself leaves the bar with «ابدأ التلاوة», and the next one begins afresh', () async {

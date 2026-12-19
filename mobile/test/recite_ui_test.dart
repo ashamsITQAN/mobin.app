@@ -242,8 +242,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('ts-imam')));
     await settle(tester);
     expect(reader(tester).tasmee.imam, isTrue);
-    expect(find.byKey(const ValueKey('ts-eye')), findsNothing);
+    // (the eye stays: the imam may hide the ayat, for this sitting only: Ahmad, 19 Dec 2026)
+    expect(find.byKey(const ValueKey('ts-eye')), findsOneWidget);
     await shot(tester, 'recite-imam-003');
+    final kept = reader(tester).widget.store.get('tshide', '1');
+    await tester.tap(find.byKey(const ValueKey('ts-eye')));
+    await settle(tester);
+    expect(reader(tester).tasmee.hide, isTrue);
+    expect(reader(tester).widget.store.get('tshide', '1'), kept);
     await tester.tap(find.byKey(const ValueKey('ts-end')));
     await settle(tester, 12);
   });

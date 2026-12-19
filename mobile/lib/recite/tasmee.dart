@@ -120,6 +120,12 @@ class ReciteLit {
   bool markShown(String ayah) => !(hide && noMark) || full.contains(ayah) && done.containsKey(ayah) || before(ayah, double.infinity);
 }
 
+/// «السكوت قبل التلقين بالصوت»: the seconds of silence before Fateh's prompt in a reciter's voice (store tsvoicew).
+String tsVoiceWait(Store store) {
+  final v = store.get('tsvoicew', '5');
+  return const ['3', '5', '8'].contains(v) ? v : '5';
+}
+
 /// A take's heads and what the ayat have, for the engine.
 class EngineJob {
   const EngineJob(this.heads, this.calibration, this.context, this.units, this.words);
@@ -191,7 +197,15 @@ class Tasmee extends ChangeNotifier implements FollowHost {
     this.sounds,
     this.soundFiles,
     this.told,
+    this.voice,
   });
+
+  /// Fateh's prompt in a reciter's voice (store tsvoice): the phrase that begins with a word ("2:7:3" as surah, ayah
+  /// and word), from that word to the phrase's end, played once. [ready] is asked just before the sound starts (false:
+  /// nothing is played; true: the microphone is silent from then), and [still] while it plays.
+  final Future<void> Function(int surah, int ayah, int word, {required bool Function() ready, required bool Function() still})? voice;
+  int? _fvPos;
+  bool _fvBusy = false;
 
   /// A sitting kept moved the wird of the recorded khatma or of revision (the web app's planAuto): the words to say.
   final void Function(List<String> said)? planned;
@@ -484,13 +498,20 @@ class Tasmee extends ChangeNotifier implements FollowHost {
 
   /// The eye: the ayat hidden until read, or in sight.
   void setHide(bool v) {
-    store.set('tshide', v ? '1' : '0');
-    choices();
+    if (follow.imam) {
+      // (in Fateh, for this sitting only: the setting kept is not changed)
+      follow.hide = v;
+      paint(false);
+    } else {
+      store.set('tshide', v ? '1' : '0');
+      choices();
+    }
     notifyListeners();
   }
 
   void setImam(bool v) {
     if (v == follow.imam) return;
+    _fvPos = null;
     follow.setImam(v);
     choices();
     paint(false);
@@ -740,6 +761,39 @@ class Tasmee extends ChangeNotifier implements FollowHost {
     final loud = _loudAt, t = now;
     if (f.pos != null && (f.away == null || f.away!.hold) && loud != null && t - loud >= 6000) f.hint();
     _pageOn();
+    _voiceOn();
+  }
+
+  // Fateh's prompt in a reciter's voice (Ahmad, 19 Dec 2026; the web app's FV): when the imam has fallen quiet for the
+  // time chosen while reading (not after a takbir: the place is then held until he reads on, so no sound comes in the
+  // bowing or the prostration), the phrase that begins with the next word is played once, from that word to the
+  // phrase's end: at the end of an ayah, the first phrase of the next. While it plays the microphone gives silence, so
+  // the reciter is never followed as the imam.
+  void _voiceOn() {
+    final f = follow, p = f.pos, loud = _loudAt, feed = _feed, v = voice;
+    if (v == null || !f.imam || store.get('tsvoice', '0') != '1' || feed == null || _fvBusy || p == null || p >= f.n || f.away != null || f.tbHold || loud == null) return;
+    if (_fvPos == p || now - loud < int.parse(tsVoiceWait(store)) * 1000) return;
+    _fvPos = p; // (once at a place)
+    _fvBusy = true;
+    final r = f.rows[f.ug[p]];
+    var muted = false;
+    v(
+      r.surah,
+      r.ayah,
+      f.uw[p] + 1,
+      ready: () {
+        // (the reading went on while the files were read)
+        if (!on || !f.imam || f.pos != p || !identical(_feed, feed)) return false;
+        feed.mute = muted = true;
+        return true;
+      },
+      still: () => on && identical(_feed, feed),
+    ).catchError((Object e) => debugPrint('[fateh voice] $e')).whenComplete(() {
+      _fvBusy = false;
+      if (!muted) return;
+      feed.mute = false;
+      if (identical(_feed, feed)) _loudAt = now;
+    });
   }
 
   // Fateh only: an imam who reads a page in each rak'ah and stops on the last word of a page cannot turn it in prayer,

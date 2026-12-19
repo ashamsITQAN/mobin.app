@@ -23,6 +23,7 @@ import '../data/store.dart';
 import '../data/tajweed.dart';
 import '../mushaf/page_painter.dart' show PagePainter;
 import '../mushaf/tafsir_view.dart' show tvAll, tvNames, tvSetOf, tvChoose;
+import '../recite/tasmee.dart' show tsVoiceWait;
 import '../sheet/note_card.dart' show noteDates, noteText;
 import '../space/space_window.dart' show fmtTime, noteWhere, sortedNotes;
 import '../sync/drive.dart';
@@ -890,6 +891,25 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
       onTurn: (v) => _change(() => _set('tshint', v)),
       info: const ['إذا سكتّ ست ثوانٍ أو خرجت عن موضعك والكلمات مخفية، ظهرت الكلمة التالية لحظة ثم اختفت، كما يلقّن الشيخ. لا يعمل مع التسميع الصارم.'],
     ),
+    _tile(
+      'tsvoice',
+      'تلقين «فاتح» بصوت القارئ',
+      on: _on('tsvoice', false),
+      onTurn: (v) => _change(() => _set('tsvoice', v)),
+      info: const [
+        'في «فاتح»: إذا سكت الإمام وسط قراءته أسمعه التطبيق بصوت قارئ الجملة التي تبدأ بالكلمة التالية، وإن سكت في آخر آية فأول جملة من الآية التالية. يعمل والآيات ظاهرة أو مخفية، فينفع المكفوف أيضًا. لا يلقّن بعد تكبيرة حتى يقرأ الإمام، ولا يلقّن الموضع الواحد مرتين، ولا يُحسب صوت القارئ قراءةً للإمام. القارئ هو الذي اخترته للاستماع إن كانت تلاوته مزمّنة بالكلمة، وإلا أول قارئ مزمّن بالكلمة. ويحسن أن تسمعه في سمّاعة أذن.',
+      ],
+    ),
+    // (the silence before it, only while it is on)
+    if (_on('tsvoice', false))
+      _pick(
+        'tsvoicew',
+        'السكوت قبل التلقين بالصوت',
+        chosen: tsVoiceWait(store),
+        choices: const [_Choice('3', '٣ ثوانٍ'), _Choice('5', '٥ ثوانٍ'), _Choice('8', '٨ ثوانٍ')],
+        onPick: (v) => _change(() => store.set('tsvoicew', v)),
+        info: const ['كم ثانية يسكت الإمام وسط قراءته قبل أن يُسمعه التطبيق الجملة التالية بصوت القارئ.'],
+      ),
     _tile(
       'tsfb',
       'مواضع المراجعة بعد كل آية',

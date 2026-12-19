@@ -222,12 +222,11 @@ class ReciteBar extends StatelessWidget {
                             if (t.canJump) ...[const SizedBox(width: 6), word('ts-jump', 'انتقل إليه', t.jump)],
                             const SizedBox(width: 6),
                             word('ts-imam', 'فاتح', () => t.setImam(!t.imam), pressed: t.imam, label: 'فاتح، مرشد الإمام في التراويح وقيام الليل والنوافل'),
-                            // (the imam: the words stay in sight)
-                            if (!t.imam) ...[
-                              const SizedBox(width: 6),
-                              // the eye shows the state: open while the ayat are shown, shut while hidden
-                              tool('ts-eye', t.hide ? 'أظهر الآيات' : 'أخفِ الآيات', () => t.setHide(!t.hide), _sign(19, c.ink, t.hide ? _eyeShut : _eyeOpen)),
-                            ],
+                            // (the imam: the words are in sight when Fateh begins, and the eye hides them if he wishes, for
+                            // the sitting only: Ahmad, 19 Dec 2026)
+                            const SizedBox(width: 6),
+                            // the eye shows the state: open while the ayat are shown, shut while hidden
+                            tool('ts-eye', t.hide ? 'أظهر الآيات' : 'أخفِ الآيات', () => t.setHide(!t.hide), _sign(19, c.ink, t.hide ? _eyeShut : _eyeOpen)),
                             const SizedBox(width: 6),
                             tool('ts-act', 'نشاطي', onActivity, _sign(19, c.ink, _chart), off: onActivity == null, why: 'يأتي في مرحلة قادمة من التطبيق'),
                             const SizedBox(width: 6),
