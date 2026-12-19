@@ -205,7 +205,7 @@ class Mp4Job(
                 best.setInteger(MediaFormat.KEY_PROFILE, it.profile)
                 best.setInteger(MediaFormat.KEY_LEVEL, it.level)
             }
-            val enc = caps.encoderCapabilities
+            val enc = caps.encoderCapabilities ?: throw IllegalStateException("no encoder capabilities")
             if (Build.VERSION.SDK_INT >= 28 && enc.isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CQ)) {
                 best.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CQ)
                 val q = enc.qualityRange
