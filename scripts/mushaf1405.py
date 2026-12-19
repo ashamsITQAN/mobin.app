@@ -54,7 +54,7 @@ SHORT_GAP = 180                                 # between words of a line that i
 # Words the source puts on the wrong line, against the printed page (word -> its line in the print). 36:52:11 «وَصَدَقَ»:
 # the print begins line 13 of page 443 with it (Ahmad's page, 19 Dec 2026); on line 12 it ran the line over its width and
 # the words into one another, and left line 13 short. 8:6:11 «وَهُمْ» begins line 12 of page 177 (his page of 19 Dec).
-LINE_FIX = {'36:52:11': 13, '8:6:11': 12}
+LINE_FIX = {'36:52:11': 13, '8:6:11': 12, '13:41:15': 13}   # 13:41:15 «سريع» ends line 13 of p254 (Ahmad's photo, 19 Dec)
 
 def balanced(s, start):
     """The <g …>…</g> that opens at start."""
