@@ -4,7 +4,7 @@ Usage (scripts/tajweed.sh runs both):
   python3 scripts/tajweed.py edition <letters bundle dir> <edition.json>      the page words as an edition for the engine
   python3 scripts/tajweed.py build <letters bundle dir> <annotations.json> <rules.json> <public dir>
 
-The page is quran.ws's letter bundle (quran-svg-elements v2.0.0): every letter of every word is its own <g class="letter">,
+The page is quran.ws's letter bundle (quran-svg-elements v2.0.1): every letter of every word is its own <g class="letter">,
 and every path in it carries, directly or through its letter, `data-at`: the code-point offset in the word's KFGQPC text
 (`qpc`) of the character it draws. The rulings are quran.ws's quran-tajweed engine and corpus (CC BY 4.0) run over that very
 text, the words of each ayah joined by one space (the annotations' own edition digest is checked against it here).

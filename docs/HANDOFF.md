@@ -33,7 +33,7 @@
 ## البنية التقنية
 
 - **التطبيق كله ملف واحد**: `public/index.html` (HTML + CSS + JS داخل دالة واحدة `(() => { … })();`). لا إطار عمل ولا خطوة بناء للكود.
-- **صفحات المصحف**: ملفات SVG من quran.ws (منذ ١٥ ديسمبر ٢٠٢٦ حزمة «الحروف» من quran-svg-elements v2.0.0: كل كلمة مقسّمة إلى `g.letter`، والحبر نفسه؛ فاختر حبر الكلمة بـ`g.word path` لا `g.word > path`) مقسّمة كلمة كلمة (`g.line[data-line]`، `g.ayah-fragment[data-ayah-key]`، `g.word[data-word-key]`، `g.ayah-mark`، `g.sajdah-mark`، `g.division-mark`). تُنزَّل وقت النشر بـ `scripts/fetch-pages.sh` ولا تُحفظ في المستودع.
+- **صفحات المصحف**: ملفات SVG من quran.ws (منذ ١٥ ديسمبر ٢٠٢٦ حزمة «الحروف» من quran-svg-elements v2.0.1 منذ ١٩ ديسمبر ٢٠٢٦، وفيها أُزيل من الصفحة ١٧ رقمها وعنوانا رأسها اللذان كانا يُرسمان فوق النص حين تُوزَّع الأسطر من جديد (المسألة ٤٦ عندهم)، وتصحيح يسير لرسم ترويسة السورة في الصفحات ٧٧ و٢٨٢ و٤٢٨: كل كلمة مقسّمة إلى `g.letter`، والحبر نفسه؛ فاختر حبر الكلمة بـ`g.word path` لا `g.word > path`) مقسّمة كلمة كلمة (`g.line[data-line]`، `g.ayah-fragment[data-ayah-key]`، `g.word[data-word-key]`، `g.ayah-mark`، `g.sajdah-mark`، `g.division-mark`). تُنزَّل وقت النشر بـ `scripts/fetch-pages.sh` ولا تُحفظ في المستودع.
 - **البيانات** في `public/data/` وأكثرها يُبنى وقت النشر (انظر `.gitignore`): `meta.json` (السور والأجزاء والأحزاب والأرباع)، `search.json` (كلمات كل آية)، المتشابهات من QUL، فهرس القراءات من موقع سورة، `ruku.json` (مواضع الركوع من QUL، محفوظ في المستودع).
 - **المحتوى**: من فنار عبر `itqan-cli` (`scripts/fanar.py`)، ومن موقع سورة (`scripts/surah_site.py`).
 - **العمل دون اتصال**: `public/sw.js` (الصفحة من الشبكة أولًا، والباقي من ذاكرة البناء)، وقائمة ما يُنزَّل في `data/offline.json`.

@@ -4,7 +4,7 @@
 # With QSVG_DIR set, the extracted bundle is kept there for scripts/tajweed.sh.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-QSVG_VERSION=v2.0.0
+QSVG_VERSION=v2.0.1
 TMP="$(mktemp -d)"
 curl -fsSL --retry 3 -o "$TMP/q.tar.gz" "https://github.com/quran-ws/quran-svg-elements/releases/download/$QSVG_VERSION/quran-svg-elements-hafs-kfgqpc-letters.tar.gz"
 tar xzf "$TMP/q.tar.gz" -C "$TMP" && rm "$TMP/q.tar.gz"
