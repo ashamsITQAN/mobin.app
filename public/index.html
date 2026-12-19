@@ -1911,9 +1911,11 @@ function topicLines(svg, topics) {
     const k = el.dataset.wordKey || el.dataset.ayahKey, [s, a] = k.split(":").map(Number), t = topicOf(topics, s, a); if (!t) return;
     const key = s + ":" + t.i; if (!by.has(key)) by.set(key, { i: t.i, gs: [] }); by.get(key).gs.push(el);
   });
+  // (under the words on the screen: the page's frame runs upward, so the line's foot there is the smaller y)
+  const up = host.getScreenCTM().d < 0;
   by.forEach(({ i, gs }) => bandRows(gs, inv).forEach((u) => {
     const r = document.createElementNS(NS, "rect"), h = Math.max(1.2, (u.y1 - u.y0) * 0.09);
-    Object.entries({ x: u.x0, y: u.y1 - h, width: u.x1 - u.x0, height: h, rx: h / 2, ry: h / 2 }).forEach(([k, v]) => r.setAttribute(k, +(+v).toFixed(3)));
+    Object.entries({ x: u.x0, y: up ? u.y0 : u.y1 - h, width: u.x1 - u.x0, height: h, rx: h / 2, ry: h / 2 }).forEach(([k, v]) => r.setAttribute(k, +(+v).toFixed(3)));
     r.setAttribute("class", i % 2 ? "b" : "a"); out.push(r);
   }));
   if (!out.length) return;
