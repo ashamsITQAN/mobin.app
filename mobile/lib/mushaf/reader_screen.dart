@@ -710,7 +710,14 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   /// The book's look turns a leaf over the spine: on a tablet only (not a phone: the web app's bookOn()), and not where
   /// the reader asked for less motion.
-  bool get _bookOn => spine && _cols > 0 && MediaQuery.sizeOf(context).shortestSide >= 600 && !MediaQuery.disableAnimationsOf(context) && _isBoxed;
+  bool get _bookOn => spine && _cols > 0 && (MediaQuery.sizeOf(context).shortestSide >= 600 || _phoneTwo) && !MediaQuery.disableAnimationsOf(context) && _isBoxed;
+
+  /// A phone held sideways with «صفحتان»: the tablet's two pages and book (the web app's phoneTwo()).
+  bool get _phoneTwo {
+    final s = MediaQuery.sizeOf(context);
+    return s.width > s.height && s.shortestSide < 600 && widget.store.get('mode', 'auto') == '2';
+  }
+
   bool _isBoxed = false;
 
   /// Each page shown, where it stands over the stage, and its picture as it is now.
@@ -3343,7 +3350,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     final sideways = screen.width > screen.height, tabletSide = sideways && screen.shortestSide >= 600;
     // a phone held sideways: the mushaf's page alone, without the box that makes it a book's leaf (the web app's
     // phoneDev(); Ahmad, 19 Dec: the page's edges are for a tablet)
-    final bare = sideways && screen.shortestSide < 600;
+    final phoneTwo = _phoneTwo, bare = sideways && screen.shortestSide < 600 && !phoneTwo;
     final top = _barRoom, foot = _foot, room = stage.maxHeight - top - foot;
     final w = stage.maxWidth - (_full ? 18 : 32), h = room - (_full ? 14 : 20);
     final mode = widget.store.get('mode', 'auto'), fitTwo = ((w - 6) / 2 - 14) / BoxedPage.ratio, two = math.min(h - 99, fitTwo);
@@ -3364,6 +3371,11 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       // screen allows (Ahmad, 19 Dec)
       _cols = 2;
       art = math.min(fitTwo, h - 99);
+    } else if (phoneTwo && w >= 500) {
+      // a phone held sideways with «صفحتان» shows the two pages as a tablet does, the book with them (Ahmad, 19 Dec: to
+      // try the tablet's look on a phone). Each as wide as half the screen: the stage scrolls, as for one page.
+      _cols = 2;
+      art = fitTwo;
     } else {
       _cols = 1;
       art = (math.min(w, 620) - 14) / BoxedPage.ratio;
@@ -3371,7 +3383,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     }
     final pad = _full ? const EdgeInsets.symmetric(horizontal: 9, vertical: 7) : EdgeInsets.symmetric(horizontal: 16, vertical: short ? 6 : 10);
     // the book's look joins the two pages at the spine (not on a phone: the web app's bookOn())
-    final joined = _cols == 2 && spine && screen.shortestSide >= 600;
+    final joined = _cols == 2 && spine && (screen.shortestSide >= 600 || phoneTwo);
     double? tabs; // (the squares beside the pages, once the room beside them is known)
     Widget boxedPage(int n) => BoxedPage(
       key: ValueKey(n),

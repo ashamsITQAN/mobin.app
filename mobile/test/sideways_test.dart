@@ -62,4 +62,15 @@ void main() {
       expect(tester.widget<BoxedPage>(find.byType(BoxedPage).first).bare, isFalse);
     });
   }
+
+  // (Ahmad, 19 Dec 2026: he has no tablet; «صفحتان» on a phone held sideways shows the tablet's look to try it)
+  for (final (mode, two) in [('2', true), ('auto', false), ('1', false)]) {
+    testWidgets('a phone held sideways, «${const {'2': 'صفحتان', '1': 'صفحة'}[mode] ?? 'تلقائي'}»: ${two ? 'two pages, the book with them' : 'the page alone'}', (tester) async {
+      await pumpApp(tester, page: 3, size: const Size(760, 354), more: {'iqra-mode': mode, 'iqra-book': '1'});
+      await tester.pump(const Duration(seconds: 3));
+      expect(key('spread'), two ? findsOneWidget : findsNothing);
+      expect(tester.widget<BoxedPage>(find.byType(BoxedPage).first).bare, !two);
+      if (two) await expectLater(find.byType(ReaderScreen), matchesGoldenFile('goldens/phone-two-003.png'));
+    });
+  }
 }
