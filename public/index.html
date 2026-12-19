@@ -41,7 +41,7 @@ try { (() => { const q = new URLSearchParams(location.search); if (!/^app\./.tes
 :root{
   --bg:#e4ebe8; --paper:#fbfcf8; --ink:#1b2321; --muted:#5d6b67; --line:#cfd9d5;
   --accent:#0d6858; --mark:#a17a22; --tint:rgba(13,104,88,.13); --tint-strong:rgba(13,104,88,.26); --tint-soft:rgba(13,104,88,.06);
-  --panel:#ffffff; --banner:rgba(161,122,34,.10); --gharib:#b0362b; --mut:#0b5cad; --qir:#7a35b5; --tpA:#e69f00; --tpB:#0072b2; --tpbar:#1b2321;
+  --panel:#ffffff; --banner:rgba(161,122,34,.10); --gharib:#b0362b; --aq:#d33a3a; --mut:#0b5cad; --qir:#7a35b5; --tpA:#e69f00; --tpB:#0072b2; --tpbar:#1b2321;
   --ui:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;
   --naskh:"Amiri","Traditional Arabic",serif;
   --quran:"Amiri Quran","Amiri",serif;
@@ -50,13 +50,13 @@ try { (() => { const q = new URLSearchParams(location.search); if (!/^app\./.tes
   :root:not([data-theme="light"]){
     --bg:#0e1413; --paper:#171f1d; --ink:#e7ece8; --muted:#9aa9a4; --line:#2b3835;
     --accent:#62cdb6; --mark:#d3b067; --tint:rgba(98,205,182,.16); --tint-strong:rgba(98,205,182,.32); --tint-soft:rgba(98,205,182,.07);
-    --panel:#1c2624; --banner:rgba(211,176,103,.12); --gharib:#ff9d8a; --mut:#6cb8ff; --qir:#cfa3ff; --tpA:#f0b840; --tpB:#56b4e9; --tpbar:#e7ece8; color-scheme:dark;
+    --panel:#1c2624; --banner:rgba(211,176,103,.12); --gharib:#ff9d8a; --aq:#ff8585; --mut:#6cb8ff; --qir:#cfa3ff; --tpA:#f0b840; --tpB:#56b4e9; --tpbar:#e7ece8; color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#0e1413; --paper:#171f1d; --ink:#e7ece8; --muted:#9aa9a4; --line:#2b3835;
   --accent:#62cdb6; --mark:#d3b067; --tint:rgba(98,205,182,.16); --tint-strong:rgba(98,205,182,.32); --tint-soft:rgba(98,205,182,.07);
-  --panel:#1c2624; --banner:rgba(211,176,103,.12); --gharib:#ff9d8a; --mut:#6cb8ff; --qir:#cfa3ff; --tpA:#f0b840; --tpB:#56b4e9; --tpbar:#e7ece8; color-scheme:dark;
+  --panel:#1c2624; --banner:rgba(211,176,103,.12); --gharib:#ff9d8a; --aq:#ff8585; --mut:#6cb8ff; --qir:#cfa3ff; --tpA:#f0b840; --tpB:#56b4e9; --tpbar:#e7ece8; color-scheme:dark;
 }
 *{box-sizing:border-box}
 @supports (-webkit-touch-callout:none){input,select,textarea{font-size:16px !important}}
@@ -825,7 +825,7 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rabt{margin-top:16px;padding:10px 14px;border:1px solid var(--mark);border-inline-start-width:4px;border-radius:8px;background:var(--banner)}
 .rabt p.text{margin:0}
 .subtabs select{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:180px}
-.aq{color:var(--accent);font-family:var(--quran);font-size:1.08em}   /* a Quranic quotation inside content text: its own colour and the mushaf typeface */
+.aq{color:var(--aq);font-family:var(--quran);font-size:1.08em}   /* a Quranic quotation inside content text: its own colour (a light red, Ahmad 19 Dec 2026), the mushaf typeface and its brackets */
 .bm{position:absolute;transform:translate(-50%,-100%);min-width:17px;height:17px;border-radius:9px 9px 9px 0;font:600 11px/17px var(--ui);text-align:center;color:#fff;pointer-events:none;padding:0 3px;box-shadow:0 0 0 1.5px var(--paper)}
 .bm-page{background:#c0392b}
 .head .pmark{display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:8px;color:inherit}
