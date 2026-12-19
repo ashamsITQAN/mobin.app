@@ -1,0 +1,55 @@
+name: Mobile app (Flutter)
+# The native twin of the web app, in mobile/: checks it, runs its tests (with the pictures of its screens), and builds an
+# Android trial that installs beside the published app. Nothing here publishes to a store.
+on:
+  push:
+    paths: ["mobile/**", ".github/workflows/mobile.yml"]
+  workflow_dispatch:
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "3.50.3", channel: stable, cache: true }
+      - name: Pages and index (the web app's own download and script)
+        run: mobile/tool/assets.sh
+      - name: Analyze and test
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+      - name: What the tests drew, when a picture differs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: test-failures, path: mobile/test/failures, if-no-files-found: ignore }
+      # The trial is not the store's app (another identifier, CI's signing): it runs with Quran Lab's development key of
+      # the mobile app, from the repository's secret. Without the secret the trial still builds, and says that the
+      # recitation is not set up in it.
+      - name: Quran Lab key of the trial (from the repository's secret, never in the repository)
+        working-directory: mobile
+        env:
+          QURANLAB_KEY: ${{ secrets.QURANLAB_MOBILE_KEY_DEV }}
+        run: python3 -c 'import json,os;open("quranlab.json","w").write(json.dumps({"QURANLAB_KEY":os.environ.get("QURANLAB_KEY","")}))'
+      # Every trial is signed with the same key (android/preview-debug.keystore, Android's usual debug key, not the store's):
+      # a new trial installs over the older one, and Google's sign-in knows the trial by this key's fingerprint.
+      - name: The trial's fixed signing key
+        working-directory: mobile
+        run: mkdir -p ~/.android && cp android/preview-debug.keystore ~/.android/debug.keystore
+      - name: Android trial (installs beside the published app)
+        working-directory: mobile
+        env:
+          MOBIN_ID_SUFFIX: .preview
+          MOBIN_APP_NAME: "مبين (تجربة)"
+        run: flutter build apk --release --target-platform android-arm64,android-arm --dart-define-from-file=quranlab.json
+      - uses: actions/upload-artifact@v4
+        with: { name: mobin-android-preview, path: mobile/build/app/outputs/flutter-apk/app-release.apk, retention-days: 30 }

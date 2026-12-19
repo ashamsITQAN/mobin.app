@@ -1,0 +1,61 @@
+name: mobin
+description: "مبين – القرآن الكريم"
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  material_ui: ^1.1.0
+  flutter_svg: ^2.0.0
+  shared_preferences: ^2.3.0
+  path_provider: ^2.1.7
+  just_audio: ^0.10.6
+  audio_service: ^0.18.19
+  audio_session: ^0.2.4
+  quranlab_tajweedformer: ^4.2.2
+  record: ^7.2.0
+  flutter_local_notifications: ^23.2.0
+  timezone: ^0.11.2
+  flutter_timezone: ^5.1.1
+  file_picker: ^13.6.3
+  flutter_web_auth_2: ^6.1.0
+  google_sign_in: ^7.2.0
+  http: ^1.7.0
+  crypto: ^3.0.8
+  share_plus: ^13.3.1
+  url_launcher: ^6.3.3
+  xml: ^7.0.1
+  printing: ^6.0.0
+  pdf: ^3.14.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/data/
+    - assets/pages/
+  fonts:
+    - family: IBM Plex Sans Arabic
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+        - asset: assets/fonts/IBMPlexSansArabic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/Amiri-Regular.ttf
+        - asset: assets/fonts/Amiri-Bold.ttf
+          weight: 700
+    - family: Amiri Quran
+      fonts:
+        - asset: assets/fonts/AmiriQuran-Regular.ttf
