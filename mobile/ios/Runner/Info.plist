@@ -66,6 +66,22 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<!-- Google sign-in for the Drive backup: the iOS client of project mobin-518204, and the web client the tokens are for. -->
+	<key>GIDClientID</key>
+	<string>211770488344-7890muom8d1qvsselvcau0i05mrceb47.apps.googleusercontent.com</string>
+	<key>GIDServerClientID</key>
+	<string>211770488344-avd9qseh2p1nspfb18gidlg0frd6n775.apps.googleusercontent.com</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.211770488344-7890muom8d1qvsselvcau0i05mrceb47</string>
+			</array>
+		</dict>
+	</array>
 	<!-- A recitation goes on with the screen locked or the app behind another. -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>يستمع «مبين» إلى تلاوتك ليتابع موضعك في المصحف ويُظهر الكلمات كلما قرأتها.</string>

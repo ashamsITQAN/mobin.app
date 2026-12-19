@@ -33,6 +33,7 @@ class GoogleQuiet implements Exception {
 /// not name it: Google finds it by the two.
 class PhoneGoogle implements GoogleAuth {
   static const webClient = '211770488344-avd9qseh2p1nspfb18gidlg0frd6n775.apps.googleusercontent.com';
+  // (on iPhone the app's own client, 211770488344-7890muom8d1qvsselvcau0i05mrceb47, is named in ios/Runner/Info.plist: GIDClientID)
   static const scopes = ['https://www.googleapis.com/auth/drive.appdata'];
   Future<void>? _ready;
   GoogleSignInAccount? _who;
