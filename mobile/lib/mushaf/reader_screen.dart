@@ -443,6 +443,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     for (final n in _shown) {
       _mark(n);
     }
+    // (and what they wear, tajweed colours and the like: read with them, so the colours come with the page turned to)
+    for (final n in [s + _cols, s - 1, s + _cols + 1, s - 2]) {
+      if (n >= widget.meta.first && n <= widget.meta.last) _mark(n);
+    }
     _reground();
   }
 
@@ -535,6 +539,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   /// The marks of the page shown.
   PageMarks get marks => _marksFor(_page);
+
+  /// What [page] wears, when it was read already (the pages beside this one are read ahead).
+  PageMarks marksOf(int page) => _marksFor(page);
   PageMarks _marksFor(int page) => _marksOf == _marksNow ? (_marks[page] ?? PageMarks.none) : PageMarks.none;
 
   Future<void> _mark(int page) async {

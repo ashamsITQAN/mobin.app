@@ -131,6 +131,12 @@ void main() {
       expect(reader(tester).lit.marks, same(reader(tester).marks));
     });
 
+    testWidgets('the colours of the pages beside are read ahead, so a turned page comes with them', (tester) async {
+      await start(tester, more: const {'iqra-wmark': 'tj'});
+      expect(reader(tester).marksOf(1).kind, 'tj'); // (two pages back; the fixtures hold pages 1 and 3)
+      expect(reader(tester).marksOf(1).letters, isNotEmpty);
+    });
+
     testWidgets('«بلا»', (tester) async {
       await start(tester, more: const {'iqra-wmark': ''});
       expect(reader(tester).marks.isEmpty, isTrue);
