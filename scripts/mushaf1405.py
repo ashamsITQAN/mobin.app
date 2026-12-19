@@ -54,7 +54,12 @@ SHORT_GAP = 180                                 # between words of a line that i
 # Words the source puts on the wrong line, against the printed page (word -> its line in the print). 36:52:11 «وَصَدَقَ»:
 # the print begins line 13 of page 443 with it (Ahmad's page, 19 Dec 2026); on line 12 it ran the line over its width and
 # the words into one another, and left line 13 short. 8:6:10 «وَهُمْ» begins line 12 of page 177 (his page of 19 Dec; the source has «بَعْدَمَا» as one word, so 8:6 has 11 words there).
-LINE_FIX = {'36:52:11': 13, '8:6:10': 12, '13:41:15': 13}   # 13:41:15 «سريع» ends line 13 of p254 (Ahmad's photo, 19 Dec)
+# Words whose glyphs the page font groups otherwise than the source's code_v1 (word -> its number of glyphs in the font).
+# The codes of a page run in order; the font of page 254 draws 13:37:8 «بَعْدَ مَا» as two glyphs and 13:42:8 «جَمِيعًا ۖ» as
+# one, so the source gave every word between them the glyph of the word before it (Ahmad's page 254, 19 Dec 2026).
+CODE_COUNT = {'13:37:8': 2, '13:42:8': 1}
+
+LINE_FIX = {'36:52:11': 13, '8:6:10': 12}
 
 def balanced(s, start):
     """The <g …>…</g> that opens at start."""
@@ -95,12 +100,21 @@ def build(cache, pub):
         f = TTFont(f'{cache}/fonts/p{p}.woff2'); gs = f.getGlyphSet(); cmap = f.getBestCmap(); hmtx = f['hmtx']
         verses = json.load(open(f'{cache}/pages/{p:03d}.json', encoding='utf8'))
         nxt = json.load(open(f'{cache}/pages/{p + 1:03d}.json', encoding='utf8'))[0]['verse_key'] if p < 604 else None
+        if any(w['location'] in CODE_COUNT for v in verses for w in v['words']):   # regroup the page's codes (see CODE_COUNT)
+            ws_ = [w for v in verses for w in v['words']]
+            stream = [c for w in ws_ for c in w['code_v1'] if c != ' ']
+            at = 0
+            for w in ws_:
+                own = [c for c in w['code_v1'] if c != ' ']
+                n = CODE_COUNT.get(w['location'], len(own))
+                if n != len(own) or at < len(stream) and stream[at:at + n] != own: w['code_v1'] = ''.join(stream[at:at + n])
+                at += n
+            assert at == len(stream), f'CODE_COUNT on page {p} leaves {len(stream) - at} codes'
         lines = {}
         for v in verses:
             nw = sum(1 for w in v['words'] if w['char_type_name'] == 'word')
             if counts.get(v['verse_key']) != nw:
                 mism.append((v['verse_key'], nw, counts.get(v['verse_key'])))
-                print(f'  codes p{p}:', ' '.join(f"{w['location'].split(':', 1)[1]}={'.'.join(f'{ord(c):x}' for c in w['code_v1'])}" for x in verses for w in x['words']))
             for w in v['words']:
                 lines.setdefault(LINE_FIX.get(w['location'], w['line_number']), []).append(w)
         small = p <= 2
