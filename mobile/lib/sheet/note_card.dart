@@ -2,6 +2,8 @@
 // title, the note, the colour it is highlighted in on the page, its tags; kept by itself while it is written, with
 // the day it was written and the day it was last changed; copied, or taken away.
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -10,6 +12,8 @@ import 'package:material_ui/material_ui.dart';
 import '../data/dates.dart';
 import '../data/mine.dart';
 import '../data/place.dart';
+import '../media/sound_bar.dart';
+import '../media/sounds.dart';
 import '../ui/colors.dart';
 import '../ui/dot.dart';
 import '../ui/exact_text.dart';
@@ -56,6 +60,9 @@ class NoteCard extends StatefulWidget {
     required this.surahName,
     this.onShare,
     this.onName,
+    this.sounds,
+    this.soundFiles,
+    this.reciting,
   });
   final Level level;
   final Place place;
@@ -76,6 +83,11 @@ class NoteCard extends StatefulWidget {
   /// The first note ever is about to be written and the reader has not been asked whose name signs the notes: asks,
   /// and says whether it did (the box being written in then lets go).
   final bool Function(VoidCallback then)? onName;
+
+  /// A voice comment: the device's sound and where it is kept; and whether a recitation is listening now.
+  final Sounds? sounds;
+  final SoundFiles? soundFiles;
+  final bool Function()? reciting;
 
   static const later = 'يأتي في مرحلة قادمة من نسخة التجربة.';
   static const dictation = '🎙 للإملاء بصوتك: اضغط في خانة التعليق، ثم اضغط الميكروفون في لوحة المفاتيح وتكلّم، فيُكتب كلامك وأنت تتكلم.';
@@ -103,6 +115,14 @@ class NoteCardState extends State<NoteCard> {
   late final _titleFocus = FocusNode(), _textFocus = FocusNode(), _tagFocus = FocusNode();
   late final List<String> _tags = Mine.tagsOf(_first);
   late String _col = '${_first?['col'] ?? ''}';
+
+  // the voice comment: kept with the note ({id, ms, type}); one being recorded, since when, and its clock
+  late Map<String, dynamic>? _voice = _first?['voice'] is Map ? Map<String, dynamic>.from(_first!['voice'] as Map) : null;
+  VoiceTake? _taking;
+  String? _takingPath;
+  int _takingFrom = 0, _takingMs = 0;
+  Timer? _takingTick;
+  static const voiceMax = 180000;
   Timer? _timer, _revealing;
   bool _choosing = false; // the list of colours is open
 
@@ -142,6 +162,8 @@ class NoteCardState extends State<NoteCard> {
       WidgetsBinding.instance.addPostFrameCallback((_) => changed());
     }
     _revealing?.cancel();
+    _takingTick?.cancel();
+    unawaited(_taking?.stop()); // (a voice being recorded as the window goes is let go)
     for (final c in [_title, _text, _tag]) {
       c.dispose();
     }
@@ -161,6 +183,68 @@ class NoteCardState extends State<NoteCard> {
     });
   }
 
+  // A voice comment: at most 3 minutes, recorded here, kept on this device (the web app's vbtn).
+  Future<void> _voiceGo() async {
+    if (_taking != null) return _voiceStop();
+    if (widget.reciting?.call() ?? false) return widget.onToast('أنهِ التسميع أولًا، ثم سجّل تعليقك.');
+    if (widget.onName?.call(_voiceGo) ?? false) return;
+    final s = widget.sounds, dir = widget.soundFiles?.dir;
+    if (s == null || dir == null) return widget.onToast('هذا المتصفح لا يسجّل الصوت.');
+    final path = '${dir.path}/voice/.taking.m4a';
+    try {
+      _taking = await s.record(path);
+    } catch (_) {
+      return widget.onToast('لم يُسمح باستعمال الميكروفون.');
+    }
+    if (!mounted) {
+      unawaited(_taking!.stop());
+      return;
+    }
+    _takingPath = path;
+    _takingFrom = DateTime.now().millisecondsSinceEpoch;
+    _takingMs = 0;
+    _takingTick = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      setState(() => _takingMs = DateTime.now().millisecondsSinceEpoch - _takingFrom);
+      if (_takingMs >= voiceMax) _voiceStop();
+    });
+    setState(() {});
+  }
+
+  Future<void> _voiceStop() async {
+    final take = _taking, path = _takingPath;
+    if (take == null) return;
+    _taking = null;
+    _takingTick?.cancel();
+    final now = DateTime.now().millisecondsSinceEpoch, ms = math.min(voiceMax, now - _takingFrom);
+    var ok = false;
+    try {
+      ok = await take.stop();
+    } catch (_) {}
+    if (ok && ms > 700 && path != null) {
+      final nid = 'vn$now', to = widget.soundFiles!.voice(nid)!;
+      try {
+        await to.parent.create(recursive: true);
+        await File(path).rename(to.path);
+        final old = _voice;
+        if (old != null) await _voiceFile(old)?.delete().catchError((Object _) => File(''));
+        _voice = {'id': nid, 'ms': ms, 'type': 'audio/mp4'};
+        flush();
+      } catch (_) {}
+    }
+    if (mounted) setState(() {});
+  }
+
+  File? _voiceFile(Map<String, dynamic> v) => widget.soundFiles?.voice('${v['id']}');
+
+  Future<void> _voiceDelete() async {
+    final v = _voice;
+    if (v == null) return;
+    await _voiceFile(v)?.delete().catchError((Object _) => File(''));
+    _voice = null;
+    flush();
+    if (mounted) setState(() {});
+  }
+
   void _typed() {
     _timer?.cancel();
     _timer = Timer(const Duration(milliseconds: 400), _save);
@@ -175,12 +259,13 @@ class NoteCardState extends State<NoteCard> {
 
   void _save({bool quiet = false}) {
     final t = _text.text.trim(), title = _title.text.trim(), old = note, at = widget.place;
-    if (t.isNotEmpty || title.isNotEmpty || old?['voice'] != null) {
-      final same = old != null && old['t'] == t && '${old['title'] ?? ''}' == title && '${old['col'] ?? ''}' == _col && _sameTags(Mine.tagsOf(old), _tags);
+    if (t.isNotEmpty || title.isNotEmpty || _voice != null) {
+      final same =
+          old != null && old['t'] == t && '${old['title'] ?? ''}' == title && '${old['col'] ?? ''}' == _col && _sameTags(Mine.tagsOf(old), _tags) && jsonEncode(old['voice']) == jsonEncode(_voice);
       if (same) return;
       widget.mine.setNote(id, {
         't': t,
-        if (old?['voice'] != null) 'voice': old!['voice'],
+        if (_voice != null) 'voice': _voice,
         if (title.isNotEmpty) 'title': title,
         if (_tags.isNotEmpty) 'tags': [..._tags],
         if (_col.isNotEmpty) 'col': _col,
@@ -407,18 +492,49 @@ class NoteCardState extends State<NoteCard> {
         ),
         const SizedBox(height: 14),
         // speaking instead of writing: the keyboard's own microphone
-        ExactText(NoteCard.dictation, key: const ValueKey('note-dict'), style: ui.copyWith(fontSize: 13, color: c.muted), lineHeight: 19, onPoint: true),
+        ExactText(
+          NoteCard.dictation,
+          key: const ValueKey('note-dict'),
+          style: ui.copyWith(fontSize: 13, color: c.muted),
+          lineHeight: 19,
+          onPoint: true,
+        ),
         const SizedBox(height: 8),
-        // a note in the reader's voice (comes with the recitation's microphone)
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: FractionallySizedBox(
-            widthFactor: .5,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(end: 4),
-              child: button('تعليق صوتي (٣ دقائق)', () => widget.onToast(NoteCard.later), height: 40, size: 14, line: 18.2, dim: true, dotted: true, key: const ValueKey('note-voice')),
-            ),
-          ),
+        // a note in the reader's voice: the button, what it holds or how long it has been recording, and its sound
+        Builder(
+          builder: (context) {
+            final v = _voice, file = v == null ? null : _voiceFile(v), here = file != null && file.existsSync(), live = _taking != null;
+            final label = live
+                ? '● يسجّل الآن: ${clockMs(_takingMs)} من ${clockMs(voiceMax)}'
+                : (v == null ? '' : 'تعليق صوتي · ${clockMs((v['ms'] as num?)?.toInt() ?? 0)}${here ? '' : ' · في Drive، يصل بالمزامنة'}');
+            final col = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 6,
+              children: [
+                button(live ? '■ إيقاف التسجيل' : (v != null ? 'تسجيل جديد بدل هذا' : 'تعليق صوتي (٣ دقائق)'), _voiceGo, height: 40, size: 14, line: 18.2, dotted: v == null && !live, key: const ValueKey('note-voice')),
+                if (label.isNotEmpty)
+                  ExactText(
+                    label,
+                    key: const ValueKey('note-voice-said'),
+                    style: ui.copyWith(fontSize: 13, color: live ? c.gharib : c.muted, fontWeight: live ? FontWeight.w600 : FontWeight.w400),
+                    lineHeight: 19,
+                    onPoint: true,
+                  ),
+                if (v != null && !live) button('حذف التسجيل', _voiceDelete, height: 40, size: 14, line: 18.2, key: const ValueKey('note-voice-del')),
+                if (here && !live && widget.sounds != null) SoundBar(key: ValueKey('note-voice-play-${v!['id']}'), path: file.path, sounds: widget.sounds!, colors: c),
+              ],
+            );
+            // (half the row, beside the dictation's place; the whole row once it holds the sound)
+            return here && !live
+                ? col
+                : Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FractionallySizedBox(
+                      widthFactor: .5,
+                      child: Padding(padding: const EdgeInsetsDirectional.only(end: 4), child: col),
+                    ),
+                  );
+          },
         ),
         const SizedBox(height: 10),
         // its colour on the page, and its tags

@@ -172,9 +172,48 @@ mixin _ActivityTabs on State<SpaceWindow> {
   }
 
   // ---------- «الجلسات» ----------
+  /// The sessions kept with a recording on this device, and the ones being heard now.
+  Set<String> _recs = {};
+  final _hearing = <String>{};
+  Future<void> _readRecs() async {
+    final got = await widget.soundFiles?.recordings() ?? <String>{};
+    if (mounted) setState(() => _recs = got);
+  }
+
+  int _g(List r, bool end) => (((end ? r.last : r.first) as List)[end ? 1 : 0] as num).toInt();
+
+  // (the web app's recName: the surah when it is whole, else its ayat)
+  String _recName(Ayat rows, List r) {
+    final a = rows.rows[_g(r, false)], b = rows.rows[_g(r, true)];
+    bool whole(int g, bool end) {
+      final n = g + (end ? 1 : -1);
+      return n < 0 || n >= rows.rows.length || rows.rows[n].surah != rows.rows[g].surah;
+    }
+
+    final fa = whole(_g(r, false), false), fb = whole(_g(r, true), true);
+    String sn(int s) => 'سورة ${widget.meta.surahs[s]!.name}';
+    if (a.surah == b.surah) return fa && fb ? sn(a.surah) : (a.ayah == b.ayah ? '${sn(a.surah)} آية ${ar(a.ayah)}' : '${sn(a.surah)} من آية ${ar(a.ayah)} إلى آية ${ar(b.ayah)}');
+    return fa && fb ? 'من ${sn(a.surah)} إلى ${sn(b.surah)}' : 'من ${sn(a.surah)} آية ${ar(a.ayah)} إلى ${sn(b.surah)} آية ${ar(b.ayah)}';
+  }
+
+  Future<void> _recShare(Ayat rows, Map<String, dynamic> x) async {
+    final f = widget.soundFiles?.recording('${x['t']}');
+    if (f == null || !await f.exists()) return widget.onToast?.call('لم يُعثر على التسجيل.');
+    await widget.sender?.send(await f.readAsBytes(), '${_recName(rows, x['r'] as List)}.m4a', 'audio/mp4');
+  }
+
   List<Widget> _log(Ayat rows, List<Map<String, dynamic>> all) {
+    // «التسجيلات»: only the sessions kept with a recording, in the order of the mushaf (where each begins, then where it
+    // ends, then the oldest first), not by date (Ahmad, 15 Dec 2026)
     final shown = _logKind == 'rec'
-        ? const <Map<String, dynamic>>[]
+        ? ([
+            for (final x in all)
+              if (_recs.contains('${x['t']}')) x,
+          ]..sort((a, b) {
+            final ra = a['r'] as List, rb = b['r'] as List;
+            final d = _g(ra, false) - _g(rb, false), e = _g(ra, true) - _g(rb, true);
+            return d != 0 ? d : (e != 0 ? e : ((a['t'] as num) - (b['t'] as num)).toInt());
+          }))
         : [
             for (final x in all)
               if (_logKind == 'all' || x['k'] == _logKind) x,
@@ -185,10 +224,13 @@ mixin _ActivityTabs on State<SpaceWindow> {
       Padding(
         padding: const EdgeInsets.only(top: 10),
         child: _items([
+          if (_logKind == 'rec' && shown.isNotEmpty) _item([_muted('مرتّبة بترتيب المصحف: بالسورة ثم الآية التي بدأت منها الجلسة.')]),
           if (shown.isEmpty)
             _item([
               ExactText(
-                _logKind == 'rec' ? 'لا تسجيلات محفوظة على هذا الجهاز بعد. تسجيل الجلسات على الجهاز يأتي في خطوة قادمة من التطبيق.' : 'لا جلسات من هذا النوع بعد.',
+                _logKind == 'rec'
+                    ? 'لا تسجيلات محفوظة على هذا الجهاز بعد. فعّل «تسجيل جلساتي على هذا الجهاز» من الإعدادات ← «التسميع والتلاوة»، واقرأ في الجلسة آية كاملة على الأقل.'
+                    : 'لا جلسات من هذا النوع بعد.',
                 style: _ui.copyWith(fontSize: 15),
                 lineHeight: 22,
               ),
@@ -231,10 +273,20 @@ mixin _ActivityTabs on State<SpaceWindow> {
           }, key: ValueKey('session-open-$id')),
           _btn('حذف', () {
             widget.mine.deleteSession(t);
+            if (_recs.remove(id)) unawaited(widget.soundFiles?.recording(id)?.delete().catchError((Object _) => File('')));
             setState(() {});
           }, key: ValueKey('session-del-$id')),
+          if (_recs.contains(id)) ...[
+            if (!_hearing.contains(id)) _btn('تشغيل التسجيل', () => setState(() => _hearing.add(id)), key: ValueKey('session-play-$id')),
+            _btn('مشاركة', () => _recShare(rows, x), key: ValueKey('session-share-$id')),
+          ],
         ],
       ),
+      if (_hearing.contains(id) && widget.sounds != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: SoundBar(key: ValueKey('session-sound-$id'), path: widget.soundFiles!.recording(id)!.path, sounds: widget.sounds!, colors: c, autoplay: true),
+        ),
       if (fl.isNotEmpty) ...[
         const SizedBox(height: 6),
         Semantics(

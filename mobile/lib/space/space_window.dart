@@ -2,12 +2,16 @@
 // lists): one window of one height from tab to tab, its tabs in a row that scrolls sideways, and under them the tab's
 // cards or list. Built here: «نظرة عامة», «علاماتي», «تعليقاتي»; the tabs of plans, sessions, khatmas, memorising and
 // figures say they come in a later step.
+import 'dart:io';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../media/sound_bar.dart';
+import '../media/sounds.dart';
+import '../share/share_window.dart' show Sender;
 import '../data/ayat.dart';
 import '../data/dates.dart';
 import '../data/meta.dart';
@@ -72,10 +76,18 @@ class SpaceWindow extends StatefulWidget {
     this.onChoices,
     this.onAskReminders,
     this.now,
+    this.sounds,
+    this.soundFiles,
+    this.sender,
   });
   final Meta meta;
   final MobinColors colors;
   final Mine mine;
+
+  /// The sessions' recordings: heard here, and shared as files.
+  final Sounds? sounds;
+  final SoundFiles? soundFiles;
+  final Sender? sender;
   final AyatSource ayat;
   final SpaceTab tab;
   final ValueChanged<SpaceTab> onTab;
@@ -132,6 +144,7 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
   @override
   void initState() {
     super.initState();
+    _readRecs();
     WidgetsBinding.instance.addPostFrameCallback((_) => _show());
   }
 

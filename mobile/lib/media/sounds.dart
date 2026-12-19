@@ -1,0 +1,163 @@
+// The reader's own sound on the device: a voice comment recorded (the web app's MediaRecorder, an m4a file at 96 kbit/s),
+// a recitation session kept as it is heard (tsrec: the recitation's own microphone written as AAC), and a file played.
+// Each is kept in the app's own folder: voice/<id>.m4a, recordings/<session>.m4a (the web app's IndexedDB stores).
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart';
+import 'package:just_audio/just_audio.dart' as ja;
+import 'package:record/record.dart';
+
+/// A voice being recorded into its file.
+abstract class VoiceTake {
+  /// Ends it; whether anything was written.
+  Future<bool> stop();
+}
+
+/// PCM written into an m4a file as it comes.
+abstract class SoundWriter {
+  void add(Int16List block);
+
+  /// Closes the file; whether it holds any sound.
+  Future<bool> close();
+}
+
+/// A file being played (the web app's <audio controls>).
+abstract class SoundPlay {
+  Future<Duration?> load(String path);
+  Stream<Duration> get position;
+  Stream<bool> get playing;
+  Future<void> play();
+  Future<void> pause();
+  Future<void> seek(Duration to);
+  Future<void> dispose();
+}
+
+abstract class Sounds {
+  /// Starts a voice from the microphone into [path]: `microphone_denied` when the reader does not allow it.
+  Future<VoiceTake> record(String path);
+  Future<SoundWriter> writer(String path, int rate);
+  SoundPlay player();
+}
+
+/// Where the sounds are kept.
+class SoundFiles {
+  SoundFiles(this.dir);
+  final Directory? dir;
+
+  File? voice(String id) => dir == null ? null : File('${dir!.path}/voice/$id.m4a');
+  File? recording(String t) => dir == null ? null : File('${dir!.path}/recordings/$t.m4a');
+
+  /// The sessions kept with a recording.
+  Future<Set<String>> recordings() async {
+    final d = dir == null ? null : Directory('${dir!.path}/recordings');
+    if (d == null || !await d.exists()) return {};
+    return {
+      await for (final f in d.list())
+        if (f is File && f.path.endsWith('.m4a')) f.uri.pathSegments.last.replaceAll('.m4a', ''),
+    };
+  }
+}
+
+/// The phone's own: the `record` package for a voice, the app's channel for AAC, just_audio to play.
+class PhoneSounds implements Sounds {
+  static const _channel = MethodChannel('mobin.app/media');
+
+  @override
+  Future<VoiceTake> record(String path) async {
+    final rec = AudioRecorder();
+    if (!await rec.hasPermission()) {
+      await rec.dispose();
+      throw const SoundError('microphone_denied');
+    }
+    await File(path).parent.create(recursive: true);
+    await rec.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 96000, numChannels: 1, echoCancel: true, noiseSuppress: true), path: path);
+    return _PhoneTake(rec);
+  }
+
+  @override
+  Future<SoundWriter> writer(String path, int rate) async {
+    await File(path).parent.create(recursive: true);
+    final id = await _channel.invokeMethod<int>('aacOpen', {'path': path, 'rate': rate, 'bitRate': 96000});
+    return _PhoneWriter(_channel, id!);
+  }
+
+  @override
+  SoundPlay player() => _PhonePlay();
+}
+
+class SoundError implements Exception {
+  const SoundError(this.code);
+  final String code;
+  @override
+  String toString() => code;
+}
+
+class _PhoneTake implements VoiceTake {
+  _PhoneTake(this._rec);
+  final AudioRecorder _rec;
+
+  @override
+  Future<bool> stop() async {
+    try {
+      final path = await _rec.stop();
+      return path != null && await File(path).exists() && await File(path).length() > 0;
+    } finally {
+      await _rec.dispose();
+    }
+  }
+}
+
+class _PhoneWriter implements SoundWriter {
+  _PhoneWriter(this._channel, this._id);
+  final MethodChannel _channel;
+  final int _id;
+  var _sent = Future<void>.value();
+  var _any = false;
+
+  @override
+  void add(Int16List block) {
+    _any = true;
+    final bytes = block.buffer.asUint8List(block.offsetInBytes, block.lengthInBytes);
+    _sent = _sent.then((_) => _channel.invokeMethod<void>('aacWrite', {'id': _id, 'pcm': bytes})).catchError((Object _) {});
+  }
+
+  @override
+  Future<bool> close() async {
+    await _sent;
+    final ok = await _channel.invokeMethod<bool>('aacClose', {'id': _id}).catchError((Object _) => false);
+    return _any && (ok ?? false);
+  }
+}
+
+class _PhonePlay implements SoundPlay {
+  final _p = ja.AudioPlayer();
+
+  @override
+  Future<Duration?> load(String path) => _p.setFilePath(path);
+  @override
+  Stream<Duration> get position => _p.positionStream;
+  @override
+  Stream<bool> get playing => _p.playerStateStream.map((s) => s.playing && s.processingState != ja.ProcessingState.completed);
+  @override
+  Future<void> play() async {
+    if (_p.processingState == ja.ProcessingState.completed) await _p.seek(Duration.zero);
+    unawaited(_p.play());
+  }
+
+  @override
+  Future<void> pause() => _p.pause();
+  @override
+  Future<void> seek(Duration to) => _p.seek(to);
+  @override
+  Future<void> dispose() => _p.dispose();
+}
+
+/// «٢:٠٥»: minutes and seconds (the web app's clockMs()).
+String clockMs(int ms) {
+  final s = (ms / 1000).round();
+  const d = '٠١٢٣٤٥٦٧٨٩';
+  String ar(String x) => x.replaceAllMapped(RegExp(r'\d'), (m) => d[int.parse(m[0]!)]);
+  return '${ar('${s ~/ 60}')}:${ar('${s % 60}'.padLeft(2, '0'))}';
+}

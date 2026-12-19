@@ -24,6 +24,7 @@ class MainActivity : AudioServiceActivity() {
                 result.notImplemented()
             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mobin.app/media").setMethodCallHandler(MediaMaker())
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

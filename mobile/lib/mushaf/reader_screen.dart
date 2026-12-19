@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 import '../audio/hifz_window.dart';
 import '../audio/listen_window.dart';
 import '../audio/player.dart';
+import '../media/sounds.dart';
 import '../audio/player_bar.dart';
 import '../audio/recitations.dart';
 import '../audio/reciter_list.dart';
@@ -87,6 +88,8 @@ class ReaderScreen extends StatefulWidget {
     this.ticking = true,
     this.ear,
     this.mic,
+    this.sounds,
+    this.soundFiles,
     this.reciteSample = false,
     this.engine,
     this.reminders,
@@ -128,6 +131,8 @@ class ReaderScreen extends StatefulWidget {
   /// the engine that looks a take over.
   final Ear? ear;
   final Mic? mic;
+  final Sounds? sounds;
+  final SoundFiles? soundFiles;
   final bool reciteSample;
   final Future<EngineResult> Function(EngineJob job)? engine;
 
@@ -1146,6 +1151,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   late final Tasmee tasmee = Tasmee(
     ear: widget.ear ?? NoEar(),
     mic: widget.mic ?? NoMic(),
+    sounds: widget.sounds,
+    soundFiles: widget.soundFiles,
+    told: (words) => toast(words, const Duration(seconds: 9)),
     store: widget.store,
     ayat: widget.ayat,
     screen: _ReciteSide(this),
@@ -2547,6 +2555,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   onNoted: () => setState(_reground),
                                   onName: askName,
                                   onShare: openShare,
+                                  sounds: widget.sounds,
+                                  soundFiles: widget.soundFiles,
+                                  reciting: () => tasmee.on,
                                   pageLoad: widget.source.page,
                                   onWord: (word, text) {
                                     final at = _place;
@@ -2642,6 +2653,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   now: widget.clock == null ? null : DateTime.fromMillisecondsSinceEpoch(widget.clock!()),
                                   onResume: resume,
                                   onToast: toast,
+                                  sounds: widget.sounds,
+                                  soundFiles: widget.soundFiles,
+                                  sender: widget.sender,
                                   onPlans: _plansMoved,
                                   onPlanGo: planGo,
                                   onChoices: _openChoices,

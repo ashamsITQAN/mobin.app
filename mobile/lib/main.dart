@@ -18,6 +18,7 @@ import 'data/meta.dart';
 import 'data/projects.dart';
 import 'data/reminders.dart';
 import 'data/store.dart';
+import 'media/sounds.dart';
 import 'mushaf/page_source.dart';
 import 'recite/phone_mic.dart';
 import 'recite/quranlab_ear.dart';
@@ -32,9 +33,10 @@ Future<void> main() async {
   final printed = Meta.parse(await rootBundle.loadString('assets/data/meta.json'));
   final projects = Projects.parse(await rootBundle.loadString('assets/data/projects.json'));
   // what is read of the site's content stays on the device, for the next time and for a time with no connection
-  Directory? kept;
+  Directory? kept, own;
   try {
-    kept = Directory('${(await getApplicationSupportDirectory()).path}/site');
+    own = await getApplicationSupportDirectory();
+    kept = Directory('${own.path}/site');
   } catch (_) {
     // (nowhere to keep it: it is read from the site each time)
   }
@@ -45,6 +47,8 @@ Future<void> main() async {
   } catch (_) {
     audio = NoAudio(); // (a device with no way to play: the app says so when a recitation is asked for)
   }
+  // the reader's own sound: voice comments and recorded sessions, kept in the app's folder
+  final sounds = PhoneSounds(), soundFiles = SoundFiles(own);
   final ear = QuranLabEar(), mic = PhoneMic(), reminders = PhoneReminders(), files = PhoneFiles(), sender = PhoneSender(), google = PhoneGoogle();
 
   // Started again when the mushaf chosen is another print (the web app reloads its page).
@@ -83,6 +87,8 @@ Future<void> main() async {
         // the recitation: Quran Lab's SDK on the phone, and the app's own microphone
         ear: ear,
         mic: mic,
+        sounds: sounds,
+        soundFiles: soundFiles,
         reciteSample: const bool.fromEnvironment('QURANLAB_SAMPLE'),
         // the plans' reminders: the phone's own notifications
         reminders: reminders,

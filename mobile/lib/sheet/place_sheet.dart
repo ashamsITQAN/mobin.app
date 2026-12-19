@@ -18,6 +18,7 @@ import '../data/store.dart';
 import '../data/topics.dart';
 import '../mushaf/page_data.dart';
 import '../mushaf/page_painter.dart' show PageMarks, PagePainter;
+import '../media/sounds.dart';
 import '../share/share_doc.dart';
 import '../share/share_window.dart' show ShareChoices;
 import '../space/space_window.dart' show noteWhere;
@@ -70,6 +71,9 @@ class PlaceSheet extends StatefulWidget {
     required this.onShow,
     required this.onNoted,
     this.onShare,
+    this.sounds,
+    this.soundFiles,
+    this.reciting,
     this.onHelp,
     this.onReport,
     this.pageLoad,
@@ -134,6 +138,11 @@ class PlaceSheet extends StatefulWidget {
   /// «مشاركة»: the window of sharing opens over this one with what is shown (none: the ayat alone), and what else it
   /// may offer.
   final void Function(ShareDoc? doc, ShareChoices choices)? onShare;
+
+  /// A voice comment on a note: the device's sound, where it is kept, and whether a recitation listens now.
+  final Sounds? sounds;
+  final SoundFiles? soundFiles;
+  final bool Function()? reciting;
 
   /// «؟»: a round of tips on what is shown and on the window's parts (sheetHelp).
   final void Function(List<TourStep> steps)? onHelp;
@@ -900,6 +909,9 @@ class PlaceSheetState extends State<PlaceSheet> {
               ayahText: widget.content.ayahPlain,
               surahName: meta.surahName,
               onName: widget.onName,
+              sounds: widget.sounds,
+              soundFiles: widget.soundFiles,
+              reciting: widget.reciting,
               onShare: widget.onShare == null
                   ? null
                   : () {

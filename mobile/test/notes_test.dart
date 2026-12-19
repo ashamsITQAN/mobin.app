@@ -1,7 +1,14 @@
 // «تعليقاتي وتدبراتي»: the reader's own notes on a word, an ayah, a surah and a page, kept as the web app keeps them
 // (its notesCard, rawNotes, noteDates, itemText and askName, read off mobin.app on 18 Dec 2026).
 import 'dart:convert';
+import 'dart:io';
 import 'dart:ui' show Tristate;
+
+import 'package:mobin/media/sound_bar.dart';
+import 'package:mobin/media/sounds.dart';
+import 'package:mobin/ui/exact_text.dart';
+
+import 'recite_support.dart' show FakeSounds;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,8 +36,8 @@ void main() {
   const word = Place(page: 3, surah: 2, ayah: '2:8', word: '2:8:3', text: 'يَقُولُ');
   const asked = {'iqra-wmark': '', 'iqra-author-asked': '1'}; // (a reader who was already asked for a name)
 
-  Future<void> open(WidgetTester tester, {Place place = ayah, Level level = Level.ayah, Map<String, Object> more = asked, int page = 3}) async {
-    await pumpApp(tester, page: page, more: more);
+  Future<void> open(WidgetTester tester, {Place place = ayah, Level level = Level.ayah, Map<String, Object> more = asked, int page = 3, Sounds? sounds, SoundFiles? soundFiles}) async {
+    await pumpApp(tester, page: page, more: more, sounds: sounds, soundFiles: soundFiles);
     await tester.pump(const Duration(seconds: 10)); // the floating tools have stepped aside
     await tester.pumpAndSettle();
     reader(tester).open(place, level);
@@ -155,6 +162,47 @@ void main() {
       expect(reader(tester).ground.noted, isEmpty);
       expect(tester.getSemantics(key('tab-my-notes-ayah')).label, isNot(contains('فيها تعليق لك')));
       expect(key('sheet-share'), findsNothing);
+    });
+
+    // (the device's files answer outside the test's own clock)
+    // (real files are written and read outside the test's clock: waited for until [done], however slow the machine)
+    Future<void> files(WidgetTester tester, bool Function() done) async {
+      for (var i = 0; i < 100 && !done(); i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a voice comment is recorded, kept with the note even with no words, heard, and taken away', (tester) async {
+      final dir = Directory.systemTemp.createTempSync('vn'), sounds = FakeSounds();
+      addTearDown(() => dir.deleteSync(recursive: true));
+      await open(tester, sounds: sounds, soundFiles: SoundFiles(dir));
+      await tester.ensureVisible(key('note-voice'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('تعليق صوتي (٣ دقائق)'), findsOneWidget);
+      await tester.tap(key('note-voice'));
+      for (var i = 0; i < 5 || (i < 40 && find.bySemanticsLabel('■ إيقاف التسجيل').evaluate().isEmpty); i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(find.bySemanticsLabel('■ إيقاف التسجيل'), findsOneWidget);
+      expect(tester.widget<ExactText>(key('note-voice-said')).text, startsWith('● يسجّل الآن: '));
+      await tester.tap(key('note-voice'));
+      await files(tester, () => find.byType(SoundBar).evaluate().isNotEmpty && reader(tester).mine.note('ayah:2:7')?['voice'] != null);
+      final v = (await kept())['ayah:2:7']['voice'] as Map<String, dynamic>;
+      expect(v['type'], 'audio/mp4');
+      expect(v['ms'], greaterThan(700));
+      expect(File('${dir.path}/voice/${v['id']}.m4a').existsSync(), isTrue);
+      expect(tester.widget<ExactText>(key('note-voice-said')).text, startsWith('تعليق صوتي · '));
+      expect(find.bySemanticsLabel('تسجيل جديد بدل هذا'), findsOneWidget);
+      expect(find.byType(SoundBar), findsOneWidget);
+      await tester.ensureVisible(key('note-voice-del'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('note-voice-del'));
+      await files(tester, () => find.byType(SoundBar).evaluate().isEmpty && !File('${dir.path}/voice/${v['id']}.m4a').existsSync());
+      expect((await kept())['ayah:2:7']['del'], isTrue); // (nothing else was written: the note goes with its voice)
+      expect(File('${dir.path}/voice/${v['id']}.m4a').existsSync(), isFalse);
     });
 
     testWidgets('what was written is kept as the window closes, before its moment has come', (tester) async {
@@ -320,14 +368,6 @@ void main() {
       expect(reader(tester).ground.noted.keys, isNot(contains('ayah:2:7')));
       expect(key('note-delete'), findsNothing);
       expect(key('sheet-share'), findsNothing);
-    });
-
-    testWidgets('the parts that come later say so: the note in the reader\'s voice, and sharing', (tester) async {
-      await open(tester, more: withNotes());
-      await press(tester, 'note-voice');
-      expect(reader(tester).toastNow, NoteCard.later);
-      await press(tester, 'note-share');
-      expect(reader(tester).toastNow, NoteCard.later);
     });
 
     testWidgets('with «تمييز مواضع التعليقات» off, the page is not shaded for the notes', (tester) async {

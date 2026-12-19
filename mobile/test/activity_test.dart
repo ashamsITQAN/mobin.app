@@ -1,6 +1,12 @@
 // «الجلسات» و«الختمة» و«خريطة الحفظ» و«الإحصاءات» in «مساحتي», held to the web app's own pictures of the same activity
 // on the same day (mobin.app, 18 Dec 2026, after fd5adbc: the choices of a row share its width).
 import 'dart:convert';
+import 'dart:io';
+
+import 'package:mobin/media/sounds.dart';
+import 'package:mobin/ui/exact_text.dart';
+
+import 'recite_support.dart' show FakeSounds;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,19 +23,31 @@ void main() {
   const h = 3600000, d = 86400000;
   Map<String, dynamic> s(int t, int dur, String k, List<List<int>> r, [Map<String, dynamic> more = const {}]) => {'t': t, 'd': dur, 'k': k, 'r': r, ...more};
   final sessions = [
-    s(now - h, 600, 'r', [
-      [7, 19],
-    ], {
-      'w': 1,
-      'j': 13,
-      'f': ['2:9:3'],
-      'fl': [
-        ['2:9:3', 'sub', 'ي', 'ا', 'يُخَٰدِعُونَ'],
+    s(
+      now - h,
+      600,
+      'r',
+      [
+        [7, 19],
       ],
-    }),
-    s(now - 2 * h, 300, 'h', [
-      [0, 6],
-    ], {'h': 2}),
+      {
+        'w': 1,
+        'j': 13,
+        'f': ['2:9:3'],
+        'fl': [
+          ['2:9:3', 'sub', 'ي', 'ا', 'يُخَٰدِعُونَ'],
+        ],
+      },
+    ),
+    s(
+      now - 2 * h,
+      300,
+      'h',
+      [
+        [0, 6],
+      ],
+      {'h': 2},
+    ),
     s(now - d - h, 1500, 'h', [
       [0, 6],
       [7, 40],
@@ -81,8 +99,8 @@ void main() {
     ],
   };
 
-  Future<void> open(WidgetTester tester, SpaceTab tab) async {
-    await pumpApp(tester, page: 3, more: {'iqra-activity': jsonEncode(act)}, clock: () => now, ayat: wholeAyat());
+  Future<void> open(WidgetTester tester, SpaceTab tab, {Sounds? sounds, SoundFiles? soundFiles}) async {
+    await pumpApp(tester, page: 3, more: {'iqra-activity': jsonEncode(act)}, clock: () => now, ayat: wholeAyat(), sounds: sounds, soundFiles: soundFiles);
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
     reader(tester).openSpace(tab);
@@ -115,5 +133,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(ValueKey('session-$id')), findsNothing);
     expect(reader(tester).mine.sessions[id], {'del': true, 't': now - h});
+  });
+
+  testWidgets('«التسجيلات»: the sessions kept with a recording, each to be heard and shared', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('recs'), id = '${now - h}';
+    addTearDown(() => dir.deleteSync(recursive: true));
+    File('${dir.path}/recordings/$id.m4a')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync([1, 2, 3]);
+    await open(tester, SpaceTab.log, sounds: FakeSounds(), soundFiles: SoundFiles(dir));
+    for (var i = 0; i < 100 && find.byKey(ValueKey('session-play-$id')).evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60))); // (the device's files answer, however slowly)
+      await tester.pump();
+    }
+    expect(find.byKey(ValueKey('session-play-$id')), findsOneWidget);
+    await tester.tap(find.text('التسجيلات').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('session-$id')), findsOneWidget);
+    expect(find.byType(ExactText).evaluate().map((e) => (e.widget as ExactText).text), contains('مرتّبة بترتيب المصحف: بالسورة ثم الآية التي بدأت منها الجلسة.'));
+    await tester.tap(find.byKey(ValueKey('session-play-$id')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('session-sound-$id')), findsOneWidget);
+    expect(find.byKey(ValueKey('session-play-$id')), findsNothing);
   });
 }

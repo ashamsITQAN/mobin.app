@@ -1,7 +1,9 @@
 // One sitting of recitation, from «تسميع» to its end: the model made ready, the microphone, the takes cut where the
 // reader stops at the end of an ayah, what the engine gives to look at again, and the session kept.
+import 'dart:io';
 import 'dart:convert';
 
+import 'package:mobin/media/sounds.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobin/data/ayat.dart';
 import 'package:mobin/data/mine.dart';
@@ -22,6 +24,9 @@ void main() {
     Map<String, String> kept = const {},
     bool sample = false,
     EngineResult Function()? says,
+    Sounds? sounds,
+    SoundFiles? soundFiles,
+    void Function(String)? told,
   }) async {
     SharedPreferences.setMockInitialValues({for (final e in kept.entries) 'iqra-${e.key}': e.value});
     final ear = FakeEar(ready: ready), mic = FakeMic(), screen = FakeScreen(data), store = await Store.open(), mine = Mine(store);
@@ -47,6 +52,9 @@ void main() {
       today: () => today += 1000,
       ticking: false,
       sample: sample,
+      sounds: sounds,
+      soundFiles: soundFiles,
+      told: told,
     );
     return (t: t, ear: ear, mic: mic, screen: screen, store: store, mine: mine, jobs: jobs, awake: awake);
   }
@@ -168,6 +176,42 @@ void main() {
     expect(s['f'], ['1:1:2']);
     expect((s['fl'] as List).single, ['1:1:2', 'vowel_sub', 'فتحة', 'كسرة', data.rows[0].words[1]]);
     expect(Mine(m.store).sessions.length, 1); // (kept on the device)
+  });
+
+  test('«تسجيل جلساتي على هذا الجهاز»: the session is written as it is heard and kept with it; one with no whole ayah is not', () async {
+    final dir = Directory.systemTemp.createTempSync('rec'), sounds = FakeSounds(), told = <String>[];
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final m = await make(kept: {'tsrec': '1'}, sounds: sounds, soundFiles: SoundFiles(dir), told: told.add);
+    await m.t.start();
+    m.t.pressBegin();
+    await settle();
+    final take = m.ear.takes.single..heads = someHeads();
+    m.mic.line.speak(430);
+    await settle();
+    final a1 = said(data.units[0]), a2 = said(data.units[1]);
+    take.hear([...a1, ...a2]);
+    await settle();
+    m.mic.line.speak(600, loud: false);
+    await settle();
+    take.hear([...a1, ...a2]);
+    await settle();
+    await m.t.stop();
+    await until(() => told.isNotEmpty);
+    final t0 = (m.mine.sessions.values.single as Map<String, dynamic>)['t'];
+    expect(await SoundFiles(dir).recordings(), {'$t0'});
+    expect(File('${dir.path}/recordings/$t0.m4a').lengthSync(), 16000 * 2 * 1030 ~/ 1000);
+    expect(told, [Tasmee.recSaid['saved']]);
+
+    // nothing whole was read: no session, so no recording
+    await m.t.start();
+    m.t.pressBegin();
+    await settle();
+    m.mic.line.speak(300);
+    await settle();
+    await m.t.stop();
+    await until(() => told.length > 1);
+    expect(await SoundFiles(dir).recordings(), {'$t0'});
+    expect(told.last, Tasmee.recSaid['nosession']);
   });
 
   test('the last word of an ayah joined to the next is never shown for review; a whole word is said as one', () async {

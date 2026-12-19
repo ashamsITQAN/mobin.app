@@ -16,6 +16,9 @@ class MicFeed {
   /// Told at every block that is not quiet.
   final void Function()? onLoud;
 
+  /// Given every block as it comes (the session's recording).
+  void Function(Int16List block)? tap;
+
   /// The take the sound goes to; with none, it waits in [queue] (the last 400 blocks at most).
   EarTake? sink;
   final queue = <Int16List>[];
@@ -71,6 +74,7 @@ class MicFeed {
   }
 
   void _pieces(Int16List piece) {
+    tap?.call(piece);
     final n = math.max(1, (line.rate * 2048 / 48000).round());
     var at = 0;
     while (at < piece.length) {

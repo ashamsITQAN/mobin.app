@@ -16,6 +16,7 @@ import 'package:mobin/data/content.dart';
 import 'package:mobin/data/projects.dart';
 import 'package:mobin/data/meta.dart';
 import 'package:mobin/data/store.dart';
+import 'package:mobin/media/sounds.dart';
 import 'package:mobin/mushaf/page_source.dart';
 import 'package:mobin/recite/ear.dart';
 import 'package:mobin/recite/engine.dart' show EngineResult;
@@ -118,6 +119,8 @@ Future<void> pumpApp(
   Meta? meta,
   PageSource? source,
   VoidCallback? reboot,
+  Sounds? sounds,
+  SoundFiles? soundFiles,
 }) async {
   tester.view.devicePixelRatio = pixelRatio;
   tester.view.physicalSize = size * pixelRatio;
@@ -150,6 +153,8 @@ Future<void> pumpApp(
       greet: greet,
       openLink: openLink,
       reboot: reboot,
+      sounds: sounds,
+      soundFiles: soundFiles,
     ),
   );
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200))); // the icons are read off the frame

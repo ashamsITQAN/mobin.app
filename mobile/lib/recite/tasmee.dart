@@ -7,11 +7,13 @@
 // after it has ended, with the loaded model's own thresholds: never from what was heard while the take ran.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../media/sounds.dart';
 import '../data/ayat.dart';
 import '../data/mine.dart';
 import '../data/plans.dart' show stretchesOf;
@@ -186,10 +188,31 @@ class Tasmee extends ChangeNotifier implements FollowHost {
     this.ticking = true,
     this.sample = false,
     this.planned,
+    this.sounds,
+    this.soundFiles,
+    this.told,
   });
 
   /// A sitting kept moved the wird of the recorded khatma or of revision (the web app's planAuto): the words to say.
   final void Function(List<String> said)? planned;
+
+  /// «تسجيل جلساتي على هذا الجهاز» (store tsrec): the session is written as it is heard, and kept with it.
+  final Sounds? sounds;
+  final SoundFiles? soundFiles;
+
+  /// What became of the recording, said for a while (the web app's toast(recSaid, 9000)).
+  final void Function(String words)? told;
+  SoundWriter? _rec;
+  String? _recPath;
+  bool _recFailed = false;
+
+  static const recSaid = {
+    'saved': 'حُفظ تسجيل الجلسة على هذا الجهاز. تجده في «مساحتي» ← «الجلسات».',
+    'nosession': 'لم يُحفظ التسجيل: يُحفظ مع الجلسة، ولا تُحفظ الجلسة إلا إذا تعرّف التطبيق على آية كاملة قرأتها من أولها إلى آخرها.',
+    'empty': 'لم يُحفظ التسجيل: لم يصل من الميكروفون صوت يُسجَّل.',
+    'norec': 'لم يُحفظ التسجيل: لم يبدأ هذا المتصفح التسجيل الصوتي.',
+    'failed': 'لم يُحفظ التسجيل: تعذّر حفظه في ذاكرة المتصفح على هذا الجهاز.',
+  };
 
   final Ear ear;
   final Mic mic;
@@ -512,6 +535,7 @@ class Tasmee extends ChangeNotifier implements FollowHost {
       if (!sample) {
         _loudAt = null;
         _feed = MicFeed(await mic.open(), onLoud: () => _loudAt = now);
+        await _recStart(sitting.t0, _feed!);
       }
       _fSay('أسمعك… اقرأ من أي موضع في المصحف.');
       live = true;
@@ -560,7 +584,7 @@ class Tasmee extends ChangeNotifier implements FollowHost {
     }
     _take = null;
     f.take = null;
-    await _micClose();
+    final rec = await _micClose();
     sitting
       ..ended = today?.call() ?? DateTime.now().millisecondsSinceEpoch
       ..kind = _kind;
@@ -571,12 +595,58 @@ class Tasmee extends ChangeNotifier implements FollowHost {
     // (what the last take gave to look at again is kept with the session: it is waited for, but never for long)
     await Future.wait(sitting.jobs).timeout(const Duration(seconds: 20), onTimeout: () => const []);
     _keep(sitting, read, notes, hints);
+    final kept = await _recKeep(rec, read.isEmpty ? null : sitting.t0);
+    if (Tasmee.recSaid[kept] case final words?) told?.call(words);
   }
 
-  Future<void> _micClose() async {
-    final feed = _feed;
+  // The recording begins with the microphone, when the reader keeps them (the web app's recStart).
+  Future<void> _recStart(int t0, MicFeed feed) async {
+    _rec = null;
+    _recFailed = false;
+    final files = soundFiles, s = sounds;
+    if (store.get('tsrec', '0') != '1' || s == null || files?.dir == null) return;
+    final path = _recPath = '${files!.dir!.path}/recordings/.taking-$t0.m4a';
+    try {
+      final w = _rec = await s.writer(path, feed.rate);
+      feed.tap = w.add;
+    } catch (_) {
+      _recFailed = true;
+    }
+  }
+
+  // says what became of the recording: "" (none was asked for), "saved", "nosession", "empty", "norec" or "failed"
+  Future<String> _recKeep(Future<bool>? closing, int? t0) async {
+    final path = _recPath, failed = _recFailed;
+    _recPath = null;
+    _recFailed = false;
+    if (closing == null) return failed ? (t0 == null ? '' : 'norec') : '';
+    var any = false;
+    try {
+      any = await closing;
+    } catch (_) {}
+    final f = path == null ? null : File(path);
+    if (t0 == null) {
+      if (f != null && await f.exists()) await f.delete();
+      return any ? 'nosession' : '';
+    }
+    if (!any) {
+      if (f != null && await f.exists()) await f.delete();
+      return 'empty';
+    }
+    try {
+      await f!.rename(soundFiles!.recording('$t0')!.path);
+      return 'saved';
+    } catch (_) {
+      return 'failed';
+    }
+  }
+
+  Future<Future<bool>?> _micClose() async {
+    final feed = _feed, rec = _rec;
     _feed = null;
+    _rec = null;
     await feed?.close();
+    return rec?.close();
   }
 
   // One session of the reader's activity, if at least one whole ayah was read (the web app's actSave).

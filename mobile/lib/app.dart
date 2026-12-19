@@ -5,6 +5,7 @@ import 'audio/player.dart';
 import 'recite/ear.dart';
 import 'recite/engine.dart' show EngineResult;
 import 'recite/tasmee.dart' show EngineJob;
+import 'media/sounds.dart';
 import 'data/ayat.dart';
 import 'data/content.dart';
 import 'data/projects.dart';
@@ -34,6 +35,8 @@ class MobinApp extends StatefulWidget {
     this.ticking = true,
     this.ear,
     this.mic,
+    this.sounds,
+    this.soundFiles,
     this.reciteSample = false,
     this.engine,
     this.reminders,
@@ -73,6 +76,10 @@ class MobinApp extends StatefulWidget {
   /// The model that hears a recitation, the microphone, and (for checks) a sample recitation in the microphone's place.
   final Ear? ear;
   final Mic? mic;
+
+  /// The reader's own sound (a voice comment, a session kept as it is heard) and where it is kept.
+  final Sounds? sounds;
+  final SoundFiles? soundFiles;
   final bool reciteSample;
   final Future<EngineResult> Function(EngineJob job)? engine;
 
@@ -180,6 +187,8 @@ class _MobinAppState extends State<MobinApp> {
               audio: widget.audio,
               ear: widget.ear,
               mic: widget.mic,
+              sounds: widget.sounds,
+              soundFiles: widget.soundFiles,
               reciteSample: widget.reciteSample,
               engine: widget.engine,
               reminders: widget.reminders,

@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:mobin/media/sounds.dart';
 import 'package:mobin/data/ayat.dart';
 import 'package:mobin/recite/ear.dart';
 import 'package:mobin/recite/engine.dart';
@@ -192,6 +193,13 @@ List<int> said(AyahUnits u) => [
 ];
 
 /// Lets everything that is waiting run.
+/// Waits, in real time, until [done] (what is written to or read from real files), however slow the machine.
+Future<void> until(bool Function() done) async {
+  for (var i = 0; i < 200 && !done(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+}
+
 Future<void> settle([int turns = 12]) async {
   for (var i = 0; i < turns; i++) {
     await Future<void>.delayed(Duration.zero);
@@ -236,3 +244,72 @@ AyahRow fixtureRow(int surah, int ayah) {
 }
 
 Ayat? _rows;
+
+/// The device's sound: a voice "recorded" is a few bytes in its file; PCM written is kept as it comes.
+class FakeSounds implements Sounds {
+  bool denied = false;
+  final written = <String, List<int>>{};
+
+  @override
+  Future<VoiceTake> record(String path) async {
+    if (denied) throw const SoundError('microphone_denied');
+    await File(path).parent.create(recursive: true);
+    return _FakeTake(path);
+  }
+
+  @override
+  Future<SoundWriter> writer(String path, int rate) async {
+    File(path).parent.createSync(recursive: true); // (at once: the microphone's first sound is not lost to a slow disk)
+    return _FakeWriter(this, path);
+  }
+
+  @override
+  SoundPlay player() => FakePlay();
+}
+
+class _FakeTake implements VoiceTake {
+  _FakeTake(this.path);
+  final String path;
+  @override
+  Future<bool> stop() async {
+    File(path).writeAsBytesSync([1, 2, 3]);
+    return true;
+  }
+}
+
+class _FakeWriter implements SoundWriter {
+  _FakeWriter(this.s, this.path);
+  final FakeSounds s;
+  final String path;
+  final bytes = <int>[];
+  @override
+  void add(Int16List block) => bytes.addAll(block.buffer.asUint8List(block.offsetInBytes, block.lengthInBytes));
+  @override
+  Future<bool> close() async {
+    if (bytes.isEmpty) return false;
+    File(path).writeAsBytesSync(bytes);
+    s.written[path] = bytes;
+    return true;
+  }
+}
+
+class FakePlay implements SoundPlay {
+  final _at = StreamController<Duration>.broadcast(), _on = StreamController<bool>.broadcast();
+  @override
+  Future<Duration?> load(String path) async => const Duration(seconds: 12);
+  @override
+  Stream<Duration> get position => _at.stream;
+  @override
+  Stream<bool> get playing => _on.stream;
+  @override
+  Future<void> play() async => _on.add(true);
+  @override
+  Future<void> pause() async => _on.add(false);
+  @override
+  Future<void> seek(Duration to) async => _at.add(to);
+  @override
+  Future<void> dispose() async {
+    await _at.close();
+    await _on.close();
+  }
+}
