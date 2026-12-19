@@ -5493,7 +5493,7 @@ async function updatePreview() {
   if (!d || (d.range && d.range.lines > RANGE_PNG_LINES)) return;
   try {
     const r = await paintDoc(d, 0); if (me !== preview.n || d !== shareDoc) return;
-    if (r.lines > PNG_MAX) return;
+    if (r.lines > PNG_MAX) { $("#shr-png").disabled = true; $("#shr-msg").textContent = `المحتوى طويل (${ar(r.lines)} سطرًا) ولا يصلح بطاقة واحدة: تُشارَك PDF أو نصًّا.`; return; }   // known before the button is pressed (Ahmad, 19 Dec 2026)
     const blob = await new Promise((res) => r.canvases[0].toBlob(res, "image/png")); if (me !== preview.n || d !== shareDoc || !blob) return;
     preview.doc = d; preview.blob = blob; preview.url = URL.createObjectURL(blob);
     box.querySelector("img").src = preview.url; box.hidden = false;
