@@ -778,7 +778,7 @@ List<InlineSpan> spansOf(List<Piece> pieces, MobinColors c, {double size = 18, d
   for (final p in pieces)
     switch (p) {
       Plain(:final text) => apart(text),
-      Quote(:final text) => _quote(text, size * (gharib ? 1.12 : 1.08), _quoteHeight(size, height, size * (gharib ? 1.12 : 1.08)), k, gharib ? c.gharib : c.accent),
+      Quote(:final text) => _quote(text, size * (gharib ? 1.12 : 1.08), _quoteHeight(size, height, size * (gharib ? 1.12 : 1.08)), k, gharib ? c.gharib : c.aq),
       PageMark(:final text) => _pageMarkSpan(text, c, size, height, k),
       NoteRef() => ref?.call(p) ?? const TextSpan(),
     },

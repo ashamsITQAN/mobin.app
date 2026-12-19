@@ -16,6 +16,7 @@ class MobinColors {
     required this.tint,
     required this.tintStrong,
     required this.gharib,
+    required this.aq,
     required this.qir,
     required this.mut,
     required this.tintSoft,
@@ -28,6 +29,9 @@ class MobinColors {
 
   /// The words of the ghareeb, on the page and where an entry quotes them.
   final Color gharib;
+
+  /// The Quran quoted inside content text (the web app's --aq): a light red, as Ahmad asked (19 Dec 2026).
+  final Color aq;
 
   /// The readings: the names of the readers in a word's readings (and later the words they differ on, on the page).
   final Color qir;
@@ -60,6 +64,7 @@ class MobinColors {
     tint: Color.fromRGBO(13, 104, 88, .13),
     tintStrong: Color.fromRGBO(13, 104, 88, .26),
     gharib: Color(0xFFB0362B),
+    aq: Color(0xFFD33A3A),
     qir: Color(0xFF7A35B5),
     mut: Color(0xFF0B5CAD),
     tintSoft: Color.fromRGBO(13, 104, 88, .06),
@@ -81,6 +86,7 @@ class MobinColors {
     tint: Color.fromRGBO(98, 205, 182, .16),
     tintStrong: Color.fromRGBO(98, 205, 182, .32),
     gharib: Color(0xFFFF9D8A),
+    aq: Color(0xFFFF8585),
     qir: Color(0xFFCFA3FF),
     mut: Color(0xFF6CB8FF),
     tintSoft: Color.fromRGBO(98, 205, 182, .07),
