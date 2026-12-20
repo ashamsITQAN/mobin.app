@@ -3031,6 +3031,8 @@ async function tajweedCard(p, key, el) {
   el.append(go);
   return el;
 }
+// the service whose words the chosen colouring marks (the readings, the rare words), if it is one that can be switched off
+function wmarkService() { return wmark === "qir" ? projects.find((x) => x.qiraat) : wmark === "gharib" ? projects.find((x) => x.marksWords && x.file) : null; }
 async function markQir(svg) {
   svg.querySelectorAll("g.word.qr").forEach((g) => g.classList.remove("qr"));
   svg.querySelectorAll(".qru").forEach((n) => n.remove());
@@ -7707,7 +7709,8 @@ function paintSettings() {
   $("#set-tshide").checked = tsHide; $("#set-tsmark").checked = tsNoMark; $("#set-tsstrict").checked = tsStrict; $("#set-ruku").checked = showRuku;
   { const ok = "wakeLock" in navigator || IOS_WAKE; $("#set-awake").checked = awake && ok; $("#set-awake").disabled = !ok; $("#awake-note").textContent = ok ? "لا تنطفئ الشاشة ما دام التطبيق ظاهرًا أمامك. قد يزيد استهلاك البطارية." : "متصفحك لا يدعم هذه الخاصية."; }
   $("#set-waqf").checked = showWaqf; $("#opt-waqf").hidden = WAQF_HIDDEN && !WQ_PREVIEW; $("#set-topics").checked = showTopics; $("#set-ayat").checked = showAyat; press("seg-wmark", wmark);
-  $("#wmark-help").textContent = { "": "لا تُميَّز كلمات.", gharib: "كلمات الغريب بالأحمر.", mut: "العبارات المتشابهة بالأزرق؛ ولمسها يعرض مواضعها الأخرى.", qir: "كلمات الخلاف بين القراءات بالبنفسجي؛ ولمسها يعرض أوجه الخلاف.", tj: "حروف أحكام التجويد بألوانها، والحرف وحده يتلوّن ولا يتغيّر شيء في رسم الصفحة. وأسماء الألوان في نافذة الآية ← تبويب «التجويد»." }[wmark];
+  const wsv = wmarkService(), offNote = wsv && hidden.has(wsv.id) ? ` لكن خدمة «${wsv.name}» مطفأة في تبويب «المحتوى»، فلا يظهر تلوينها ولا محتواها: اضغط «${{ qir: "القراءات", gharib: "الغريب" }[wmark]}» هنا مرة أخرى لتشغيلها.` : "";
+  $("#wmark-help").textContent = { "": "لا تُميَّز كلمات.", gharib: "كلمات الغريب بالأحمر.", mut: "العبارات المتشابهة بالأزرق؛ ولمسها يعرض مواضعها الأخرى.", qir: "كلمات الخلاف بين القراءات بالبنفسجي؛ ولمسها يعرض أوجه الخلاف.", tj: "حروف أحكام التجويد بألوانها، والحرف وحده يتلوّن ولا يتغيّر شيء في رسم الصفحة. وأسماء الألوان في نافذة الآية ← تبويب «التجويد»." }[wmark] + offNote;
   $("#opt-tjrules").hidden = wmark !== "tj"; if (wmark === "tj") tjPaintTree();
   document.querySelectorAll("#set-tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === setSec));
   { const t = $("#set-tabs"), b = t.querySelector(`button[data-v="${setSec}"]`); if (b && t.scrollWidth > t.clientWidth) { const tr = t.getBoundingClientRect(), br = b.getBoundingClientRect(); if (br.left < tr.left || br.right > tr.right) t.scrollLeft += br.left < tr.left ? br.left - tr.left - 12 : br.right - tr.right + 12; } }   // on a phone the tab bar scrolls: keep the chosen tab in view
@@ -7746,6 +7749,8 @@ function paintSettings() {
         u.items.forEach((p) => { if (input.checked) hidden.delete(p.id); else hidden.add(p.id); });
         store.set("hidden", JSON.stringify([...hidden]));
         if (u.items.some((p) => p.marksWords)) remarkGharib();
+        if (u.items.some((p) => p.qiraat)) remarkQir();
+        paintSettings();
       });
       const foot = document.createElement("span"); foot.className = "tile-foot"; foot.append(swWord(), input);
       label.append(foot, u.name);
@@ -7786,6 +7791,9 @@ $("#seg-wmark").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-v]"); if (!b) return;
   wmark = b.dataset.v; store.set("wmark", wmark);
   if (wmark && showRuku) setRuku(false);
+  // choosing a kind of word to colour is wanting its service: one switched off in «المحتوى» is switched on again (Ahmad, 21 Dec:
+  // the readings were chosen here while their service was off, and neither their colour nor their text showed, with no word why)
+  const sp = wmarkService(); if (sp && hidden.has(sp.id)) { hidden.delete(sp.id); store.set("hidden", JSON.stringify([...hidden])); }
   showGharib = wmark === "gharib"; showMut = wmark === "mut"; showQir = wmark === "qir";
   remarkGharib(); remarkMut(); remarkQir(); remarkTajweed(); paintSettings();
 });
