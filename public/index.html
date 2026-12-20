@@ -1201,7 +1201,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
         <button type="button" data-v="side">صفحة وصفحة</button><button type="button" data-v="pop">نافذة منبثقة</button>
       </div></div>
     <p class="note" id="dock-hint">«صفحة وصفحة» على الحاسب والجهاز اللوحي: إذا ضغطت آية في الصفحة اليمنى ظهر محتواها مكان اليسرى، وإذا ضغطتها في اليسرى ظهر مكان اليمنى، وتبقى الصفحة التي تقرأ فيها ظاهرة.</p>
-    <div class="opt"><h3>التفاعل مع الصفحة</h3>
+    <div class="opt"><h3>التفاعل مع النص القرآني</h3>
       <div class="seg" id="seg-touch" role="group" aria-label="وحدة اللمس في صفحة المصحف">
         <button type="button" data-v="ayah">بالآية</button><button type="button" data-v="word">بالكلمة</button>
       </div></div>
@@ -2399,9 +2399,25 @@ spread.addEventListener("contextmenu", (e) => { if (Date.now() - lastTouch < 150
 spread.addEventListener("click", (e) => {
   if (swiped) { swiped = false; return; }
   if (Date.now() - lastTouch < 1200 && wtapOn() && e.target.closest("g.word")) return wordPop(e.target.closest("g.word"));
-  if (Date.now() - lastTouch < 1200 && onInk(e.target)) return;   // a finger's short tap on the writing opens nothing (how to open it is in the tips)
+  if (Date.now() - lastTouch < 1200 && onInk(e.target)) return dblTap(e.target);   // a finger's short tap on the writing opens nothing (how to open it is in the tips)
   tapAt(e.target);
 });
+// Two quick taps of a finger on an ayah put the reading mark (ق) on it, so the reader knows where they stopped (Ahmad, 20 Dec
+// 2026). By ayah anywhere on the ayah; by word on the ayah's end mark only, since a tap on a word is the word's. A mark already
+// there stays (two taps never take it off: that is in the ayah's window and in «علاماتي»).
+let dbl = null;
+function dblTap(target) {
+  const mk = target.closest("g.ayah-mark"), w = touch === "ayah" && target.closest("g.word");
+  const key = mk ? mk.dataset.ayahKey : w ? w.dataset.wordKey.split(":").slice(0, 2).join(":") : "";
+  const was = dbl; dbl = key ? { key, t: Date.now() } : null;
+  if (!key || !was || was.key !== key || dbl.t - was.t > 450) return;
+  dbl = null;
+  const pg = target.closest(".page[data-page]"), page = pg ? +pg.dataset.page : ctx.page, old = marks.read;
+  try { navigator.vibrate && navigator.vibrate(20); } catch (err) {}
+  if (old && old.key === key) return toast("علامة القراءة على هذه الآية من قبل.");
+  setMark("read", { key, page });
+  toast(old ? "نُقلت علامة القراءة إلى هذه الآية." : "وُضعت علامة القراءة على هذه الآية.");
+}
 // The small word window: the word, and under it what the reader chose of its content. A word coloured for the readings
 // shows the readings; one coloured as rare shows its meaning and under it the rare-word entry of its ayah.
 const wpop = $("#wpop");
@@ -6625,6 +6641,7 @@ function appTour(tries) {
     ["#set-open", "شكل الكتاب: من الإعدادات ← عرض المصحف تغمق الصفحة نحو الكعب كالكتاب المفتوح، وعلى الحاسب والجهاز اللوحي تقلّب الورقة كورقة حقيقية.", 3],
     ["#set-open", "الإعدادات صارت كلوحة التحكم: مربّع لكل ما يُشغَّل ويُطفأ، وشرح كل إعداد خلف «i» بجانب اسمه. وفي «التسميع والتلاوة» خيار «التسميع الصارم».", 4],
     ["#me-open", "في «مساحتي» ← «الخطط والأهداف» ثلاث ختمات جديدة: ختمة المراجعة لما تحفظه، والختمة الصوتية تقرؤها بصوتك، وختمة الحفظ بالتكرار والتلقين. وتستطيع أن تكتب هدفًا خاصًّا بك.", 4],
+    ...(finger ? [[".art", "نقرتان سريعتان على آية تضعان عليها علامة القراءة (ق) لتعرف أين توقفت، وتجدها في «مساحتي» ← «علاماتي». وإن كان التفاعل مع النص «بالكلمة» فالنقرتان على رأس الآية.", 5]] : []),
   ]);
 }
 placeTools();   // the three tools find their place before anything else is drawn
@@ -6688,6 +6705,10 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 43, d: "٢٠ ديسمبر ٢٠٢٦", items: [
+    ["علامة القراءة بنقرتين", "نقرتان سريعتان بإصبعك على آية تضعان عليها علامة القراءة (ق)، فتعرف أين توقفت وتجدها في «مساحتي» ← «علاماتي». وإن كانت على آية أخرى انتقلت إلى هذه. وإن اخترت التفاعل مع النص القرآني «بالكلمة» فالنقرتان على رأس الآية."],
+    ["الانتقال إلى آية برقمها", "اكتب في البحث اسم السورة ورقم الآية، مثل «البقرة ٢٥٥» أو «٢:٢٥٥»، فتظهر الآية وموضعها. وفي الفهرس خانة «آية»: اختر السورة واكتب رقم الآية."],
+  ] },
   { n: 42, d: "١٨ ديسمبر ٢٠٢٦", items: [
     ["سطر المصدر في نافذة المحتوى", "أُزيلت الشارتان الصغيرتان («نصي» واسم الجهة) من أعلى كل خدمة، وصار سطر المصدر يقول من أين يأتي المحتوى: «المصدر: … عبر نظام فنار». فاتسع المكان للنص."]
   ] },
@@ -6717,7 +6738,7 @@ const NEWS = [
     ["التسميع الصارم", "خيار في الإعدادات ← «التسميع والتلاوة»: لا تتقدّم المتابعة حتى تقرأ الكلمة التي أنت عندها، ولا تظهر كلمة قبل أن تقرأها. إن تجاوزت كلمة، ولو واحدة، بقي موضعك عندها ونبّهك التطبيق لترجع إليها."],
   ] },
   { n: 34, d: "١٢ ديسمبر ٢٠٢٦", items: [
-    ["لمسة الكلمة", "إذا اخترت التفاعل مع الصفحة «بالكلمة»، فلمسة سريعة على الكلمة تُظهر نافذة صغيرة فيها ما تختاره من محتواها: المعنى أو الإعراب أو الصرف. والكلمة الملوّنة بالقراءات تُظهر القراءات، والملوّنة بالغريب تُظهر المعنى وتحته الغريب. تشغّلها أو تطفئها وتختار ما يظهر من الإعدادات: «عرض المصحف» ← «إظهار محتوى الكلمة باللمسة السريعة»."],
+    ["لمسة الكلمة", "إذا اخترت التفاعل مع النص القرآني «بالكلمة»، فلمسة سريعة على الكلمة تُظهر نافذة صغيرة فيها ما تختاره من محتواها: المعنى أو الإعراب أو الصرف. والكلمة الملوّنة بالقراءات تُظهر القراءات، والملوّنة بالغريب تُظهر المعنى وتحته الغريب. تشغّلها أو تطفئها وتختار ما يظهر من الإعدادات: «عرض المصحف» ← «إظهار محتوى الكلمة باللمسة السريعة»."],
   ] },
   { n: 33, d: "١٢ ديسمبر ٢٠٢٦", items: [
     ["شكل الكتاب", "على الحاسب والجهاز اللوحي: الصفحتان متصلتان بخط واحد يغمق نحو الكعب كالكتاب المفتوح، وتقلّب الورقة بإصبعك أو بالأسهم فتدور حول الكعب كورقة حقيقية، والصفحة القادمة تحتها. شغّله من الإعدادات: «عرض المصحف» ← «شكل الكتاب». وعلى الجوال يعطي الخيار تدرّج اللون نحو الكعب، والتقليب كما هو."],
@@ -7680,7 +7701,7 @@ function paintSettings() {
   if (!$("#wtap-list").children.length) $("#wtap-list").append(...WTAP_ALL.map(([id, label]) => { const lb = document.createElement("label"), cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "wtap-" + id; lb.append(cb, " " + label); return lb; }));
   WTAP_ALL.forEach(([id]) => { $("#wtap-" + id).checked = wtap.includes(id); });
   press("seg-ed", ED); press("seg-mode", mode); press("seg-theme", theme); press("seg-touch", touch); press("seg-dock", sheetDock); press("seg-tpi", tpi);
-  $("#touch-hint").textContent = touch === "word" ? "لمس الكلمة يفتح ما يخصها، ولمس رأس الآية يفتح ما يخص الآية." : "لمس أي موضع في الآية يفتح ما يخصها كلها، ومعاني كلماتها تظهر مجتمعة في تبويب داخل نافذة الآية.";
+  $("#touch-hint").textContent = touch === "word" ? "لمس الكلمة يفتح ما يخصها، ولمس رأس الآية يفتح ما يخص الآية. ونقرتان سريعتان على رأس الآية تضعان عليها علامة القراءة (ق)." : "لمس أي موضع في الآية يفتح ما يخصها كلها، ومعاني كلماتها تظهر مجتمعة في تبويب داخل نافذة الآية. ونقرتان سريعتان على الآية تضعان عليها علامة القراءة (ق).";
   $("#set-tsfb").checked = tsFb; $("#set-tsrec").checked = tsRec; $("#set-tshint").checked = tsHint; $("#set-tsvoice").checked = tsVoice; press("seg-tsvoicew", tsVoiceWait); $("#tsvoicew-row").hidden = !tsVoice;
   $("#set-nhl").checked = noteHl;
   $("#set-tshide").checked = tsHide; $("#set-tsmark").checked = tsNoMark; $("#set-tsstrict").checked = tsStrict; $("#set-ruku").checked = showRuku;
