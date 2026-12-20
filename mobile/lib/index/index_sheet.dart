@@ -1,5 +1,6 @@
 // The index window: the surahs (each juz a section whose title stays in view, with a card for each surah that begins in
-// it), the thirty juz, and the sixty hizb with their quarters; and a box to go to a page by its number.
+// it), the thirty juz, and the sixty hizb with their quarters; and «صفحة | آية»: a box to go to a page by its number, or
+// to an ayah by its surah and number (Ahmad's choice, 20 Dec 2026).
 // The sizes, colours and words are the web app's (#index, paintIndex in public/index.html).
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/services.dart';
@@ -7,13 +8,27 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/ayat.dart';
 import '../data/meta.dart';
+import '../data/store.dart';
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
+import '../ui/window.dart' show ChoiceBox;
 
 enum IndexTab { surah, juz, hizb }
 
 class IndexSheet extends StatefulWidget {
-  const IndexSheet({super.key, required this.meta, required this.ayat, required this.colors, required this.page, required this.tab, required this.onTab, required this.onJump, required this.onClose});
+  const IndexSheet({
+    super.key,
+    required this.meta,
+    required this.ayat,
+    required this.colors,
+    required this.page,
+    required this.tab,
+    required this.onTab,
+    required this.onJump,
+    required this.onClose,
+    this.store,
+    this.onChoices,
+  });
   final Meta meta;
   final AyatSource ayat;
   final MobinColors colors;
@@ -27,12 +42,24 @@ class IndexSheet extends StatefulWidget {
   final void Function(int page, [String? ayah]) onJump;
   final VoidCallback onClose;
 
+  /// Where «صفحة | آية» keeps its choice (the web app's idxgo).
+  final Store? store;
+
+  /// Opens a list of choices (the surahs) over the window.
+  final void Function(String title, List<(String, String)> choices, String chosen, ValueChanged<String> onPick)? onChoices;
+
   @override
   State<IndexSheet> createState() => _IndexSheetState();
 }
 
 class _IndexSheetState extends State<IndexSheet> {
   late final _number = TextEditingController(text: '${widget.page}');
+  final _ayahNo = TextEditingController();
+  late bool _byAyah = widget.store?.get('idxgo', 'page') == 'ayah';
+
+  /// The surah offered: the one the page being read begins with.
+  late int _sura = meta.pages.where((p) => p.page == widget.page).firstOrNull?.surahs.first ?? 1;
+  bool _bad = false; // an ayah number the surah has not
   final _here = GlobalKey();
   final _scroll = ScrollController();
 
@@ -54,6 +81,7 @@ class _IndexSheetState extends State<IndexSheet> {
   @override
   void dispose() {
     _number.dispose();
+    _ayahNo.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -84,6 +112,25 @@ class _IndexSheetState extends State<IndexSheet> {
     if (n != null && n >= meta.first && n <= meta.last) widget.onJump(n);
   }
 
+  void _mode(bool ayah) {
+    widget.store?.set('idxgo', ayah ? 'ayah' : 'page');
+    setState(() => _byAyah = ayah);
+  }
+
+  /// The ayah asked: its page opens with the ayah shaded; a number the surah has not says so under the row.
+  Future<void> _submitAyah() async {
+    final a = int.tryParse(westernDigits(_ayahNo.text)) ?? 0;
+    if (a < 1 || a > meta.surahs[_sura]!.ayahs) return setState(() => _bad = true);
+    final Ayat ayat;
+    try {
+      ayat = await widget.ayat.load();
+    } catch (_) {
+      return;
+    }
+    final at = ayat.place(meta, _sura, a);
+    if (at != null && mounted) widget.onJump(at.page, at.key);
+  }
+
   // ---------- the pieces ----------
 
   TextStyle get _ui => TextStyle(fontFamily: 'IBM Plex Sans Arabic', color: c.ink);
@@ -98,6 +145,149 @@ class _IndexSheetState extends State<IndexSheet> {
       child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(radius), splashFactory: NoSplash.splashFactory, highlightColor: c.tint, child: child),
     ),
   );
+
+  /// «صفحة | آية»: the web app's .seg, the one chosen in the accent.
+  Widget _seg() => Container(
+    height: 31,
+    decoration: BoxDecoration(
+      border: Border.all(color: c.line),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (i, (ayah, name)) in [(false, 'صفحة'), (true, 'آية')].indexed)
+          Semantics(
+            button: true,
+            selected: ayah == _byAyah,
+            label: name,
+            excludeSemantics: true,
+            child: GestureDetector(
+              key: ValueKey('idx-mode-${ayah ? 'ayah' : 'page'}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _mode(ayah),
+              child: Container(
+                height: 29,
+                padding: const EdgeInsets.symmetric(horizontal: 7),
+                decoration: BoxDecoration(
+                  color: ayah == _byAyah ? c.accent : c.paper,
+                  border: i == 0 ? null : BorderDirectional(start: BorderSide(color: c.line)),
+                ),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    name,
+                    style: _ui.copyWith(fontSize: 13, height: 19 / 13, color: ayah == _byAyah ? c.panel : c.ink),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  /// «سورة [٢ البقرة] آية [ ] انتقال», and under it the surah's ayat (or that it has no ayah of the number written).
+  Widget _ayahRow(TextStyle small) {
+    final x = meta.surahs[_sura]!, choices = [for (final k in meta.surahs.keys.toList()..sort()) ('$k', '${ar(k)} ${meta.surahs[k]!.name}')];
+    final hint = '${_bad ? 'لا توجد في سورة ${x.name} آية بهذا الرقم. ' : ''}آيات سورة ${x.name}: من ١ إلى ${ar(x.ayahs)}. ويمكنك أن تكتب في البحث: ${x.name} ${ar(x.ayahs < 5 ? x.ayahs : 5)}';
+    return Padding(
+      key: const ValueKey('idx-ayah'),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 37,
+            child: Row(
+              children: [
+                Text('سورة', style: small),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 300),
+                    child: ChoiceBox(
+                      key: const ValueKey('idx-sura'),
+                      shown: '${ar(_sura)} ${x.name}',
+                      label: 'السورة',
+                      colors: c,
+                      height: 37,
+                      size: 14,
+                      line: 21,
+                      onTap: () => widget.onChoices?.call(
+                        'السورة',
+                        choices,
+                        '$_sura',
+                        (v) => setState(() {
+                          _sura = int.parse(v);
+                          _bad = false;
+                        }),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text('آية', style: small),
+                const SizedBox(width: 8),
+                Container(
+                  width: 56,
+                  height: 33,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: c.paper,
+                    border: Border.all(color: c.line),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Semantics(
+                    label: 'رقم الآية',
+                    child: TextField(
+                      key: const ValueKey('idx-ayn'),
+                      controller: _ayahNo,
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.center,
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.go,
+                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9٠-٩۰-۹]')), LengthLimitingTextInputFormatter(3)],
+                      onSubmitted: (_) => _submitAyah(),
+                      cursorColor: c.accent,
+                      style: small,
+                      decoration: const InputDecoration.collapsed(hintText: null),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _tap(
+                  key: const ValueKey('idx-ayah-go'),
+                  onTap: _submitAyah,
+                  radius: 8,
+                  child: Ink(
+                    height: 33,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: c.paper,
+                      border: Border.all(color: c.line),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Center(widthFactor: 1, child: Text('انتقال', style: small)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              hint,
+              key: const ValueKey('idx-ayh'),
+              style: _ui.copyWith(fontSize: 12.5, height: 19 / 12.5, color: _bad ? c.ink : c.muted, fontWeight: _bad ? FontWeight.w600 : FontWeight.w400),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _pageBox(int page, {bool boxed = true}) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
@@ -367,51 +557,53 @@ class _IndexSheetState extends State<IndexSheet> {
                   ),
                   const SizedBox(width: 10),
                   SizedBox(
-                    height: 33,
+                    height: _byAyah ? 31 : 33,
                     child: Row(
                       children: [
-                        Text('صفحة', style: small),
-                        const SizedBox(width: 6),
-                        Container(
-                          width: 64,
-                          height: 33,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: c.paper,
-                            border: Border.all(color: c.line),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Semantics(
-                            label: 'صفحة',
-                            child: TextField(
-                              controller: _number,
-                              textDirection: TextDirection.ltr,
-                              textAlign: TextAlign.center,
-                              keyboardType: TextInputType.number,
-                              textInputAction: TextInputAction.go,
-                              inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9٠-٩۰-۹]')), LengthLimitingTextInputFormatter(4)],
-                              onSubmitted: (_) => _submit(),
-                              cursorColor: c.accent,
-                              style: small,
-                              decoration: const InputDecoration.collapsed(hintText: null),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        _tap(
-                          onTap: _submit,
-                          radius: 8,
-                          child: Ink(
+                        _seg(),
+                        if (!_byAyah) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            width: 46, // (narrower than before «صفحة | آية», so the title keeps its room on a phone)
                             height: 33,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: c.paper,
                               border: Border.all(color: c.line),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: Center(widthFactor: 1, child: Text('انتقال', style: small)),
+                            child: Semantics(
+                              label: 'صفحة',
+                              child: TextField(
+                                controller: _number,
+                                textDirection: TextDirection.ltr,
+                                textAlign: TextAlign.center,
+                                keyboardType: TextInputType.number,
+                                textInputAction: TextInputAction.go,
+                                inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9٠-٩۰-۹]')), LengthLimitingTextInputFormatter(4)],
+                                onSubmitted: (_) => _submit(),
+                                cursorColor: c.accent,
+                                style: small,
+                                decoration: const InputDecoration.collapsed(hintText: null),
+                              ),
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 6),
+                          _tap(
+                            onTap: _submit,
+                            radius: 8,
+                            child: Ink(
+                              height: 33,
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              decoration: BoxDecoration(
+                                color: c.paper,
+                                border: Border.all(color: c.line),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Center(widthFactor: 1, child: Text('انتقال', style: small)),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -435,6 +627,7 @@ class _IndexSheetState extends State<IndexSheet> {
                 ],
               ),
             ),
+            if (_byAyah) _ayahRow(small),
             Container(
               height: 40,
               padding: const EdgeInsets.symmetric(horizontal: 11),

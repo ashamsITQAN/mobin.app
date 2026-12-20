@@ -22,6 +22,9 @@ void main() {
       expect([
         for (final p in ayat.places(meta, c['q'])) {'title': p.title, 'sub': p.sub, 'page': p.page, 'ayah': p.ayah},
       ], c['places']);
+      expect([
+        for (final t in ayat.refs(meta, c['q'])) [t.surah, t.ayah, t.ok],
+      ], c['refs']);
     });
   }
 
@@ -52,6 +55,13 @@ void main() {
           for (final p in all.places(meta, c['q'])) {'title': p.title, 'sub': p.sub, 'page': p.page, 'ayah': p.ayah},
         ],
         c['places'],
+        reason: c['q'],
+      );
+      expect(
+        [
+          for (final t in all.refs(meta, c['q'])) [t.surah, t.ayah, t.ok],
+        ],
+        c['refs'],
         reason: c['q'],
       );
     }

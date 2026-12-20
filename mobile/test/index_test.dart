@@ -116,4 +116,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('الحزب ١'), findsOneWidget);
   });
+  testWidgets('«صفحة | آية»: an ayah by its surah (the page\'s own, or one chosen) and number opens its page with the ayah shaded', (tester) async {
+    await open(tester, page: 3);
+    expect(find.byKey(const ValueKey('idx-ayah')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('idx-mode-ayah')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('idx-ayah')), findsOneWidget);
+    expect(find.text('٢ البقرة'), findsOneWidget); // the surah of the page being read
+    expect(find.text('آيات سورة البقرة: من ١ إلى ٢٨٦. ويمكنك أن تكتب في البحث: البقرة ٥'), findsOneWidget);
+    expect((await SharedPreferences.getInstance()).getString('iqra-idxgo'), 'ayah');
+
+    await tester.enterText(find.byKey(const ValueKey('idx-ayn')), '300');
+    await tester.tap(find.byKey(const ValueKey('idx-ayah-go')));
+    await tester.pumpAndSettle();
+    expect(find.byType(IndexSheet), findsOneWidget);
+    expect(find.textContaining('لا توجد في سورة البقرة آية بهذا الرقم.'), findsOneWidget);
+
+    // another surah, from the list of surahs
+    await tester.tap(find.byKey(const ValueKey('idx-sura')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('choice-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('١ الفاتحة'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('idx-ayn')), '٧');
+    await tester.tap(find.byKey(const ValueKey('idx-ayah-go')));
+    await tester.pumpAndSettle();
+    expect(find.byType(IndexSheet), findsNothing);
+    expect(reader(tester).page, 1);
+    expect(reader(tester).lit.ayahs, {'1:7'});
+
+    // the choice stays for the next time
+    reader(tester).setIndex(true);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('idx-ayah')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('idx-mode-page')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('idx-ayah')), findsNothing);
+    expect((await SharedPreferences.getInstance()).getString('iqra-idxgo'), 'page');
+  });
 }

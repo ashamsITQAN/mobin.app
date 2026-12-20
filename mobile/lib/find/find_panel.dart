@@ -51,6 +51,11 @@ class FindPanel extends StatefulWidget {
 
   static const help = 'يتسامح البحث مع الهمزات والتاء المربوطة والألف المقصورة والأخطاء الإملائية القريبة.';
 
+  /// Under the empty box, always: what can be written, and examples a touch tries (Ahmad, 20 Dec 2026: taught
+  /// without tips, by the line under the box). The web app's FIND_EG.
+  static const lead = 'اكتب كلمة من آية، أو سورة ورقم آيتها، أو رقم صفحة. أمثلة تضغطها:';
+  static const examples = ['البقرة ٢٥٥', '٢:٢٥٥', 'الكهف', 'صفحة ٤٢', 'سيقول السفهاء'];
+
   /// No more ayat than this are listed.
   static const most = 150;
 
@@ -126,6 +131,13 @@ class FindPanelState extends State<FindPanel> {
     widget.store.set('recentq', jsonEncode([q, ...recent.where((x) => x != q)].take(8).toList()));
   }
 
+  /// An example or an earlier search, touched: written in the box and looked for.
+  void _try(String q) {
+    _box.text = q;
+    setState(() {});
+    search();
+  }
+
   // ---------- the search ----------
   void _typed(String _) {
     _wait?.cancel();
@@ -153,14 +165,27 @@ class FindPanelState extends State<FindPanel> {
       return;
     }
     if (!mounted || _box.text.trim() != query) return;
-    final found = ayat.search(query), places = ayat.places(widget.meta, query), n = found.hits.length;
+    // An ayah asked by its surah and number: its place, then the ayah itself (each opens its page with the ayah shaded).
+    final refs = ayat.refs(widget.meta, query), places = ayat.places(widget.meta, query);
+    final found = refs.isNotEmpty
+        ? Found([
+            for (final p in places)
+              if (p.ayah != null && ayat.row(p.ayah!) != null) AyahHit(ayat.row(p.ayah!)!, const [], asked: true),
+          ], false)
+        : ayat.search(query);
+    final n = found.hits.length, miss = refs.where((t) => !t.ok).firstOrNull;
+    String surah(int s) => widget.meta.surahs[s]!.name;
     setState(() {
       _asked = query;
       _places = places;
       _hits = n > FindPanel.most ? found.hits.sublist(0, FindPanel.most) : found.hits;
       _fuzzy = found.fuzzy;
       _run++;
-      _info = n == 0
+      _info = refs.isNotEmpty
+          ? (refs.length == 1
+                ? (miss != null ? 'سورة ${surah(miss.surah)} آياتها من ١ إلى ${ar(widget.meta.surahs[miss.surah]!.ayahs)}.' : 'الآية ${ar(refs[0].ayah)} من سورة ${surah(refs[0].surah)}')
+                : 'مواضع توافق ما كتبت:')
+          : n == 0
           ? (places.isNotEmpty ? 'مواضع توافق ما كتبت:' : 'لا توجد نتائج. جرّب كلمة أقل أو تهجئة أخرى.')
           : 'عدد الآيات: ${ar(n)}${found.fuzzy ? '، بتهجئة قريبة مما كتبت' : ''}${n > FindPanel.most ? '، المعروض أول ${ar(FindPanel.most)}' : ''}';
     });
@@ -339,7 +364,10 @@ class FindPanelState extends State<FindPanel> {
                                 cursorColor: c.ink,
                                 style: _ui.copyWith(fontSize: 16, height: 1.5),
                                 decoration: InputDecoration.collapsed(
-                                  hintText: 'كلمة أو آية أو سورة أو رقم صفحة',
+                                  // (the full hint does not fit the box on a phone: there it takes a shorter one)
+                                  hintText: MediaQuery.sizeOf(context).width > 600
+                                      ? 'كلمة أو جزء من آية، أو سورة وآية مثل: البقرة ٢٥٥، أو رقم جزء أو حزب أو صفحة'
+                                      : 'كلمة، أو سورة وآية مثل: البقرة ٢٥٥',
                                   hintStyle: _ui.copyWith(fontSize: 16, height: 1.5, color: const Color(0xFF757575)),
                                 ),
                               ),
@@ -370,21 +398,32 @@ class FindPanelState extends State<FindPanel> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                // what was looked for before, while the box is empty
-                if (list.isNotEmpty)
+                // while the box is empty: what can be written and examples to try, then what was looked for before
+                if (text.trim().isEmpty)
                   Wrap(
+                    key: const ValueKey('find-recent'),
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      for (final q in list)
-                        chip(q, () {
-                          _box.text = q;
-                          search();
+                      SizedBox(
+                        width: double.infinity,
+                        child: Text(FindPanel.lead, style: small),
+                      ),
+                      for (final q in FindPanel.examples) chip(q, () => _try(q)),
+                      if (list.isNotEmpty) ...[
+                        SizedBox(
+                          width: double.infinity,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text('بحثت عنه من قبل:', style: small.copyWith(color: c.muted)),
+                          ),
+                        ),
+                        for (final q in list) chip(q, () => _try(q)),
+                        chip('مسح السابق ×', () {
+                          widget.store.set('recentq', '[]');
+                          setState(() {});
                         }),
-                      chip('مسح السابق ×', () {
-                        widget.store.set('recentq', '[]');
-                        setState(() {});
-                      }),
+                      ],
                     ],
                   ),
                 // (a row with nothing in it still keeps its gap, as the web app's grid does: here and under the note)

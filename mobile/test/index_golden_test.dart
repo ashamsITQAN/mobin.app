@@ -34,4 +34,14 @@ void main() {
       debugDisableShadows = true;
     });
   }
+
+  // «صفحة | آية» on «آية»: the surah of the page and the ayah's box under the title (the web app's #idx-ayah)
+  testWidgets('index-ayah-042', (tester) async {
+    debugDisableShadows = false;
+    await pumpApp(tester, page: 42, more: {'iqra-idxgo': 'ayah'});
+    tester.state<ReaderScreenState>(find.byType(ReaderScreen)).setIndex(true);
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/index-ayah-042.png'));
+    debugDisableShadows = true;
+  });
 }

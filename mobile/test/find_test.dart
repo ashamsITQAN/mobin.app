@@ -41,8 +41,12 @@ void main() {
     expect(r.bottom, 844);
     expect(r.left, 0);
     expect(r.width, 390);
-    expect(r.height, 314); // as the web app's on a screen of this size
-    expect(find.text('كلمة أو آية أو سورة أو رقم صفحة'), findsOneWidget);
+    expect(r.height, 395); // as the web app's on a screen of this size
+    expect(find.text('كلمة، أو سورة وآية مثل: البقرة ٢٥٥'), findsOneWidget);
+    expect(find.text(FindPanel.lead), findsOneWidget); // what can be written, and examples to try
+    for (final e in FindPanel.examples) {
+      expect(find.text(e), findsOneWidget);
+    }
     expect(info(tester), FindPanel.help);
     expect(find.text('٣ من ٦٠٤ · البقرة'), findsOneWidget);
     expect(find.text('الفهرس'), findsOneWidget);
@@ -139,7 +143,7 @@ void main() {
     expect(info(tester), FindPanel.help);
     expect(slider, findsOneWidget);
     expect(find.byKey(const ValueKey('find-index')), findsOneWidget);
-    expect(tester.getRect(panel).height, 314);
+    expect(tester.getRect(panel).height, 395);
   });
 
   testWidgets('a number offers the page first, then the surah, the hizb and the juz; a name offers the surah', (tester) async {
@@ -223,11 +227,12 @@ void main() {
     await open(
       tester,
       more: {
-        'iqra-recentq': jsonEncode(['سيقول السفهاء', 'ختم الله']),
+        'iqra-recentq': jsonEncode(['الرحمن', 'ختم الله']),
       },
     );
-    expect(find.text('سيقول السفهاء'), findsOneWidget);
-    expect(tester.getRect(panel).height, 314 + 25); // their row, in place of an empty one
+    expect(find.text('بحثت عنه من قبل:'), findsOneWidget);
+    expect(find.text('الرحمن'), findsOneWidget);
+    expect(tester.getRect(panel).height, 453); // as the web app's: their name and their row, under the examples
     await tester.tap(find.text('ختم الله'));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(box).controller!.text, 'ختم الله');
@@ -237,9 +242,10 @@ void main() {
     await write(tester, '');
     await tester.tap(find.text('مسح السابق ×'));
     await tester.pumpAndSettle();
-    expect(find.text('سيقول السفهاء'), findsNothing);
+    expect(find.text('الرحمن'), findsNothing);
+    expect(find.text('بحثت عنه من قبل:'), findsNothing);
     expect((await SharedPreferences.getInstance()).getString('iqra-recentq'), '[]');
-    expect(tester.getRect(panel).height, 314);
+    expect(tester.getRect(panel).height, 395);
   });
 
   testWidgets('no more than eight searches are kept, the latest first, each once', (tester) async {
@@ -401,5 +407,42 @@ void main() {
     fail = false;
     await write(tester, 'ختم الله');
     expect(info(tester), 'عدد الآيات: ١');
+  });
+  testWidgets('an ayah asked by its surah and number: its place and the ayah; either opens its page with the ayah shaded', (tester) async {
+    await open(tester);
+    await write(tester, 'الفاتحة ٧');
+    expect(info(tester), 'الآية ٧ من سورة الفاتحة');
+    expect(find.text('سورة الفاتحة · الآية ٧'), findsOneWidget);
+    expect(find.text('الصفحة ١ · الجزء ١'), findsOneWidget);
+    expect(find.text('سورة الفاتحة · الآية ٧ · الصفحة ١'), findsOneWidget); // the ayah itself, under its place
+    await tester.tap(find.text('سورة الفاتحة · الآية ٧'));
+    await tester.pumpAndSettle();
+    expect(reader(tester).page, 1);
+    expect(reader(tester).lit.ayahs, {'1:7'});
+    expect(reader(tester).lit.found, isEmpty);
+
+    reader(tester).setFind(true);
+    await tester.pumpAndSettle();
+    await write(tester, '2:5');
+    expect(info(tester), 'الآية ٥ من سورة البقرة');
+    await tester.tap(find.text('سورة البقرة · الآية ٥ · الصفحة ٢'));
+    await tester.pumpAndSettle();
+    expect(reader(tester).page, 2);
+    expect(reader(tester).lit.ayahs, {'2:5'});
+
+    reader(tester).setFind(true);
+    await tester.pumpAndSettle();
+    await write(tester, 'البقرة ٣٠٠'); // a number the surah has not: its ayat, and the surah
+    expect(info(tester), 'سورة البقرة آياتها من ١ إلى ٢٨٦.');
+    expect(find.text('مدنية · ٢٨٦ آية · الصفحة ٢'), findsOneWidget);
+  });
+
+  testWidgets('an example under the empty box, touched, is written in the box and looked for', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('الكهف'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(box).controller!.text, 'الكهف');
+    expect(find.text(FindPanel.lead), findsNothing); // only while the box is empty
+    expect(find.text('سورة الكهف'), findsOneWidget);
   });
 }

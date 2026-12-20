@@ -54,9 +54,28 @@ class AyahRow {
 
 /// An ayah found, and which of its words answer what was written (counted from 0).
 class AyahHit {
-  AyahHit(this.row, this.words);
+  AyahHit(this.row, this.words, {this.asked = false});
   final AyahRow row;
   final List<int> words;
+
+  /// Asked by its surah and number («البقرة ٢٥٥»): chosen, its page opens with the whole ayah shaded.
+  final bool asked;
+}
+
+/// An ayah asked by its surah and its number; [ok]: the surah has an ayah of that number.
+class AyahRef {
+  const AyahRef(this.surah, this.ayah, this.ok);
+  final int surah, ayah;
+  final bool ok;
+}
+
+/// Where an ayah is: its page (of the mushaf shown) and its juz.
+class AyahPlace {
+  const AyahPlace(this.row, this.juz);
+  final AyahRow row;
+  final int juz;
+  int get page => row.page;
+  String get key => row.key;
 }
 
 /// What a search found; [fuzzy]: only by letting a letter or two differ from what was written.
@@ -164,13 +183,62 @@ class Ayat {
     return Found(hits, true);
   }
 
+  static final _refPrefix = RegExp(r'^(ال)?سوره\s+'),
+      _refNumbers = RegExp(r'^(\d{1,3})\s*(?:[:：/.\-]|\s)\s*(\d{1,3})$'),
+      _refNamed = RegExp(r'^([^\d:،,]*?[^\d\s:،,])\s*[:،,]?\s*(?:(?:ال)?ايه\s*)?(\d{1,3})$');
+
+  /// What is written, as [places] compares it: folded, with western figures.
+  static String _asked(String query) =>
+      fold(query).replaceAllMapped(RegExp('[٠-٩]'), (m) => '${m[0]!.codeUnitAt(0) - 0x660}').replaceAllMapped(RegExp('[۰-۹]'), (m) => '${m[0]!.codeUnitAt(0) - 0x6f0}').trim();
+
+  /// An ayah by its surah and its number: «البقرة ٢٥٥»، «سورة البقرة آية ٢٥٥»، «٢:٢٥٥»، «2 255» (the web app's ayahRef).
+  /// A name is the surah's own (without «ال»), or the start of one, or a part of one of three letters or more: «حم ١» is
+  /// no surah. Empty when what is written is no such reference (and a page, a juz, a hizb or a surah by its number is not).
+  List<AyahRef> refs(Meta meta, String query) {
+    final q = _asked(query);
+    return _number.hasMatch(q) ? const [] : _ayahRef(meta, q);
+  }
+
+  static List<AyahRef> _ayahRef(Meta meta, String q) {
+    q = q.replaceFirst(_refPrefix, '');
+    var m = _refNumbers.firstMatch(q);
+    var ks = <int>[];
+    if (m != null) {
+      final s = int.parse(m[1]!);
+      if (meta.surahs[s] != null) ks = [s];
+    } else {
+      m = _refNamed.firstMatch(q);
+      if (m == null) return const [];
+      String bare(String t) => fold(t).replaceFirst(_al, '').replaceAll(_spaces, ' ').trim();
+      final name = bare(m[1]!), all = meta.surahs.keys.toList()..sort();
+      ks = all.where((k) => bare(meta.surahs[k]!.name) == name).toList();
+      if (ks.isEmpty && name.length >= 3) ks = all.where((k) => bare(meta.surahs[k]!.name).startsWith(name)).toList();
+      if (ks.isEmpty && name.length >= 3) ks = all.where((k) => bare(meta.surahs[k]!.name).contains(name)).toList();
+      ks = ks.take(4).toList();
+    }
+    final a = int.parse(m[2]!);
+    return [for (final s in ks) AyahRef(s, a, a >= 1 && a <= meta.surahs[s]!.ayahs)];
+  }
+
+  /// Where the ayah [surah]:[ayah] is, or null when it is not among the rows.
+  AyahPlace? place(Meta meta, int surah, int ayah) {
+    final r = row('$surah:$ayah');
+    if (r == null) return null;
+    var juz = meta.juz.first.n;
+    for (final d in meta.juz) {
+      final at = d.ayah.split(':'), s0 = int.parse(at[0]), a0 = int.parse(at[1]);
+      if (s0 < surah || (s0 == surah && a0 <= ayah)) juz = d.n;
+    }
+    return AyahPlace(r, juz);
+  }
+
   static final _number = RegExp(r'^(سوره|السوره|جز|الجز|حزب|الحزب|صفحه|الصفحه|ص)?\s*(\d{1,3})$'), _surahWord = RegExp(r'^(سوره|السوره)\s+'), _al = RegExp('^ال'), _spaceOrAlif = RegExp(r'[\sا]');
   static const _quarters = ['الحزب', 'ربع الحزب', 'نصف الحزب', 'ثلاثة أرباع الحزب'];
 
   /// A surah by its name or its number, a juz, a hizb or a page by its number, a quarter by the words it opens with
   /// as those who know the Quran by heart name it («سيقول السفهاء»).
   List<PlaceHit> places(Meta meta, String query) {
-    final q = fold(query).replaceAllMapped(RegExp('[٠-٩]'), (m) => '${m[0]!.codeUnitAt(0) - 0x660}').replaceAllMapped(RegExp('[۰-۹]'), (m) => '${m[0]!.codeUnitAt(0) - 0x6f0}').trim();
+    final q = _asked(query);
     final out = <PlaceHit>[], m = _number.firstMatch(q);
     void surah(SurahMeta x) => out.add(PlaceHit('سورة ${x.name}', '${x.place} · ${ar(x.ayahs)} آية · الصفحة ${ar(x.page)}', x.page));
     if (m != null) {
@@ -185,6 +253,19 @@ class Ayat {
             out.add(PlaceHit('$name${ar(n)}', 'الصفحة ${ar(d.page)}', d.page, d.ayah));
             break;
           }
+        }
+      }
+      return out;
+    }
+    // an ayah by its surah and number: its place, or the surah when it has no ayah of that number
+    final refs = _ayahRef(meta, q);
+    if (refs.isNotEmpty) {
+      for (final t in refs) {
+        final x = meta.surahs[t.surah]!, at = t.ok ? place(meta, t.surah, t.ayah) : null;
+        if (at != null) {
+          out.add(PlaceHit('سورة ${x.name} · الآية ${ar(t.ayah)}', 'الصفحة ${ar(at.page)} · الجزء ${ar(at.juz)}', at.page, at.key));
+        } else {
+          surah(x);
         }
       }
       return out;
