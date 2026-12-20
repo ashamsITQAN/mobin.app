@@ -3,6 +3,7 @@
 import 'dart:ui' show Brightness;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobin/app.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
@@ -24,6 +25,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 460));
     await g.up();
   }
+
+  testWidgets('wpop-003', (tester) async {
+    // a quick tap on «ٱللَّهُ» (2:7), touching by word: its meaning in the small window
+    await pumpApp(tester, page: 3, more: const {'iqra-touch': 'word'});
+    await tester.tapAt(reader(tester).whereIs('2:7:2')!);
+    await tester.pumpAndSettle();
+    final box = tester.getRect(find.byKey(const ValueKey('wpop')));
+    debugPrint('wpop $box');
+    for (final k in ['wpop-close', 'wpop-more', 'wpop-المعنى']) {
+      debugPrint('$k ${tester.getRect(find.byKey(ValueKey(k)))}');
+    }
+    await shot(tester, 'wpop-003');
+  });
 
   testWidgets('lit-ayah-003', (tester) async {
     await pumpApp(tester, page: 3);
@@ -56,7 +70,8 @@ void main() {
     debugDisableShadows = false;
     await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/pressed-word-003.png'));
     debugDisableShadows = true;
-    await g.up();
+    await g.up(); // (let go before 0.4 s: a quick tap, which shows the word's small window)
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 10));
   });
 }

@@ -69,6 +69,7 @@ import '../ui/news_window.dart';
 import '../ui/welcome.dart';
 import 'page_hits.dart';
 import 'page_layout.dart';
+import 'word_pop.dart';
 import '../settings/settings_sheet.dart';
 import 'page_painter.dart';
 import 'page_shell.dart';
@@ -186,6 +187,15 @@ class _Down {
 
   /// Where a page that scrolls up and down stood as the finger came down: at its top, at its foot (or neither).
   bool atTop = true, atFoot = true;
+}
+
+/// The word whose small window is open: the word, its page, its box on the screen, and what it shows once fetched.
+class _WordPopAt {
+  _WordPopAt(this.hit, this.page, this.rect);
+  final Hit hit;
+  final int page;
+  final Rect rect;
+  List<WordPopPart>? parts;
 }
 
 /// A finger that came down on the writing: what is under it, and the two moments that follow if it stays.
@@ -903,6 +913,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   /// A touch anywhere outside the panel puts it away, so it never stands in the way of the page; the touch itself
   /// goes on to what is under it.
   void _touched(PointerDownEvent e) {
+    if (_wpop != null) {
+      final b = _wpopKey.currentContext?.findRenderObject();
+      if (!(b is RenderBox && b.attached && (b.localToGlobal(Offset.zero) & b.size).contains(e.position))) wordPopClose();
+    }
     if (!_find) return;
     final box = _findKey.currentContext?.findRenderObject();
     if (box is RenderBox && box.attached && (box.localToGlobal(Offset.zero) & box.size).contains(e.position)) return;
@@ -1043,6 +1057,142 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     }
     if (target.isMark || _byAyah) return open(ayah, Level.ayah);
     open(word, Level.word);
+  }
+
+  // ---------- the quick tap on a word, and two quick taps on an ayah ----------
+  // Touching by word, a quick tap on a word shows a small window of what the reader chose of its content (the web
+  // app's wordPop): «المحتوى باللمسة السريعة» in the settings. Two quick taps on an ayah (by ayah anywhere on it, by
+  // word on its number) put the reading mark (ق) on it (Ahmad, 20 Dec).
+  _WordPopAt? _wpop;
+  final _wpopKey = GlobalKey(), _stageKey = GlobalKey(), _barKey = GlobalKey(), _barFullKey = GlobalKey(), _searchKey = GlobalKey(), _playerKey = GlobalKey();
+  ({String key, Duration at})? _dbl;
+
+  static const _wtapAll = [('word-meanings', 'المعنى'), ('irab-word', 'الإعراب'), ('sarf-word', 'الصرف')];
+
+  List<String> get _wordTap {
+    try {
+      final a = jsonDecode(widget.store.get('wtap', ''));
+      if (a is List) return a.whereType<String>().toList();
+    } catch (_) {}
+    return const ['word-meanings'];
+  }
+
+  bool get _wtapOn => !_byAyah && widget.store.get('wtapon', '1') == '1' && _wordTap.isNotEmpty;
+
+  /// What of the page is under a point of the screen, and the page it is on (of the two side by side).
+  (Object, int, PageFace)? _hitAt(Offset at) {
+    final a = _face.at(at);
+    if (a != null) return (a, _start, _face);
+    if (_cols == 2) {
+      final b = _faceB.at(at);
+      if (b != null) return (b, _start + 1, _faceB);
+    }
+    return null;
+  }
+
+  void wordPopClose() {
+    if (_wpop != null) setState(() => _wpop = null);
+  }
+
+  void _wordPop(Hit h, int page, PageFace face) {
+    final a = face.onScreen(h.rect.topLeft), b = face.onScreen(h.rect.bottomRight);
+    if (a == null || b == null) return;
+    final pop = _WordPopAt(h, page, Rect.fromPoints(a, b));
+    setState(() => _wpop = pop);
+    if (!_dock) setDock(true); // the search and the other floating tools come with the word's window (Ahmad)
+    Timer(const Duration(milliseconds: 260), () {
+      if (mounted && identical(_wpop, pop)) setState(() {}); // placed again once the tools have slid in
+    });
+    _wordPopLoad(pop);
+  }
+
+  Future<void> _wordPopLoad(_WordPopAt pop) async {
+    final h = pop.hit, k = h.word!, a = h.ayah, hidden = _hiddenServices;
+    final at = Place(page: pop.page, surah: int.parse(a.split(':')[0]), ayah: a, word: k, text: h.node['data-rasm-uthmani']);
+    Project? proj(String id) {
+      for (final p in widget.projects.all) {
+        if (p.id == id && !hidden.contains(p.id)) return p;
+      }
+      return null;
+    }
+
+    final want = switch (_coloured(h)) {
+      'qir' => const [('qiraat-word', 'القراءات')],
+      'gharib' => const [('word-meanings', 'المعنى'), ('gharib', 'الغريب')],
+      _ => [
+        for (final x in _wtapAll)
+          if (_wordTap.contains(x.$1)) x,
+      ],
+    };
+    final parts = await Future.wait(
+      want.map((x) async {
+        final (id, label) = x;
+        try {
+          if (id == 'gharib') {
+            final gp = widget.projects.gharib;
+            if (gp == null || hidden.contains(gp.id)) return null;
+            final e = (await widget.content.entries(gp, at))[a];
+            final t = e is Map ? '${e['النص'] ?? ''}'.trim() : '';
+            if (t.isEmpty) return null;
+            // the entry holds the ayah's rare words one line each, and «الكلمات» says which word each line is for: only this word's line
+            final lines = t.split(RegExp(r'\n+')), of = '${(e as Map)['الكلمات'] ?? ''}'.split(RegExp(r'\n+')), wn = int.parse(k.split(':')[2]);
+            bool hit(String line) {
+              final r = RegExp(r'^\s*(\d+)\s*[-–]\s*(\d+)\s*$').firstMatch(line);
+              if (r != null) return wn >= int.parse(r[1]!) && wn <= int.parse(r[2]!);
+              return RegExp(r'\d+').allMatches(line).any((m) => int.parse(m[0]!) == wn);
+            }
+
+            final mine = lines.length == of.length
+                ? [
+                    for (final (i, l) in lines.indexed)
+                      if (hit(of[i])) l,
+                  ]
+                : lines;
+            return WordPopPart(label, (mine.isNotEmpty ? mine : lines).join('\n'));
+          }
+          final p = proj(id);
+          if (p == null) return null;
+          final e = (await widget.content.entries(p, at))[k];
+          final t = e is Map ? e['النص'] : null;
+          if (t == null || '$t'.trim().isEmpty) return null;
+          if (p.qiraat) return ContentSource.readings(t).isNotEmpty ? WordPopPart(label, t, readings: true) : null;
+          return WordPopPart(label, '$t'.trim());
+        } catch (_) {
+          return null;
+        }
+      }),
+    );
+    if (!mounted || !identical(_wpop, pop)) return; // closed, or another word, while it was fetched
+    setState(() => pop.parts = parts.whereType<WordPopPart>().toList());
+  }
+
+  /// Where the word's window may stand, in the points of the screen's stage: the word, what it must not cover (the
+  /// floating search, the player), and the highest it may go (under the top bar when it shows).
+  ({Rect word, List<Rect> blocks, double top}) _popRoom(_WordPopAt pop) {
+    final stage = _stageKey.currentContext?.findRenderObject();
+    if (stage is! RenderBox || !stage.attached) return (word: pop.rect, blocks: const [], top: 10);
+    Rect? rectOf(GlobalKey k) {
+      final b = k.currentContext?.findRenderObject();
+      if (b is! RenderBox || !b.attached || !b.hasSize) return null;
+      return stage.globalToLocal(b.localToGlobal(Offset.zero)) & b.size;
+    }
+
+    final o = stage.globalToLocal(Offset.zero), wide = MediaQuery.sizeOf(context).width >= 700;
+    final bar = _full ? (_dock ? rectOf(_barFullKey) : null) : (_barLift < _barHeight ? rectOf(_barKey) : null);
+    return (word: pop.rect.shift(o), blocks: [if (_dock && !_reciting && !wide) ?rectOf(_searchKey), if (_playing) ?rectOf(_playerKey)], top: bar != null && bar.bottom > 0 ? bar.bottom + 6 : 10);
+  }
+
+  void _dblTap(Object target, int page, Duration at) {
+    final key = target is Hit && (target.isMark || _byAyah) ? target.ayah : '';
+    final was = _dbl;
+    _dbl = key.isEmpty ? null : (key: key, at: at);
+    if (key.isEmpty || was == null || was.key != key || at - was.at > const Duration(milliseconds: 450)) return;
+    _dbl = null;
+    HapticFeedback.mediumImpact();
+    final old = mine.marks['read'];
+    if (old != null && old['key'] == key) return toast('علامة القراءة على هذه الآية من قبل.');
+    setState(() => mine.setMark('read', key: key, page: page));
+    toast(old != null ? 'نُقلت علامة القراءة إلى هذه الآية.' : 'وُضعت علامة القراءة على هذه الآية.');
   }
 
   void open(Place place, Level level) {
@@ -1948,6 +2098,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         ayahs.add(shown.ayah);
       }
     }
+    if (_wpop case final w? when w.page == page) pressedWord = w.hit.word;
     final at = _place;
     if (at != null) {
       switch (_level) {
@@ -2314,8 +2465,11 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       if (_zoomed) return;
       // a finger's quick tap, on nothing that answers a tap of its own
       if (!onButton && dx.abs() < 10 && dy.abs() < 10 && ms < 400) {
-        if (_gone.isNotEmpty && _face.at(e.position) == null && _faceB.at(e.position) == null) setState(() => _gone = const {}); // a tap off the writing lets the shaded ayah go
+        final hit = _hitAt(e.position);
+        if (_gone.isNotEmpty && hit == null) setState(() => _gone = const {}); // a tap off the writing lets the shaded ayah go
+        if (hit != null && hit.$1 is Hit && !(hit.$1 as Hit).isMark && _wtapOn) return _wordPop(hit.$1 as Hit, hit.$2, hit.$3);
         setDock(!_dock);
+        if (hit != null) _dblTap(hit.$1, hit.$2, e.timeStamp);
       }
       // a quick swipe up or down, not from the screen's edges (the system's own gestures)
       final h = MediaQuery.sizeOf(context).height;
@@ -2465,6 +2619,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                   behavior: HitTestBehavior.translucent,
                   onPointerDown: _touched,
                   child: Stack(
+                    key: _stageKey,
                     children: [
                       // The page has the whole screen under it, less the room the bar takes; and that room opens and closes
                       // smoothly, the page being set out anew at every step (its lines draw apart or together: nothing is
@@ -2629,7 +2784,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   child: Stack(
                                     clipBehavior: Clip.none,
                                     children: [
-                                      PlayerBar(key: const ValueKey('player'), recital: recital, colors: c, onReciter: changeReciter, still: !widget.ticking),
+                                      KeyedSubtree(
+                                        key: _playerKey,
+                                        child: PlayerBar(key: const ValueKey('player'), recital: recital, colors: c, onReciter: changeReciter, still: !widget.ticking),
+                                      ),
                                       Positioned(
                                         left: 0,
                                         right: 0,
@@ -2706,7 +2864,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                             if (lift >= _barHeight) return const SizedBox.shrink();
                             return IgnorePointer(
                               ignoring: _full,
-                              child: Transform.translate(offset: Offset(0, -lift), child: bar),
+                              child: Transform.translate(
+                                offset: Offset(0, -lift),
+                                child: KeyedSubtree(key: _barKey, child: bar),
+                              ),
                             );
                           },
                         ),
@@ -2729,7 +2890,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                               decoration: const BoxDecoration(
                                 boxShadow: [BoxShadow(color: Color.fromRGBO(0, 0, 0, .18), offset: Offset(0, 6), blurRadius: 14.72)],
                               ),
-                              child: barInFull,
+                              child: KeyedSubtree(key: _barFullKey, child: barInFull),
                             ),
                           ),
                         ),
@@ -2745,7 +2906,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                           child: AnimatedOpacity(
                             opacity: _dock && !_reciting && !wide ? 1 : 0,
                             duration: const Duration(milliseconds: 160),
-                            child: _SearchButton(key: const ValueKey('find-open'), colors: c, onTap: () => setFind(true)),
+                            child: KeyedSubtree(
+                              key: _searchKey,
+                              child: _SearchButton(key: const ValueKey('find-open'), colors: c, onTap: () => setFind(true)),
+                            ),
                           ),
                         ),
                       ),
@@ -3268,6 +3432,35 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                           right: 12,
                           bottom: 84 + MediaQuery.viewPaddingOf(context).bottom,
                           child: Center(child: _wirdBox(c)),
+                        ),
+                      // the small window of a quick tap on a word
+                      if (_wpop case final pop?)
+                        Positioned.fill(
+                          child: Builder(
+                            builder: (context) {
+                              final room = _popRoom(pop);
+                              return WordPopPlace(
+                                word: room.word,
+                                blocks: room.blocks,
+                                top: room.top,
+                                child: KeyedSubtree(
+                                  key: _wpopKey,
+                                  child: WordPopCard(
+                                    colors: c,
+                                    word: pop.hit.node['data-rasm-uthmani'] ?? '',
+                                    parts: pop.parts,
+                                    onClose: wordPopClose,
+                                    onMore: () {
+                                      final h = pop.hit;
+                                      setState(() => _wpop = null);
+                                      if (pop.page != _page) setState(() => _page = pop.page);
+                                      open(Place(page: pop.page, surah: int.parse(h.ayah.split(':')[0]), ayah: h.ayah, word: h.word, text: h.node['data-rasm-uthmani']), Level.word);
+                                    },
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
                         ),
                       // A short word to the reader, over everything: 150 above the foot of the screen, in its middle.
                       if (_toast != null)

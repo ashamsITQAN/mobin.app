@@ -113,6 +113,7 @@ void main() {
       'set-open',
       'set-open',
       'me-open',
+      'page-art',
     ]);
   });
 

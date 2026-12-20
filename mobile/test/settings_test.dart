@@ -47,7 +47,11 @@ void main() {
 
   /// Opens a choice and presses one of its names.
   Future<void> choose(WidgetTester tester, String id, String name) async {
-    await press(tester, 'opt-$id');
+    // (on the row's chosen value: a long name puts its «i» near the row's middle)
+    await tester.ensureVisible(key('opt-$id'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getRect(key('opt-$id')).centerLeft + const Offset(40, 0));
+    await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: key('seg-$id'), matching: find.text(name)));
     await tester.pump();
   }
@@ -181,9 +185,10 @@ void main() {
     expect(key('seg-touch'), findsNothing);
 
     // a press on the row again opens the choices, and another puts them away
-    await press(tester, 'opt-touch');
+    await tester.tapAt(tester.getRect(key('opt-touch')).centerLeft + const Offset(40, 0));
+    await tester.pumpAndSettle();
     expect(key('seg-touch'), findsOneWidget);
-    await tester.tapAt(tester.getRect(key('opt-touch')).topCenter + const Offset(0, 20));
+    await tester.tapAt(tester.getRect(key('opt-touch')).topLeft + const Offset(40, 20));
     await tester.pumpAndSettle();
     expect(key('seg-touch'), findsNothing);
   });

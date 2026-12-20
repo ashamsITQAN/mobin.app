@@ -130,7 +130,7 @@ void main() {
     });
 
     testWidgets('one thing to a page, «تم» on the last; then counted as seen', (tester) async {
-      await pumpApp(tester, page: 3, more: {...quiet, 'iqra-news': '40'});
+      await pumpApp(tester, page: 3, more: {...quiet, 'iqra-news': '42'});
       final r = reader(tester);
       r.showNews();
       await settle(tester);
@@ -260,8 +260,8 @@ void main() {
   });
 
   test('the news is the site\'s, word for word', () {
-    expect(newsTop, 42);
-    expect(newsDays().first.$1, '١٨ ديسمبر ٢٠٢٦');
+    expect(newsTop, 43);
+    expect(newsDays().first.$1, '٢٠ ديسمبر ٢٠٢٦');
     expect(welcomePages, hasLength(7));
   });
 }
