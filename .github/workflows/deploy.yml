@@ -86,6 +86,11 @@ jobs:
         run: python3 scripts/surah_site.py export surah-site public
       # Every Hafs recitation in Fanar with the surahs it has timed, read each day (the build runs daily), so a recitation timed
       # in Fanar can be memorised in the app the next morning. Without it the app asks Fanar itself.
+      # Word and sentence timings Fanar now serves (include_words, include_sentences), for each recitation it times by the
+      # word and the repository has no files for: written as public/timings/<id>/NNN.json and listed in data/timings.json.
+      - name: Word and sentence timings from Fanar
+        continue-on-error: true
+        run: python3 scripts/fanar_timings.py public
       - name: Recitations and their timings from Fanar
         continue-on-error: true
         run: python3 scripts/recitations.py public/data/recitations.json
