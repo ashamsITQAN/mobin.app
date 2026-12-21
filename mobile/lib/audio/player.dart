@@ -54,6 +54,10 @@ abstract class AudioOut {
   /// be stopped for a while, one that waits (stopped for a while, or for the learner's «التالي») can go on; with no
   /// session ([going] is null) they are put away.
   void shows(bool? going);
+
+  /// Whether the microphone is open beside the sound (taking turns with the sheikh): on an iPhone the sound must then
+  /// leave the microphone its way in, which a player set up for music alone takes away.
+  Future<void> listening(bool on);
   Future<void> close();
 }
 
@@ -84,6 +88,8 @@ class NoAudio implements AudioOut {
   void says(String title, String part) {}
   @override
   void shows(bool? going) {}
+  @override
+  Future<void> listening(bool on) async {}
   @override
   Future<void> close() async {}
 }
@@ -716,6 +722,7 @@ class Recital extends ChangeNotifier {
         }
         q.ctx ??= await ear.context();
         if (q.feed == null) {
+          await out.listening(true);
           final line = await mic.open();
           if (!identical(q.prep, me)) {
             // the session ended meanwhile
@@ -903,7 +910,7 @@ class Recital extends ChangeNotifier {
     _qt
       ..feed = null
       ..prep = null;
-    if (feed != null) unawaited(feed.close());
+    if (feed != null) unawaited(feed.close().whenComplete(() => out.listening(false)));
   }
 
   void _tickOn() {

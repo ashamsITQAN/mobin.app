@@ -126,10 +126,13 @@ void main() {
     expect(r.following.value.turn, isFalse);
     expect(r.levels.value, [2, 2, 2, 2, 2]);
     expect(mic.line.closed, isFalse); // (the microphone stays for the next turn)
+    expect(out.listens, [true]); // the sound was told before the microphone opened (an iPhone's play-and-record)
     expect(mic.lines.length, 1);
     r.stop();
     await settle();
     expect(mic.line.closed, isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(out.listens, [true, false]);
     expect(toasts, isEmpty);
   });
 

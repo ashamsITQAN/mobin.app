@@ -86,5 +86,8 @@ class FakeOut implements AudioOut {
   }
 
   @override
+  Future<void> listening(bool on) async => listens.add(on);
+  final listens = <bool>[];
+  @override
   Future<void> close() async {}
 }

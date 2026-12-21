@@ -17,7 +17,7 @@ class PhoneMic implements Mic {
       // good, when it loses it; in taking turns with the sheikh the microphone is opened first and the sheikh's voice
       // then takes the focus, so the learner's turn heard nothing while its sign stood lit — Ahmad, 21 Dec 2026)
       final bytes = await rec.startStream(
-        const RecordConfig(encoder: AudioEncoder.pcm16bits, sampleRate: 16000, numChannels: 1, autoGain: false, echoCancel: false, noiseSuppress: false, audioInterruption: AudioInterruptionMode.none),
+        const RecordConfig(encoder: AudioEncoder.pcm16bits, sampleRate: 16000, numChannels: 1, autoGain: false, echoCancel: false, noiseSuppress: false, audioInterruption: AudioInterruptionMode.none, audioRouteChange: AudioRouteChangeMode.follow),
       );
       return _Line(rec, bytes);
     } on EarError {

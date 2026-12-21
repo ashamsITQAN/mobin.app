@@ -45,9 +45,32 @@ class PhoneAudio implements AudioOut {
   (String, String)? _said;
   bool? _shown;
 
+  // Music; or, while the microphone is open beside it (taking turns), play-and-record: on an iPhone a player set up
+  // for music alone takes the microphone's way in, and the learner's turn heard nothing (Ahmad, 21 Dec 2026).
+  bool _rec = false;
+  AudioSessionConfiguration get _session => _rec
+      ? const AudioSessionConfiguration(
+          avAudioSessionCategory: AVAudioSessionCategory.playAndRecord,
+          avAudioSessionCategoryOptions: AVAudioSessionCategoryOptions(0x4 | 0x8 | 0x20), // allowBluetooth, defaultToSpeaker, allowBluetoothA2dp (as the microphone sets them)
+          avAudioSessionMode: AVAudioSessionMode.defaultMode,
+          androidAudioAttributes: AndroidAudioAttributes(contentType: AndroidAudioContentType.music, usage: AndroidAudioUsage.media),
+          androidAudioFocusGainType: AndroidAudioFocusGainType.gain,
+        )
+      : const AudioSessionConfiguration.music();
+
+  @override
+  Future<void> listening(bool on) async {
+    if (on == _rec) return;
+    _rec = on;
+    if (_setUp == null) return; // (set up as it should be when the first sound is asked for)
+    try {
+      await (await AudioSession.instance).configure(_session);
+    } catch (_) {}
+  }
+
   Future<void> _prepare() => _setUp ??= () async {
     try {
-      await (await AudioSession.instance).configure(const AudioSessionConfiguration.music());
+      await (await AudioSession.instance).configure(_session);
     } catch (_) {
       // (the phone's own way with sound, then)
     }
