@@ -15,15 +15,22 @@ out = sys.argv[1]
 
 
 def get(path):
-    for attempt in range(4):
+    # Fanar answers 429 (Too Many Requests) when asked too fast: wait as long as it says (Retry-After), or longer each time.
+    for attempt in range(7):
         try:
             req = urllib.request.Request(API + path, headers={"Accept-Language": "ar", "User-Agent": "iqra-build"})
             with urllib.request.urlopen(req, timeout=180) as r:
                 return json.load(r)
-        except Exception:
-            if attempt == 3:
+        except Exception as e:
+            if attempt == 6:
                 raise
-            time.sleep(5 * (attempt + 1))
+            wait = 5 * 2 ** attempt
+            if getattr(e, "code", None) == 429:
+                try:
+                    wait = max(wait, int(e.headers.get("Retry-After") or 0))
+                except ValueError:
+                    pass
+            time.sleep(min(wait, 120))
 
 
 recs = [x for x in get("/recitations/?page_size=200")["results"]
@@ -39,7 +46,7 @@ def one(x):
     return row
 
 
-with ThreadPoolExecutor(6) as ex:
+with ThreadPoolExecutor(3) as ex:
     rows = [r for r in ex.map(one, recs) if r["surahs"]]
 # Timings kept in the app itself (public/timings, listed in data/timings.json; Munajjam's work, as for al-Minshawi, which
 # Fanar has untimed) count as timed too: they carry each ayah's bounds as well as its words and sentences.

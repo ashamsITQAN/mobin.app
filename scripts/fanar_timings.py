@@ -18,15 +18,22 @@ pub = sys.argv[1]
 
 
 def get(path):
-    for attempt in range(4):
+    # Fanar answers 429 (Too Many Requests) when asked too fast: wait as long as it says (Retry-After), or longer each time.
+    for attempt in range(7):
         try:
             req = urllib.request.Request(API + path, headers={"Accept-Language": "ar", "User-Agent": "iqra-build"})
             with urllib.request.urlopen(req, timeout=180) as r:
                 return json.load(r)
-        except Exception:
-            if attempt == 3:
+        except Exception as e:
+            if attempt == 6:
                 raise
-            time.sleep(5 * (attempt + 1))
+            wait = 5 * 2 ** attempt
+            if getattr(e, "code", None) == 429:
+                try:
+                    wait = max(wait, int(e.headers.get("Retry-After") or 0))
+                except ValueError:
+                    pass
+            time.sleep(min(wait, 120))
 
 
 listed_file = os.path.join(pub, "data", "timings.json")
@@ -61,8 +68,12 @@ def surah(rid, n):
 
 for x in recs:
     rid = x["id"]
-    with ThreadPoolExecutor(6) as ex:
-        done = sorted(n for n in ex.map(lambda n: surah(rid, n), range(1, 115)) if n)
+    try:   # one recitation Fanar will not give now must not cost the others theirs
+        with ThreadPoolExecutor(3) as ex:
+            done = sorted(n for n in ex.map(lambda n: surah(rid, n), range(1, 115)) if n)
+    except Exception as e:
+        print("Fanar timings:", rid, "not read:", e)
+        continue
     if done:
         listed[str(rid)] = done
     print("Fanar timings:", rid, x["reciter"]["name"], "surahs with words:", len(done), "missing:", [n for n in range(1, 115) if n not in done],
