@@ -227,6 +227,22 @@ body.ts-on .art svg .tp-lines{display:none}
 .tj-sw{width:14px;height:14px;border-radius:4px;display:inline-block;background:var(--c);margin-top:.3em}
 .tj-sw.off{background:none;border:1.5px dashed var(--c)}
 .tj-h{margin:4px 0 0;font-size:14.5px}
+/* al-Husary's voice on each tajweed case: a speaker before the words; while one plays, the speaker becomes a stop square
+   and the words are underlined, so playing is told by shape, not by colour alone */
+.tj-say{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:inherit;font:inherit;padding:1px 7px 1px 6px;margin:2px 0;cursor:pointer;line-height:1.5}
+.tj-say .tj-ic{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
+.tj-say .tj-ic .f{fill:currentColor;stroke:none}.tj-say .tj-ic .s{display:none}
+.tj-say.on{border-color:currentColor;text-decoration:underline;text-underline-offset:4px}
+.tj-say.on .tj-ic{opacity:1}.tj-say.on .tj-ic .w{display:none}.tj-say.on .tj-ic .s{display:inline;fill:currentColor;stroke:none}
+.tj-say.tj-inq{padding:0 5px 0 4px;margin:0 1px;vertical-align:baseline}
+.tj-say.aq{color:var(--aq);font-family:var(--quran);font-size:1.08em}
+.tj-ex{grid-column:2;display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.tj-ex .tj-say{font-family:var(--quran);font-size:15.5px}
+.tj-voice{display:flex;flex-direction:column;gap:4px;margin:4px 0 10px}
+.tj-voice .btn.tj-ayah{width:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:6px}
+.tj-voice .tj-ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}.tj-voice .tj-ic .f{fill:currentColor;stroke:none}.tj-voice .tj-ic .s{display:none}
+.tj-voice .btn.on .tj-ic .w{display:none}.tj-voice .btn.on .tj-ic .s{display:inline;fill:currentColor;stroke:none}
+.tj-voice small{color:var(--muted);font-size:13px}
 .tj-quick{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px}
 .tj-quick .btn{width:auto;padding:5px 11px;font-size:13.5px}
 #opt-tjrules{display:block}
@@ -3029,7 +3045,163 @@ async function tajweedCard(p, key, el) {
   const go = document.createElement("button"); go.type = "button"; go.className = "btn"; go.style.cssText = "width:auto;margin-top:8px"; go.textContent = "اختيار الأحكام الملوّنة";
   go.addEventListener("click", () => { ctx = null; show(sheet, false); applySelection(); setSec = "look"; paintSettings(); show(settings, true); setTimeout(() => $("#opt-tjrules").scrollIntoView({ block: "start" }), 60); });
   el.append(go);
+  tjVoiceExamples(el, p, key, rows, m, here);
   return el;
+}
+/* Al-Husary's voice for every tajweed case (Ahmad, 21 Dec 2026: «أريد أن أجعل صوت الحصري هو المعبّر عن كل الحالات التجويدية»).
+   The recitation is «المصحف المعلّم» of Sheikh Mahmoud Khalil al-Husary in Fanar (recitation 199), timed there by the word.
+   Its word timings are read from Fanar's API itself (include_words), which says what the build's copy does not: which piece
+   is a repetition (the Mu'allim goes back over words), and that a word may come in several pieces (2:1 «الٓمٓ» letter by letter).
+   A case is played from the first reading of its words, word after word as Fanar lists them; where Fanar names no word for a
+   piece (2:3 «ٱلصَّلَوٰةَ»: a timed piece with no position) the run stops and the case has no sound: nothing is mended here. */
+const TJ_REC = 199;
+const tjVoiceCache = new Map();
+function tjVoice(s) {
+  if (!tjVoiceCache.has(s)) {
+    const p = api(`/recitations/${TJ_REC}/?surah=${s}&page_size=1&include_words=true`).then((j) => {
+      const t = (j.results || []).find((x) => x.surah_number === s);
+      if (!t || !t.audio_url || !(t.words_timings || []).length) throw new Error("no words");
+      return { url: t.audio_url, w: t.words_timings, at: Object.fromEntries((t.ayahs_timings || []).map((x) => [x.ayah_key, [x.start_ms, x.end_ms]])) };
+    });
+    p.catch(() => tjVoiceCache.delete(s)); tjVoiceCache.set(s, p);
+  }
+  return tjVoiceCache.get(s);
+}
+// When words p..q of an ayah are recited in one go: from the first reading of word p, on through Fanar's pieces while each is
+// the same word going on or the next word, to the last piece of word q. Null when Fanar's timings do not carry them so.
+function tjSpan(v, ak, p, q) {
+  const W = v.w, endOf = (x) => x.end_position ?? x.position;
+  for (const first of [true, false]) for (let i = 0; i < W.length; i++) {
+    const x = W[i];
+    if (x.ayah_key !== ak || x.position == null || x.position > p || endOf(x) < p || (first && x.repetition_type)) continue;
+    let j = i, end = endOf(x);
+    for (;;) {
+      const y = W[j + 1];
+      if (!y || y.ayah_key !== ak || y.position == null) break;
+      const goesOn = y.position === end && !y.repetition_type && j + 1 > i;   // the same word, its next piece
+      if (!(goesOn || (y.position === end + 1 && end < q))) break;
+      j++; end = endOf(y);
+    }
+    if (end >= q) return [W[i].start_ms, W[j].end_ms];
+  }
+  return null;
+}
+// One player for the examples, apart from the memorising player (which gives way while an example plays).
+const tjAu = new Audio(); tjAu.preload = "none";
+let tjOn = null, tjTick = 0;
+function tjStop() {
+  tjAu.pause(); clearInterval(tjTick); tjTick = 0;
+  if (tjOn) { tjOn.classList.remove("on"); tjOn.setAttribute("aria-pressed", "false"); tjOn = null; }
+}
+function tjPlay(btn, url, span) {
+  if (tjOn === btn) return tjStop();
+  tjStop();
+  if (typeof S !== "undefined" && S && S.phase === "play" && !S.paused) togglePlay();
+  if (!audio.paused) audio.pause();
+  tjOn = btn; btn.classList.add("on"); btn.setAttribute("aria-pressed", "true");
+  const st = span[0] / 1000, en = span[1] / 1000;
+  tjAu.muted = true;   // silent until it stands at the example (a new file starts at its beginning)
+  if (tjAu.src !== url) tjAu.src = url;
+  const seek = () => { if (tjOn === btn) tjAu.currentTime = st; };
+  tjAu.addEventListener("seeked", () => { tjAu.muted = false; }, { once: true });
+  if (tjAu.readyState >= 1) seek(); else tjAu.addEventListener("loadedmetadata", seek, { once: true });
+  tjAu.play().catch(() => { tjStop(); toast("تعذّر تشغيل الصوت. تحقق من الاتصال ثم أعد المحاولة."); });
+  tjTick = setInterval(() => { if (!tjAu.muted && (tjAu.currentTime >= en || tjAu.ended)) tjStop(); }, 25);
+}
+tjAu.addEventListener("ended", tjStop);
+const TJ_SPEAKER = '<svg viewBox="0 0 24 24" aria-hidden="true" class="tj-ic"><path class="f" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="w" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/><rect class="s" x="14.500" y="8" width="7" height="8" rx="1"/></svg>';
+// A button that plays words p..q of an ayah (or the whole ayah, without p) in al-Husary's voice; null if Fanar has no timing for it.
+async function tjSayBtn(ak, p, q, label, cls) {
+  const s = +ak.split(":")[0];
+  let v, span;
+  try { v = await tjVoice(s); span = p ? tjSpan(v, ak, p, q) : v.at[ak]; } catch (e) { return null; }
+  if (!span) return null;
+  const b = document.createElement("button");
+  b.type = "button"; b.className = cls || "tj-say"; b.setAttribute("aria-pressed", "false");
+  b.innerHTML = TJ_SPEAKER; b.append(label);
+  b.setAttribute("aria-label", `استمع بصوت الحصري: ${label}`);
+  b.addEventListener("click", (e) => { e.stopPropagation(); tjPlay(b, v.url, span); });
+  return b;
+}
+const tjAyahLine = async (ak) => {
+  const b = await tjSayBtn(ak, 0, 0, "الآية بصوت الحصري (المصحف المعلّم)", "btn tj-ayah");
+  if (!b) return null;
+  const d = document.createElement("div"); d.className = "tj-voice"; d.append(b);
+  const n = document.createElement("small"); n.textContent = "اضغط كلمة عليها علامة السماعة لتسمعها بصوت الشيخ محمود خليل الحصري، من المصحف المعلّم في فنار، واضغطها مرة أخرى لتوقفها.";
+  d.append(n); return d;
+};
+// «ألوان التجويد»: under each hukum, the places of this ayah (or this word) that carry it, each in al-Husary's voice. A place
+// is a word, or two words when the hukum's letters run from one into the next (a nun's idgham into the word after it); the
+// separate madd (al-munfasil) takes the next word too, since its hamza is there.
+const TJ_ACROSS = new Set(["noon-tanween", "meem-sakinah", "letter-relations"]);
+async function tjVoiceExamples(el, p, key, rows, m, here) {
+  if (!here.size) return;
+  const [s, a] = key.split(":").map(Number), ak = `${s}:${a}`, words = await tjWords().then((by) => by.raw.get(ak)).catch(() => null);
+  if (!words) return;
+  const at = (n) => rows[`${ak}:${n}`] || [], cases = new Map();   // category -> [[first word, last word], ...]
+  for (let n = 1; n <= words.length; n++) at(n).forEach(([i, ...hs]) => hs.forEach((x) => {
+    const h = m.all[x]; if (!h || !h.c || !here.has(h.c.id)) return;
+    const list = cases.get(h.c.id) || []; cases.set(h.c.id, list);
+    const last = list[list.length - 1], across = TJ_ACROSS.has(h.c.topic);
+    if (last && last[1] >= n) return;   // this word is already in the place before
+    if (last && across && last[1] === n - 1 && i === 0) { last[1] = n; return; }   // the letters run on from the word before (its first letter)
+    list.push([n, h.id === "madd-munfasil" && n < words.length ? n + 1 : n]);
+  }));
+  const wordOnly = p.level === "word" ? +key.split(":")[2] : 0;
+  const lis = [...el.querySelectorAll(".tj-rl > li")], cats = m.cats.filter((c) => here.has(c.id)).sort((x, y) => x.t - y.t);
+  await Promise.all(cats.map(async (c, k) => {
+    const li = lis[k]; if (!li) return;
+    const list = (cases.get(c.id) || []).filter(([f, l]) => !wordOnly || (f <= wordOnly && wordOnly <= l));
+    const btns = (await Promise.all(list.map(([f, l]) => tjSayBtn(ak, f, l, words.slice(f - 1, l).join(" "))))).filter(Boolean);
+    if (!btns.length) return;
+    const d = document.createElement("div"); d.className = "tj-ex"; d.append(...btns); li.append(d);
+  }));
+  const line = await tjAyahLine(ak);
+  if (line) el.querySelector(".tj-h")?.before(line);
+}
+// The Quranic words quoted in the tajweed books ({…} or ﴿…﴾): each found in this ayah, or in the ayah its reference names
+// ([البقرة: ٣]), or near it, or anywhere in the Quran, becomes a button in al-Husary's voice.
+const tjNorm = (t) => String(t).replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/[^\u0621-\u064A]/g, "");
+// the same without alifs and hamzas, whose spelling differs between the books and the mushaf («ءَأَنْذَرْتَهُمْ», «أُولُوا»): only near the ayah
+const tjLoose = (t) => tjNorm(t).replace(/[اءأإآؤئ]/g, "");
+let tjWordsP = null;
+const tjWords = () => tjWordsP || (tjWordsP = getJSON("data/search.json").then((rows) => {
+  const by = new Map(), loose = new Map(), raw = new Map(); rows.forEach((r) => { const k = r[0] + ":" + r[1]; raw.set(k, r[3]); by.set(k, r[3].map(tjNorm)); loose.set(k, r[3].map(tjLoose)); });
+  const names = new Map(); Object.entries(meta.surahs).forEach(([n, x]) => names.set(tjNorm(x.name), +n));
+  return { by, loose, raw, names, order: rows.map((r) => r[0] + ":" + r[1]) };
+}).catch((e) => { tjWordsP = null; throw e; }));
+function tjFind(W, ak, toks, loose) {
+  const w = (loose ? W.loose : W.by).get(ak); if (!w) return null;
+  if (loose) toks = toks.map(tjLoose);
+  for (let i = 0; i + toks.length <= w.length; i++) if (toks.every((t, k) => w[i + k] === t)) return [i + 1, i + toks.length];
+  return null;
+}
+function tjPlace(W, ak, toks, ref) {
+  const [s, a] = ak.split(":").map(Number), tries = [];
+  if (ref) tries.push(ref);
+  tries.push(ak);
+  for (let d = 1; d <= 3; d++) tries.push(`${s}:${a - d}`, `${s}:${a + d}`);
+  for (const lo of [false, true]) for (const k of tries) { const f = tjFind(W, k, toks, lo); if (f) return [k, ...f]; }
+  const here = W.order.filter((k) => +k.split(":")[0] === s), rest = W.order.filter((k) => +k.split(":")[0] !== s);
+  for (const k of [...here, ...rest]) { const f = tjFind(W, k, toks); if (f) return [k, ...f]; }
+  return null;
+}
+async function tjQuotes(el, key) {
+  let W; try { W = await tjWords(); } catch (e) { return; }
+  const spans = [...el.querySelectorAll("span.aq:not(.tj-q), span.aqv:not(.tj-q)")];
+  await Promise.all(spans.map(async (q) => {
+    q.classList.add("tj-q");
+    const toks = q.textContent.split(/\s+/).map(tjNorm).filter(Boolean);
+    if (!toks.length || toks.length > 12) return;
+    const after = q.nextSibling && q.nextSibling.nodeType === 3 ? q.nextSibling.textContent : "";
+    const r = after.match(/^\s*\[\s*([^\]:]+?)\s*:\s*([٠-٩\d]+)/);
+    let ref = null;
+    if (r) { const s = W.names.get(tjNorm(r[1])) || W.names.get(tjNorm("ال" + r[1])), n = +String(r[2]).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)); if (s) ref = `${s}:${n}`; }
+    const pl = tjPlace(W, key.split(":").slice(0, 2).join(":"), toks, ref);
+    if (!pl) return;
+    const b = await tjSayBtn(pl[0], pl[1], pl[2], q.textContent, "tj-say tj-inq " + q.className.replace(/\btj-q\b/, "").trim());
+    if (b) q.replaceWith(b);
+  }));
 }
 // the service whose words the chosen colouring marks (the readings, the rare words), if it is one that can be switched off
 function wmarkService() { return wmark === "qir" ? projects.find((x) => x.qiraat) : wmark === "gharib" ? projects.find((x) => x.marksWords && x.file) : null; }
@@ -3134,7 +3306,7 @@ async function card(p, key) {
   const dl = document.createElement("dl");
   for (const [k, v] of Object.entries(entry)) {
     if (k === "النص" && p.qiraat) { el.append(qirNode(v)); continue; }
-    if (k === "النص") { el.append(...richText(v, entry["الهامش"] ? String(entry["الهامش"]).split(/\n+/).filter(Boolean) : null, p.marksWords)); continue; }
+    if (k === "النص") { el.append(...richText(v, entry["الهامش"] ? String(entry["الهامش"]).split(/\n+/).filter(Boolean) : null, p.marksWords, p.group === "tajweed")); continue; }
     if (k === "الهامش" || (p.marksWords && k === "الكلمات")) continue;
     if (k === "الربط" && !showRabt) continue;
     if (k === "الربط") {
@@ -3148,6 +3320,10 @@ async function card(p, key) {
     dl.append(dt, dd);
   }
   if (dl.children.length) el.append(dl);
+  if (p.group === "tajweed") {   // the quoted words in al-Husary's voice, and the whole ayah above them
+    tjQuotes(el, key).then(async () => { if (!el.querySelector(".tj-say")) return; const line = await tjAyahLine(key.split(":").slice(0, 2).join(":")); if (line) el.querySelector(".note") ? el.querySelector(".note").after(line) : el.prepend(line); });
+    el.addEventListener("click", (e) => { if (e.target.closest("button.more")) setTimeout(() => tjQuotes(el, key)); });
+  }
   return el;
 }
 /* Publisher text is shown unchanged. Editorial footnotes arrive wrapped in ¬ … ¥: each becomes a numbered
@@ -3159,7 +3335,7 @@ function withAyat(node, str, cls) {
   if (!cls) { node.append(str); return; }
   String(str).split(AYAT).forEach((x, i) => { if (!x) return; if (i % 2) { const g = document.createElement("span"); g.className = cls; g.textContent = x; node.append(g); } else node.append(x); });
 }
-function richText(v, extraNotes, quoted) {
+function richText(v, extraNotes, quoted, voice) {   // voice: the quotations are kept as their own spans even when not coloured (al-Husary's voice on them)
   const LIMIT = 700;
   const p = document.createElement("p"), notes = document.createElement("ol"), wrap = document.createElement("div");
   p.className = "text"; p.dir = "auto"; notes.className = "notes";
@@ -3169,7 +3345,7 @@ function richText(v, extraNotes, quoted) {
     str.split(/(¬[^¥]*¥?)/).forEach((part) => {
       if (!part) return;
       if (part[0] !== "¬") {
-        withAyat(p, part, quoted ? "gh-word" : showAyat ? "aq" : "");
+        withAyat(p, part, quoted ? "gh-word" : showAyat ? "aq" : voice ? "aqv" : "");
         return;
       }
       const body = part.replace(/^¬|¥$/g, "").trim();
@@ -3182,7 +3358,7 @@ function richText(v, extraNotes, quoted) {
       ref.type = back.type = "button"; ref.className = "ref"; back.className = "ref back";
       ref.textContent = back.textContent = "(" + ar(n) + ")";
       ref.setAttribute("aria-label", "الذهاب إلى الهامش " + n); back.setAttribute("aria-label", "العودة إلى موضع الهامش " + n + " في النص");
-      withAyat(txt, body, showAyat ? "aq" : "");
+      withAyat(txt, body, showAyat ? "aq" : voice ? "aqv" : "");
       ref.addEventListener("click", () => flash(li)); back.addEventListener("click", () => flash(ref));
       li.append(back, " ", txt);
       p.append(ref); notes.append(li);
@@ -6480,9 +6656,9 @@ const TAB_HELP = {
   mokhtasar: "المختصر في تفسير القرآن: تفسير موجز للآية، وله ترجمات بلغات كثيرة تختارها من تحت التبويب.",
   tafsir: "التفسير: سبعة تفاسير للآية من الأحدث إلى الأقدم: المختصر، والميسر، والوجيز، والسعدي، وابن كثير، والبغوي، والطبري. اختر منها من تحت التبويب، ويبقى اختيارك للمرة القادمة. ولغة المختصر تُختار من الإعدادات ← المحتوى.",
   lugha: "اللغة: معاني الكلمات والغريب والإعراب والصرف، تختار بينها من تحت التبويب. تظهر كلمات الآية صفًّا صفًّا، فاضغط كلمة لتُضاء في نص الآية.",
-  tajweed: "التجويد: أحكام التجويد في كلمات هذه الآية، من مصدرين تختار بينهما من تحت التبويب: «المفصّل في تجويد كلام الله المنزل» بشرح كل كلمة، والأرقام فيه هوامش للتعريفات والتنبيهات تضغطها لتراها، و«أحكام التجويد في كلمات العزيز الحميد».",
-  "tajweed-colors": "ألوان التجويد: أحكام التجويد في هذه الآية، كل حكم بلونه في صفحة المصحف واسمه. شغّل التلوين واختر الأحكام من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات» ← «التجويد».",
-  "tajweed-colors-word": "ألوان التجويد: أحكام التجويد في هذه الكلمة، كل حكم بلونه في صفحة المصحف واسمه.",
+  tajweed: "التجويد: أحكام التجويد في كلمات هذه الآية، من مصدرين تختار بينهما من تحت التبويب: «المفصّل في تجويد كلام الله المنزل» بشرح كل كلمة، والأرقام فيه هوامش للتعريفات والتنبيهات تضغطها لتراها، و«أحكام التجويد في كلمات العزيز الحميد». وعلى كل كلمة مقتبسة علامة سماعة: اضغطها لتسمعها بصوت الشيخ محمود خليل الحصري من المصحف المعلّم، واضغطها ثانية لتوقفها. وزر «الآية بصوت الحصري» يُسمعك الآية كلها.",
+  "tajweed-colors": "ألوان التجويد: أحكام التجويد في هذه الآية، كل حكم بلونه في صفحة المصحف واسمه. شغّل التلوين واختر الأحكام من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات» ← «التجويد». وتحت كل حكم كلماته من الآية، كل منها بعلامة سماعة: اضغطها تسمع الحكم بصوت الشيخ محمود خليل الحصري من المصحف المعلّم.",
+  "tajweed-colors-word": "ألوان التجويد: أحكام التجويد في هذه الكلمة، كل حكم بلونه في صفحة المصحف واسمه، وتحته علامة سماعة تُسمعك الكلمة بصوت الشيخ محمود خليل الحصري.",
   "surah-intro": "مقدمة السورة من موسوعة التفسير في موقع الدرر السنية: أسماء السورة، وفضائلها وخصائصها إن وردت فيها، والمكي والمدني، ومقاصدها، وموضوعاتها. تختار بينها من الأزرار تحت التبويب، والأرقام في النص حواشٍ تضغطها لتراها.",
   mutashabihat: "المتشابهات: عبارات من هذه الآية تتكرر بلفظ قريب في مواضع أخرى من القرآن، مع تلك المواضع والفرق بينها، لينتبه الحافظ لما قد يخلط بينه.",
   "qiraat-word": "القراءات: الكلمات التي قرأها بعض القرّاء بوجه غير رواية حفص المكتوبة في هذا المصحف، ومن قرأ بكل وجه.",
@@ -6644,6 +6820,7 @@ function appTour(tries) {
     ["#set-open", "الإعدادات صارت كلوحة التحكم: مربّع لكل ما يُشغَّل ويُطفأ، وشرح كل إعداد خلف «i» بجانب اسمه. وفي «التسميع والتلاوة» خيار «التسميع الصارم».", 4],
     ["#me-open", "في «مساحتي» ← «الخطط والأهداف» ثلاث ختمات جديدة: ختمة المراجعة لما تحفظه، والختمة الصوتية تقرؤها بصوتك، وختمة الحفظ بالتكرار والتلقين. وتستطيع أن تكتب هدفًا خاصًّا بك.", 4],
     ...(finger ? [[".art", "نقرتان سريعتان على آية تضعان عليها علامة القراءة (ق) لتعرف أين توقفت، وتجدها في «مساحتي» ← «علاماتي». وإن كان التفاعل مع النص «بالكلمة» فالنقرتان على رأس الآية.", 5]] : []),
+    [".art", "أحكام التجويد بصوت الشيخ محمود خليل الحصري: افتح أي آية ← تبويب «التجويد». في «ألوان التجويد» تحت كل حكم كلماته من الآية، وفي كتابي التجويد كل كلمة مقتبسة، وعلى كلٍّ علامة سماعة: اضغطها تسمعها بصوته من المصحف المعلّم.", 6],
   ]);
 }
 placeTools();   // the three tools find their place before anything else is drawn
@@ -6707,6 +6884,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 44, d: "٢١ ديسمبر ٢٠٢٦", items: [
+    ["أحكام التجويد بصوت الحصري", "افتح أي آية ثم تبويب «التجويد»: في «ألوان التجويد» تحت كل حكم الكلمات التي فيها هذا الحكم من الآية، وفي «أحكام التجويد» و«المفصّل» كل كلمة مقتبسة في الشرح، وعلى كلٍّ علامة سماعة. اضغطها تسمع الكلمة نفسها بصوت الشيخ محمود خليل الحصري من المصحف المعلّم، واضغطها ثانية لتوقفها. وزر «الآية بصوت الحصري» يُسمعك الآية كلها."],
+  ] },
   { n: 43, d: "٢٠ ديسمبر ٢٠٢٦", items: [
     ["علامة القراءة بنقرتين", "نقرتان سريعتان بإصبعك على آية تضعان عليها علامة القراءة (ق)، فتعرف أين توقفت وتجدها في «مساحتي» ← «علاماتي». وإن كانت على آية أخرى انتقلت إلى هذه. وإن اخترت التفاعل مع النص القرآني «بالكلمة» فالنقرتان على رأس الآية."],
     ["الانتقال إلى آية برقمها", "اكتب في البحث اسم السورة ورقم الآية، مثل «البقرة ٢٥٥» أو «٢:٢٥٥»، فتظهر الآية وموضعها. وفي الفهرس خانة «آية»: اختر السورة واكتب رقم الآية."],
