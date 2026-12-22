@@ -362,6 +362,14 @@ void main() {
   group('memorising', () {
     const two = Hz(surah: 1, from: 2, to: 3, reciter: '11', r1: 2, r2: 1, r3: 0);
 
+    test('the basmala before a surah\'s first ayah is heard once, the first time; then the ayah from its own start', () async {
+      await r.start(const Hz(surah: 2, from: 1, to: 2, reciter: '11', r1: 2, r2: 1, r3: 0));
+      await settle();
+      expect([for (final s in r.steps) '${s.kind} ${s.a}-${s.b} @${s.st}'], ['talqin 1-1 @0', 'talqin 2-2 @12990', 'wasl 1-2 @0']);
+      await run(120000);
+      expect(out.log.where((l) => l.startsWith('seek')).toList(), ['seek 0', 'seek 5560', 'seek 12990', 'seek 12990', 'seek 5560']); // (2:1 begins at 5560)
+    });
+
     test('hear, then the pause to recite back, as long as the passage; the bar says which', () async {
       await r.start(two);
       await settle();

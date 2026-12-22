@@ -444,6 +444,10 @@ class _Session {
   int? leftMin;
   String? leftNow;
 
+  // the basmala before the surah's first ayah has been heard (it is heard once in a session), and where the step playing began
+  bool basm = false;
+  num from = 0;
+
   // what was really heard of the file, for the listening khatma
   final heard = <(int, int)>[];
   int? heardFrom;
@@ -953,9 +957,14 @@ class Recital extends ChangeNotifier {
       if (!mine()) return;
       if (step.en == 0 && out.length != null) step.en = out.length!;
       await out.rate(double.tryParse(me.c.speed) ?? 1);
-      await out.seek(step.st.round()); // Fanar's files and moments as they are
+      // the basmala before a surah's first ayah is heard once in a session, the first time the ayah comes; after that the
+      // ayah starts at its own beginning (Ahmad, 22 Dec: «يفترض أن تقال البسملة مرة واحدة في المرة الأولى فقط»)
+      final at = me.t.at, basm = step.st == 0 && at != null && at[step.a] != null && withBasmala(me.c.surah, step.a);
+      me.from = basm && me.basm ? at[step.a]!.$1 : step.st;
+      await out.seek(me.from.round()); // Fanar's files and moments as they are
       if (!mine()) return;
       await out.play();
+      if (basm) me.basm = true;
     } catch (_) {
       if (!mine()) return;
       say?.call('تعذّر تشغيل ملف التلاوة.');
@@ -967,7 +976,7 @@ class Recital extends ChangeNotifier {
       unawaited(out.pause()); // (paused while the file was being opened)
       return;
     }
-    me.heardFrom = step.st.round();
+    me.heardFrom = me.from.round();
     _tickOn();
     out.says(meta.surahName(me.c.surah), step.label);
     tick();
@@ -980,7 +989,7 @@ class Recital extends ChangeNotifier {
     if (s == null || s.paused) return;
     final step = s.steps[s.i];
     if (s.phase == 'play') {
-      final ms = out.at, st = step.st, en = step.en == 0 ? double.infinity : step.en, at = s.t.at;
+      final ms = out.at, st = s.from, en = step.en == 0 ? double.infinity : step.en, at = s.t.at;
       if (at == null) {
         if (step.en > 0) {
           fill.value = math.min(1, ms / step.en);
