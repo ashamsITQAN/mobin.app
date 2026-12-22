@@ -554,6 +554,9 @@ class Recital extends ChangeNotifier {
   final following = ValueNotifier<Following>(Following.none);
 
   bool get on => _s != null;
+
+  /// A session plays to be listened to: every one but taking turns, where the app hears the learner.
+  bool get heard => _s != null && !_qtOn(_s);
   Hz? get asked => _s?.c;
   List<PlayStep> get steps => _s?.steps ?? const [];
   int get stepIndex => _s?.i ?? 0;

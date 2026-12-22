@@ -108,15 +108,20 @@ class PageLit {
     this.foot = false,
     this.bookmarks = const [],
     this.wird = const {},
+    this.heard = false,
   });
   static const none = PageLit();
+
+  /// A recitation plays to be listened to (not taking turns): «مرشد» is for reading by eye, so its shades step aside
+  /// (the web app's body:has(#player:not([hidden]):not(.qt)) .wq-bands; Ahmad, 22 Dec 2026).
+  final bool heard;
 
   /// The ayahs of this page in today's wird of the reading plan (the web app's g.ayah-fragment.wird): a faint gold
   /// under each of their words, over the other shades of reading.
   final Set<String> wird;
 
   /// The reader's marks of memorising, reading and revising, each with the ayah it is on (the web app's paintMarks):
-  /// a small flag with its letter over the ayah's number, several on one ayah side by side.
+  /// the inside of the ayah's end mark filled with the kind's colour, several on one ayah in upright strips.
   final List<(String kind, String ayah)> bookmarks;
 
   final Set<String> ayahs;
@@ -169,11 +174,12 @@ class PageLit {
       other.head == head &&
       other.foot == foot &&
       listEquals(other.bookmarks, bookmarks) &&
-      setEquals(other.wird, wird);
+      setEquals(other.wird, wird) &&
+      other.heard == heard;
 
   @override
   int get hashCode =>
-      Object.hash(Object.hashAllUnordered(ayahs), Object.hashAllUnordered(found), word, pressedWord, surah, pressedSurah, head, foot, Object.hashAll(bookmarks), Object.hashAllUnordered(wird));
+      Object.hash(Object.hashAllUnordered(ayahs), Object.hashAllUnordered(found), word, pressedWord, surah, pressedSurah, head, foot, Object.hashAll(bookmarks), Object.hashAllUnordered(wird), heard);
 }
 
 /// Draws the printed page inside its frame the way the browser draws the SVG: the shown part of the page is fitted
@@ -211,7 +217,7 @@ class PagePainter extends CustomPainter {
       // the first of: its ayah's note, a search's find, its own note, its being open, its subject, a finger on it
       // (the order the web app's rules come out in).
       final h = hits = PageHits.of(page, layout), tint = Paint()..color = colors.tint, strong = Paint()..color = colors.tintStrong;
-      if (ground.waqf case final wq?) _waqf(canvas, h, wq);
+      if (ground.waqf case final wq? when !lit.heard) _waqf(canvas, h, wq);
       if (ground.waqf != null && ground.topics != null && rc == null) _topicLines(canvas, h, ground.topics!);
       for (final key in lit.ayahs) {
         for (final band in h.ayahBands(key)) {

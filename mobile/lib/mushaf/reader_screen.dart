@@ -2118,6 +2118,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       found: _found,
       marks: _marksFor(page),
       ground: _ground,
+      heard: recital.heard,
       follow: recital.following.value,
       recite: tasmee.lit,
       word: word,
