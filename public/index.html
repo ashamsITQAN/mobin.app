@@ -50,13 +50,13 @@ try { (() => { const q = new URLSearchParams(location.search); if (!/^app\./.tes
   :root:not([data-theme="light"]){
     --bg:#0e1413; --paper:#171f1d; --ink:#e7ece8; --muted:#9aa9a4; --line:#2b3835;
     --accent:#62cdb6; --mark:#d3b067; --tint:rgba(98,205,182,.16); --tint-strong:rgba(98,205,182,.32); --tint-soft:rgba(98,205,182,.07);
-    --panel:#1c2624; --banner:rgba(211,176,103,.12); --gharib:#ff9d8a; --aq:#ff8585; --mut:#6cb8ff; --qir:#cfa3ff; --tpA:#f0b840; --tpB:#56b4e9; --tpbar:#e7ece8; color-scheme:dark;
+    --panel:#1c2624; --banner:rgba(211,176,103,.12); --gharib:#ff9d8a; --aq:#ff8585; --mut:#6cb8ff; --qir:#cfa3ff; --tpA:#f0b840; --tpB:#56b4e9; --tpbar:#e7ece8; --bmf-hifz:rgba(60,190,150,.45); --bmf-read:rgba(90,160,235,.45); --bmf-rev:rgba(225,120,80,.45); color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#0e1413; --paper:#171f1d; --ink:#e7ece8; --muted:#9aa9a4; --line:#2b3835;
   --accent:#62cdb6; --mark:#d3b067; --tint:rgba(98,205,182,.16); --tint-strong:rgba(98,205,182,.32); --tint-soft:rgba(98,205,182,.07);
-  --panel:#1c2624; --banner:rgba(211,176,103,.12); --gharib:#ff9d8a; --aq:#ff8585; --mut:#6cb8ff; --qir:#cfa3ff; --tpA:#f0b840; --tpB:#56b4e9; --tpbar:#e7ece8; color-scheme:dark;
+  --panel:#1c2624; --banner:rgba(211,176,103,.12); --gharib:#ff9d8a; --aq:#ff8585; --mut:#6cb8ff; --qir:#cfa3ff; --tpA:#f0b840; --tpB:#56b4e9; --tpbar:#e7ece8; --bmf-hifz:rgba(60,190,150,.45); --bmf-read:rgba(90,160,235,.45); --bmf-rev:rgba(225,120,80,.45); color-scheme:dark;
 }
 *{box-sizing:border-box}
 @supports (-webkit-touch-callout:none){input,select,textarea{font-size:16px !important}}
@@ -838,6 +838,7 @@ body.fit .head .pmark{width:28px;height:28px}
 /* the ribbon comes down the page, stays a second, then fades (Ahmad) */
 @keyframes ribbon{0%{height:0;opacity:1}20%{height:var(--len);opacity:1}73%{height:var(--len);opacity:1}100%{height:var(--len);opacity:0}}
 .bm-hifz,.bmk[data-k="hifz"] i{background:#0f6e56}.bm-read,.bmk[data-k="read"] i{background:#185fa5}.bm-rev,.bmk[data-k="rev"] i{background:#993c1d}
+.art svg .bmf{pointer-events:none}.art svg .bmf-hifz{fill:var(--bmf-hifz,rgba(15,110,86,.42))}.art svg .bmf-read{fill:var(--bmf-read,rgba(24,95,165,.42))}.art svg .bmf-rev{fill:var(--bmf-rev,rgba(153,60,29,.42))}   /* a mark inside the ayah's end mark (paintMarks) */
 .qcol{display:flex;flex-direction:column;gap:8px;align-items:center;flex:none;min-width:0}
 .bmrow{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;font-size:12.5px;color:var(--muted)}
 .bmk{display:inline-flex;align-items:center;gap:6px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 4px;font-size:12.5px}
@@ -4768,19 +4769,32 @@ function paintNoted() {
 function paintMarks() {
   paintNoted();
   spread.querySelectorAll(".pmark").forEach((b) => { const on = !!(marks.page && marks.page.page === +b.dataset.pmark); b.setAttribute("aria-pressed", on); b.title = on ? "ارفع العلامة عن هذه الصفحة" : "ضع علامة على هذه الصفحة"; });
-  spread.querySelectorAll(".bm").forEach((n) => n.remove());
-  const at = {};
-  KINDS.forEach(([k, letter, name]) => {
-    const m = marks[k]; if (!m) return;
-    spread.querySelectorAll(`g.ayah-mark[data-ayah-key="${m.key}"]`).forEach((g) => {
-      const art = g.closest(".art"), a = art.getBoundingClientRect(), r = g.getBoundingClientRect(), b = document.createElement("span");
-      if (!a.width || !r.width) return;
-      const i = (at[m.key] = (at[m.key] || 0) + 1) - 1;   // several kinds on one ayah sit side by side
-      b.className = "bm bm-" + k; b.textContent = letter; b.title = "علامة " + name;
-      b.style.left = ((r.left + r.width / 2 - a.left + i * 19) / a.width) * 100 + "%"; b.style.top = ((r.top - a.top + 3) / a.height) * 100 + "%";
-      art.append(b);
-    });
+  spread.querySelectorAll(".bmf").forEach((n) => n.remove());
+  const on = {};   // ayah key → the kinds marked on it, in KINDS order
+  KINDS.forEach(([k]) => { const m = marks[k]; if (m) (on[m.key] = on[m.key] || []).push(k); });
+  Object.entries(on).forEach(([key, ks]) => spread.querySelectorAll(`g.ayah-mark[data-ayah-key="${key}"]`).forEach((g) => markFill(g, ks)));
+}
+// A mark fills the inside of the ayah's end mark with its kind's colour; two or three kinds on one ayah share it in upright strips.
+// The ellipse is the ornament's inner field, in the ornament's own drawing units (one ornament per edition).
+const MARK_FIELD = { 1439: [776, 494, 600, 530], 1405: [1274, 605, 789, 778] };
+let markClip = 0;
+function markFill(g, ks) {
+  const o = g.querySelector('[data-kind="ayah_mark_ornament"]'); if (!o) return;
+  const NS = "http://www.w3.org/2000/svg", holder = o.parentNode === g ? o : o.parentNode, [cx, cy, rx, ry] = MARK_FIELD[ED];
+  const f = document.createElementNS(NS, "g");
+  f.setAttribute("class", "bmf"); f.setAttribute("transform", [holder.getAttribute("transform"), holder === o ? "" : o.getAttribute("transform")].filter(Boolean).join(" "));
+  ks.forEach((k, i) => {
+    const e = document.createElementNS(NS, "ellipse");
+    e.setAttribute("class", "bmf-" + k); e.setAttribute("cx", cx); e.setAttribute("cy", cy); e.setAttribute("rx", rx); e.setAttribute("ry", ry);
+    if (ks.length > 1) {
+      const c = document.createElementNS(NS, "clipPath"), r = document.createElementNS(NS, "rect"), w = (2 * rx) / ks.length, id = "bmc" + ++markClip;
+      c.id = id; r.setAttribute("x", cx + rx - (i + 1) * w); r.setAttribute("y", cy - ry); r.setAttribute("width", w); r.setAttribute("height", 2 * ry);   // the first kind on the right, as the page reads
+      c.append(r); f.append(c); e.setAttribute("clip-path", `url(#${id})`);
+    }
+    f.append(e);
   });
+  const t = document.createElementNS(NS, "title"); t.textContent = ks.map((k) => "علامة " + KINDS.find((x) => x[0] === k)[2]).join("، "); f.append(t);
+  g.insertBefore(f, holder);
 }
 function marksRow(key) {
   const row = document.createElement("div"), lab = document.createElement("span");
@@ -6643,7 +6657,7 @@ function appTour(tries) {
     ["#set-open", "شكل الكتاب: من الإعدادات ← عرض المصحف تغمق الصفحة نحو الكعب كالكتاب المفتوح، وعلى الحاسب والجهاز اللوحي تقلّب الورقة كورقة حقيقية.", 3],
     ["#set-open", "الإعدادات صارت كلوحة التحكم: مربّع لكل ما يُشغَّل ويُطفأ، وشرح كل إعداد خلف «i» بجانب اسمه. وفي «التسميع والتلاوة» خيار «التسميع الصارم».", 4],
     ["#me-open", "في «مساحتي» ← «الخطط والأهداف» ثلاث ختمات جديدة: ختمة المراجعة لما تحفظه، والختمة الصوتية تقرؤها بصوتك، وختمة الحفظ بالتكرار والتلقين. وتستطيع أن تكتب هدفًا خاصًّا بك.", 4],
-    ...(finger ? [[".art", "نقرتان سريعتان على آية تضعان عليها علامة القراءة (ق) لتعرف أين توقفت، وتجدها في «مساحتي» ← «علاماتي». وإن كان التفاعل مع النص «بالكلمة» فالنقرتان على رأس الآية.", 5]] : []),
+    ...(finger ? [[".art", "نقرتان سريعتان على آية تضعان عليها علامة القراءة، فيتلوّن رأس الآية من داخله، لتعرف أين توقفت، وتجدها في «مساحتي» ← «علاماتي». وإن كان التفاعل مع النص «بالكلمة» فالنقرتان على رأس الآية.", 5]] : []),
   ]);
 }
 placeTools();   // the three tools find their place before anything else is drawn
@@ -6707,8 +6721,11 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 44, d: "٢٢ ديسمبر ٢٠٢٦", items: [
+    ["العلامة داخل رأس الآية", "علامات الحفظ والقراءة والمراجعة صارت تلوّن رأس الآية من داخله بلون العلامة، بدل الحرف الصغير الذي كان فوقه. وإن اجتمعت علامتان على آية واحدة اقتسمتا الدائرة. ونافذة الآية تسمّي العلامة في سطر «علامتي هنا»."],
+  ] },
   { n: 43, d: "٢٠ ديسمبر ٢٠٢٦", items: [
-    ["علامة القراءة بنقرتين", "نقرتان سريعتان بإصبعك على آية تضعان عليها علامة القراءة (ق)، فتعرف أين توقفت وتجدها في «مساحتي» ← «علاماتي». وإن كانت على آية أخرى انتقلت إلى هذه. وإن اخترت التفاعل مع النص القرآني «بالكلمة» فالنقرتان على رأس الآية."],
+    ["علامة القراءة بنقرتين", "نقرتان سريعتان بإصبعك على آية تضعان عليها علامة القراءة، فيتلوّن رأس الآية من داخله، وتعرف أين توقفت وتجدها في «مساحتي» ← «علاماتي». وإن كانت على آية أخرى انتقلت إلى هذه. وإن اخترت التفاعل مع النص القرآني «بالكلمة» فالنقرتان على رأس الآية."],
     ["الانتقال إلى آية برقمها", "اكتب في البحث اسم السورة ورقم الآية، مثل «البقرة ٢٥٥» أو «٢:٢٥٥»، فتظهر الآية وموضعها. وفي الفهرس خانة «آية»: اختر السورة واكتب رقم الآية."],
   ] },
   { n: 42, d: "١٨ ديسمبر ٢٠٢٦", items: [
@@ -7703,7 +7720,7 @@ function paintSettings() {
   if (!$("#wtap-list").children.length) $("#wtap-list").append(...WTAP_ALL.map(([id, label]) => { const lb = document.createElement("label"), cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "wtap-" + id; lb.append(cb, " " + label); return lb; }));
   WTAP_ALL.forEach(([id]) => { $("#wtap-" + id).checked = wtap.includes(id); });
   press("seg-ed", ED); press("seg-mode", mode); press("seg-theme", theme); press("seg-touch", touch); press("seg-dock", sheetDock); press("seg-tpi", tpi);
-  $("#touch-hint").textContent = touch === "word" ? "لمس الكلمة يفتح ما يخصها، ولمس رأس الآية يفتح ما يخص الآية. ونقرتان سريعتان على رأس الآية تضعان عليها علامة القراءة (ق)." : "لمس أي موضع في الآية يفتح ما يخصها كلها، ومعاني كلماتها تظهر مجتمعة في تبويب داخل نافذة الآية. ونقرتان سريعتان على الآية تضعان عليها علامة القراءة (ق).";
+  $("#touch-hint").textContent = touch === "word" ? "لمس الكلمة يفتح ما يخصها، ولمس رأس الآية يفتح ما يخص الآية. ونقرتان سريعتان على رأس الآية تضعان عليها علامة القراءة، فيتلوّن من داخله." : "لمس أي موضع في الآية يفتح ما يخصها كلها، ومعاني كلماتها تظهر مجتمعة في تبويب داخل نافذة الآية. ونقرتان سريعتان على الآية تضعان عليها علامة القراءة، فيتلوّن رأسها من داخله.";
   $("#set-tsfb").checked = tsFb; $("#set-tsrec").checked = tsRec; $("#set-tshint").checked = tsHint; $("#set-tsvoice").checked = tsVoice; press("seg-tsvoicew", tsVoiceWait); $("#tsvoicew-row").hidden = !tsVoice;
   $("#set-nhl").checked = noteHl;
   $("#set-tshide").checked = tsHide; $("#set-tsmark").checked = tsNoMark; $("#set-tsstrict").checked = tsStrict; $("#set-ruku").checked = showRuku;
