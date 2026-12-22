@@ -134,10 +134,12 @@ void main() {
       final r = reader(tester);
       r.showNews();
       await settle(tester);
-      expect(said(tester, 'news-n'), '١ من ٢');
+      expect(said(tester, 'news-n'), '١ من ٣');
       await tester.tap(find.text('التالي'));
       await settle(tester);
-      expect(said(tester, 'news-n'), '٢ من ٢');
+      await tester.tap(find.text('التالي'));
+      await settle(tester);
+      expect(said(tester, 'news-n'), '٣ من ٣');
       await tester.tap(find.text('تم'));
       await settle(tester);
       expect(r.newsOpen, isFalse);
@@ -260,8 +262,8 @@ void main() {
   });
 
   test('the news is the site\'s, word for word', () {
-    expect(newsTop, 43);
-    expect(newsDays().first.$1, '٢٠ ديسمبر ٢٠٢٦');
+    expect(newsTop, 44);
+    expect(newsDays().first.$1, '٢٢ ديسمبر ٢٠٢٦');
     expect(welcomePages, hasLength(7));
   });
 }

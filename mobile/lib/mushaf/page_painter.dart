@@ -339,6 +339,7 @@ class PagePainter extends CustomPainter {
         if (n.path != null) ink = marks!.letter(tj, at) ?? ink;
       }
       if (n.path != null) {
+        if (lit.bookmarks.isNotEmpty && n['data-kind'] == 'ayah_mark_ornament' && n.box != null) _markFill(canvas, n);
         var pen = !identical(ink, accent) && n['data-kind'] == 'ayah_mark_ornament' ? gold : ink;
         // (hidden: six parts in a hundred of its ink, so the learner sees where the passage lies and no more)
         if (hidden) pen = faded[pen] ??= (Paint()..color = pen.color.withValues(alpha: pen.color.a * .06));
@@ -383,12 +384,14 @@ class PagePainter extends CustomPainter {
       }
     }
     canvas.restore();
-    if (lit.bookmarks.isNotEmpty) _flags(canvas, size, k);
   }
 
   /// The colours of the three marks (.bm-hifz, .bm-read, .bm-rev).
   static const markColours = {'hifz': Color(0xFF0F6E56), 'read': Color(0xFF185FA5), 'rev': Color(0xFF993C1D)};
-  static const markLetters = {'hifz': 'ح', 'read': 'ق', 'rev': 'م'};
+
+  /// The same inside an ayah's end mark (.bmf-*): the colour at 42 parts in a hundred, lighter ones on the dark page.
+  static const _fillLight = {'hifz': Color(0x6B0F6E56), 'read': Color(0x6B185FA5), 'rev': Color(0x6B993C1D)};
+  static const _fillDark = {'hifz': Color(0x733CBE96), 'read': Color(0x735AA0EB), 'rev': Color(0x73E17850)};
 
   /// The marks' flags, in points of the screen whatever the page's size: 17 high, as wide as their letter and 3 on
   /// each side (17 at least), rounded but for the corner that points down at the number, with a ring of the paper's
@@ -444,28 +447,30 @@ class PagePainter extends CustomPainter {
     }
   }
 
-  void _flags(Canvas canvas, Size size, double k) {
-    final vb = layout.viewBox, dx = (size.width - vb.width * k) / 2, dy = (size.height - vb.height * k) / 2;
-    final hits = PageHits.of(page, layout), at = <String, int>{};
-    for (final (kind, key) in lit.bookmarks) {
-      for (final m in hits.marks) {
-        if (m.ayah != key) continue;
-        final i = (at[key] = (at[key] ?? 0) + 1) - 1;
-        final cx = dx + (m.rect.center.dx - vb.left) * k + i * 19, bottom = dy + (m.rect.top - vb.top) * k + 3;
-        final text = TextPainter(
-          text: TextSpan(
-            text: markLetters[kind],
-            style: const TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 11, height: 17 / 11, fontWeight: FontWeight.w600, color: Color(0xFFFFFFFF)),
-          ),
-          textDirection: TextDirection.rtl,
-        )..layout();
-        final w = math.max(17.0, text.width + 6), box = Rect.fromLTWH(cx - w / 2, bottom - 17, w, 17);
-        const r = Radius.circular(9);
-        final flag = RRect.fromRectAndCorners(box, topLeft: r, topRight: r, bottomRight: r);
-        canvas.drawRRect(flag.inflate(1.5), Paint()..color = colors.paper);
-        canvas.drawRRect(flag, Paint()..color = markColours[kind] ?? colors.accent);
-        text.paint(canvas, Offset(box.center.dx - text.width / 2, box.top + (17 - text.height) / 2));
-      }
+  /// A mark fills the inside of the ayah's end mark (the web app's markFill): an ellipse in the ornament's inner field,
+  /// behind the ornament and the number; two or three kinds on one ayah share it in upright strips, the first on the
+  /// right. The field is a share of the ornament's box, one for each print: the current print's ornament is taller than
+  /// wide (0.41 of its width and 0.29 of its height each side of its middle), the 1405 print's wider than tall (0.31, 0.33).
+  void _markFill(Canvas canvas, MNode n) {
+    var g = n.parent;
+    while (g != null && g.cls != 'ayah-mark') {
+      g = g.parent;
+    }
+    final key = g?['data-ayah-key'];
+    if (key == null) return;
+    final kinds = [
+      for (final (kind, at) in lit.bookmarks)
+        if (at == key) kind,
+    ];
+    if (kinds.isEmpty) return;
+    final b = n.box!, tall = b.width < b.height;
+    final field = Rect.fromCenter(center: b.center, width: b.width * (tall ? .817 : .62), height: b.height * (tall ? .581 : .66));
+    final fills = colors.dark ? _fillDark : _fillLight, w = field.width / kinds.length;
+    for (final (i, kind) in kinds.indexed) {
+      canvas.save();
+      if (kinds.length > 1) canvas.clipRect(Rect.fromLTWH(field.right - (i + 1) * w, field.top, w, field.height));
+      canvas.drawOval(field, Paint()..color = fills[kind] ?? colors.tint);
+      canvas.restore();
     }
   }
 
