@@ -114,12 +114,16 @@ class PageShell extends StatelessWidget {
         onTap: onSurah,
         child: DecoratedBox(
           decoration: BoxDecoration(color: lit.head ? colors.tintStrong : null, borderRadius: BorderRadius.circular(6)),
-          child: Padding(
-            padding: const EdgeInsets.only(left: 8, right: 8, top: 2),
-            child: Transform.translate(
-              offset: Offset(0, headShift),
-              child: Text(meta.surahName(pm.surahs.first), style: lit.head ? head.copyWith(color: colors.accent) : head),
-            ),
+          // (drawn, the name is 32 high in the head's 34: body.fit .head button.drawn)
+          child: HeadName(
+            source: source,
+            surah: pm.surahs.first,
+            written: meta.surahName(pm.surahs.first),
+            style: lit.head ? head.copyWith(color: colors.accent) : head,
+            height: 32,
+            drawnPadding: const EdgeInsets.symmetric(horizontal: 6),
+            writtenPadding: const EdgeInsets.only(left: 8, right: 8, top: 2),
+            writtenShift: headShift,
           ),
         ),
       ),
@@ -320,10 +324,16 @@ class BoxedPage extends StatelessWidget {
         onTap: onSurah,
         child: DecoratedBox(
           decoration: BoxDecoration(color: lit.head ? colors.tintStrong : null, borderRadius: BorderRadius.circular(6)),
-          child: Padding(
+          // (drawn, the name is 40 high: .head button.drawn)
+          child: HeadName(
+            source: source,
+            surah: pm.surahs.first,
+            written: meta.surahName(pm.surahs.first),
+            style: lit.head ? head.copyWith(color: colors.accent) : head,
+            height: 40,
+            drawnPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             // (the browser sets this writing half a point lower in its line than Flutter does)
-            padding: const EdgeInsets.fromLTRB(8, 5, 8, 4),
-            child: Text(meta.surahName(pm.surahs.first), style: lit.head ? head.copyWith(color: colors.accent) : head),
+            writtenPadding: const EdgeInsets.fromLTRB(8, 5, 8, 4),
           ),
         ),
       ),
@@ -516,6 +526,103 @@ class BoxedPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The surah's name at the head of a page (the web app's headName): as the mushaf draws it, [height] high and in the
+/// head's colour, where the app holds the drawings; the written name where it holds none or cannot read this one. While a
+/// drawing is being read the written name keeps the place, unseen. The written name is what a screen reader says.
+class HeadName extends StatefulWidget {
+  const HeadName({
+    super.key,
+    required this.source,
+    required this.surah,
+    required this.written,
+    required this.style,
+    required this.height,
+    required this.drawnPadding,
+    required this.writtenPadding,
+    this.writtenShift = 0,
+  });
+  final PageSource source;
+  final int surah;
+  final String written;
+  final TextStyle style;
+  final double height;
+  final EdgeInsets drawnPadding, writtenPadding;
+
+  /// How far down the written name is moved to stand on a whole point (PageShell.headShift).
+  final double writtenShift;
+
+  @override
+  State<HeadName> createState() => _HeadNameState();
+}
+
+class _HeadNameState extends State<HeadName> {
+  NameInk? _ink;
+  bool _waiting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _read();
+  }
+
+  @override
+  void didUpdateWidget(HeadName old) {
+    super.didUpdateWidget(old);
+    if (old.surah != widget.surah || old.source != widget.source) _read();
+  }
+
+  void _read() {
+    final source = widget.source, surah = widget.surah;
+    _ink = source.peekName(surah);
+    _waiting = _ink == null && source.drawsNames;
+    if (!_waiting) return;
+    source.name(surah).then((ink) {
+      if (!mounted || widget.source != source || widget.surah != surah) return;
+      setState(() {
+        _ink = ink;
+        _waiting = false;
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = _ink;
+    if (ink == null) {
+      return Padding(
+        padding: widget.writtenPadding,
+        child: Transform.translate(
+          offset: Offset(0, widget.writtenShift),
+          child: Text(widget.written, style: _waiting ? widget.style.copyWith(color: const Color(0x00000000)) : widget.style),
+        ),
+      );
+    }
+    return Semantics(
+      label: widget.written,
+      child: Padding(
+        key: const ValueKey('head-name-drawn'),
+        padding: widget.drawnPadding,
+        child: CustomPaint(size: Size(ink.size.width * widget.height / ink.size.height, widget.height), painter: _NamePainter(ink, widget.style.color!)),
+      ),
+    );
+  }
+}
+
+class _NamePainter extends CustomPainter {
+  _NamePainter(this.ink, this.color);
+  final NameInk ink;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.height / ink.size.height);
+    canvas.drawPath(ink.outline, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_NamePainter old) => old.ink != ink || old.color != color;
 }
 
 /// The red of the page's own mark and its ribbon.

@@ -43,6 +43,7 @@ flutter:
   assets:
     - assets/data/
     - assets/pages/
+    - assets/surah-names/
   fonts:
     - family: IBM Plex Sans Arabic
       fonts:

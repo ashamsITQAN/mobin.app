@@ -134,6 +134,34 @@ List<(String, List<double>)> _absolute(List<(String, List<double>)> cmds) {
   return res;
 }
 
+/// A drawing that is one outline in a frame (a surah's drawn name: surah-names/NNN.svg of the site, made by
+/// scripts/surah_names.py): the frame's width and height, how the outline is filled, and the outline's steps with every
+/// place said outright (M, L, Q, C, Z) in the frame's own measure.
+({double width, double height, bool evenOdd, List<(String, List<double>)> steps}) oneOutline(String svg) {
+  final m = _oneOutline.firstMatch(svg);
+  if (m == null) throw const FormatException('not a drawing of one outline');
+  final attrs = {for (final a in _attr.allMatches(m[3]!)) a[1]!: a[2]!}, d = attrs['d'];
+  if (d == null) throw const FormatException('an outline with no steps');
+  final (a, b, c, e, tx, ty) = _transform(attrs['transform']);
+  return (
+    width: double.parse(m[1]!),
+    height: double.parse(m[2]!),
+    evenOdd: attrs['fill-rule'] == 'evenodd',
+    steps: [
+      for (final (op, v) in _absolute(_parse(d)))
+        (
+          op,
+          [
+            for (var i = 0; i < v.length; i += 2) ...[a * v[i] + c * v[i + 1] + tx, b * v[i] + e * v[i + 1] + ty],
+          ],
+        ),
+    ],
+  );
+}
+
+final _oneOutline = RegExp(r'^<svg [^>]*viewBox="0 0 ([\d.]+) ([\d.]+)"[^>]*><path ([^>]*)/></svg>\s*$');
+final _attr = RegExp(r'([\w-]+)="([^"]*)"');
+
 /// One coordinate of a Bezier where it turns, with its ends.
 List<double> _extrema(double p0, double p1, double p2, [double? p3]) {
   final vals = [p0, p3 ?? p2];

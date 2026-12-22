@@ -80,7 +80,8 @@ Future<void> main() async {
       MobinApp(
         key: UniqueKey(),
         meta: meta,
-        source: edition == null ? PageSource() : PageSource(PageSource.site('pages-1405', kept, site.fetchNow)),
+        // (the head of every page carries the surah's name as the mushaf draws it, in either print)
+        source: PageSource(edition == null ? null : PageSource.site('pages-1405', kept, site.fetchNow), PageSource.bundledName),
         ayat: AyatSource(null, null, edition?.pageOf),
         projects: projects,
         content: content,

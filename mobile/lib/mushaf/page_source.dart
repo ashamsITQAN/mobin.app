@@ -1,15 +1,64 @@
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:ui';
 
 import 'package:flutter/services.dart';
 
 import 'page_data.dart';
 import 'svg_pages.dart';
 
-/// Where the pages come from. The app's own are in its bundle (assets/pages/NNN.mbn, built by tool/assets.sh).
+/// A surah's name as the mushaf draws it, in its frame: every name's frame is one height, and the word «سورة» is one
+/// size and stands at one height in all of them (scripts/surah_names.py).
+class NameInk {
+  NameInk(this.size, this.outline);
+  final Size size;
+  final Path outline;
+}
+
+/// Where the pages come from. The app's own are in its bundle (assets/pages/NNN.mbn, built by tool/assets.sh), and so are
+/// the surahs' names as the mushaf draws them, for the head of the page (assets/surah-names/NNN.svg): [PageSource.new]'s
+/// second reader gives them, and with none the head carries the written name.
 class PageSource {
-  PageSource([this._read]);
+  PageSource([this._read, this._name]);
   final Future<ByteData> Function(int page)? _read;
+  final Future<String> Function(int surah)? _name;
+  final _names = <int, NameInk>{};
+  final _naming = <int, Future<NameInk?>>{};
+
+  /// The head of a page carries the surah's name drawn, not written.
+  bool get drawsNames => _name != null;
+
+  /// The drawn name if it has been read already.
+  NameInk? peekName(int surah) => _names[surah];
+
+  /// The drawn name of a surah; nothing where the app does not hold it or cannot read it (the written name stands then).
+  Future<NameInk?> name(int surah) => _naming[surah] ??= _nameOf(surah);
+
+  Future<NameInk?> _nameOf(int surah) async {
+    try {
+      final o = oneOutline(await _name!(surah)), p = Path()..fillType = o.evenOdd ? PathFillType.evenOdd : PathFillType.nonZero;
+      for (final (op, v) in o.steps) {
+        switch (op) {
+          case 'M':
+            p.moveTo(v[0], v[1]);
+          case 'L':
+            p.lineTo(v[0], v[1]);
+          case 'Q':
+            p.quadraticBezierTo(v[0], v[1], v[2], v[3]);
+          case 'C':
+            p.cubicTo(v[0], v[1], v[2], v[3], v[4], v[5]);
+          default:
+            p.close();
+        }
+      }
+      return _names[surah] = NameInk(Size(o.width, o.height), p);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The names the app carries in its bundle.
+  static Future<String> bundledName(int surah) => rootBundle.loadString('assets/surah-names/${surah.toString().padLeft(3, '0')}.svg');
   final _cache = <int, Future<MushafPage>>{}; // in the order asked for
   final _ready = <int, MushafPage>{}; // those of them already read
 

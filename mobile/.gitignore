@@ -50,6 +50,8 @@ app.*.map.json
 # built by tool/assets.sh (the pages are about 120 MB)
 /assets/pages/*
 !/assets/pages/.gitkeep
+/assets/surah-names/*
+!/assets/surah-names/.gitkeep
 /assets/data/meta.json
 /assets/data/search.json
 /assets/data/projects.json
