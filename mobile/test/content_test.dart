@@ -508,6 +508,30 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(jsonDecode(File('${dir.path}/content/x/003.json').readAsStringSync()), {'a': 2});
 
+      // the site's data files: brought up to date behind once each time the app is opened
+      File('${dir.path}/data/x.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"d":1}')
+        ..setLastModifiedSync(DateTime.now().subtract(const Duration(minutes: 1)));
+      final again = SiteFiles(dir, fetch: fetch);
+      answer = '{"d":2}';
+      expect(await again.read('data/x.json'), '{"d":1}');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(await again.read('data/x.json'), '{"d":2}');
+
+      // the moments of words: asked of the site first, once each time the app is opened; the copy kept when it does not answer
+      File('${dir.path}/timings/11/001.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"t":1}')
+        ..setLastModifiedSync(DateTime.now().subtract(const Duration(minutes: 1)));
+      answer = '{"t":2}';
+      fetched.clear();
+      expect(await again.read('timings/11/001.json'), '{"t":2}');
+      expect(await again.read('timings/11/001.json'), '{"t":2}');
+      expect(fetched, ['https://mobin.app/timings/11/001.json']);
+      File('${dir.path}/timings/11/001.json').setLastModifiedSync(DateTime.now().subtract(const Duration(minutes: 1)));
+      expect(await SiteFiles(dir, fetch: (url) => throw const SocketException('no connection')).read('timings/11/001.json'), '{"t":2}');
+
       // what does not read as a file of the site's is shown to no one and not kept
       answer = '<html>not found</html>';
       expect(await files.read('content/y/001.json'), answer);

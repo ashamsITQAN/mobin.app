@@ -297,13 +297,20 @@ class ContentSource {
 
 /// The site's files as the app holds them: the few it carries in its bundle; the others from the site, each kept in
 /// [dir] once read and read from there afterwards. A copy older than [fresh] is still shown at once, and brought up to
-/// date behind for the next time.
+/// date behind for the next time. The site's data files (data/) are brought up to date behind once each time the app
+/// is opened; the recitations' moments of words (timings/ and data/timings.json) are asked of the site first, once
+/// each time the app is opened, and the kept copy is shown only when the site does not answer: what Fanar is given
+/// reaches the app as soon as the site has it (Ahmad, 22 Dec 2026: «أريد التحديث أولا بأول»).
 class SiteFiles {
-  SiteFiles(this.dir, {this.fresh = const Duration(days: 7), Future<String> Function(String url)? fetch}) {
+  SiteFiles(this.dir, {this.fresh = const Duration(days: 7), Future<String> Function(String url)? fetch, DateTime? opened}) : opened = opened ?? DateTime.now() {
     _fetch = fetch ?? _get;
   }
   final Directory? dir;
   final Duration fresh;
+
+  /// When the app was opened: a copy kept before it is looked at again.
+  final DateTime opened;
+  static bool _timings(String path) => path.startsWith('timings/') || path == 'data/timings.json';
   static const bundled = {'data/projects.json', 'data/surah-intro.json', 'data/mark-gaps.json'};
   final _client = HttpClient()..connectionTimeout = const Duration(seconds: 12);
   final _busy = <String>{};
@@ -315,8 +322,17 @@ class SiteFiles {
     if (bundled.contains(path)) return rootBundle.loadString('assets/$path');
     final outside = path.startsWith('https://'), kept = dir == null || outside ? null : File('${dir!.path}/$path');
     if (kept != null && await kept.exists()) {
-      final text = await kept.readAsString();
-      if (DateTime.now().difference(await kept.lastModified()) > fresh && _busy.add(path)) {
+      final text = await kept.readAsString(), at = await kept.lastModified();
+      if (_timings(path) && at.isBefore(opened)) {
+        try {
+          final now = await _fetch(site + path).timeout(const Duration(seconds: 8));
+          await _keep(kept, now);
+          return now;
+        } catch (_) {
+          return text; // (no connection, or not a file of the site's: the copy kept)
+        }
+      }
+      if ((path.startsWith('data/') ? at.isBefore(opened) : DateTime.now().difference(at) > fresh) && _busy.add(path)) {
         unawaited(_fetch(site + path).then((t) => _keep(kept, t)).catchError((_) {}).whenComplete(() => _busy.remove(path)));
       }
       return text;
