@@ -178,6 +178,8 @@ body.bare #stage{background:var(--paper)}body.bare .page,body.bare .page.rt,body
 .head{height:57px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-family:var(--naskh);font-size:17px;color:color-mix(in srgb,var(--ink) 60%,var(--muted));flex:none}   /* the top margin is one and a half of the foot (38), so the bar over a full screen covers the margin, not the text; the surah and juz in it larger and darker (Ahmad, Dec 2026) */
 .head button,.foot button{background:none;border:0;padding:4px 8px;border-radius:6px;color:inherit}
 .head button:hover,.foot button:hover{background:var(--tint)}
+.head button.wait{color:transparent}.head button.drawn{display:flex;align-items:center;padding:2px 8px}.head button.drawn svg{display:block;height:40px;width:auto;fill:currentColor}   /* the surah's name as the mushaf draws it (headName) */
+body.fit .head button.drawn{padding:0 6px}body.fit .head button.drawn svg{height:32px}
 .art{position:relative;border-block:1px solid var(--mark);margin-inline:6px}
 .art.opens{border-top-color:transparent}   /* a page that opens with a surah's banner: no gold line above it */
 .art svg{display:block;width:100%;height:100%;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -1683,6 +1685,22 @@ const getSVG = (n) => {
 };
 const pageMeta = (n) => meta.pages.find((p) => p.page === n);
 const surahName = (s) => "سورة " + meta.surahs[s].name;
+// At the head of a page the surah's name stands as the mushaf draws it (surah-names/NNN.svg, cut by scripts/surah_names.py from
+// the quran.ws page where the surah begins).  The written name stays the button's name for a screen reader, and is what shows
+// where the drawing cannot be fetched.
+const nameInk = new Map(), nameGot = new Map();
+const getName = (s) => {
+  if (!nameGot.has(s)) nameGot.set(s, fetch(`surah-names/${pad(s)}.svg${VQ}`).then((r) => { if (!r.ok) throw new Error("name " + s); return r.text(); })
+    .then((t) => { if (!/^<svg [^>]*><path [^>]*\/><\/svg>\s*$/.test(t)) throw new Error("name " + s); nameInk.set(s, t.replace("<svg ", '<svg aria-hidden="true" ')); return nameInk.get(s); })
+    .catch((e) => { nameGot.delete(s); throw e; }));
+  return nameGot.get(s);
+};
+function headName(btn, s) {
+  btn.setAttribute("aria-label", surahName(s));
+  if (nameInk.has(s)) { btn.classList.add("drawn"); btn.innerHTML = nameInk.get(s); return; }
+  btn.classList.add("wait");   // the written name keeps the place, unseen, until the drawing comes or is known not to
+  getName(s).then((ink) => { btn.classList.add("drawn"); btn.innerHTML = ink; }, () => {}).then(() => btn.classList.remove("wait"));
+}
 
 /* ---------- layout: one page on a phone, two on a tablet or desktop ---------- */
 function measure() {
@@ -1747,7 +1765,7 @@ async function render() {
   applySelection(); wirdPaint();
   paintNow();
   if (sheet.classList.contains("open")) { dockSheet(); setTimeout(dockSheet, 420); }
-  [start - 1, start - 2, start + cols, start + cols + 1].forEach((n) => { if (n >= meta.first && n <= meta.last) getSVG(n).catch(() => {}); });
+  [start - 1, start - 2, start + cols, start + cols + 1].forEach((n) => { if (n >= meta.first && n <= meta.last) { getSVG(n).catch(() => {}); getName(pageMeta(n).surahs[0]).catch(() => {}); } });
 }
 
 function pageShell(n, artH, artW) {
@@ -1763,6 +1781,7 @@ function pageShell(n, artH, artW) {
   el.innerHTML = (n % 2 ? `<div class="head">${sur}<span class="hj">${juz}${mark}</span></div>` : `<div class="head"><span class="hj">${mark}${sur}</span><span>${juz}</span></div>`) + `
     <div class="art" style="height:${Math.round(artH)}px"><div class="wait">جارٍ تحميل الصفحة…</div></div>
     <div class="foot"><button type="button" data-pnum="${n}" title="مشروعات الصفحة" aria-label="الصفحة ${n}">${ar(n)}</button></div>`;
+  headName(el.querySelector(".head button[data-surah]"), s);
   return el;
 }
 
