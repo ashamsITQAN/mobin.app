@@ -2136,6 +2136,9 @@ function decorate(svg) {
     const r = svgBox(svg, g), cy = (r.top + r.bottom) / 2, L = inked.find((x) => cy >= x.top && cy <= x.bottom);
     if (L && r.width) { L.ws.push(g); L.rs.push(r); }
   });
+  // (every place is measured first and the targets are put in after: put in one by one, each made the browser lay the whole page
+  //  out again before the next could be measured, which was most of the wait at a turn and when the phone is rotated: Ahmad, 22 Dec 2026)
+  const targets = [];
   inked.forEach((L) => {
     const order = L.rs.map((r, i) => i).sort((i, j) => L.rs[i].left - L.rs[j].left), cap = (svg.flowRows ? 14 : 3) * unit;   // lines set again are spaced more widely
     order.forEach((wi, n) => {
@@ -2144,10 +2147,11 @@ function decorate(svg) {
       const padL = left ? Math.max(-cap, Math.min(cap, (r.left - left.right) / 2)) : unit;
       const padR = right ? Math.max(-cap, Math.min(cap, (right.left - r.right) / 2)) : unit;
       const box = svgToLocal(svg, L.ws[wi], r.left - padL, L.top, r.right + padR, L.bottom);
-      if (box) L.ws[wi].insertBefore(rect(box, 0, 0, "hit"), L.ws[wi].firstChild);
+      if (box) targets.push([L.ws[wi], rect(box, 0, 0, "hit")]);
     });
   });
-  svg.querySelectorAll("g.word:not(:has(> .hit))").forEach((g) => g.insertBefore(rect(g.getBBox(), 1, 0.6, "hit"), g.firstChild));
+  targets.forEach(([g, t]) => g.insertBefore(t, g.firstChild));
+  [...svg.querySelectorAll("g.word:not(:has(> .hit))")].map((g) => [g, rect(g.getBBox(), 1, 0.6, "hit")]).forEach(([g, t]) => g.insertBefore(t, g.firstChild));
   if (markers) {
     markers.querySelectorAll("g.ayah-mark").forEach((g) => { if (!g.querySelector(":scope > .hit")) g.appendChild(rect(g.getBBox(), 1.2, 1.2, "hit")); });
     content.parentNode.appendChild(markers); // markers win the tap where a word's target touches them
@@ -8135,8 +8139,19 @@ const slide = (x, ms) => new Promise((done) => {
 });
 const dragEnd = () => { gapShow(false); spread.classList.remove("turn-next", "turn-prev", "held");   // (the ordinary turning cue must not play once the hold ends)
   spread.style.transition = spread.style.transform = spread.style.opacity = ""; };
-stage.addEventListener("pointerdown", (e) => { if (down && down.busy) return; down = { x: e.clientX, y: e.clientY, t: Date.now(), touch: e.pointerType !== "mouse", drag: false }; });
-stage.addEventListener("pointermove", (e) => {
+// The leaf puts the new pages in the old ones' place while the finger is still down, and a finger's events go to the element it
+// first touched, now off the page: the stage heard neither its moving nor its lifting, and the leaf stood still a few degrees up
+// with every turn refused (Ahmad, 22 Dec 2026, Chrome on a phone held sideways). So the stage takes the finger over (holdLeaf),
+// and hears it from the touched element itself where a browser does not hand it over. A second finger never drops a leaf in the air.
+function holdLeaf(e) {
+  try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+  const el = down.el, d = down; if (!d.touch || !el) return;
+  const on = (type, fn) => el.addEventListener(type, (t) => { const f = t.changedTouches[0]; if (down === d && !d.busy && !el.isConnected && f) fn(f); }, { passive: true });
+  on("touchmove", dragMove); on("touchend", dragUp); on("touchcancel", dragCancel);
+}
+stage.addEventListener("pointerdown", (e) => { if (down && (down.busy || (down.leaf && flip.busy))) return; down = { el: e.target, x: e.clientX, y: e.clientY, t: Date.now(), touch: e.pointerType !== "mouse", drag: false }; });
+stage.addEventListener("pointermove", dragMove);
+function dragMove(e) {
   // A finger and a mouse alike take hold of the page and move it (Ahmad: on a computer, pressing and dragging moves the
   // whole page; a click on an ayah opens it). The mouse is held to the stage only once it drags, so a click keeps its target.
   if (!down || down.busy || (!down.touch && !(e.buttons & 1))) return;
@@ -8146,7 +8161,7 @@ stage.addEventListener("pointermove", (e) => {
     const dir = dx > 0 ? 1 : -1;
     if (down.leaf === undefined) {
       if (canGo(dir) && !flip.busy && !comingReady(dir)) down.plain = true;   // the coming page is not here yet: the page turns plainly
-      else { down.leaf = canGo(dir) && !flip.busy ? (down.ldir = dir, leafStart(dir)) : null; if (down.leaf) down.leaf.catch(() => {}); }
+      else { down.leaf = canGo(dir) && !flip.busy ? (down.ldir = dir, holdLeaf(e), leafStart(dir)) : null; if (down.leaf) down.leaf.catch(() => {}); }
     }
   }
   if (bookOn() && !still.matches && !down.plain) {
@@ -8156,8 +8171,9 @@ stage.addEventListener("pointermove", (e) => {
     down.leaf.then((L) => { if (L.layer.isConnected && !L.ending) leafSet(L, a); }).catch(() => {}); return;
   }
   slide(canGo(dx > 0 ? 1 : -1) ? dx : dx * 0.25, 0);   // no page on that side: the page barely gives
-});
-stage.addEventListener("pointerup", async (e) => {
+}
+stage.addEventListener("pointerup", dragUp);
+async function dragUp(e) {
   document.body.classList.remove("grabbing");
   if (!down || down.busy) return;
   const d = down, dx = e.clientX - d.x, dy = e.clientY - d.y, dir = dx > 0 ? 1 : -1, W = stage.clientWidth;
@@ -8189,7 +8205,7 @@ stage.addEventListener("pointerup", async (e) => {
       if (!still.matches) { await slide(-dir * W * 0.45, 0); spread.getBoundingClientRect(); await slide(0, 150); }
     } finally { dragEnd(); down = null; }
   } else { down = null; await slide(0, 160); dragEnd(); }
-});
+}
 // A phone: a quick swipe up on the page enters full screen, a swipe down leaves it. Not from the screen's edges (the system's
 // own gestures), not while a window is open, and not where the page scrolls up and down (its swipe is for scrolling).
 let vSwipe = null;
@@ -8204,7 +8220,8 @@ stage.addEventListener("touchend", (e) => {
   if (dy < 0 && !full) { setFull(true); }
   else if (dy > 0 && full) setFull(false);
 }, { passive: true });
-stage.addEventListener("pointercancel", () => { if (down && down.leaf && !down.busy) { const p = down.leaf; down.busy = true; p.then((L) => { L.ending = true; return leafEnd(L, 0); }).catch(() => {}).then(() => { dragEnd(); down = null; }); return; } if (down && down.drag && !down.busy) { slide(0, 120).then(dragEnd); } if (!down || !down.busy) down = null; });
+stage.addEventListener("pointercancel", dragCancel);
+function dragCancel() { if (down && down.leaf && !down.busy) { const p = down.leaf; down.busy = true; p.then((L) => { L.ending = true; return leafEnd(L, 0); }).catch(() => {}).then(() => { dragEnd(); down = null; }); return; } if (down && down.drag && !down.busy) { slide(0, 120).then(dragEnd); } if (!down || !down.busy) down = null; }
 
 let rz;
 if (window.ResizeObserver) new ResizeObserver(() => window.dispatchEvent(new Event("resize"))).observe(stage);
