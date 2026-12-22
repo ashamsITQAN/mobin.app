@@ -138,7 +138,7 @@ body.spine.fit.one #stage{position:relative}
 body.spine.fit.one #stage::after{content:"";position:absolute;top:0;bottom:0;width:9%;pointer-events:none;z-index:4}
 body.spine.fit.one.spine-l #stage::after{left:0;background:linear-gradient(to right,rgba(0,0,0,.22),rgba(0,0,0,.07) 30%,rgba(0,0,0,0))}
 body.spine.fit.one.spine-r #stage::after{right:0;background:linear-gradient(to left,rgba(0,0,0,.22),rgba(0,0,0,.07) 30%,rgba(0,0,0,0))}
-.flip-layer{position:fixed;inset:0;z-index:40;pointer-events:none}
+.flip-layer{position:fixed;inset:0;z-index:3;pointer-events:none}   /* over the pages and the floating tools, under every window and its veil: a window is never behind a leaf */
 .flip-layer .page{background:var(--paper) !important}
 .flip-card{transform-style:preserve-3d;will-change:transform}
 .flip-face{position:absolute !important;inset:0;width:100% !important;height:100% !important;margin:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
@@ -1669,8 +1669,16 @@ function cpRange(n) {   // the content pages a page of the shown mushaf spans
   const pm = meta.pages.find((x) => x.page === n); if (ED !== "1405" || !pm) return [n];
   const a = cp(pm.first, n), b = cp(pm.last, n), out = []; for (let i = a; i <= b; i++) out.push(i); return out;
 }
+// (svgReady: the pages whose file has arrived. A book's leaf rises only over pages that are here: it never waits for the network.
+//  A file that has not come in 25 seconds is given up, so the page says so and a later turn asks for it again.)
+const svgReady = new Set();
 const getSVG = (n) => {
-  if (!svgCache.has(n)) svgCache.set(n, fetch(`${PAGES_DIR}/${pad(n)}.svg${VQ}`).then((r) => { if (!r.ok) throw new Error("page " + n); return r.text(); }));
+  if (!svgCache.has(n)) {
+    const stop = window.AbortController ? new AbortController() : null, late = setTimeout(() => { if (stop) stop.abort(); }, 25000);
+    const got = fetch(`${PAGES_DIR}/${pad(n)}.svg${VQ}`, stop ? { signal: stop.signal } : undefined).then((r) => { if (!r.ok) throw new Error("page " + n); return r.text(); })
+      .then((t) => { clearTimeout(late); svgReady.add(n); return t; }, (e) => { clearTimeout(late); if (svgCache.get(n) === got) svgCache.delete(n); throw e; });
+    svgCache.set(n, got);
+  }
   return svgCache.get(n);
 };
 const pageMeta = (n) => meta.pages.find((p) => p.page === n);
@@ -3212,9 +3220,16 @@ const para = (t) => { const p = document.createElement("p"); p.textContent = t; 
 
 /* ---------- paging: in a mushaf the next page is to the left ---------- */
 function go(dir) {
-  if (bookOn() && !still.matches && !flip.busy && canGo(dir)) return flip(dir);
+  if (bookOn() && !still.matches && !flip.busy && canGo(dir) && comingReady(dir)) return flip(dir);
   if (flip.busy) return;
   return goNow(dir);
+}
+// The pages a turn brings are here already (their files have arrived): only then does a book's leaf rise. Otherwise the page
+// turns plainly and says it is loading, and nothing waits on the network with a leaf in the air (Ahmad, 22 Dec 2026: on an
+// iPad the pages would not turn and the settings opened behind them: a leaf waiting for its coming page lay over everything).
+function comingReady(dir) {
+  const start = firstOfSpread(cur), next = dir > 0 ? start + cols : start - cols, to = Math.max(meta.first, next), s2 = firstOfSpread(to);
+  return (cols === 2 ? [s2, s2 + 1] : [to]).filter((n) => n <= meta.last).every((n) => svgReady.has(n));
 }
 function goNow(dir) {
   found = []; wordPopClose();
@@ -3241,6 +3256,10 @@ const pagesLR = () => [...spread.querySelectorAll(".page")].map((el) => ({ el, r
 async function leafStart(dir) {
   flip.busy = true;
   const layer = document.createElement("div"); layer.className = "flip-layer"; layer.setAttribute("aria-hidden", "true");
+  try { return await leafMake(dir, layer); }
+  catch (e) { layer.remove(); flip.busy = false; throw e; }   // (whatever fails, no leaf is left over the pages and the next turn is free)
+}
+async function leafMake(dir, layer) {
   const olds = pagesLR(), fwd = dir > 0, leaf = fwd ? olds[0] : olds[olds.length - 1];
   const copy = (el) => { const c = el.cloneNode(true); c.querySelectorAll(".mtab,.ribbon").forEach((x) => x.remove()); c.removeAttribute("data-page"); c.style.transform = ""; return c; };
   const at = (el, r) => { el.style.position = "fixed"; el.style.left = r.left + "px"; el.style.top = r.top + "px"; el.style.width = r.width + "px"; el.style.height = r.height + "px"; el.style.margin = "0"; };
@@ -3253,6 +3272,7 @@ async function leafStart(dir) {
   const L = { dir, fwd, two: olds.length > 1, layer, card, front, back: null, ang: 0 };
   leafSet(L, 0);
   await goNow(dir);
+  if (!layer.isConnected) throw new Error("leaf given up");
   if (L.two) {
     const nw = pagesLR(), land = (fwd ? nw[nw.length - 1] : nw[0]).el;
     for (let i = 0; i < 12 && !land.querySelector(".art svg"); i++) await new Promise((r) => setTimeout(r, 50));
@@ -3263,6 +3283,8 @@ async function leafStart(dir) {
   return L;
 }
 function leafSet(L, a) {   // a: how far the leaf has gone over, 0 to 180
+  // (a leaf nothing has moved for 8 seconds, and that is not on its way down, is taken away: it must never stay over the pages)
+  clearTimeout(L.left); if (!L.ending) L.left = setTimeout(() => { if (L.layer.isConnected && !L.ending) { L.layer.remove(); flip.busy = false; } }, 8000);
   L.ang = a; const deg = L.fwd ? a : -a;
   L.card.style.transform = `perspective(2200px) rotateY(${deg}deg)`;
   L.front.lastChild.style.opacity = Math.min(1, a / 90);
@@ -3270,10 +3292,11 @@ function leafSet(L, a) {   // a: how far the leaf has gone over, 0 to 180
   L.card.style.opacity = L.two ? "" : String(Math.max(0, Math.min(1, (170 - a) / 60)));   // one page: the leaf goes out of sight
 }
 async function leafEnd(L, to) {   // to 180: the turn is made; to 0: the leaf lies down again and the old pages come back
+  L.ending = true; clearTimeout(L.left);
   const from = L.ang, ms = Math.max(160, 650 * (Math.abs(to - from) / 180)), t0 = performance.now();
   const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
   await new Promise((done) => { const step = (now) => { const x = Math.min(1, (now - t0) / ms); leafSet(L, from + (to - from) * ease(x)); if (x < 1) requestAnimationFrame(step); else done(); }; requestAnimationFrame(step); });
-  try { if (to === 0) await goNow(-L.dir); } finally { L.layer.remove(); flip.busy = false; }
+  try { if (to === 0 && L.layer.isConnected) await goNow(-L.dir); } finally { L.layer.remove(); flip.busy = false; }
 }
 async function flip(dir) {
   let L;
@@ -8100,12 +8123,18 @@ stage.addEventListener("pointermove", (e) => {
   if (!down || down.busy || (!down.touch && !(e.buttons & 1))) return;
   const dx = e.clientX - down.x, dy = e.clientY - down.y;
   if (!down.drag) { if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.2 || document.querySelector(".modal.open")) return; down.drag = true; pressEnd(); spread.classList.add("held"); if (!down.touch) { try { stage.setPointerCapture(e.pointerId); } catch (err) {} document.body.classList.add("grabbing"); } }
-  if (bookOn() && !still.matches) {   // the book look: the leaf follows the finger, with the coming page under it
+  if (bookOn() && !still.matches && !down.plain) {   // the book look: the leaf follows the finger, with the coming page under it
     const dir = dx > 0 ? 1 : -1;
-    if (down.leaf === undefined) down.leaf = canGo(dir) && !flip.busy ? (down.ldir = dir, leafStart(dir)) : null;
+    if (down.leaf === undefined) {
+      if (canGo(dir) && !flip.busy && !comingReady(dir)) down.plain = true;   // the coming page is not here yet: the page turns plainly
+      else { down.leaf = canGo(dir) && !flip.busy ? (down.ldir = dir, leafStart(dir)) : null; if (down.leaf) down.leaf.catch(() => {}); }
+    }
+  }
+  if (bookOn() && !still.matches && !down.plain) {
+    const dir = dx > 0 ? 1 : -1;
     if (!down.leaf) { slide(dx * 0.25, 0); return; }
     const a = dir === down.ldir ? Math.min(178, (Math.abs(dx) / stage.clientWidth) * 180) : 0;
-    down.leaf.then((L) => { if (L.layer.isConnected && !L.ending) leafSet(L, a); }); return;
+    down.leaf.then((L) => { if (L.layer.isConnected && !L.ending) leafSet(L, a); }).catch(() => {}); return;
   }
   slide(canGo(dx > 0 ? 1 : -1) ? dx : dx * 0.25, 0);   // no page on that side: the page barely gives
 });
@@ -8127,6 +8156,7 @@ stage.addEventListener("pointerup", async (e) => {
   if (d.leaf) {   // the book look: the leaf goes over, or lies down again
     d.busy = true;
     try { const L = await d.leaf; L.ending = true; await leafEnd(L, (Math.abs(dx) > Math.min(110, W * 0.25) || quick) && dir === d.ldir ? 180 : 0); }
+    catch (e) {}   // (a leaf that could not be made has taken itself away)
     finally { dragEnd(); down = null; }
     return;
   }
@@ -8135,7 +8165,8 @@ stage.addEventListener("pointerup", async (e) => {
     d.busy = true;
     try {
       if (!still.matches) await slide(dir * W, 100);
-      await go(dir);
+      // (the turn does not wait for the page's file: it comes into its place when it arrives, and the next turn is free meanwhile)
+      await Promise.race([d.plain ? goNow(dir) : go(dir), new Promise((r) => setTimeout(r, 600))]);
       if (!still.matches) { await slide(-dir * W * 0.45, 0); spread.getBoundingClientRect(); await slide(0, 150); }
     } finally { dragEnd(); down = null; }
   } else { down = null; await slide(0, 160); dragEnd(); }
@@ -8154,7 +8185,7 @@ stage.addEventListener("touchend", (e) => {
   if (dy < 0 && !full) { setFull(true); }
   else if (dy > 0 && full) setFull(false);
 }, { passive: true });
-stage.addEventListener("pointercancel", () => { if (down && down.leaf && !down.busy) { const p = down.leaf; down.busy = true; p.then((L) => { L.ending = true; return leafEnd(L, 0); }).finally(() => { dragEnd(); down = null; }); return; } if (down && down.drag && !down.busy) { slide(0, 120).then(dragEnd); } if (!down || !down.busy) down = null; });
+stage.addEventListener("pointercancel", () => { if (down && down.leaf && !down.busy) { const p = down.leaf; down.busy = true; p.then((L) => { L.ending = true; return leafEnd(L, 0); }).catch(() => {}).then(() => { dragEnd(); down = null; }); return; } if (down && down.drag && !down.busy) { slide(0, 120).then(dragEnd); } if (!down || !down.busy) down = null; });
 
 let rz;
 if (window.ResizeObserver) new ResizeObserver(() => window.dispatchEvent(new Event("resize"))).observe(stage);
