@@ -3835,8 +3835,13 @@ async function playSeg() {
     if (S !== me) return;
     if (!s.en && isFinite(audio.duration)) s.en = audio.duration * 1000;
     audio.playbackRate = +S.c.speed;
-    audio.currentTime = s.st / 1000;   // Fanar's files and timings as they are: the app shows what any app would (see HANDOFF)
+    // the basmala before a surah's first ayah is heard once in a session, the first time the ayah comes; after that the
+    // ayah starts at its own beginning (Ahmad, 22 Dec 2026: «يفترض أن تقال البسملة مرة واحدة في المرة الأولى فقط»)
+    const basm = s.st === 0 && S.t.at && S.t.at[s.a] && withBasmala(S.c.surah, s.a);
+    S.from = basm && S.basm ? S.t.at[s.a][0] : s.st;
+    audio.currentTime = S.from / 1000;   // Fanar's files and timings as they are: the app shows what any app would (see HANDOFF)
     await audio.play();
+    if (basm && S === me) S.basm = true;
   } catch (e) {
     if (S !== me) return;
     if (e && e.name === "NotAllowedError") { S.paused = true; paintPlayer(); toast("اضغط «متابعة» لبدء التلاوة."); return; }
@@ -3854,7 +3859,7 @@ function tick() {
   if (!S || S.paused) return;
   const s = S.steps[S.i];
   if (S.phase === "play") {
-    const ms = audio.currentTime * 1000, st = s.st, en = s.en || Infinity;
+    const ms = audio.currentTime * 1000, st = S.from ?? s.st, en = s.en || Infinity;
     if (!S.t.at) {
       if (s.en) { $("#pl-fill").style.width = Math.min(100, (ms / s.en) * 100) + "%"; const left = Math.ceil((s.en - ms) / 60000); if (left !== S.leftMin) { S.leftMin = left; $("#pl-left").textContent = `تلاوة غير مزمّنة · الباقي ${clock(s.en - ms)}`; } }
       if (audio.ended || (s.en && ms >= s.en - 30)) { audio.pause(); act(S.tk.ended()); }
