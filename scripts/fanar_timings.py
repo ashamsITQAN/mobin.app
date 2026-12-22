@@ -1,13 +1,14 @@
-"""Word and sentence timings from Fanar, for every recitation Fanar times by the word (timing_level "word") and the app
-has no timing files of its own for.
+"""Word and sentence timings from Fanar, for every recitation Fanar times by the word (timing_level "word").
 
 python3 scripts/fanar_timings.py public
 
 Fanar's public API gives them with a recitation's surah (include_words, include_sentences). Each surah becomes
 public/timings/<id>/NNN.json in the form scripts/timings.py writes (the app reads only that form), and the recitation is
 listed in public/data/timings.json. Read at every build (daily), so a recitation Fanar times is followed word by word
-in the app the next morning (Ahmad, 20 Dec 2026: al-Daghriri's new timings did not show). The files kept in the
-repository (Munajjam's, listed in data/timings.json) stay as they are. Shown as Fanar gives them: nothing is mended.
+in the app the next morning (Ahmad, 20 Dec 2026: al-Daghriri's new timings did not show). Where Fanar times a surah
+by the word, its timing replaces the file kept in the repository (Munajjam's, listed in data/timings.json), so a new
+timing uploaded to Fanar reaches the app (Ahmad, 22 Dec 2026: Mobin did not get the updates); a kept file stays only for
+a surah Fanar does not time by the word. Shown as Fanar gives them: nothing is mended.
 Output: {surah, ayahs: {n: [[word, start, end], ...]}, groups: [[start, end, first ayah, last ayah], ...], at: {n: [start, end]}}.
 """
 import json, os, sys, time, urllib.request
@@ -38,7 +39,7 @@ def get(path):
 
 listed_file = os.path.join(pub, "data", "timings.json")
 listed = json.load(open(listed_file, encoding="utf8"))
-recs = [x for x in get("/recitations/?page_size=200")["results"] if x.get("timing_level") == "word" and str(x["id"]) not in listed]
+recs = [x for x in get("/recitations/?page_size=200")["results"] if x.get("timing_level") == "word"]
 
 
 blank = []
@@ -75,7 +76,7 @@ for x in recs:
         print("Fanar timings:", rid, "not read:", e)
         continue
     if done:
-        listed[str(rid)] = done
+        listed[str(rid)] = sorted(set(listed.get(str(rid), [])) | set(done))
     print("Fanar timings:", rid, x["reciter"]["name"], "surahs with words:", len(done), "missing:", [n for n in range(1, 115) if n not in done],
           "pieces with no word:", len(blank), blank[:5])
     blank.clear()
