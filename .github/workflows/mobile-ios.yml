@@ -6,6 +6,12 @@ on:
   push:
     paths: [".github/workflows/mobile-ios.yml"]
   workflow_dispatch:
+    inputs:
+      runner:
+        # (GitHub's Apple-silicon Macs were full for a day, 22-23 Dec 2026: «The job was not acquired by Runner»; its Intel
+        #  Macs, macos-15-intel, are another pool and build the same app)
+        description: "The Mac of GitHub's that builds (macos-latest, or macos-15-intel when the Apple-silicon ones are full)"
+        default: macos-latest
 concurrency:
   group: mobile-ios-${{ github.ref }}
   cancel-in-progress: true
@@ -15,7 +21,7 @@ jobs:
   # The same app for a real iPhone, NOT signed: an .ipa that a tool on the owner's computer (Sideloadly on Windows) signs
   # with his own Apple ID and installs over a cable. Apple's free signing lasts 7 days; nothing here is sent to Apple.
   ios-device-unsigned:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
