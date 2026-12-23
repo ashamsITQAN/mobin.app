@@ -178,8 +178,8 @@ body.bare #stage{background:var(--paper)}body.bare .page,body.bare .page.rt,body
 .head{height:57px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-family:var(--naskh);font-size:17px;color:color-mix(in srgb,var(--ink) 60%,var(--muted));flex:none}   /* the top margin is one and a half of the foot (38), so the bar over a full screen covers the margin, not the text; the surah and juz in it larger and darker (Ahmad, Dec 2026) */
 .head button,.foot button{background:none;border:0;padding:4px 8px;border-radius:6px;color:inherit}
 .head button:hover,.foot button:hover{background:var(--tint)}
-.head button.wait{color:transparent}.head button.drawn{display:flex;align-items:center;padding:2px 8px}.head button.drawn svg{display:block;height:40px;width:auto;fill:currentColor}   /* the surah's name as the mushaf draws it (headName) */
-body.fit .head button.drawn{padding:0 6px}body.fit .head button.drawn svg{height:32px}
+.head button.wait{color:transparent}.head button.drawn{display:flex;align-items:center;padding:2px 8px}.head button.drawn svg{display:block;height:var(--name-h,28px);width:auto;fill:currentColor}   /* the surah's name as the mushaf draws it (headName); its height follows the page's (pageShell) */
+body.fit .head button.drawn{padding:0 6px}
 .art{position:relative;border-block:1px solid var(--mark);margin-inline:6px}
 .art.opens{border-top-color:transparent}   /* a page that opens with a surah's banner: no gold line above it */
 .art svg{display:block;width:100%;height:100%;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -1688,7 +1688,7 @@ const surahName = (s) => "سورة " + meta.surahs[s].name;
 // At the head of a page the surah's name stands as the mushaf draws it (surah-names/NNN.svg, cut by scripts/surah_names.py from
 // the quran.ws page where the surah begins).  The written name stays the button's name for a screen reader, and is what shows
 // where the drawing cannot be fetched.
-const nameInk = new Map(), nameGot = new Map();
+const nameInk = new Map(), nameGot = new Map(), NAME_H = .07;   // (the name's frame to the page's width)
 const getName = (s) => {
   if (!nameGot.has(s)) nameGot.set(s, fetch(`surah-names/${pad(s)}.svg${VQ}`).then((r) => { if (!r.ok) throw new Error("name " + s); return r.text(); })
     .then((t) => { if (!/^<svg [^>]*><path [^>]*\/><\/svg>\s*$/.test(t)) throw new Error("name " + s); nameInk.set(s, t.replace("<svg ", '<svg aria-hidden="true" ')); return nameInk.get(s); })
@@ -1775,6 +1775,9 @@ function pageShell(n, artH, artW) {
   if (n > meta.last) { el.classList.add("blank"); el.style.height = Math.round(artH + FURN) + "px"; return el; }
   const pm = pageMeta(n), s = pm.surahs[0];
   el.dataset.page = n; el.classList.add(n % 2 ? "rt" : "lt");   // odd pages sit on the right of the open mushaf
+  // The drawn name at the head follows the page's own writing: a share of the page's width, so it stands the same beside the
+  // lines of a small page and of a large one (Ahmad, 23 Dec 2026: at 40 high it stood larger than the page's writing)
+  el.style.setProperty("--name-h", Math.round(Math.min(render.fit ? 32 : 40, Math.max(18, (artW || artH * RATIO) * NAME_H))) + "px");
   // The page's bookmark sits by the spine: beside the juz on a right-hand page, beside the surah's name on a left-hand one (Ahmad)
   const mark = `<button type="button" class="pmark" data-pmark="${n}" aria-pressed="false" aria-label="علامة على الصفحة" title="ضع علامة على هذه الصفحة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v17l-5-3.8-5 3.8z"/></svg></button>`;
   const sur = `<button type="button" data-surah="${s}" title="مشروعات السورة">${surahName(s)}</button>`, juz = `الجزء ${ar(pm.juz)}`;
