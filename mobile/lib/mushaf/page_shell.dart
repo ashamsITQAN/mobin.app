@@ -108,19 +108,19 @@ class PageShell extends StatelessWidget {
     final head = TextStyle(fontFamily: 'Amiri', fontSize: 18, color: colors.headInk);
     // (the browser sets this writing one point lower in its line than Flutter does: the 2 points above even it out)
     // (open in the window, the name stands on the accent's tint, in the accent colour: .head button.sel)
-    final surah = own(
+    Widget surahAt(double artWidth) => own(
       GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onSurah,
         child: DecoratedBox(
           decoration: BoxDecoration(color: lit.head ? colors.tintStrong : null, borderRadius: BorderRadius.circular(6)),
-          // (drawn, the name is 32 high in the head's 34: body.fit .head button.drawn)
+          // (drawn, the name follows the page's width, 32 at most in the head's 34: pageShell's --name-h)
           child: HeadName(
             source: source,
             surah: pm.surahs.first,
             written: meta.surahName(pm.surahs.first),
             style: lit.head ? head.copyWith(color: colors.accent) : head,
-            height: 32,
+            height: headNameHeight(artWidth, fit: true),
             drawnPadding: const EdgeInsets.symmetric(horizontal: 6),
             writtenPadding: const EdgeInsets.only(left: 8, right: 8, top: 2),
             writtenShift: headShift,
@@ -165,6 +165,7 @@ class PageShell extends StatelessWidget {
           builder: (context, box) {
             final page = snap.data;
             final layout = page == null ? null : PageLayout.fit(page, box.maxWidth - 2 * side - 6, room);
+            final surah = surahAt(box.maxWidth - 2 * side - 6);
             face?.show(page, layout);
             return Stack(
               children: [
@@ -324,13 +325,13 @@ class BoxedPage extends StatelessWidget {
         onTap: onSurah,
         child: DecoratedBox(
           decoration: BoxDecoration(color: lit.head ? colors.tintStrong : null, borderRadius: BorderRadius.circular(6)),
-          // (drawn, the name is 40 high: .head button.drawn)
+          // (drawn, the name follows the page's width, 40 at most: pageShell's --name-h)
           child: HeadName(
             source: source,
             surah: pm.surahs.first,
             written: meta.surahName(pm.surahs.first),
             style: lit.head ? head.copyWith(color: colors.accent) : head,
-            height: 40,
+            height: headNameHeight(artHeight * ratio, fit: false),
             drawnPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             // (the browser sets this writing half a point lower in its line than Flutter does)
             writtenPadding: const EdgeInsets.fromLTRB(8, 5, 8, 4),
@@ -527,6 +528,11 @@ class BoxedPage extends StatelessWidget {
     );
   }
 }
+
+/// How high the drawn name stands at the head of a page whose drawing is [artWidth] wide: 7% of that width, so it stands
+/// the same beside the lines of a small page and of a large one, between 18 and 40 (32 in a phone's head of 34). The web
+/// app's --name-h (Ahmad, 23 Dec 2026: at a fixed 40 the name stood larger than the page's own writing beside two pages).
+double headNameHeight(double artWidth, {required bool fit}) => (artWidth * .07).roundToDouble().clamp(18, fit ? 32 : 40).toDouble();
 
 /// The surah's name at the head of a page (the web app's headName): as the mushaf draws it, [height] high and in the
 /// head's colour, where the app holds the drawings; the written name where it holds none or cannot read this one. While a

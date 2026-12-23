@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobin/app.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
+import 'package:mobin/mushaf/page_shell.dart';
 import 'package:mobin/mushaf/page_source.dart';
 import 'package:mobin/mushaf/svg_pages.dart';
 
@@ -48,7 +49,7 @@ void main() {
     expect(() => oneOutline('<html>not found</html>'), throwsFormatException);
   });
 
-  testWidgets('the head carries the drawn name, 32 high in a phone\'s head, and says the written one', (tester) async {
+  testWidgets('the head carries the drawn name, as high as the page\'s width asks, and says the written one', (tester) async {
     final handle = tester.ensureSemantics();
     await pumpApp(tester, page: 2, source: _pages());
     await tester.pumpAndSettle();
@@ -57,12 +58,20 @@ void main() {
     expect(find.text('سورة البقرة'), findsNothing, reason: 'the written name gives its place to the drawing');
     expect(find.bySemanticsLabel('سورة البقرة'), findsWidgets);
     final box = tester.getSize(find.descendant(of: drawn, matching: find.byType(CustomPaint)));
-    expect(box.height, 32);
-    expect(box.width, closeTo(32 * oneOutline(_name(2)).width / 23.654, .01));
+    expect(box.height, 26, reason: '7% of the page\'s width (376), as the web app\'s --name-h');
+    expect(box.width, closeTo(26 * oneOutline(_name(2)).width / 23.654, .01));
     final head = tester.getRect(find.byKey(const ValueKey('page-head'))), at = tester.getRect(drawn);
     expect(at.top, greaterThanOrEqualTo(head.top));
     expect(at.bottom, lessThanOrEqualTo(head.bottom));
     handle.dispose();
+  });
+
+  test('the drawn name follows the page\'s width, within the head', () {
+    expect(headNameHeight(376, fit: true), 26); // a phone of 390
+    expect(headNameHeight(434, fit: false), 30); // two pages on a laptop
+    expect(headNameHeight(700, fit: false), 40);
+    expect(headNameHeight(700, fit: true), 32);
+    expect(headNameHeight(200, fit: false), 18);
   });
 
   testWidgets('with no drawing for a surah the written name stands, seen', (tester) async {
