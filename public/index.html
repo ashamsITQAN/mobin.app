@@ -555,6 +555,8 @@ body.fit:not(.ts-on):not(:has(#player:not([hidden]))) #dock{bottom:calc(46px + e
 @media (min-width:701px){.bar .btn.findp{flex:none;width:128px}}   /* a computer: the box gave one square and its gap to the index beside it (Ahmad, Dec 2026) */   /* the search box stands as tall as the tools beside it */
 .bar #sync-chip:not([hidden]){height:42px;padding:0 10px;flex:none}   /* the sync tool keeps its word beside the symbol on a wide screen */
 @media (max-width:620px){.bar #sync-chip:not([hidden]){width:46px;padding:0;justify-content:center}}@media (max-width:366px){.bar #sync-chip:not([hidden]){width:40px;height:38px}}   /* where the word is hidden, a square like the rest */
+/* a phone: the squares give a little before any is pushed off the left edge; and while the sync tool shows (eight tools, not seven) the sides and gaps close up (Ahmad's S23 Ultra, 24 Dec 2026) */
+@media (max-width:480px){.bar :is(.btn.ico:not(.findp),#sync-chip,.dockb):not([hidden]){flex:0 1 auto !important;min-width:0}body>.bar:has(#sync-chip:not([hidden])){padding-inline:8px;gap:4px}}
 @media (max-width:366px){.bar .dockb svg{width:26px;height:26px}}
 @media (pointer:coarse){   /* on a screen one touches they come and go with a tap; with a mouse they stay */
   #dock{opacity:0;pointer-events:none;transition:opacity .16s}
