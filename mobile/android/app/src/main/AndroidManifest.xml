@@ -8,6 +8,8 @@
     <!-- The plans' reminders (flutter_local_notifications): shown at the reader's time, and set again after a restart. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- «حفظ في الجهاز» of a video: asked only by Android 9 and before; later ones need nothing. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <application
         android:label="${appName}"
         android:name="${applicationName}"

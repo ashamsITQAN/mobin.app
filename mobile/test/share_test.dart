@@ -29,6 +29,14 @@ class FakeSender implements Sender {
     return 'shared';
   }
 
+  final kept = <String>[];
+  bool mayKeep = true;
+  @override
+  Future<bool> keepVideo(Uint8List bytes, String name) async {
+    if (mayKeep) kept.add(name);
+    return mayKeep;
+  }
+
   final printed = <(String, String)>[];
   @override
   Future<void> printDoc(String html, String name) async => printed.add((html, name));

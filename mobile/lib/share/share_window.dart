@@ -3,9 +3,12 @@
 // copied. On a phone what is made goes to the phone's own sheet of sharing (the web app's deliver() on a handheld).
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:gal/gal.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
@@ -24,6 +27,9 @@ import 'share_video.dart';
 /// phone's print window on a document ([printDoc]), where it is saved as a PDF.
 abstract class Sender {
   Future<String> send(Uint8List bytes, String name, String mime, {String? text});
+
+  /// Keeps a video among the phone's own pictures and videos; false when the reader does not allow it.
+  Future<bool> keepVideo(Uint8List bytes, String name);
   Future<void> printDoc(String html, String name);
 }
 
@@ -38,6 +44,22 @@ class PhoneSender implements Sender {
       ),
     );
     return r.status == ShareResultStatus.dismissed ? 'cancelled' : 'shared';
+  }
+
+  @override
+  Future<bool> keepVideo(Uint8List bytes, String name) async {
+    if (!await Gal.hasPermission() && !await Gal.requestPermission()) return false;
+    final f = File('${(await getTemporaryDirectory()).path}/$name');
+    try {
+      await f.writeAsBytes(bytes, flush: true);
+      await Gal.putVideo(f.path);
+      return true;
+    } on GalException catch (e) {
+      if (e.type == GalExceptionType.permissionDenied) return false;
+      rethrow;
+    } finally {
+      if (await f.exists()) await f.delete();
+    }
   }
 
   // (the page made by the phone's own web view, as the browser makes it on the web; the document carries its margins.
@@ -58,6 +80,8 @@ class NoSender implements Sender {
   const NoSender();
   @override
   Future<String> send(Uint8List bytes, String name, String mime, {String? text}) async => 'cancelled';
+  @override
+  Future<bool> keepVideo(Uint8List bytes, String name) async => false;
   @override
   Future<void> printDoc(String html, String name) async {}
 }
@@ -161,6 +185,26 @@ class ShareWindowState extends State<ShareWindow> {
 
   /// The video being made: how far it is (none: nothing is being made).
   double? busy;
+
+  /// The video made and its name, held while the reader chooses: shared, kept in the phone, or both (Ahmad, 24 Dec 2026:
+  /// it went straight out to WhatsApp, which made it small, and could not be kept). And what came of the last choice.
+  (Uint8List, String)? made;
+  String madeMsg = '';
+
+  Future<void> _madeDo(Future<String> Function(Uint8List bytes, String name) act) async {
+    final v = made;
+    if (v == null) return;
+    var said = '';
+    try {
+      said = await act(v.$1, v.$2);
+    } catch (_) {
+      said = 'تعذّر ذلك. حاول مرة أخرى.';
+    }
+    if (mounted) setState(() => madeMsg = said);
+  }
+
+  void _shareMade() => unawaited(_madeDo((b, n) async => await widget.sender.send(b, n, 'video/mp4') == 'shared' ? 'تمت المشاركة.' : ''));
+  void _keepMade() => unawaited(_madeDo((b, n) async => await widget.sender.keepVideo(b, n) ? 'حُفظ الفيديو في معرض الصور والفيديو بجهازك.' : 'لم يُحفظ: اسمح لـ«مبين» بالحفظ في الصور من إعدادات الجهاز.'));
 
   Future<void> _rvFill() async {
     final d = doc, r = d?.range, list = widget.reciters, ok = widget.video != null && r != null && r.lines <= rangePngLines;
@@ -269,8 +313,13 @@ class ShareWindowState extends State<ShareWindow> {
           final bytes = await make(d, who, (f) {
             if (mounted) setState(() => busy = f);
           });
-          if (mounted) setState(() => busy = null);
-          return done(await widget.sender.send(bytes, who != null ? '${d.name}-r$who.mp4' : '${d.name}.mp4', 'video/mp4'));
+          if (mounted) {
+            setState(() {
+              msg = madeMsg = '';
+              made = (bytes, who != null ? '${d.name}-r$who.mp4' : '${d.name}.mp4');
+            });
+          }
+          return;
         } finally {
           if (mounted) setState(() => busy = null);
         }
@@ -315,10 +364,10 @@ class ShareWindowState extends State<ShareWindow> {
     }
   }
 
-  /// While a video is made, over the window (#shr-busy): what is being done and how far it is.
-  Widget _busy(double f) => Positioned.fill(
+  /// A small card over the window, which waits under it.
+  Widget _over(String key, String label, List<Widget> parts) => Positioned.fill(
     child: ColoredBox(
-      key: const ValueKey('shr-busy'),
+      key: ValueKey(key),
       color: c.panel.withValues(alpha: .7),
       child: Center(
         child: Padding(
@@ -334,52 +383,101 @@ class ShareWindowState extends State<ShareWindow> {
             ),
             child: Semantics(
               liveRegion: true,
-              label: 'جارٍ صنع الفيديو',
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: 30,
-                    height: 30,
-                    child: CircularProgressIndicator(strokeWidth: 3, color: c.accent, backgroundColor: c.accent.withValues(alpha: .25)),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'جارٍ صنع الفيديو',
-                    textAlign: TextAlign.center,
-                    style: _ui.copyWith(fontSize: 18, height: 1.5, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 8),
-                  Text('إنتاج ملف الفيديو', textAlign: TextAlign.center, style: _ui.copyWith(fontSize: 14.5, height: 1.5)),
-                  const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(5),
-                    child: Container(
-                      height: 10,
-                      color: c.accent.withValues(alpha: .18),
-                      alignment: AlignmentDirectional.centerStart,
-                      child: FractionallySizedBox(
-                        widthFactor: f.clamp(0, 1),
-                        child: ColoredBox(color: c.accent, child: const SizedBox.expand()),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text('${ar((f * 100).floor().clamp(0, 100))}٪', key: const ValueKey('shr-busy-num'), style: _ui.copyWith(fontSize: 15, height: 1.5)),
-                  const SizedBox(height: 8),
-                  Text(
-                    'لا تغلق النافذة ولا تنتقل إلى تطبيق آخر حتى ينتهي.',
-                    textAlign: TextAlign.center,
-                    style: _ui.copyWith(fontSize: 12.5, height: 1.5, color: c.muted),
-                  ),
-                ],
-              ),
+              label: label,
+              explicitChildNodes: true,
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: parts),
             ),
           ),
         ),
       ),
     ),
   );
+
+  /// The video is ready: where it goes.
+  Widget _ready() => _over('shr-made', 'الفيديو جاهز', [
+    Text(
+      'الفيديو جاهز',
+      textAlign: TextAlign.center,
+      style: _ui.copyWith(fontSize: 18, height: 1.5, fontWeight: FontWeight.w600),
+    ),
+    const SizedBox(height: 12),
+    _madeWay('keep', 'حفظ في الجهاز', _keepMade),
+    const SizedBox(height: 8),
+    _madeWay('send', 'مشاركة', _shareMade),
+    const SizedBox(height: 8),
+    _madeWay('done', 'إغلاق', () => setState(() => made = null)),
+    const SizedBox(height: 10),
+    Text(
+      madeMsg.isNotEmpty ? madeMsg : 'لأوضح صورة في واتساب: احفظ الفيديو، ثم أرسله من داخل واتساب بعد اختيار HD.',
+      key: const ValueKey('shr-made-msg'),
+      textAlign: TextAlign.center,
+      style: _ui.copyWith(fontSize: 12.5, height: 1.5, color: madeMsg.isNotEmpty ? c.ink : c.muted),
+    ),
+  ]);
+
+  Widget _madeWay(String id, String name, VoidCallback onTap) => Semantics(
+    button: true,
+    label: name,
+    excludeSemantics: true,
+    child: GestureDetector(
+      key: ValueKey('shr-made-$id'),
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: c.paper,
+          border: Border.all(color: c.line),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          name,
+          textAlign: TextAlign.center,
+          style: _ui.copyWith(fontSize: 15, height: 1.5, fontWeight: FontWeight.w600),
+        ),
+      ),
+    ),
+  );
+
+  /// While a video is made, over the window (#shr-busy): what is being done and how far it is.
+  Widget _busy(double f) => _over('shr-busy', 'جارٍ صنع الفيديو', [
+    Center(
+      child: SizedBox(
+        width: 30,
+        height: 30,
+        child: CircularProgressIndicator(strokeWidth: 3, color: c.accent, backgroundColor: c.accent.withValues(alpha: .25)),
+      ),
+    ),
+    const SizedBox(height: 8),
+    Text(
+      'جارٍ صنع الفيديو',
+      textAlign: TextAlign.center,
+      style: _ui.copyWith(fontSize: 18, height: 1.5, fontWeight: FontWeight.w600),
+    ),
+    const SizedBox(height: 8),
+    Text('إنتاج ملف الفيديو', textAlign: TextAlign.center, style: _ui.copyWith(fontSize: 14.5, height: 1.5)),
+    const SizedBox(height: 8),
+    ClipRRect(
+      borderRadius: BorderRadius.circular(5),
+      child: Container(
+        height: 10,
+        color: c.accent.withValues(alpha: .18),
+        alignment: AlignmentDirectional.centerStart,
+        child: FractionallySizedBox(
+          widthFactor: f.clamp(0, 1),
+          child: ColoredBox(color: c.accent, child: const SizedBox.expand()),
+        ),
+      ),
+    ),
+    const SizedBox(height: 8),
+    Text('${ar((f * 100).floor().clamp(0, 100))}٪', key: const ValueKey('shr-busy-num'), textAlign: TextAlign.center, style: _ui.copyWith(fontSize: 15, height: 1.5)),
+    const SizedBox(height: 8),
+    Text(
+      'لا تغلق النافذة ولا تنتقل إلى تطبيق آخر حتى ينتهي.',
+      textAlign: TextAlign.center,
+      style: _ui.copyWith(fontSize: 12.5, height: 1.5, color: c.muted),
+    ),
+  ]);
 
   TextStyle get _ui => TextStyle(fontFamily: windowFace, color: c.ink, fontWeight: FontWeight.w400);
 
@@ -696,6 +794,7 @@ class ShareWindowState extends State<ShareWindow> {
               ],
             ),
             if (busy case final f?) _busy(f),
+            if (made != null) _ready(),
           ],
         ),
       ),
