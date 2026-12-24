@@ -546,6 +546,7 @@ body.fit:not(.ts-on):not(:has(#player:not([hidden]))) #dock{bottom:calc(46px + e
 .bar .dockb svg{width:30px;height:30px;flex:none}   /* larger symbols in the same buttons (Ahmad) */
 .bar :is(.btn.ico:not(.findp):not(#sync-chip),.dockb):not([hidden]){width:46px;height:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}   /* one square size for every tool of the bar */
 @media (max-width:366px){.bar :is(.btn.ico:not(.findp):not(#sync-chip),.dockb):not([hidden]){width:40px;height:38px}}
+.bar #marks-go span{display:none}
 .bar .btn.findp{height:42px}
 @media (min-width:701px){.bar .btn.findp{flex:none;width:128px}}   /* a computer: the box gave one square and its gap to the index beside it (Ahmad, Dec 2026) */   /* the search box stands as tall as the tools beside it */
 .bar #sync-chip:not([hidden]){height:42px;padding:0 10px;flex:none}   /* the sync tool keeps its word beside the symbol on a wide screen */
@@ -1079,13 +1080,13 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 })();
 </script>
 <header class="bar">
-  <h1>مبين – القرآن الكريم</h1>
-  <span class="chip">نسخة تجريبية</span>
+  <h1>تطبيق مبين</h1>
   <span class="grow"></span>
   <button type="button" id="sync-chip" class="btn ico" hidden title="المزامنة مع Google Drive تحتاج ضغطة" aria-label="مزامنة"><svg viewBox="0.71 0.71 22.59 22.59" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4.5v4.2h-4.2"/></svg><span>مزامنة</span></button>
   <button type="button" id="bar-idx" class="btn ico" aria-label="الفهرس" title="الفهرس"><svg viewBox="0.69 0.64 22.73 22.73" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h11"/><circle cx="19.5" cy="6" r=".6"/><circle cx="19.5" cy="12" r=".6"/><circle cx="19.5" cy="18" r=".6"/></svg></button>
   <button type="button" id="full-open" class="btn ico" aria-label="ملء الشاشة" title="ملء الشاشة"><svg viewBox="0.71 0.71 22.59 22.59" aria-hidden="true"><path class="fo-in" d="M4 9.5V4h5.5M20 9.5V4h-5.5M4 14.5V20h5.5M20 14.5V20h-5.5"/><path class="fo-out" d="M9.5 4v5.5H4M14.5 4v5.5H20M9.5 20v-5.5H4M14.5 20v-5.5H20"/></svg></button>
   <button type="button" id="find-open" class="btn ico findp" aria-label="البحث والتنقل" title="البحث، والتنقل بين الصفحات والسور"><svg viewBox="0.5 0.5 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span>بحث وتنقّل</span></button>
+  <button type="button" id="marks-go" class="btn ico" aria-label="علاماتي" title="علاماتي: علامة الصفحة وعلامات الحفظ والقراءة والمراجعة"><svg viewBox="1 1 22 22" aria-hidden="true"><path d="M5.5 7.5h9.5v13.5l-4.75-3.6-4.75 3.6z"/><path d="M9 4h9.5v13.5"/></svg><span>علاماتي</span></button>
   <button type="button" id="theme-go" class="btn ico" aria-label="الوضع الليلي" title="التبديل بين الوضع الليلي والنهاري"><svg viewBox="1.43 0.83 21.74 21.74" aria-hidden="true"><path class="moon" d="M20 14.500A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></g></svg></button>
   <button type="button" id="set-open" class="btn ico" aria-label="الإعدادات" title="الإعدادات"><svg viewBox="-2.4 -2.4 28.8 28.8" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.900 2.900l-.1-.1a1.7 1.7 0 0 0-1.800-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.3l-.1.1a2 2 0 1 1-2.900-2.900l.1-.1a1.700 1.700 0 0 0 .3-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.800l-.1-.1a2 2 0 1 1 2.900-2.900l.1.1a1.700 1.700 0 0 0 1.800.3h.1a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.3l.1-.1a2 2 0 1 1 2.900 2.900l-.1.1a1.700 1.700 0 0 0-.3 1.800v.1a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z"/></svg></button>
 </header>
@@ -1142,7 +1143,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 <div id="tour" hidden><div id="tour-ring"></div><div id="tour-box" role="dialog" aria-live="polite"><p id="tour-text"></p><div class="tour-nav"><span id="tour-n"></span><button type="button" id="tour-skip" class="btn">تخطٍّ</button><button type="button" id="tour-next" class="btn main">التالي</button></div></div></div>
 <div id="dock" aria-label="أدوات القراءة">
   <button type="button" id="me-open" class="dockb" aria-label="مساحتي: خططي وأهدافي ونشاطي وعلاماتي وتعليقاتي" title="مساحتي"><svg viewBox="0.99 1.19 22.02 22.02" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.500 20a7.500 7.500 0 0 1 15 0"/></svg><span>مساحتي</span></button>
-  <button type="button" id="hifz-open" class="dockb" aria-label="الحفظ" title="الحفظ: التلقين والترديد"><svg viewBox="-1.55 -2.66 27.11 27.11" aria-hidden="true"><path d="M12 5.500a3 3 0 0 0-5.600-1.500A3.200 3.200 0 0 0 4 8.500a3.500 3.500 0 0 0-.500 5.500A3.400 3.400 0 0 0 7 18.500a3 3 0 0 0 5-1.500z"/><path d="M12 5.500a3 3 0 0 1 5.600-1.500A3.200 3.200 0 0 1 20 8.500a3.500 3.500 0 0 1 .500 5.500 3.400 3.400 0 0 1-3.500 4.500 3 3 0 0 1-5-1.500z"/><path d="M8.500 9.500a2.500 2.500 0 0 0 3.500 2M15.500 9.500a2.500 2.500 0 0 1-3.500 2M7.500 14.500a2.500 2.500 0 0 1 2-1.500M16.500 14.500a2.500 2.500 0 0 0-2-1.500"/></svg><span>تلقين</span></button>
+  <button type="button" id="hifz-open" class="dockb" aria-label="الحفظ" title="الحفظ: التلقين والترديد"><svg viewBox="0.25 0.75 23.5 23.5" aria-hidden="true"><path d="M13.6 17.4c-1.3.9-3.1.7-4.1-.4-1.5.5-3.2-.3-3.7-1.8-1.6-.2-2.8-1.7-2.5-3.3-.9-1.2-.7-2.9.5-3.8 0-1.7 1.4-3 3-3 .9-1.5 2.8-2 4.3-1.2 1.4-1 3.4-.8 4.5.5 1.7-.2 3.3 1 3.6 2.7 1.4.7 2 2.4 1.4 3.8.7 1.4.2 3.1-1.1 3.9"/><path d="M14.4 17.7c.3 1.6 1.7 2.7 3.3 2.6 1.9-.1 3.2-1.8 2.9-3.6-.1-.8-.5-1.4-1.1-1.9M12.6 17.9c.3 1.3.9 2.5 1.9 3.4M16 18.3h3"/><path d="M7.8 8.4c1.3-.7 2.9-.2 3.6 1.1M14.2 6.8c-.9 1.1-.7 2.7.4 3.6M6.8 12.8c1.1-.9 2.7-.8 3.7.2.9-.9 2.3-1.1 3.4-.4M16.5 11.5c1.1-.3 2.2.1 2.9 1"/></svg><span>تلقين</span></button>
   <button type="button" id="ts-go" class="dockb" aria-pressed="false" aria-label="تسميع" title="التسميع: اقرأ والتطبيق يتابعك ويُظهر ما قرأت"><svg viewBox="-0.71 -0.71 25.41 25.41" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.500 6.500 0 0 0 13 0M12 17.500V21M8.500 21h7"/></svg><span>تسميع</span></button>
 </div>
 <div id="veil" hidden></div>
@@ -1482,7 +1483,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <button class="sh-close sh-help" id="ac-help" type="button" aria-label="تلميحات هذا القسم" title="تلميحات هذا القسم">؟</button>
     <button class="sh-close" id="ac-close" type="button" aria-label="إغلاق">×</button>
   </div>
-  <div class="tabs" id="ac-tabs" role="tablist"><button type="button" role="tab" data-v="home">نظرة عامة</button><button type="button" role="tab" data-v="goals">الخطط والأهداف</button><button type="button" role="tab" data-v="log">الجلسات</button><button type="button" role="tab" data-v="khatma">الختمة</button><button type="button" role="tab" data-v="hifz">الحفظ</button><button type="button" role="tab" data-v="stats">الإحصائيات</button><button type="button" role="tab" data-v="marks">علاماتي</button><button type="button" role="tab" data-v="notes">تعليقاتي</button></div>
+  <div class="tabs" id="ac-tabs" role="tablist"><button type="button" role="tab" data-v="marks">علاماتي</button><button type="button" role="tab" data-v="home">نظرة عامة</button><button type="button" role="tab" data-v="goals">الخطط والأهداف</button><button type="button" role="tab" data-v="log">الجلسات</button><button type="button" role="tab" data-v="khatma">الختمة</button><button type="button" role="tab" data-v="hifz">الحفظ</button><button type="button" role="tab" data-v="stats">الإحصائيات</button><button type="button" role="tab" data-v="notes">تعليقاتي</button></div>
   <div class="sh-body" id="ac-body"></div>
 </section>
 
@@ -1547,7 +1548,7 @@ let dockOn = false, dockTimer;   // the three tools that float on a phone (setDo
 // The three tools (my space, memorising, recitation) stand in the top bar everywhere. On a phone the search box leaves
 // the bar and becomes one floating button, "search and navigate", at the foot of the screen, near the thumb and the
 // keyboard, which opens the panel that rises from the foot (Ahmad, Nov 2026). On a tablet or a computer it stays in the bar.
-const phoneTools = matchMedia("(max-width:700px)");
+const phoneTools = matchMedia("(max-width:700px)"), tightBar = matchMedia("(max-width:339px)");   // seven tools of 40 with their gaps need 336
 function placeTools() {
   const dock = document.getElementById("dock"), bar = document.querySelector("header.bar"), anchor = document.getElementById("sync-chip"), find = document.getElementById("find-open");
   ["me-open", "hifz-open", "ts-go"].forEach((i) => bar.insertBefore(document.getElementById(i), anchor));
@@ -1555,9 +1556,11 @@ function placeTools() {
   bar.insertBefore(document.getElementById("bar-idx"), document.getElementById("full-open"));   // on a phone the index takes that place: full screen is a swipe there
   if (phoneTools.matches) { dock.append(find); find.className = "dockb"; }
   else { bar.insertBefore(find, document.getElementById("theme-go")); find.className = "btn ico findp"; bar.insertBefore(document.getElementById("bar-idx"), find); }
+  const mk = document.getElementById("marks-go");   // "my marks" stands in the bar before day/night; where seven tools do not fit it floats above the search (Ahmad, Dec 2026)
+  if (tightBar.matches) { dock.insertBefore(mk, find); mk.className = "dockb"; } else { bar.insertBefore(mk, document.getElementById("theme-go")); mk.className = "btn ico"; }
   dock.hidden = !phoneTools.matches;
 }
-phoneTools.addEventListener("change", placeTools);
+phoneTools.addEventListener("change", placeTools); tightBar.addEventListener("change", placeTools);
 const $ = (s, r = document) => r.querySelector(s);
 // a number as typed, whichever digits the keyboard gives (0-9, ٠-٩, ۰-۹)
 const num = (v) => +String(v).replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x6f0).replace(/[^0-9]/g, "");
@@ -3748,8 +3751,11 @@ function act(a) {
 const lkOf = () => rawAct.lk || (rawAct.lk = { n: 0, done: [], last: -1, t: 0 });
 // Carry on where each khatma stopped (Ahmad, 8 Dec 2026): reading goes back to the page with recitation open and the
 // words shown, reciting the same with them hidden, listening plays from there. The next ayah after the last one.
+const RESUME_MARK = { read: ["read", "أكمل التلاوة"], rev: ["rev", "أكمل المراجعة"], mem: ["hifz", "أكمل الحفظ"] };   // with no plan, each of the three carries on from its ayah mark (Ahmad, Dec 2026: one button for each activity)
+const resumeMark = (kind) => { const r = RESUME_MARK[kind]; return r && !planOf(kind) && marks[r[0]] ? marks[r[0]] : null; };
 const RESUME = { read: ["book", "أكمل ورد التلاوة"], voice: ["mic", "أكمل الختمة الصوتية"], listen: ["ear", "أكمل السماع"], hifz: ["brain", "أكمل التسميع"], rev: ["brain", "أكمل ورد المراجعة"], mem: ["ear", "أكمل ورد الحفظ"] };
 function resumeG(kind, rows) {
+  if (resumeMark(kind)) return gOf(resumeMark(kind).key);
   if (kind === "read" || kind === "rev" || kind === "mem" || (kind === "voice" && planOf("voice"))) { const pl = planOf(kind), i = pl ? planCur(pl) : -1; return i >= 0 ? pl.segs[i][0] : -1; }   // (the recorded khatma with a plan: its wird)
   if (kind === "hifz") { const x = acSessions().find((y) => y.k === "h"); return x ? (x.r[x.r.length - 1][1] + 1) % rows.length : -1; }
   const K = kind === "listen" ? rawAct.lk : rawAct.kh; return K && K.last >= 0 ? (K.last + 1) % rows.length : -1;   // voice: the reading followed by voice
@@ -3757,8 +3763,10 @@ function resumeG(kind, rows) {
 function resumeBtn(kind, g, rows) {
   const [ic, t] = RESUME[kind], [su, a, pg] = rows[g], b = document.createElement("button"); b.type = "button"; b.className = "resume";
   b.innerHTML = `<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${WL_ICONS[ic]}</svg></span><span class="tx"><b></b><small></small></span><span class="chev" aria-hidden="true">‹</span>`;
-  b.querySelector("b").textContent = t; b.querySelector("small").textContent = `${surahName(su)} · الآية ${ar(a)} · ص ${ar(pg)}`;
+  const mark = resumeMark(kind);
+  b.querySelector("b").textContent = mark ? RESUME_MARK[kind][1] : t; b.querySelector("small").textContent = `${surahName(su)} · الآية ${ar(a)} · ص ${ar(pg)}`;
   b.addEventListener("click", async () => {
+    if (mark) { jump(mark.page, mark.key); return; }
     if (kind === "rev" || kind === "mem" || (kind === "voice" && planOf("voice"))) { const pl = planOf(kind); if (pl && planCur(pl) >= 0) planGo(pl, planCur(pl)); return; }
     if (kind === "listen") { close(); startSession({ ...hz, surah: su, from: a, to: meta.surahs[su].ayahs, mode: "listen", hide: false, listen: true }); return; }
     await jump(pg, su + ":" + a); if (kind === "read") return; tsHide = kind === "hifz"; tsClasses(); if (!FOL.on) folStart();
@@ -4517,8 +4525,7 @@ function spaceRows(tab) {
   if (tab === "home") {
     out.push(card("", acEl("small", "", "اليوم: " + fmtDate(Date.now()))));
     // 1) carry on
-    const rd = marks.read, gos = spaceDb ? Object.keys(RESUME).map((k) => [k, resumeG(k, spaceDb)]).filter(([, g]) => g >= 0).map(([k, g]) => resumeBtn(k, g, spaceDb)) : [];
-    if (!gos.length && rd) { const go = acEl("button", "btn main", `أكمل من علامة القراءة: ${surahName(rd.key.split(":")[0])} ${ar(rd.key.split(":")[1])}`); go.type = "button"; go.addEventListener("click", () => jump(rd.page, rd.key)); gos.push(go); }
+    const gos = spaceDb ? Object.keys(RESUME).map((k) => [k, resumeG(k, spaceDb)]).filter(([, g]) => g >= 0).map(([k, g]) => resumeBtn(k, g, spaceDb)) : [];
     if (gos.length) out.push(card("أكمل من حيث توقفت", ...gos));
     // 2) goals
     const h = acEl("h4", "", "الأهداف"), all = acEl("button", "btn", goals.length ? "إدارة الأهداف" : "أضف هدفًا"); all.type = "button"; all.addEventListener("click", () => meGo("goals")); h.append(all);
@@ -4607,7 +4614,8 @@ function paintIndex(into, tab) {   // into, tab: one of my own lists (marks, not
   const none = (t) => { const li = document.createElement("li"); li.className = "empty"; li.textContent = t; return [li]; };
   if (T === "marks") {
     rows = KINDS.filter(([k]) => marks[k]).map(([k, letter, name]) => { const m = marks[k], li = row(letter, "علامة " + name, at(m.key) + " · " + fmtDate(m.t), m.page, false, () => jump(m.page, m.key)); li.querySelector(".n").className = "n bm bm-" + k; li.querySelector(".n").style.cssText = "position:static;transform:none;justify-self:center"; return li; });
-    if (!rows.length) rows = none("لا علامات بعد. المس رقم آية في المصحف، ثم اختر علامة الحفظ أو القراءة أو المراجعة.");
+    if (marks.page) { const m = marks.page, li = row("", "علامة الصفحة", pageSurah(m.page) + " · " + fmtDate(m.t), m.page, m.page === cur, () => jump(m.page)), n = li.querySelector(".n"); n.textContent = "▮"; n.className = "n bm bm-page"; n.style.cssText = "position:static;transform:none;justify-self:center"; rows.unshift(li); }   // the page's ribbon, first (Ahmad, Dec 2026: it showed only in the settings)
+    if (!rows.length) rows = none("لا علامات بعد. المس رقم آية في المصحف، ثم اختر علامة الحفظ أو القراءة أو المراجعة. ولعلامة الصفحة اضغط الشريط في رأس الصفحة.");
   } else if (T === "notes") {
     const tagsNow = allTags(); if (noteTag && !tagsNow.some(([t]) => t === noteTag)) noteTag = "";
     rows = sortedNotes().filter((k) => !noteTag || (notes[k].tags || []).includes(noteTag)).map((k) => { const v = notes[k], li = row(LEVELS[k.split(":")[0]], (v.title ? v.title + " — " : "") + noteWhere(k), fmtDate(v.u) + (v.t ? " · " + (v.t.length > 80 ? v.t.slice(0, 80) + "…" : v.t) : "") + (v.tags && v.tags.length ? " · " + v.tags.map((t) => "#" + t).join(" ") : ""), v.page, false, () => openNote(k)); const b = li.querySelector("button"); b.classList.add("ncol"); b.style.setProperty("--nhl", noteColor(v)); return li; });
@@ -4666,6 +4674,7 @@ function paintIndex(into, tab) {   // into, tab: one of my own lists (marks, not
   if (on) on.scrollIntoView({ block: "center" }); else list.scrollTop = 0;
 }
 $("#me-open").addEventListener("click", () => openActivity());
+$("#marks-go").addEventListener("click", () => { acTab = "marks"; openActivity(); });   // the marks are used often: one press from the bar (Ahmad, Dec 2026)
 $("#bar-idx").addEventListener("click", () => $("#idx-open").click());
 $("#idx-open").addEventListener("click", () => { findBox.hidden = true; ctx = null; show(sheet, false); show(settings, false); applySelection(); show(indexBox, true); $("#idx-num").value = cur; $("#idx-sura").dataset.set = ""; idxGo(); paintIndex(); });
 $("#idx-close").addEventListener("click", close);
@@ -6717,6 +6726,7 @@ function appTour(tries) {
     ["#me-open", "مساحتي: أكمل من حيث توقفت، وخططك وأهدافك ونشاطك وعلاماتك وتعليقاتك."],
     ["#ts-go", "التسميع: اقرأ بصوتك والتطبيق يتابعك ويُظهر ما قرأت."],
     ["#hifz-open", "تلقين الحفظ بالتكرار المتقاطع: يكرّر القارئ المقطع ويصله بما قبله وأنت تردّد."],
+    ["#marks-go", "علاماتي: علامة الصفحة وعلامات الحفظ والقراءة والمراجعة، وتنتقل إلى أيٍّ منها بضغطة."],
     ["#theme-go", "الوضع الليلي والنهاري."],
     ["#full-open", "ملء الشاشة: المصحف وحده. وفيه تُظهر الشريط العلوي بلمسة على الصفحة (أو بتحريك الفأرة إلى أعلى الشاشة)، ومن الزر نفسه تخرج من ملء الشاشة."],
     ["#bar-idx", "الفهرس: السور والأجزاء والأحزاب. وملء الشاشة على الجوال بالسحب: اسحب الصفحة إلى أعلى لتدخله، وإلى أسفل لتخرج منه.", 2],
@@ -6737,7 +6747,7 @@ const WL_ICONS = {
   book: '<path d="M4 5.5c2.5-1 5-1 8 1 3-2 5.5-2 8-1v13c-2.5-1-5-1-8 1-3-2-5.5-2-8-1z"/><path d="M12 6.5v13"/>',
   lens: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2M8.5 11h5M11 8.5v5"/>',
   ear: '<path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="7" rx="1.5"/><rect x="17" y="13" width="4" height="7" rx="1.5"/>',
-  brain: '<path d="M12 5.5a3 3 0 0 0-5.6-1.5A3.2 3.2 0 0 0 4 8.5a3.5 3.5 0 0 0 .5 6.2A3.3 3.3 0 0 0 8 19.5a3 3 0 0 0 4-1.2m0-12.8a3 3 0 0 1 5.6-1.5A3.2 3.2 0 0 1 20 8.5a3.5 3.5 0 0 1-.5 6.2A3.3 3.3 0 0 1 16 19.5a3 3 0 0 1-4-1.2m0-12.8v12.8"/>',
+  brain: '<path d="M13.6 17.4c-1.3.9-3.1.7-4.1-.4-1.5.5-3.2-.3-3.7-1.8-1.6-.2-2.8-1.7-2.5-3.3-.9-1.2-.7-2.9.5-3.8 0-1.7 1.4-3 3-3 .9-1.5 2.8-2 4.3-1.2 1.4-1 3.4-.8 4.5.5 1.7-.2 3.3 1 3.6 2.7 1.4.7 2 2.4 1.4 3.8.7 1.4.2 3.1-1.1 3.9"/><path d="M14.4 17.7c.3 1.6 1.7 2.7 3.3 2.6 1.9-.1 3.2-1.8 2.9-3.6-.1-.8-.5-1.4-1.1-1.9M12.6 17.9c.3 1.3.9 2.5 1.9 3.4M16 18.3h3"/><path d="M7.8 8.4c1.3-.7 2.9-.2 3.6 1.1M14.2 6.8c-.9 1.1-.7 2.7.4 3.6M6.8 12.8c1.1-.9 2.7-.8 3.7.2.9-.9 2.3-1.1 3.4-.4M16.5 11.5c1.1-.3 2.2.1 2.9 1"/>',   // seen from the side (Ahmad, Dec 2026)
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
   pen: '<path d="M4 20l4-1 10-10-3-3L5 16z"/><path d="M13.5 7.5l3 3"/>',
   me: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
