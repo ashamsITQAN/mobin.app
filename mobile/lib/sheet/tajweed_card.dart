@@ -43,7 +43,7 @@ class TajweedCard extends StatelessWidget {
   /// «اختيار الأحكام الملوّنة»: to the settings, where the hukums coloured are chosen.
   final VoidCallback onRules;
 
-  static const order = 'الحرف الذي يجتمع عليه أكثر من حكم يأخذ لون أولها في هذا الترتيب: المد، ثم القلقلة، ثم النون الساكنة والتنوين، ثم الميم الساكنة، ثم المشددتان.';
+  static const order = 'الحرف الذي يجتمع عليه أكثر من حكم يأخذ لون أولها في هذا الترتيب: المد، ثم القلقلة، ثم النون الساكنة والتنوين، ثم الميم الساكنة، ثم المشددتان. وإذا اجتمع على الحرف المد الطبيعي ومدّ آخر أخذ لون الآخر.';
   static const off = 'تلوين التجويد في صفحة المصحف مطفأ الآن. شغّله من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات» ← «التجويد».';
   static const choose = 'اختيار الأحكام الملوّنة', chooseWay = 'اختيار طريقة التلوين';
   static String schemeHeading(bool word, String short) => 'ألوان ${word ? 'الكلمة' : 'الآية'} في صفحة المصحف، بطريقة «$short»';

@@ -94,6 +94,22 @@ void main() {
     });
   });
 
+  test('of two madds on a letter the natural one gives way (the app\'s own colours)', () {
+    // (a note Ahmad received, 24 Dec 2026: madds lengthened for a hamz or a sukoon wore the natural madd's colour)
+    final rules = TajweedRules.parse(jsonDecode(File('test/fixtures/site/data/tajweed-rules.json').readAsStringSync()));
+    final n = {for (final (i, h) in rules.all.indexed) h.id: i};
+    final chars = [
+      [3, n['madd-tabee-kalimi'], n['madd-munfasil']],
+      [5, n['madd-tabee-kalimi'], n['madd-arid-lissukoon']],
+      [7, n['madd-tabee-kalimi']],
+      [9, n['madd-tabee-kalimi'], n['qalqalah-sughra']],
+    ];
+    final all = {for (final h in rules.hukums) h.id};
+    expect(rules.letters(chars, all), {3: 'madd-far-hamz', 5: 'madd-arid', 7: 'madd-tabee', 9: 'madd-tabee'});
+    // (only what the reader chose colours: with the other madd not chosen, the natural one shows)
+    expect(rules.letters(chars, {'madd-tabee-kalimi'}), {3: 'madd-tabee', 5: 'madd-tabee', 7: 'madd-tabee', 9: 'madd-tabee'});
+  });
+
   group('on the page', () {
     testWidgets('a way chosen colours the letters that mushaf colours, whatever hukums were chosen', (tester) async {
       await start(tester, more: const {'iqra-wmark': 'tj', 'iqra-tjscheme': 'dar-al-maarifa', 'iqra-tjrules': '{}'});

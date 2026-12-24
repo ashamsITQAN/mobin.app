@@ -171,6 +171,11 @@ class TjCat {
   const TjCat(this.id, this.name, this.topic, this.rank);
   final String id, name, topic;
   final int rank;
+
+  /// What decides the colour of a character under several hukums: the topic first; and among the madds the natural
+  /// madd gives way to any other (a madd lengthened for a hamz or a sukoon stands on a natural one, and the source
+  /// names both on the letter: the web app's `w`).
+  int get weight => rank * 2 + (id == 'madd-tabee' ? 1 : 0);
 }
 
 /// A hukum, and its category when that is one of the coloured.
@@ -250,7 +255,7 @@ class TajweedRules {
   static String keep(Set<String> chosen) => jsonEncode({for (final id in chosen) id: 1});
 
   /// The category that colours each character of a word: [chars] as a page's file gives them ([[place, hukum,
-  /// hukum...], ...]), of the hukums [chosen] the one whose topic comes first.
+  /// hukum...], ...]), of the hukums [chosen] the one whose topic comes first (and, of two madds, not the natural).
   Map<int, String> letters(List<dynamic> chars, Set<String> chosen) {
     final out = <int, String>{};
     for (final c in chars) {
@@ -258,7 +263,7 @@ class TajweedRules {
       TjCat? best;
       for (final x in c.skip(1)) {
         final h = x is int && x >= 0 && x < all.length ? all[x] : null, cat = h?.of;
-        if (cat != null && chosen.contains(h!.id) && (best == null || cat.rank < best.rank)) best = cat;
+        if (cat != null && chosen.contains(h!.id) && (best == null || cat.weight < best.weight)) best = cat;
       }
       if (best != null) out[(c[0] as num).toInt()] = best.id;
     }
