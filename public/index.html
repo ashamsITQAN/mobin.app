@@ -1711,6 +1711,12 @@ function measure() {
   const full = document.body.classList.contains("full"), w = stage.clientWidth - (full ? 18 : 32), h = stage.clientHeight - (full ? 14 : 20);
   if (view === "tafsir") return { cols: 1, artH: (Math.min(w, 620) - 14) / RATIO };
   if (view === "flow") return { cols: 1, artH: (Math.min(w, 640) - 14) / RATIO };   // one page, as wide as is comfortable; its height follows the text
+  // a phone held upright, and a tablet held upright: the page takes the whole screen, its side margins trimmed and its lines spread down the height
+  const fit = () => { const fw = Math.min(stage.clientWidth, screen.width || 1e9, document.documentElement.clientWidth || 1e9) - 8, fh = stage.clientHeight - fitHead(fw - 6) - 30 - 2; return { cols: 1, artH: fh, artW: fw - 6, fit: true }; };
+  // A tablet held upright is a mushaf held open at one page, whatever «عرض الصفحات» says; the two pages side by side are for
+  // the tablet held sideways (Ahmad, 24 Dec 2026, a Samsung tablet: «لا يملأ الشاشة ويترك فيها فراغات محيطة بالصفحة»،
+  // «المفروض يستعرض الصفحتين في الوضع الأفقي فقط»: by its width alone it was given a computer's window, two small pages).
+  if (tabletUp()) return fit();
   const two = Math.min(h - FURN, ((w - 6) / 2 - 14) / RATIO);
   const fitTwo = ((w - 6) / 2 - 14) / RATIO;
   // "Two pages" holds only while both fit on screen in full; once a page would run off the screen, show one.
@@ -1723,8 +1729,7 @@ function measure() {
   // a phone held sideways with «صفحتان» chosen shows the two pages as a tablet does, the book with them (Ahmad, 19 Dec 2026: to try the tablet's look on a phone)
   if (phoneTwo() && w >= 500) return { cols: 2, artH: fitTwo };   // (each as wide as half the screen: the stage scrolls, as it does for one page on a phone held sideways)
   let one = (Math.min(w, 620) - 14) / RATIO;
-  // a phone held upright: the page takes the whole screen, its side margins trimmed and its lines spread down the height
-  if (w < 700 && h > w * 1.25) { const fw = Math.min(stage.clientWidth, screen.width || 1e9, document.documentElement.clientWidth || 1e9) - 8, fh = stage.clientHeight - fitHead(fw - 6) - 30 - 2; return { cols: 1, artH: fh, artW: fw - 6, fit: true }; }
+  if (w < 700 && h > w * 1.25) return fit();
   if (h - FURN >= 460 || (w >= 700 && h - FURN >= 300)) one = Math.min(one, h - FURN);   // on a wide screen a page is never cut by the screen's foot
   return { cols: 1, artH: one };
 }
@@ -3296,6 +3301,7 @@ let book = store.get("book", "0") === "1";
 const phoneDev = () => matchMedia("(pointer:coarse)").matches && Math.min(screen.width, screen.height) < 600;
 const sideways = () => innerWidth > innerHeight;
 const tabletSide = () => matchMedia("(pointer:coarse)").matches && Math.min(screen.width, screen.height) >= 600 && sideways();
+const tabletUp = () => matchMedia("(pointer:coarse)").matches && Math.min(screen.width, screen.height) >= 600 && innerHeight > innerWidth;
 const phoneTwo = () => phoneDev() && sideways() && mode === "2";   // a phone sideways with «صفحتان»: the tablet's two pages and book
 const bookOn = () => book && view === "print" && (!phoneDev() || phoneTwo());
 const spineOn = () => book && view === "print";
@@ -7740,7 +7746,7 @@ $("#set-sub").addEventListener("click", (e) => { const b = e.target.closest("but
 const SET_INFO = {
   "set-author": "يظهر اسمك توقيعًا تحت التعليقات التي تنشرها أو تشاركها. اتركه فارغًا إن لم ترد ذلك.",
   "zoom-row": "حجم الخط في عرض «تكبير وتصغير النص». الأسطر تتوزّع على عرض الشاشة.",
-  "mode-row": "«تلقائي»: صفحتان متقابلتان إذا اتسعت الشاشة، وصفحة واحدة على الجوال. أو اختر صفحة أو صفحتين دائمًا. والجوال إذا أُدير أفقيًا مع «صفحتان» يعرض الصفحتين وشكل الكتاب كما في الجهاز اللوحي.",
+  "mode-row": "«تلقائي»: صفحتان متقابلتان إذا اتسعت الشاشة، وصفحة واحدة على الجوال. أو اختر صفحة أو صفحتين دائمًا. والجوال إذا أُدير أفقيًا مع «صفحتان» يعرض الصفحتين وشكل الكتاب كما في الجهاز اللوحي. والجهاز اللوحي يعرض الصفحتين إذا أُدير أفقيًا، وإذا أُمسك طوليًا عرض صفحة واحدة تملأ الشاشة.",
   "set-wtapon": "لمسة سريعة على الكلمة تُظهر نافذة صغيرة بما تختاره أدناه من محتواها، والضغط المطوّل يفتح نافذة الكلمة كاملة.",
   "seg-theme": "«تلقائي» يتبع إعداد جهازك: ليلي إذا كان جهازك على الوضع الداكن، ونهاري إذا لم يكن.",
   "set-topics": "يقسّم كل سورة إلى مقاطع بحسب موضوعها: كل مقطع يُظلَّل بلون يتناوب مع الذي بعده، وقبل أول كلمة فيه خط صغير. وإذا شغّلت «مرشد» معه صار المقطع خطًّا ملوّنًا تحت كلماته، ليبقى تظليل المرشد ظاهرًا. وعناوين المقاطع في محتوى الصفحة (اضغط رقم الصفحة).",
