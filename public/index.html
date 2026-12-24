@@ -5923,6 +5923,15 @@ function folLocate(H, force) {
     for (let i = cands.length - 1; i >= 0; i--) if (cands[i][0] < FOL.start[7]) cands.splice(i, 1);
   }
   if (!cands.length) return null;
+  // The basmala is the first ayah of al-Fatiha and opens every other surah too (Ahmad, 24 Dec 2026): heard, it does not say by
+  // itself that al-Fatiha is read. What is heard after it does: only that is looked for, unless it goes on as al-Fatiha.
+  if (!imam) {
+    const f = cands.filter((c) => c[0] < FOL.start[1]).sort((a, b) => b[1] - a[1])[0];
+    if (f) {
+      const rest = H.slice(off + Math.max(0, FOL.start[1] - f[0]));
+      if (folIsFatiha(rest) < 0 && !(cur === 1 && FOL.pos == null && rest.length < 8)) return folLocate(rest, force);
+    }
+  }
   const best = Math.max(...cands.map((c) => c[1])), top = cands.filter((c) => c[1] >= best * 0.8);
   // the same words occur in many places: wait for more of the reading, then take the place nearest the open page
   const shown = [...spread.querySelectorAll(".page[data-page]")].map((x) => +x.dataset.page), p1 = Math.min(...shown, cur), p2 = Math.max(...shown, cur);
@@ -5937,6 +5946,40 @@ function folLocate(H, force) {
   pick.sort((a, b) => Math.abs(a[0] - lo) - Math.abs(b[0] - lo));
   const d = pick[0][0];
   return { from: Math.max(0, d), pos: Math.min(n, d + L) };
+}
+// What was heard after a basmala: does it go on as al-Fatiha, «الحمد لله رب العالمين»? 1 it does, -1 it does not, 0 it may:
+// four other surahs open with «الحمد لله» too, and what was heard so far reads as well as one of them.
+function folIsFatiha(S) {
+  const { U, start, rows } = FOL, s1 = start[1], Q = S.slice(0, 36), L = Q.length; if (L < 5) return -1;
+  const c = folLay(Q, s1)[0]; if (c / L > 0.35) return -1;
+  const like = FOL.hamd || (FOL.hamd = rows.map((r, g) => g).filter((g) => g > 0 && rows[g][1] === 1 && [0, 1, 2, 3, 4, 5, 6, 7].every((k) => U[start[g] + k] === U[s1 + k])));
+  const o = Math.min(Infinity, ...like.map((g) => folLay(Q, start[g])[0]));
+  return c + 2 <= o ? 1 : o + 2 <= c ? -1 : 0;
+}
+// On the first page the basmala is shown as it is read, as the first ayah of al-Fatiha, but the place is not settled by it
+// (FOL.fat: where it began in what was heard, and where it ended): the reader may be opening another surah with it. What comes
+// after it is held until it reads as al-Fatiha (it is followed then as always, all of it) or as another place, which is gone to.
+function folFatiha(H, final) {
+  const F = FOL.fat, { start, ug } = FOL;
+  if (imam || FOL.pos == null || FOL.away || FOL.pos > start[2] || (F.run && F.run !== FOL.take)) { FOL.fat = null; return 0; }
+  let at = 0;   // (in a take begun after it, all that is heard comes after it)
+  if (F.take === FOL.take) { const b = folBasmala(H.slice(F.cut)); if (b === "wait") return 0; at = b > 0 ? F.cut + b : F.end; }
+  const rest = H.slice(at); F.rest = rest.length; if (!rest.length) return 0;
+  const is = folIsFatiha(rest), run = F.run;
+  if (is >= 0) { if (is) FOL.fat = null; F.run = FOL.take; return run ? 0 : rest.length; }
+  if (FOL.pos < start[1] && !tsStrict) { FOL.pos = start[1]; folReveal(); }   // the basmala itself was said whole
+  if (rest.length < 8) return -1;
+  let hit = folLocate(rest, final); if (hit && hit.from >= start[2] && hit.pos <= start[7]) { FOL.fat = null; return run ? 0 : rest.length; }
+  if (hit && hit.from < start[2]) hit = null;
+  if (!hit && rest.length < 60) return -1;
+  FOL.fat = null;
+  // another surah (or nothing found yet: it is looked for afresh): nothing of al-Fatiha was read
+  ["1:1", "1:2"].forEach((k, g) => { FOL.done.delete(k); FOL.full.delete(k); FOL.gs.delete(g); }); FOL.g1 = FOL.g2 = null; FOL.now = ""; FOL.bad = 0; FOL.walked = 0;
+  const tk = FOL.take; if (tk) { tk.startPos = null; if (at > 0) tk.extra = true; }
+  if (!hit) { FOL.pos = null; FOL.cut = at; folPaint(false); return -1; }
+  FOL.pos = hit.pos; FOL.from = hit.from;
+  const s0 = start[ug[hit.from]]; if (hit.from - s0 <= 2) { if (tk && !at) tk.startPos = s0; if (!tsStrict) FOL.from = s0; }
+  folReveal(); return -1;
 }
 // Follow on from a known place: the latest heard units are laid along the text around it, allowing for sounds the model
 // missed, added or heard differently; where they end is the new place.
@@ -6231,7 +6274,8 @@ function folHeard(d) {
 function folHeard1(d) {   // one chunk of the take: the settled units so far
   const H = []; for (let i = 0; i < d.settled && i < d.tokens.length; i++) { const id = d.tokens[i].id; if (id !== FOL.blank && id !== FOL.bar && id < 37) H.push(id); }
   if (d.isFinal) for (let i = d.settled; i < d.tokens.length; i++) { const id = d.tokens[i].id; if (id !== FOL.blank && id !== FOL.bar && id < 37) H.push(id); }
-  const fresh = H.length - (FOL.seen || 0); if (fresh <= 0) return; FOL.seen = H.length;
+  let fresh = H.length - (FOL.seen || 0); if (fresh <= 0) return; FOL.seen = H.length;
+  if (FOL.fat) { const k = folFatiha(H, d.isFinal); if (k < 0) return; if (k > 0) fresh = k; }
   const tb = imam && folTakbir(H); if (tb === true) return;
   FOL.tbHold = tb === "wait" && FOL.pos > 0 ? { g: FOL.ug[FOL.pos - 1], pos: FOL.pos, from: FOL.from, now: FOL.now, done: new Map(FOL.done), skipW: new Set(FOL.skipW || []) } : null;
   // (not a repeat: what may be a takbir beginning, nor what the imam says after one, «سمع الله لمن حمده», before he reads on)
@@ -6257,6 +6301,12 @@ function folHeard1(d) {   // one chunk of the take: the settled units so far
     if (FOL.ug[hit.pos - 1] === 0 && cur !== 1) { FOL.cut = H.length; return; }
     FOL.pos = hit.pos; FOL.from = hit.from; FOL.bad = 0;
     if (FOL.take && FOL.take.startPos == null && !FOL.cut) { const s0 = FOL.start[FOL.ug[hit.from]]; if (hit.from - s0 <= 2) { FOL.take.startPos = s0; if (!tsStrict) FOL.from = s0; } }   // the take began with this ayah
+    // (al-Fatiha's place taken from the basmala alone is not settled yet: folFatiha)
+    if (!imam && hit.from < FOL.start[1] && cur === 1) {
+      const end = Math.max(0, H.length - Math.max(0, hit.pos - FOL.start[1])), is = folIsFatiha(H.slice(end));
+      if (is < 1) FOL.fat = { take: FOL.take, cut: FOL.cut || 0, end, rest: H.length - end, run: is ? null : FOL.take };
+      if (is < 0) FOL.pos = Math.min(FOL.pos, FOL.start[1]);
+    }
     folReveal(); return;
   } else if (FOL.away) {
     // The reading left the place it was following. The place is kept: the reader is told which other place the reading
@@ -6528,7 +6578,7 @@ function takeEnd(judge) {   // end the running take here; it is judged only when
 }
 function folCut() {
   const tk = FOL.take; if (!tk || tk.fin || !mic) return;
-  const atEnd = FOL.pos != null && !FOL.away && FOL.pos > 0 && (FOL.pos >= FOL.n || FOL.ug[FOL.pos] !== FOL.ug[FOL.pos - 1]);
+  const atEnd = FOL.pos != null && !FOL.away && !(FOL.fat && FOL.fat.rest && !FOL.fat.run) && FOL.pos > 0 && (FOL.pos >= FOL.n || FOL.ug[FOL.pos] !== FOL.ug[FOL.pos - 1]);
   if (FOL.edge && FOL.edge.said && FOL.edge.take === tk && FOL.pos === FOL.edge.pos && mic.quietMs >= 350) takeEnd(false);   // a pause after the basmala: the surah begins a take of its own
   else if (FOL.open && FOL.open.said && FOL.open.take === tk && FOL.pos == null && FOL.seen - (FOL.cut || 0) < 5 && mic.quietMs >= 350) takeEnd(false);   // a pause after the opening isti'adha or basmala: the ayat begin a take of their own
   else if (atEnd && FOL.pos !== tk.startPos && mic.quietMs >= 450) takeEnd(true);
@@ -6588,7 +6638,7 @@ function fbOpen() {
 }
 async function folTake() {   // one sitting: the microphone until the reader ends it, as a run of takes
   const model = qlModel; tsBegin("");
-  Object.assign(FOL, { pos: null, seen: 0, cut: 0, bad: 0, walked: 0, away: null, t0: Date.now(), notes: 0, judged: 0, full: new Set(), gs: new Set(), fb: new Map(), take: null, open: {}, edge: null, hints: 0, kind: tsHide ? "h" : "r" }); $("#ts-bar").classList.remove("away"); $("#ts-jump").hidden = true; fbPaint();
+  Object.assign(FOL, { pos: null, seen: 0, cut: 0, bad: 0, walked: 0, away: null, t0: Date.now(), notes: 0, judged: 0, full: new Set(), gs: new Set(), fb: new Map(), take: null, open: {}, edge: null, fat: null, hints: 0, kind: tsHide ? "h" : "r" }); $("#ts-bar").classList.remove("away"); $("#ts-jump").hidden = true; fbPaint();
   const id = String(FOL.t0);
   try {
     const context = (await qlClient.diagnose()).context || model.defaultContext;
