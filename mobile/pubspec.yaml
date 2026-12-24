@@ -33,6 +33,7 @@ dependencies:
   xml: ^7.0.1
   printing: ^6.0.0
   pdf: ^3.14.0
+  gal: ^3.0.2
 dev_dependencies:
   flutter_test:
     sdk: flutter
