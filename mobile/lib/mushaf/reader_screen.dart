@@ -544,7 +544,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   /// another choice are thrown away.
   String get _marksNow {
     final kind = widget.store.wordMark;
-    return kind.isEmpty ? '' : '$kind|${widget.store.get('hidden', '[]')}|${kind == 'tj' ? widget.store.get('tjrules', 'null') : ''}';
+    return kind.isEmpty ? '' : '$kind|${widget.store.get('hidden', '[]')}|${kind == 'tj' ? '${widget.store.get('tjscheme', '')}|${widget.store.get('tjrules', 'null')}' : ''}';
   }
 
   /// The marks of the page shown.
@@ -665,8 +665,18 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     return PageMarks(kind: 'qir', words: words);
   }
 
-  // The letters of the hukums of tajweed the reader chose (the suggested ones until then).
+  // The letters of the hukums of tajweed the reader chose (the suggested ones until then); or, when the reader chose
+  // a printed mushaf's way of colouring, the letters it colours.
   Future<PageMarks?> _tajweedOf(int page) async {
+    final sc = await widget.content.tajweedScheme(widget.store.get('tjscheme', ''));
+    if (sc != null) {
+      final rows = await widget.content.tajweedSchemePage(page, sc.id), letters = <String, Map<int, String>>{};
+      rows.forEach((word, draws) {
+        final at = draws is List ? sc.letters(draws) : const <int, String>{};
+        if (at.isNotEmpty) letters[word] = at;
+      });
+      return PageMarks(kind: 'tj', letters: letters);
+    }
     final (rules, rows) = await (widget.content.tajweedRules(), widget.content.tajweedPage(page)).wait;
     final chosen = rules.chosen(widget.store.get('tjrules', 'null')), letters = <String, Map<int, String>>{};
     rows.forEach((word, chars) {

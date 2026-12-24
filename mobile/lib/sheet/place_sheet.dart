@@ -15,6 +15,7 @@ import '../data/mine.dart';
 import '../data/place.dart';
 import '../data/projects.dart';
 import '../data/store.dart';
+import '../data/tajweed.dart';
 import '../data/topics.dart';
 import '../mushaf/page_data.dart';
 import '../mushaf/page_painter.dart' show PageMarks, PagePainter;
@@ -370,11 +371,22 @@ class PlaceSheetState extends State<PlaceSheet> {
       // The hukums of tajweed on the ayah or the word, with their colours (the web app's tajweedCard()).
       try {
         final (rules, rows) = await (widget.content.tajweedRules(), widget.content.tajweedPage(at.page)).wait;
-        final word = p.level == Level.word;
+        final word = p.level == Level.word, key = (word ? at.word : at.ayah)!;
+        // (a printed mushaf's way of colouring that could not be read: the hukums alone, as with the app's colours)
+        TjScheme? sc;
+        var used = const <TjLegend>[];
+        try {
+          sc = await widget.content.tajweedScheme(widget.store.get('tjscheme', ''));
+          if (sc != null) used = sc.here(await widget.content.tajweedSchemePage(at.page, sc.id), key, word: word);
+        } catch (_) {
+          sc = null;
+        }
         return CardTajweed(
-          rules.here(rows, (word ? at.word : at.ayah)!, word: word, chosen: rules.chosen(widget.store.get('tjrules', 'null'))),
+          rules.here(rows, key, word: word, chosen: rules.chosen(widget.store.get('tjrules', 'null'))),
           word: word,
           marking: widget.marks.kind == 'tj',
+          scheme: sc,
+          schemeLines: used,
         );
       } catch (_) {
         return CardWord.tajweedFailed;

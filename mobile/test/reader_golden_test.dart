@@ -27,6 +27,9 @@ void main() {
     ('page-003-tajweed', 3, Brightness.light, {'iqra-wmark': 'tj'}),
     ('page-003-tajweed-dark', 3, Brightness.dark, {'iqra-wmark': 'tj'}),
     ('page-001-tajweed', 1, Brightness.light, {'iqra-wmark': 'tj'}),
+    // (a printed mushaf's way of colouring, by day and by night: the paper colours, lightened on the dark page)
+    ('page-003-tajweed-dar', 3, Brightness.light, {'iqra-wmark': 'tj', 'iqra-tjscheme': 'dar-al-maarifa'}),
+    ('page-003-tajweed-dar-dark', 3, Brightness.dark, {'iqra-wmark': 'tj', 'iqra-tjscheme': 'dar-al-maarifa'}),
     ('page-003-topics', 3, Brightness.light, {'iqra-wmark': '', 'iqra-topics': '1'}),
     ('page-003-topics-quiet', 3, Brightness.light, {'iqra-wmark': '', 'iqra-topics': '1', 'iqra-tpi': '1'}),
     ('page-003-topics-strong', 3, Brightness.light, {'iqra-wmark': '', 'iqra-topics': '1', 'iqra-tpi': '3'}),

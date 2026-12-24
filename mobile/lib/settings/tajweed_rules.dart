@@ -260,6 +260,156 @@ class _TajweedRules extends StatelessWidget {
   }
 }
 
+/// «طريقة تلوين التجويد»: the app's own colours («ألوان مبين»: a colour to each hukum chosen) or the way a printed
+/// tajweed mushaf colours, with that mushaf's legend under the choice: each of its colours beside its name, so that a
+/// colour is never the only sign (the web app's #opt-tjscheme and tjPaintScheme()). The web app's choice is a
+/// browser's own list; here the ways stand one under another, the one chosen with a full circle.
+class _TajweedScheme extends StatelessWidget {
+  const _TajweedScheme({super.key, required this.schemes, required this.colors, required this.chosen, required this.title, required this.info, required this.onChosen});
+
+  /// The ways as the site names them; nothing while they are being read, and an error when they could not be.
+  final AsyncSnapshot<List<TjScheme>> schemes;
+  final MobinColors colors;
+
+  /// The way chosen, by its id: "" for the app's own colours.
+  final String chosen;
+  final Widget title;
+  final String? info;
+  final ValueChanged<String> onChosen;
+
+  static const explanation =
+      '«ألوان مبين» تلوّن الأحكام التي تختارها أنت، لكل حكم لون. والطرق الأخرى تلوّن كما يلوّن مصحف مطبوع معروف، بألوانه ودليله، كما أعدّها موقع quran.ws وراجعها على نسخ من تلك المصاحف.';
+
+  TextStyle get _ui => TextStyle(fontFamily: 'IBM Plex Sans Arabic', color: colors.ink, fontWeight: FontWeight.w400);
+
+  Widget _way(String id, String name, bool on) => Semantics(
+    inMutuallyExclusiveGroup: true,
+    checked: on,
+    label: name,
+    excludeSemantics: true,
+    child: GestureDetector(
+      key: ValueKey('tjs-$id'),
+      behavior: HitTestBehavior.opaque,
+      onTap: on ? null : () => onChosen(id),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(
+          children: [
+            OnPoint(
+              child: CustomPaint(size: const Size(20, 20), painter: _RadioDot(on, colors)),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: ExactText(name, style: _ui.copyWith(fontSize: 14, fontWeight: on ? FontWeight.w600 : FontWeight.w400), lineHeight: 21, hug: true, onPoint: true),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final list = schemes.data, sc = list?.where((x) => x.id == chosen).firstOrNull;
+    return _card(
+      key: const ValueKey('opt-tjscheme'),
+      colors,
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          title,
+          if (info != null) ...[
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: ExactText(info!, style: _ui.copyWith(fontSize: 12.5, color: colors.muted), lineHeight: 21.25, onPoint: true),
+            ),
+          ],
+          const SizedBox(height: 4),
+          _way('', 'ألوان مبين', sc == null),
+          if (list == null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: ExactText(schemes.hasError ? 'تعذّر تحميل طرق التلوين الأخرى.' : 'جارٍ تحميل طرق التلوين…', style: _ui.copyWith(fontSize: 12.5, color: colors.muted), lineHeight: 21.25),
+            )
+          else
+            for (final x in list) _way(x.id, x.short, x.id == sc?.id),
+          if (sc != null) ...[
+            const SizedBox(height: 6),
+            CustomPaint(
+              painter: _Dashes(colors.line),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 9),
+                child: Column(
+                  key: const ValueKey('tjs-legend'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ExactText(sc.name, style: _ui.copyWith(fontSize: 14.5, fontWeight: FontWeight.w600), lineHeight: 22, onPoint: true),
+                    const SizedBox(height: 4),
+                    for (final l in sc.legend)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 3.5),
+                              child: OnPoint(
+                                child: Container(
+                                  width: 14,
+                                  height: 14,
+                                  decoration: BoxDecoration(
+                                    color: tjColor(sc.classes[l.classes.first], dark: colors.dark),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: ExactText(l.label, style: _ui.copyWith(fontSize: 14, fontWeight: FontWeight.w600), lineHeight: 21, hug: true, onPoint: true),
+                            ),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 6),
+                    ExactText(sc.note, style: _ui.copyWith(fontSize: 12.5, color: colors.muted), lineHeight: 21.25, onPoint: true),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A choice of one among several, 20 points: a ring, with a full dot inside it when it is the one chosen.
+class _RadioDot extends CustomPainter {
+  const _RadioDot(this.on, this.colors);
+  final bool on;
+  final MobinColors colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final mid = size.center(Offset.zero);
+    canvas.drawCircle(
+      mid,
+      9,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = on ? 2 : 1.5
+        ..color = on ? colors.accent : (colors.dark ? const Color(0xFF858585) : const Color(0xFF767676)),
+    );
+    if (on) canvas.drawCircle(mid, 5, Paint()..color = colors.accent);
+  }
+
+  @override
+  bool shouldRepaint(_RadioDot old) => old.on != on || old.colors != colors;
+}
+
 /// A browser's own checkbox, 20 points: empty (a grey line round a white ground), full (the accent colour with a
 /// tick) or partly full (the accent colour with a dash), by day and by night as Chrome draws them.
 class _CheckBox extends CustomPainter {

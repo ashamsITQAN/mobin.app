@@ -5,11 +5,19 @@
 // redrawn: a letter only takes the colour of its category. The reader chooses the hukums coloured in the settings; a
 // character under several takes the colour of the topic that comes first in [tjTopics]. The colours are the app's own,
 // and each is named beside its sample in the «ألوان التجويد» tab, so that a colour is never the only sign.
+//
+// The reader may choose, instead of the app's own colours, the way a printed tajweed mushaf colours (the web app's
+// tjScheme, tjSchemes, tjOnDark; Ahmad, 24 Dec 2026). quran.ws publishes each mushaf's legend as data (a scheme); the
+// site's data/tajweed-schemes.json holds their names, classes and legends, and content/tajweed-schemes/{page}.json
+// what each colours on the page: [first, last, class] by word, the characters first..last in that class. A letter so
+// coloured is named by its class's paper colour ("#rrggbb") where a category's name stands otherwise, and [tjColor]
+// reads both: by night the paper colour is lightened until it can be read.
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui' show Color;
 
 /// The topics, in the order that decides which hukum colours a character that is under several.
-const tjTopics = ['madd', 'qalqalah', 'noon-tanween', 'meem-sakinah', 'mushaddadatan', 'letter-relations', 'tafkheem-tarqeeq'];
+const tjTopics = ['madd', 'qalqalah', 'noon-tanween', 'meem-sakinah', 'mushaddadatan', 'letter-relations', 'tafkheem-tarqeeq', 'silent-letters'];
 
 /// The topics whose hukums are coloured until the reader chooses («المقترح»).
 const tjSuggested = ['noon-tanween', 'meem-sakinah', 'mushaddadatan', 'madd', 'qalqalah'];
@@ -42,12 +50,120 @@ const tjColors = <String, (Color, Color)>{
   'lam-jalalah': (Color(0xFF86198F), Color(0xFFE59CF0)),
   'raa-rules': (Color(0xFFB91C1C), Color(0xFFFF8A8A)),
   'alef-quality': (Color(0xFF9333EA), Color(0xFFC9A0FF)),
+  'mutaqaribain-sagheer': (Color(0xFF3F3F46), Color(0xFFC4C4CC)),
+  'hamzat-al-wasl': (Color(0xFF8A8178), Color(0xFFB3AAA0)),
+  'laam-al-tarif': (Color(0xFF7C7C86), Color(0xFFADADB8)),
+  'letters-written-not-pronounced': (Color(0xFF909090), Color(0xFFA3A3A3)),
 };
 
-/// The colour of a category in the look shown.
+/// The colour of a category in the look shown; or of a printed mushaf's class, named by its paper colour ("#rrggbb").
 Color? tjColor(String category, {required bool dark}) {
+  if (category.startsWith('#')) {
+    final c = tjHex(category);
+    return c == null ? null : (dark ? tjOnDark(c) : c);
+  }
   final c = tjColors[category];
   return c == null ? null : (dark ? c.$2 : c.$1);
+}
+
+/// "#rrggbb" as a colour.
+Color? tjHex(String hex) {
+  final v = hex.length == 7 ? int.tryParse(hex.substring(1), radix: 16) : null;
+  return v == null ? null : Color(0xFF000000 | v);
+}
+
+double _lum(int r, int g, int b) {
+  double lin(int x) {
+    final v = x / 255;
+    return v <= .03928 ? v / 12.92 : math.pow((v + .055) / 1.055, 2.4).toDouble();
+  }
+
+  return .2126 * lin(r) + .7152 * lin(g) + .0722 * lin(b);
+}
+
+/// A paper colour on the dark page: mixed with white, a tenth at a time, until it is light enough to read (the web
+/// app's tjOnDark).
+Color tjOnDark(Color c) {
+  final r0 = (c.r * 255).round(), g0 = (c.g * 255).round(), b0 = (c.b * 255).round();
+  for (var n = 0; n <= 10; n++) {
+    final t = n / 10;
+    int mix(int v) => (v + (255 - v) * t).round();
+    final r = mix(r0), g = mix(g0), b = mix(b0);
+    if (_lum(r, g, b) >= .3) return Color.fromARGB(255, r, g, b);
+  }
+  return const Color(0xFFFFFFFF);
+}
+
+/// A line of a printed mushaf's legend: its words, its colour, and the classes it stands for.
+class TjLegend {
+  const TjLegend(this.label, this.hex, this.classes);
+  final String label, hex;
+  final List<int> classes;
+}
+
+/// The way a printed tajweed mushaf colours: its short name (the choice), its full name, the languages its legend is
+/// printed in, the paper colour of each of its classes, and its legend.
+class TjScheme {
+  const TjScheme({required this.id, required this.short, required this.name, required this.printed, required this.classes, required this.legend});
+
+  factory TjScheme.parse(dynamic j) => TjScheme(
+    id: j['id'] as String,
+    short: j['short'] as String,
+    name: j['name'] as String,
+    printed: [for (final x in (j['printed'] as List? ?? const [])) '$x'],
+    classes: [for (final c in j['classes'] as List) (c as List)[0] as String],
+    legend: [
+      for (final l in j['legend'] as List) TjLegend((l as List)[0] as String, l[1] as String, [for (final x in l[2] as List) (x as num).toInt()]),
+    ],
+  );
+
+  /// The site's data/tajweed-schemes.json.
+  static List<TjScheme> list(dynamic j) => [for (final s in (j as Map)['schemes'] as List) TjScheme.parse(s)];
+
+  final String id, short, name;
+  final List<String> printed;
+  final List<String> classes;
+  final List<TjLegend> legend;
+
+  /// What the settings say under the legend (the web app's tjPaintScheme).
+  String get note =>
+      '${printed.contains('ar')
+          ? 'هذا دليل ألوانه كما هو مطبوع فيه.'
+          : printed.isNotEmpty
+          ? 'دليله المطبوع بغير العربية، وهذه ترجمة أسمائه من quran.ws.'
+          : 'لا دليل مطبوع له، وهذه أسماء ألوانه من quran.ws.'} والألوان ألوان الورق المطبوع، وتُفتَّح في الوضع الليلي لتُقرأ. وما لا يلوّنه هذا المصحف من الأحكام يبقى بلون الحبر.';
+
+  /// The paper colour that colours each character of a word: [draws] as a page's file gives them ([[first, last,
+  /// class], ...]).
+  Map<int, String> letters(List<dynamic> draws) {
+    final out = <int, String>{};
+    for (final d in draws) {
+      if (d is! List || d.length < 3) continue;
+      final a = (d[0] as num).toInt(), b = (d[1] as num).toInt(), c = (d[2] as num).toInt();
+      if (c < 0 || c >= classes.length) continue;
+      for (var i = a; i <= b; i++) {
+        out[i] = classes[c];
+      }
+    }
+    return out;
+  }
+
+  /// The lines of the legend that colour something on the word [key] ("2:7:3") or, when not [word], on any word of
+  /// the ayah [key]. [rows] is this scheme's part of the page's file.
+  List<TjLegend> here(Map<String, dynamic> rows, String key, {required bool word}) {
+    final used = <int>{};
+    rows.forEach((k, draws) {
+      if (word ? k != key : !k.startsWith('$key:')) return;
+      if (draws is! List) return;
+      for (final d in draws) {
+        if (d is List && d.length >= 3) used.add((d[2] as num).toInt());
+      }
+    });
+    return [
+      for (final l in legend)
+        if (l.classes.any(used.contains)) l,
+    ];
+  }
 }
 
 /// A category of hukums («الإخفاء الحقيقي»): what has one colour. [rank]: its topic's place in [tjTopics].

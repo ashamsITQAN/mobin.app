@@ -111,4 +111,18 @@ void main() {
       await shot(tester, name);
     });
   }
+
+  // «طريقة تلوين التجويد» with a printed mushaf's way chosen: the ways, the one chosen with a full circle, and that
+  // mushaf's legend, each colour beside its name.
+  for (final (name, brightness) in [('settings-tajweed-scheme-003', Brightness.light), ('settings-tajweed-scheme-003-dark', Brightness.dark)]) {
+    testWidgets(name, (tester) async {
+      await pumpApp(tester, page: 3, brightness: brightness, more: const {'iqra-wmark': 'tj', 'iqra-tjscheme': 'dar-al-maarifa'});
+      await open(tester, SettingsTab.look);
+      final card = find.byKey(const ValueKey('opt-tjscheme'));
+      final body = tester.state<ScrollableState>(find.ancestor(of: card, matching: find.byType(Scrollable)).first).position;
+      body.jumpTo(body.pixels + tester.getRect(card).top - tester.getRect(find.ancestor(of: card, matching: find.byType(Scrollable)).first).top - 8);
+      await tester.pumpAndSettle();
+      await shot(tester, name);
+    });
+  }
 }

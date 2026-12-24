@@ -72,7 +72,8 @@ class Offline extends ChangeNotifier {
       seen.add(d);
       final h = p.surah == null ? null : have?.call(p.surah!);
       final part = h == null || h.isEmpty ? 100 : ('1'.allMatches(h).length / h.length * 100).floor();
-      out.add((d, p.name + (part < 100 ? ' (اكتمل جلبه من المصدر بنسبة ${_ar(part)}٪)' : ''), [d]));
+      // (with the tajweed colours, the printed mushafs' ways of colouring)
+      out.add((d, p.name + (part < 100 ? ' (اكتمل جلبه من المصدر بنسبة ${_ar(part)}٪)' : ''), [d, if (d == 'tajweed' && packs.containsKey('tajweed-schemes')) 'tajweed-schemes']));
     }
     return [
       for (final (id, name, ps) in out)

@@ -129,6 +129,22 @@ class ContentSource {
   /// The hukums on each character of each word of a page: {"2:6:1": [[place, hukum, ...], ...]}.
   Future<Map<String, dynamic>> tajweedPage(int page) async => (await json('content/tajweed/${_pad(page)}.json')) as Map<String, dynamic>;
 
+  Future<List<TjScheme>>? _tjSchemes;
+
+  /// The ways printed tajweed mushafs colour (the site's data/tajweed-schemes.json), read once.
+  Future<List<TjScheme>> tajweedSchemes() => _tjSchemes ??= json('data/tajweed-schemes.json').then(TjScheme.list).onError<Object>((e, s) {
+    _tjSchemes = null;
+    return Future<List<TjScheme>>.error(e, s);
+  });
+
+  /// The scheme the reader chose ([id], kept under `tjscheme`), or null for the app's own colours (also when the list
+  /// no longer has it).
+  Future<TjScheme?> tajweedScheme(String id) async => id.isEmpty ? null : (await tajweedSchemes()).where((s) => s.id == id).firstOrNull;
+
+  /// What a scheme colours on a page: {"2:6:1": [[first, last, class], ...]}.
+  Future<Map<String, dynamic>> tajweedSchemePage(int page, String scheme) async =>
+      ((await json('content/tajweed-schemes/${_pad(page)}.json')) as Map<String, dynamic>)[scheme] as Map<String, dynamic>? ?? const {};
+
   Future<Topics>? _topics;
 
   /// The thematic division (the site's data/topics.json), read once (asked for again if the reading failed).

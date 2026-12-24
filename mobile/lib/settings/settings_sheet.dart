@@ -172,6 +172,7 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
   // «أحكام التجويد الملوّنة»: the topics and the kinds left open, and the hukums once read
   final _tjOpen = <String>{};
   Future<TajweedRules>? _tjRules;
+  Future<List<TjScheme>>? _tjSchemes;
   final _tabs = ScrollController(), _tabsKey = GlobalKey();
   final _tabKeys = {for (final t in SettingsTab.values) t: GlobalKey()};
   final _closing = <Timer>[];
@@ -765,7 +766,7 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
   };
 
   List<Widget> _look() {
-    final mark = wordMark;
+    final mark = wordMark, scheme = store.get('tjscheme', '');
     return [
       _pick(
         'theme',
@@ -795,6 +796,24 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
         info: [_markHelp[mark] ?? ''],
       ),
       if (mark == 'tj')
+        FutureBuilder<List<TjScheme>>(
+          future: _tjSchemes ??= widget.content.tajweedSchemes(),
+          builder: (context, schemes) {
+            // (not read: asked for again the next time the settings are painted)
+            if (schemes.hasError) _tjSchemes = null;
+            return _TajweedScheme(
+              key: scheme.isEmpty ? null : _rulesKey,
+              schemes: schemes,
+              colors: c,
+              chosen: scheme,
+              title: _name('tjscheme', 'طريقة تلوين التجويد', room: 22, said: false),
+              info: _info.contains('tjscheme') ? _TajweedScheme.explanation : null,
+              onChosen: (id) => _change(() => store.set('tjscheme', id)),
+            );
+          },
+        ),
+      // (a printed mushaf's way colours what that mushaf colours: the hukums are chosen only for the app's own colours)
+      if (mark == 'tj' && scheme.isEmpty)
         FutureBuilder<TajweedRules>(
           key: _rulesKey,
           future: _tjRules ??= widget.content.tajweedRules(),
