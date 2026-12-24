@@ -58,20 +58,24 @@ void main() {
     expect(find.text('سورة البقرة'), findsNothing, reason: 'the written name gives its place to the drawing');
     expect(find.bySemanticsLabel('سورة البقرة'), findsWidgets);
     final box = tester.getSize(find.descendant(of: drawn, matching: find.byType(CustomPaint)));
-    expect(box.height, 26, reason: '7% of the page\'s width (376), as the web app\'s --name-h');
-    expect(box.width, closeTo(26 * oneOutline(_name(2)).width / 23.654, .01));
     final head = tester.getRect(find.byKey(const ValueKey('page-head'))), at = tester.getRect(drawn);
+    expect(head.height, 36, reason: 'the head grows to hold the name (the web app\'s --head-h)');
+    expect(box.height, inInclusiveRange(34, 36), reason: 'as large as the name drawn inside the page (the web app\'s nameFit)');
+    expect(box.width, closeTo(box.height * oneOutline(_name(2)).width / 23.654, .01));
     expect(at.top, greaterThanOrEqualTo(head.top));
     expect(at.bottom, lessThanOrEqualTo(head.bottom));
     handle.dispose();
   });
 
-  test('the drawn name follows the page\'s width, within the head', () {
-    expect(headNameHeight(376, fit: true), 26); // a phone of 390
-    expect(headNameHeight(434, fit: false), 30); // two pages on a laptop
-    expect(headNameHeight(700, fit: false), 40);
-    expect(headNameHeight(700, fit: true), 32);
-    expect(headNameHeight(200, fit: false), 18);
+  test('the drawn name is as large as the name drawn inside the page, and the head holds it', () {
+    expect(nameHigh(376, fit: true), 36); // a phone of 390: 376 × 31.54 / 333
+    expect(fitHead(376), 36);
+    expect(fitHead(346), 34, reason: 'a phone of 360: the name is 33, the head keeps its 34');
+    expect(nameHigh(434, fit: false), 40); // two pages on a laptop
+    expect(nameHigh(200, fit: false), 18);
+    // laid out: the page's own measure, within the head
+    expect(nameFit(const Rect.fromLTWH(0, 0, 333, 480), const Size(376, 700), 36), 36);
+    expect(nameFit(const Rect.fromLTWH(0, 0, 333, 560), const Size(586, 880), 56), 50, reason: 'a tablet held upright: the page is held to the screen\'s height');
   });
 
   testWidgets('with no drawing for a surah the written name stands, seen', (tester) async {

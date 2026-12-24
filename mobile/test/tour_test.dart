@@ -105,6 +105,7 @@ void main() {
       'me-open',
       'ts-go',
       'hifz-open',
+      'marks-go',
       'theme-go',
       'bar-idx',
       'set-open',

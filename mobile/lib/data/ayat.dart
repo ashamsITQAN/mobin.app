@@ -112,6 +112,9 @@ class Ayat {
   /// Every different word of the mushaf, as compared.
   late final List<String> vocab;
 
+  /// The place in the mushaf, counted from 0, of the ayah named [key]; -1 when there is none.
+  int indexOf(String key) => _at[key] ?? -1;
+
   /// The ayah named [key] ("2:7").
   AyahRow? row(String key) {
     final i = _at[key];

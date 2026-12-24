@@ -1940,7 +1940,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final size = MediaQuery.sizeOf(context);
-      tours.start('apptour', appSteps(finger: true, phone: !TopBar.wideFor(size)));
+      tours.start('apptour', appSteps(finger: true, phone: !TopBar.findInBar(size)));
     });
   }
 
@@ -2307,6 +2307,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   /// «أكمل من حيث توقفت» (the web app's resumeBtn): a plan's wird the way its khatma reads it; listening from the ayah
   /// on to the surah's end; else to the ayah, and the recitation begins there, hidden for «أكمل التسميع».
   Future<void> resume(String kind, int g) async {
+    if (resumeMark(mine, kind) case final m?) {
+      close();
+      return jumpTo((m['page'] as num).toInt(), m['key'] as String);
+    }
     if (kind == 'rev' || kind == 'mem' || (kind == 'voice' && mine.planOf('voice') != null)) {
       final pl = mine.planOf(kind);
       if (pl != null && planCur(pl) >= 0) return planGo(pl, planCur(pl));
@@ -2547,6 +2551,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       onHifz: () => openHifz(first: true),
       onRecite: tasmee.toggle,
       onMySpace: () => openSpace(),
+      onMarks: () => openSpace(SpaceTab.marks),
       reciting: _reciting,
       frame: _frame,
     );
@@ -2561,11 +2566,13 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       onHifz: () => openHifz(first: true),
       onRecite: tasmee.toggle,
       onMySpace: () => openSpace(),
+      onMarks: () => openSpace(SpaceTab.marks),
       reciting: _reciting,
       frame: _frame,
     );
     final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
-    final wide = TopBar.wideFor(MediaQuery.sizeOf(context));
+    // (past 700 points the search stands in the bar; «علاماتي» floats above it only where the bar cannot hold it)
+    final wide = TopBar.findInBar(MediaQuery.sizeOf(context)), marksFloat = !TopBar.marksInBar(MediaQuery.sizeOf(context));
     return PopScope(
       canPop:
           !_tourOn &&
@@ -2671,12 +2678,14 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   _stageWidth = stage.maxWidth;
                                   if (boxed) return _boxedStage(stage, c);
                                   final barRoom = _barRoom, foot = _foot, rest = stage.maxHeight - foot;
+                                  // (the page's sides of 4 and the drawing's of 3: the head grows with the drawn name, as [PageShell] sets it)
+                                  final headH = widget.source.drawsNames ? fitHead(stage.maxWidth - 2 * 4 - 6) : headHeight;
                                   final atRest = !_footFit.isAnimating && !_refit.isAnimating && (foot - foot.roundToDouble()).abs() > .01; // (a bar of a broken height, come to rest)
-                                  final whole = atRest ? rest.roundToDouble() - headHeight - footHeight - 2 + foot : (stage.maxHeight - headHeight - footHeight - 2).roundToDouble();
-                                  final spare = (stage.maxHeight - headHeight - footHeight - whole) / 2, room = whole - barRoom - foot;
+                                  final whole = atRest ? rest.roundToDouble() - headH - footHeight - 2 + foot : (stage.maxHeight - headH - footHeight - 2).roundToDouble();
+                                  final spare = (stage.maxHeight - headH - footHeight - whole) / 2, room = whole - barRoom - foot;
                                   final dots = MediaQuery.devicePixelRatioOf(context);
                                   final top = atRest ? ((barRoom + spare) * dots).roundToDouble() / dots : barRoom + spare;
-                                  final bottom = atRest ? stage.maxHeight - top - headHeight - footHeight - room : spare + foot;
+                                  final bottom = atRest ? stage.maxHeight - top - headH - footHeight - room : spare + foot;
                                   _shellTop = top;
                                   _shellBottom = bottom;
                                   return PageShell(
@@ -2909,7 +2918,14 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                             duration: const Duration(milliseconds: 160),
                             child: KeyedSubtree(
                               key: _searchKey,
-                              child: _SearchButton(key: const ValueKey('find-open'), colors: c, onTap: () => setFind(true)),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (marksFloat) ...[_MarksButton(key: const ValueKey('marks-go'), colors: c, onTap: () => openSpace(SpaceTab.marks)), const SizedBox(height: 8)],
+                                  _SearchButton(key: const ValueKey('find-open'), colors: c, onTap: () => setFind(true)),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -3706,6 +3722,45 @@ class _ReciteSide implements TasmeeScreen {
     // two short pulses, as the web app's
     HapticFeedback.vibrate();
     Timer(const Duration(milliseconds: 150), HapticFeedback.vibrate);
+  }
+}
+
+/// «علاماتي» floating above the search, on a phone too narrow for seven tools in its bar (the web app's .dockb).
+class _MarksButton extends StatelessWidget {
+  const _MarksButton({super.key, required this.colors, required this.onTap});
+  final MobinColors colors;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'علاماتي',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            color: colors.panel,
+            border: Border.all(color: colors.line),
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, .18), offset: Offset(0, 3), blurRadius: 9.53)],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              MobinIcon.marks.draw(21, colors.ink),
+              const SizedBox(width: 7),
+              Text('علاماتي', style: TextStyle(fontSize: 14, height: 1, color: colors.ink)),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

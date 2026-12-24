@@ -32,6 +32,9 @@ part 'goals_tab.dart';
 /// The tabs of «مساحتي», in the web app's order.
 enum SpaceTab { home, goals, log, khatma, hifz, stats, marks, notes }
 
+/// The tabs in the order they stand: «علاماتي» first (Ahmad, Dec 2026: the marks are used most), then the web app's order.
+const spaceTabOrder = [SpaceTab.marks, SpaceTab.home, SpaceTab.goals, SpaceTab.log, SpaceTab.khatma, SpaceTab.hifz, SpaceTab.stats, SpaceTab.notes];
+
 const spaceTabNames = {
   SpaceTab.home: 'نظرة عامة',
   SpaceTab.goals: 'الخطط والأهداف',
@@ -217,7 +220,7 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final t in SpaceTab.values) ...[if (t.index > 0) const SizedBox(width: 2), _tabButton(t)],
+                    for (final (i, t) in spaceTabOrder.indexed) ...[if (i > 0) const SizedBox(width: 2), _tabButton(t)],
                   ],
                 ),
               ),
@@ -313,14 +316,8 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
     if (rows != null) {
       for (final (kind, icon, name) in _resumes) {
         final g = _resumeAt(kind, rows, sessions);
-        if (g >= 0 && g < rows.rows.length) goes.add(_resume(kind, icon, name, rows.rows[g], g));
+        if (g >= 0 && g < rows.rows.length) goes.add(_resume(kind, icon, resumeMark(widget.mine, kind) == null ? name : resumeMarkNames[kind]!.$2, rows.rows[g], g));
       }
-    }
-    final read = marks['read'];
-    if (goes.isEmpty && read != null) {
-      final m = read;
-      final a = (m['key'] as String).split(':');
-      goes.add(_main('أكمل من علامة القراءة: ${widget.meta.surahName(int.parse(a[0]))} ${ar(a[1])}', () => widget.onJump((m['page'] as num).toInt(), m['key'] as String)));
     }
     final sorted = sortedNotes(notes);
     return [
@@ -375,6 +372,7 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
       return i >= 0 ? planSegsOf(pl!)[i][0] : -1;
     }
 
+    if (resumeMark(widget.mine, kind) case final m?) return rows.indexOf(m['key'] as String);
     if (kind == 'read' || kind == 'rev' || kind == 'mem' || (kind == 'voice' && widget.mine.planOf('voice') != null)) return wird(kind);
     if (kind == 'hifz') {
       final x = sessions.where((x) => x['k'] == 'h').firstOrNull;
@@ -465,7 +463,22 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
             onTap: () => widget.onJump((m['page'] as num).toInt(), m['key'] as String),
           ),
     ];
-    return rows.isEmpty ? [_empty('لا علامات بعد. المس رقم آية في المصحف، ثم اختر علامة الحفظ أو القراءة أو المراجعة.')] : rows;
+    // the page's ribbon, first (Ahmad, Dec 2026: it showed only in the settings)
+    if (marks['page'] case final m?) {
+      final page = (m['page'] as num).toInt();
+      rows.insert(
+        0,
+        _row(
+          key: 'mark-page',
+          lead: _flag('page', '▮'),
+          title: 'علامة الصفحة',
+          sub: '${widget.meta.pageSurah(page)} · ${fmtDate(((m['t'] as num?) ?? 0).toInt())}',
+          page: page,
+          onTap: () => widget.onJump(page, null),
+        ),
+      );
+    }
+    return rows.isEmpty ? [_empty('لا علامات بعد. المس رقم آية في المصحف، ثم اختر علامة الحفظ أو القراءة أو المراجعة. ولعلامة الصفحة اضغط الشريط في رأس الصفحة.')] : rows;
   }
 
   /// A mark's flag, as it stands over the ayah's number on the page.
@@ -475,7 +488,7 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
       height: 17,
       padding: const EdgeInsets.symmetric(horizontal: 3),
       decoration: BoxDecoration(
-        color: PagePainter.markColours[kind],
+        color: kind == 'page' ? const Color(0xFFC0392B) : PagePainter.markColours[kind],
         borderRadius: const BorderRadius.only(topLeft: Radius.circular(9), topRight: Radius.circular(9), bottomRight: Radius.circular(9)),
         boxShadow: [BoxShadow(color: c.paper, spreadRadius: 1.5)],
       ),
@@ -841,6 +854,16 @@ class _Edge extends CustomPainter {
 
   @override
   bool shouldRepaint(_Edge old) => old.colour != colour || old.dir != dir;
+}
+
+/// With no plan, reading, review and memorising carry on from their ayah marks (the web app's RESUME_MARK; Ahmad,
+/// Dec 2026: one way to carry on for each activity): the mark's kind and the button's words.
+const resumeMarkNames = {'read': ('read', 'أكمل التلاوة'), 'rev': ('rev', 'أكمل المراجعة'), 'mem': ('hifz', 'أكمل الحفظ')};
+
+/// The mark that [kind] carries on from, when no plan of that kind stands (the web app's resumeMark).
+Map<String, dynamic>? resumeMark(Mine mine, String kind) {
+  final r = resumeMarkNames[kind];
+  return r == null || mine.planOf(kind) != null ? null : mine.marks[r.$1];
 }
 
 /// The notes in the order of the mushaf (the web app's sortedNotes).

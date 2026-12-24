@@ -108,19 +108,19 @@ class PageShell extends StatelessWidget {
     final head = TextStyle(fontFamily: 'Amiri', fontSize: 18, color: colors.headInk);
     // (the browser sets this writing one point lower in its line than Flutter does: the 2 points above even it out)
     // (open in the window, the name stands on the accent's tint, in the accent colour: .head button.sel)
-    Widget surahAt(double artWidth) => own(
+    Widget surahAt(double nameHeight) => own(
       GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onSurah,
         child: DecoratedBox(
           decoration: BoxDecoration(color: lit.head ? colors.tintStrong : null, borderRadius: BorderRadius.circular(6)),
-          // (drawn, the name follows the page's width, 32 at most in the head's 34: pageShell's --name-h)
+          // (drawn, the name is as large as the name drawn inside the page, and the head as high as it needs)
           child: HeadName(
             source: source,
             surah: pm.surahs.first,
             written: meta.surahName(pm.surahs.first),
             style: lit.head ? head.copyWith(color: colors.accent) : head,
-            height: headNameHeight(artWidth, fit: true),
+            height: nameHeight,
             drawnPadding: const EdgeInsets.symmetric(horizontal: 6),
             writtenPadding: const EdgeInsets.only(left: 8, right: 8, top: 2),
             writtenShift: headShift,
@@ -164,8 +164,12 @@ class PageShell extends StatelessWidget {
         builder: (context, snap) => LayoutBuilder(
           builder: (context, box) {
             final page = snap.data;
-            final layout = page == null ? null : PageLayout.fit(page, box.maxWidth - 2 * side - 6, room);
-            final surah = surahAt(box.maxWidth - 2 * side - 6);
+            // (the head grows only for a drawn name: a written one stands in the 34 points as it always did)
+            final artWidth = box.maxWidth - 2 * side - 6, headH = source.drawsNames ? fitHead(artWidth) : headHeight;
+            final layout = page == null ? null : PageLayout.fit(page, artWidth, room);
+            // (the drawing's own room: inside the gold line above and the 7 points clear below)
+            final artRoom = Size(artWidth, box.maxHeight - top - headH - bottom - footHeight - 8);
+            final surah = surahAt(layout == null || artRoom.height <= 0 ? math.min(headH, nameHigh(artWidth, fit: true)) : nameFit(layout.viewBox, artRoom, headH));
             face?.show(page, layout);
             return Stack(
               children: [
@@ -174,7 +178,7 @@ class PageShell extends StatelessWidget {
                   top: top,
                   left: side,
                   right: side,
-                  height: headHeight,
+                  height: headH,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Row(
@@ -194,7 +198,7 @@ class PageShell extends StatelessWidget {
                 // the drawing's frame: a gold line above (none over a surah's banner), and 6 points clear above the lower one
                 Positioned(
                   key: const ValueKey('page-art'),
-                  top: top + headHeight,
+                  top: top + headH,
                   bottom: bottom + footHeight,
                   left: side + 3,
                   right: side + 3,
@@ -325,14 +329,14 @@ class BoxedPage extends StatelessWidget {
         onTap: onSurah,
         child: DecoratedBox(
           decoration: BoxDecoration(color: lit.head ? colors.tintStrong : null, borderRadius: BorderRadius.circular(6)),
-          // (drawn, the name follows the page's width, 40 at most: pageShell's --name-h)
+          // (drawn, the name is as large as the name drawn inside the page, 55 at most in the head's 57)
           child: HeadName(
             source: source,
             surah: pm.surahs.first,
             written: meta.surahName(pm.surahs.first),
             style: lit.head ? head.copyWith(color: colors.accent) : head,
-            height: headNameHeight(artHeight * ratio, fit: false),
-            drawnPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            height: math.min(55, nameHigh(artHeight * ratio, fit: false)),
+            drawnPadding: EdgeInsets.symmetric(horizontal: 8, vertical: math.min(2, (57 - math.min(55, nameHigh(artHeight * ratio, fit: false))) / 2)),
             // (the browser sets this writing half a point lower in its line than Flutter does)
             writtenPadding: const EdgeInsets.fromLTRB(8, 5, 8, 4),
           ),
@@ -529,10 +533,22 @@ class BoxedPage extends StatelessWidget {
   }
 }
 
-/// How high the drawn name stands at the head of a page whose drawing is [artWidth] wide: 7% of that width, so it stands
-/// the same beside the lines of a small page and of a large one, between 18 and 40 (32 in a phone's head of 34). The web
-/// app's --name-h (Ahmad, 23 Dec 2026: at a fixed 40 the name stood larger than the page's own writing beside two pages).
-double headNameHeight(double artWidth, {required bool fit}) => (artWidth * .07).roundToDouble().clamp(18, fit ? 32 : 40).toDouble();
+/// The frame of every drawn name at the page's own measure, in page units (scripts/surah_names.py: 23.654 units of
+/// ink, which the page files draw at 4/3).
+const nameFrame = 31.54;
+
+/// How high the drawn name stands at the head of a page whose drawing is [artWidth] wide, before the page is laid out:
+/// as large as the name drawn in the surah's banner inside the page (Ahmad, 24 Dec 2026: «بنفس حجم اسم السورة في الصفحة
+/// نفسها»). A phone's page is drawn without its side margins, about 333 of its 345 units wide. The web app's nameHigh.
+double nameHigh(double artWidth, {required bool fit}) => math.max(18.0, artWidth * nameFrame / (fit ? 333 : 345)).roundToDouble();
+
+/// The head of a phone's page: 34 high, and higher where the drawn name needs it (the web app's fitHead).
+double fitHead(double artWidth) => math.max(headHeight, nameHigh(artWidth, fit: true));
+
+/// The same once the page is laid out and its own measure is known (a page trimmed, or held to the screen's height, is
+/// not drawn at the measure guessed from its width): [art] is the room its drawing has, [most] the head's height. The
+/// web app's nameFit.
+double nameFit(Rect viewBox, Size art, double most) => math.min(most, math.max(18.0, nameFrame * math.min(art.width / viewBox.width, art.height / viewBox.height))).roundToDouble();
 
 /// The surah's name at the head of a page (the web app's headName): as the mushaf draws it, [height] high and in the
 /// head's colour, where the app holds the drawings; the written name where it holds none or cannot read this one. While a

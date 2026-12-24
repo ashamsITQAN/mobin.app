@@ -28,6 +28,7 @@ class MobinIcon {
   static const recite = MobinIcon('-0.71 -0.71 25.41 25.41', '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.500 6.500 0 0 0 13 0M12 17.500V21M8.500 21h7"/>');
   static const listen = MobinIcon('0 0 24 24', '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>');
   static const listenSet = MobinIcon('0 0 24 24', '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>');
+  static const marks = MobinIcon('1 1 22 22', '<path d="M5.5 7.5h9.5v13.5l-4.75-3.6-4.75 3.6z"/><path d="M9 4h9.5v13.5"/>');
   static const bookmark = MobinIcon('0 0 24 24', '<path d="M7 3.5h10v17l-5-3.8-5 3.8z"/>');
 
   /// [size] is the icon's side on the screen and [stroke] its line's thickness there.
