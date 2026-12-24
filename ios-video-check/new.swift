@@ -63,7 +63,10 @@ class Mp4Job {
   }
 
   func open() throws {
-    try writeSound()
+    do { try writeSound() } catch {
+      try? FileManager.default.removeItem(at: sound)
+      throw error
+    }
     guard writer.startWriting() else { throw writer.error ?? MediaFailure("writer") }
     writer.startSession(atSourceTime: .zero)
   }
@@ -174,6 +177,7 @@ class Mp4Job {
       guard let t = asset.tracks(withMediaType: kind).first,
         let into = both.addMutableTrack(withMediaType: kind, preferredTrackID: kCMPersistentTrackID_Invalid)
       else { throw MediaFailure("joining \(kind.rawValue)") }
+      print("range", kind.rawValue, CMTimeGetSeconds(t.timeRange.start), CMTimeGetSeconds(t.timeRange.duration), CMTimeGetSeconds(asset.duration), t.segments.map { ($0.isEmpty, CMTimeGetSeconds($0.timeMapping.source.start), CMTimeGetSeconds($0.timeMapping.target.start)) })
       try into.insertTimeRange(t.timeRange, of: t, at: .zero)
     }
     guard let join = AVAssetExportSession(asset: both, presetName: AVAssetExportPresetPassthrough) else { throw MediaFailure("joining") }
@@ -188,7 +192,7 @@ class Mp4Job {
 }
 // Runs the iPhone app's own Mp4Job (cut from AppDelegate.swift, untouched) on a real stretch of a recitation:
 // an-Nisa 27, reciter 41. Says where it stops.
-let args = CommandLine.arguments, out = args[2], w = 1080, h = 1126, fps = 15
+let args = CommandLine.arguments, out = args[2], w = 1080, h = 64, fps = 15
 let t0 = Date()
 func say(_ s: String) { print(String(format: "%.2fs ", Date().timeIntervalSince(t0)) + s); fflush(stdout) }
 do {

@@ -4,22 +4,13 @@ permissions: { contents: read }
 jobs:
   check:
     runs-on: macos-15-intel
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: The app's own video maker, alone, before and after
+      - name: Where the sound begins
         run: |
-          cd ios-video-check
-          ID=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F-]{36}')
-          xcrun simctl boot "$ID" &
-          for v in new; do
-            mkdir -p /tmp/$v; cp $v.swift /tmp/$v/main.swift
-            swiftc -suppress-warnings /tmp/$v/main.swift -o /tmp/$v/mac
-            xcrun --sdk iphonesimulator swiftc -suppress-warnings -target x86_64-apple-ios17.0-simulator /tmp/$v/main.swift -o /tmp/$v/sim
-            echo "== mac $v"; /tmp/$v/mac "$PWD/cut.mp3" /tmp/$v/mac.mp4 || true
-          done
-          wait; xcrun simctl bootstatus "$ID" | tail -1
-          for v in new; do echo "== sim $v"; xcrun simctl spawn "$ID" /tmp/$v/sim "$PWD/cut.mp3" /tmp/$v/sim.mp4 || true; done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: videos, path: "/tmp/new/*.mp4", if-no-files-found: ignore }
+          cd ios-video-check; mkdir /tmp/new; cp new.swift /tmp/new/main.swift
+          swiftc -suppress-warnings /tmp/new/main.swift -o /tmp/mac
+          /tmp/mac "$PWD/cut.mp3" /tmp/mac.mp4
+          afconvert -f WAVE -d ulaw@8000 -c 1 /tmp/mac.mp4 /tmp/o.wav
+          echo SOUND; base64 -i /tmp/o.wav | fold -w 4000
