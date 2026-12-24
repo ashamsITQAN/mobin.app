@@ -112,9 +112,20 @@ jobs:
           trap 'rm -f "$KEY"' EXIT
           printf '%s\n' "$ASC_KEY_P8" > "$KEY"
           AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          # The archive asks for no certificate: Xcode would make a new development certificate on every run (its private
+          # key is gone with the Mac), and Apple soon refuses another. It is signed by the machine alone, only so that it
+          # carries the app's entitlements (App Attest); the export below signs it anew with Apple's own cloud-held
+          # distribution certificate, which every run shares.
           xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
             -destination 'generic/platform=iOS' -archivePath build/Mobin.xcarchive \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" "${AUTH[@]}" archive | tail -60
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive | tail -60
+          APP=build/Mobin.xcarchive/Products/Applications/Runner.app
+          cp ios/Runner/Runner.entitlements build/store.entitlements
+          plutil -insert 'application-identifier' -string "$APPLE_TEAM_ID.mobin.app" build/store.entitlements
+          plutil -insert 'com\.apple\.developer\.team-identifier' -string "$APPLE_TEAM_ID" build/store.entitlements
+          find "$APP/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - {} \;
+          codesign --force --sign - --entitlements build/store.entitlements "$APP"
+          codesign -d --entitlements - "$APP"
           python3 - <<'PY'
           import os, plistlib
           plistlib.dump({"method": "app-store-connect", "destination": "upload", "teamID": os.environ["APPLE_TEAM_ID"],
