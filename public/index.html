@@ -666,7 +666,7 @@ body.ts-on .art svg g.word.fb .hit{fill:color-mix(in srgb,var(--gharib) 34%,tran
 #fb-list small{display:block;margin-top:2px}
 .ac-fl{margin-top:6px}.ac-fl summary{cursor:pointer;font-size:13px;color:var(--accent)}.ac-fl ol{margin:6px 0;padding-inline-start:22px;display:flex;flex-direction:column;gap:4px}.ac-fl li{border:0;padding:0;background:none}.ac-fl .btn{padding:1px 8px}
 .hz-sets{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.hz-sets label{font-size:13px;color:var(--muted)}.hz-sets select{flex:1 1 130px;min-width:0}.hz-sets input{flex:1 1 130px;min-width:0;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit}
-.art svg g.ayah-fragment.wird g.word .hit{fill:rgba(190,140,40,.09)}:root[data-theme="dark"] .art svg g.ayah-fragment.wird g.word .hit{fill:rgba(211,176,103,.07)}
+.art svg g.ayah-fragment.wird:where(:not(.noted)) g.word:where(:not(.notedw,.found,.sel)) .hit{fill:rgba(190,140,40,.09)}:root[data-theme="dark"] .art svg g.ayah-fragment.wird:where(:not(.noted)) g.word:where(:not(.notedw,.found,.sel)) .hit{fill:rgba(211,176,103,.07)}
 .plan{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;flex-direction:column;gap:6px}
 .plan-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.plan-h strong{font-size:15px}
 .plan-now{margin:4px 0 0;font-weight:600;color:var(--accent)}.plan-r{margin:0;font-size:15px}
