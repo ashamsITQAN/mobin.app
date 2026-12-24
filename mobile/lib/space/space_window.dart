@@ -32,9 +32,6 @@ part 'goals_tab.dart';
 /// The tabs of «مساحتي», in the web app's order.
 enum SpaceTab { home, goals, log, khatma, hifz, stats, marks, notes }
 
-/// The tabs in the order they stand: «علاماتي» first (Ahmad, Dec 2026: the marks are used most), then the web app's order.
-const spaceTabOrder = [SpaceTab.marks, SpaceTab.home, SpaceTab.goals, SpaceTab.log, SpaceTab.khatma, SpaceTab.hifz, SpaceTab.stats, SpaceTab.notes];
-
 const spaceTabNames = {
   SpaceTab.home: 'نظرة عامة',
   SpaceTab.goals: 'الخطط والأهداف',
@@ -220,7 +217,7 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final (i, t) in spaceTabOrder.indexed) ...[if (i > 0) const SizedBox(width: 2), _tabButton(t)],
+                    for (final t in SpaceTab.values) ...[if (t.index > 0) const SizedBox(width: 2), _tabButton(t)],
                   ],
                 ),
               ),

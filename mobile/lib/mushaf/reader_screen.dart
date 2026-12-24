@@ -2550,7 +2550,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       onSettings: () => setSettings(true),
       onHifz: () => openHifz(first: true),
       onRecite: tasmee.toggle,
-      onMySpace: () => openSpace(),
+      onMySpace: () => openSpace(SpaceTab.home), // always the overview: the marks have their own button (Ahmad, 24 Dec 2026)
       onMarks: () => openSpace(SpaceTab.marks),
       reciting: _reciting,
       frame: _frame,
@@ -2565,7 +2565,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       onSettings: () => setSettings(true),
       onHifz: () => openHifz(first: true),
       onRecite: tasmee.toggle,
-      onMySpace: () => openSpace(),
+      onMySpace: () => openSpace(SpaceTab.home), // always the overview: the marks have their own button (Ahmad, 24 Dec 2026)
       onMarks: () => openSpace(SpaceTab.marks),
       reciting: _reciting,
       frame: _frame,
