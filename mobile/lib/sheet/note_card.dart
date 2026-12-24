@@ -189,7 +189,7 @@ class NoteCardState extends State<NoteCard> {
     if (widget.reciting?.call() ?? false) return widget.onToast('أنهِ التسميع أولًا، ثم سجّل تعليقك.');
     if (widget.onName?.call(_voiceGo) ?? false) return;
     final s = widget.sounds, dir = widget.soundFiles?.dir;
-    if (s == null || dir == null) return widget.onToast('هذا المتصفح لا يسجّل الصوت.');
+    if (s == null || dir == null) return widget.onToast('هذا الجهاز لا يسجّل الصوت.');
     final path = '${dir.path}/voice/.taking.m4a';
     try {
       _taking = await s.record(path);
