@@ -75,6 +75,15 @@ void main() {
 
     await tester.ensureVisible(key('shr-rv'));
     await tester.pumpAndSettle();
+    // a phone that cannot make it: what its encoder answered is shown (Ahmad's iPhone, 24 Dec 2026)
+    sounds.videoFails = 'AVFoundationErrorDomain -11800';
+    await tester.tap(key('shr-rv'));
+    await until(tester, () => window(tester).msg.startsWith('تعذّر'));
+    expect(window(tester).msg, 'تعذّر تجهيز الملف. (start: AVFoundationErrorDomain -11800)');
+    expect(key('shr-made'), findsNothing);
+    sounds.videoFails = null;
+    await tester.ensureVisible(key('shr-rv'));
+    await tester.pumpAndSettle();
     await tester.tap(key('shr-rv'));
     await tester.pump();
     expect(key('shr-busy'), findsOneWidget);

@@ -185,6 +185,7 @@ class ShareWindowState extends State<ShareWindow> {
 
   /// The video being made: how far it is (none: nothing is being made).
   double? busy;
+  String _step = 'start';
 
   /// The video made and its name, held while the reader chooses: shared, kept in the phone, or both (Ahmad, 24 Dec 2026:
   /// it went straight out to WhatsApp, which made it small, and could not be kept). And what came of the last choice.
@@ -308,9 +309,11 @@ class ShareWindowState extends State<ShareWindow> {
         setState(() {
           msg = 'جارٍ التجهيز…';
           busy = 0;
+          _step = 'start';
         });
         try {
           final bytes = await make(d, who, (f) {
+            _step = '${(f * 100).floor()}%';
             if (mounted) setState(() => busy = f);
           });
           if (mounted) {
@@ -359,8 +362,10 @@ class ShareWindowState extends State<ShareWindow> {
       }
     } on VideoError catch (e) {
       if (mounted) setState(() => msg = e.say);
-    } catch (_) {
-      if (mounted) setState(() => msg = 'تعذّر تجهيز الملف.');
+    } catch (e) {
+      // (a video is made by the phone's own encoder, which no test here can try: what it answered is shown, for the report)
+      final why = kind == 'rv' || kind == 'video' ? ' ($_step: ${e is PlatformException ? e.message : e})' : '';
+      if (mounted) setState(() => msg = 'تعذّر تجهيز الملف.$why');
     }
   }
 
