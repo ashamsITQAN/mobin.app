@@ -911,6 +911,11 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 #set-offline .ac-list{margin:6px 0 12px}   /* the offline list inside settings speaks the panel's type, not the naskh of the activity lists */
 #set-offline .ac-list strong{font-family:inherit;font-size:14px;font-weight:600}
 #set-offline .ac-list small{font-size:12px}
+#offr{border-top:1px dashed var(--line);margin:4px 0 12px;padding-top:10px}#offr > h3{margin:0 0 6px;font-size:15px}
+#offr-pick{display:flex;flex-direction:column;gap:4px;margin:8px 0}#offr-pick > label{font-weight:600;font-size:14px}#offr-pick > .rp-btn{max-width:none;width:100%}#offr-sum{margin:8px 0 6px;font-size:13.5px}#offr .acts{display:flex;gap:6px;flex-wrap:wrap}#offr-acts .btn{width:auto}
+#offr-ask{border:2px solid var(--accent);border-radius:10px;background:var(--paper);padding:10px 12px;margin:8px 0}#offr-ask p{margin:0 0 8px;font-size:13.5px;line-height:1.8}#offr-ask .btn{width:auto}
+#offr-status{margin:6px 0}#offr-surahs{max-height:330px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px;gap:4px}
+#offr-surahs li{display:flex;align-items:center;gap:8px;padding:5px 10px}#offr-surahs li > span{flex:1;min-width:0;display:flex;flex-direction:column}#offr-surahs .btn{width:auto;flex:none}
 #set-offline .ac-list .btn{padding:6px 12px;font-size:13px}
 #off-tip .ic{font-size:18px;line-height:1.4;flex:none}
 #off-tip p{margin:0 0 6px;font-size:13.5px}
@@ -1281,7 +1286,21 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
       <p class="note" style="margin:0 0 8px">نزّل ما تريد ليعمل بلا إنترنت. ما تنزّله يُحدَّث وحده عند الاتصال كلما تغيّر في مصدره، ولا يُعاد تنزيل إلا ما تغيّر.</p>
       <p class="note" id="off-status" role="status" style="margin:0 0 8px"></p>
       <ul class="ac-list" id="off-list"></ul>
-      <p class="note">ما لا يُنزَّل بعد: التلاوات الصوتية. والتسميع يحتاج اتصالًا في أول تشغيل لتنزيل النموذج. مشاريع موقع سورة (الإعراب، الصرف، القراءات) تُجلب من مصدرها على مراحل، وما لم يكتمل منها يُقرأ مباشرة عند الاتصال.</p>
+      <section id="offr" aria-labelledby="offr-h">
+        <h3 id="offr-h">التلاوات</h3>
+        <p class="note" style="margin:0 0 8px">نزّل تلاوة قارئ لتستمع إليها وتحفظ بها بلا إنترنت: المصحف كاملًا أو سورًا تختارها. <b>تنبيه:</b> ملفات التلاوة كبيرة. كل ما تنزّله يأخذ مساحته من تخزين جهازك، وإن كنت على باقة بيانات الجوال لا على واي فاي فسيُحسب حجمه من باقتك.</p>
+        <ul class="ac-list" id="offr-have"></ul>
+        <p class="note" id="offr-need" hidden><b>ملاحظة:</b> ليعمل الاستماع والحفظ بلا إنترنت نزّل أيضًا «المصحف: صفحاته وفهارسه والبحث» من القائمة أعلاه.</p>
+        <div id="offr-pick"><label for="offr-rec">القارئ الذي تنزّل تلاوته</label><select id="offr-rec"><option value="">اختر تلاوة…</option></select></div>
+        <div id="offr-body" hidden>
+          <p id="offr-sum"></p>
+          <div class="acts" id="offr-acts"><button type="button" class="btn main" id="offr-all">تنزيل المصحف كاملًا</button><button type="button" class="btn" id="offr-some" aria-expanded="false" aria-controls="offr-surahs">اختيار سور</button></div>
+          <div id="offr-ask" role="alertdialog" aria-labelledby="offr-ask-t" hidden><p id="offr-ask-t"></p><div class="acts"><button type="button" class="btn main" id="offr-yes">نزّل الآن</button><button type="button" class="btn" id="offr-no">إلغاء</button></div></div>
+          <p class="note" id="offr-status" role="status"></p>
+          <ul class="ac-list" id="offr-surahs" hidden></ul>
+        </div>
+      </section>
+      <p class="note">والتسميع يحتاج اتصالًا في أول تشغيل لتنزيل النموذج. مشاريع موقع سورة (الإعراب، الصرف، القراءات) تُجلب من مصدرها على مراحل، وما لم يكتمل منها يُقرأ مباشرة عند الاتصال.</p>
     </div>
   </div>
   <div class="sh-body" id="set-news" hidden>
@@ -3545,13 +3564,14 @@ function rpTimed(r) {
 const rpLines = (r) => {
   const n = document.createElement("b"), m = document.createElement("small"), t = document.createElement("small");
   n.textContent = rpName(r); m.textContent = r.pub || ""; t.className = "rp-t"; t.textContent = rpTimed(r);
+  if (!r.id) return [n];   // (a line that is no recitation: «اختر تلاوة…»)
   return r.pub ? [n, m, t] : [n, t];
 };
 function rpPaint(sel) {
   const b = sel._rp; if (!b) return;
   const r = (sel._rpList || []).find((x) => x.id === sel.value);
   if (!r) { b.replaceChildren(Object.assign(document.createElement("b"), { textContent: "…" })); return; }
-  b.replaceChildren(...rpLines(r)); b.setAttribute("aria-label", "القارئ: " + rpName(r) + (r.pub ? "، مصدر التلاوة: " + r.pub : "") + "، " + rpTimed(r));
+  b.replaceChildren(...rpLines(r)); b.setAttribute("aria-label", !r.id ? "القارئ: " + r.name : "القارئ: " + rpName(r) + (r.pub ? "، مصدر التلاوة: " + r.pub : "") + "، " + rpTimed(r));
 }
 function openRecPick(sel) {
   const ul = $("#rp-list");
@@ -3578,9 +3598,18 @@ function loadTrack(reciter, surah) {
   const k = reciter + ":" + surah;
   if (!trackCache.has(k)) {
     const p = (async () => {
-      let t = (await api(`/recitations/${reciter}/?page=${surah}&page_size=1`)).results[0];
-      if (!t || t.surah_number !== surah) t = (await api(`/recitations/${reciter}/?page_size=114`)).results.find((x) => x.surah_number === surah);
+      // A surah the reader keeps on the device («دون اتصال» ← التلاوات): its sound is played from the kept copy. With a
+      // connection Fanar is still asked, so that fresh timings show at once; without one, what was kept with the sound serves.
+      const kept = await offrKept(reciter, surah), mine = (o) => Object.assign(o, { net: kept.m.url, url: URL.createObjectURL(kept.blob), kept: true });
+      const fromKept = () => { const at = kept.m.at && {}; if (at) Object.entries(kept.m.at).forEach(([n, v]) => { at[+n] = v; }); return mine({ at, dur: kept.m.dur || 0, ...(kept.m.own ? { own: true } : {}) }); };
+      let t;
+      try {
+        if (kept && navigator.onLine === false) throw new Error("offline");
+        t = (await api(`/recitations/${reciter}/?page=${surah}&page_size=1`)).results[0];
+        if (!t || t.surah_number !== surah) t = (await api(`/recitations/${reciter}/?page_size=114`)).results.find((x) => x.surah_number === surah);
+      } catch (e) { if (kept) return fromKept(); throw e; }
       if (!t || !t.audio_url) throw new Error("no track");
+      const res = await (async () => {
       if (!t.ayahs_timings || !t.ayahs_timings.length) {   // untimed in Fanar: the ayahs' bounds from the app's own timings, where it has them (al-Minshawi, Munajjam)
         const f = await loadFine(reciter, surah);
         if (f && f.at) { const at = {}; Object.entries(f.at).forEach(([n, v]) => { at[+n] = v; }); return { url: t.audio_url, at, dur: t.duration_ms || 0, own: true }; }
@@ -3592,6 +3621,10 @@ function loadTrack(reciter, surah) {
       const at = {};
       t.ayahs_timings.forEach((x) => { at[+x.ayah_key.split(":")[1]] = [x.start_ms, x.end_ms]; });
       return { url: t.audio_url, at, dur: t.duration_ms || 0 };
+      })();
+      // (the kept sound serves only while it is the file Fanar has now; a file replaced there is played from Fanar until it is brought again)
+      if (kept && kept.m.url === t.audio_url && (!t.sha256 || !kept.m.sha || kept.m.sha === t.sha256)) { offrFresh(reciter, surah, res); return mine(res); }
+      return res;
     })();
     p.catch(() => trackCache.delete(k));
     trackCache.set(k, p);
@@ -3756,7 +3789,10 @@ async function startSession(c) {
   if (c.listen) { c = { ...c, speed: store.get("lspeed", "1") }; audio.dataset.url = ""; }   // listening keeps its own speed, apart from memorising
   let t, fine, steps, T;
   try { [t, fine, T] = await Promise.all([loadTrack(c.reciter, c.surah), loadFine(c.reciter, c.surah), tikrar()]); if (!ayahPage) { ayahPage = {}; (await loadCorpus()).forEach((r) => { ayahPage[r.s + ":" + r.a] = r.page; }); } }
-  catch (e) { toast("تعذّر بدء التلاوة. تحقق من الاتصال."); return; }
+  catch (e) {
+    const cut = navigator.onLine === false, have = cut && await offrKept(c.reciter, c.surah);   // (without a connection: say which of the two is missing, the sound or the mushaf's lists)
+    toast(!cut ? "تعذّر بدء التلاوة. تحقق من الاتصال." : have ? "تعذّر بدء التلاوة بلا اتصال. نزّل أيضًا «المصحف: صفحاته وفهارسه والبحث» من الإعدادات ← المحتوى ← «دون اتصال»." : "لا يوجد اتصال، وهذه السورة غير منزَّلة لهذا القارئ. تُنزَّل من الإعدادات ← المحتوى ← «دون اتصال» ← التلاوات.", 7000); return;
+  }
   if (!t.at) {   // untimed recitation: the whole surah, start to finish, with nothing to follow on the page
     if (!c.listen) { toast(UNTIMED); return; }
     steps = [{ kind: "listen", a: 1, b: meta.surahs[c.surah].ayahs, st: 0, en: t.dur || 0, reps: 1, label: surahName(c.surah) + " كاملة" }];
@@ -5519,7 +5555,7 @@ async function rvFill() {
   if (!ok) return;
   const list = (await loadReciters().catch(() => [])).filter((x) => recTimed(x, d.range.su));
   if (d !== shareDoc || !list.length) return;
-  const probe = await loadTrack(list[0].id, d.range.su).then((t) => rvCors(t.url)).catch(() => false);
+  const probe = await loadTrack(list[0].id, d.range.su).then((t) => t.kept || rvCors(t.url)).catch(() => false);
   if (d !== shareDoc) return;
   if (!probe && !new URLSearchParams(location.search).has("rv")) { $("#shr-rv-row").hidden = false; $("#shr-rv-pick").hidden = true; $("#shr-rv-note").hidden = false; return; }
   $("#shr-rv-pick").hidden = false;
@@ -6756,8 +6792,144 @@ async function offPull(list, unit, quiet) {   // bring a unit's packs in step wi
   offBusy.delete(unit.id); return { total, failed };
 }
 function offTick(id) { const row = document.querySelector(`#off-list li[data-u="${id}"] small`), b = offBusy.get(id); if (row && b) row.textContent = `جارٍ التنزيل… ${ar(b[0])} من ${ar(b[1])} ملف`; }
+/* The recitations kept for use without a connection (Ahmad, 24 Dec 2026: «يدخل على القسم وينزل التلاوة التي يريد، مع
+   تنبيه المستخدم أن هذا التنزيل سيستهلك من حجم التخزين لديه كذا وكذلك قد يكلفه من باقة الانترنت»). A recitation is one
+   sound file a surah in Fanar, large: al-Baqarah alone is over a hundred megabytes, the whole mushaf more than a gigabyte.
+   So the reader chooses the recitation, then the whole mushaf or surahs, sees the size first and says yes. Each file is
+   kept in the cache of what is kept (KEPT) under its own address, with a record of the recitation at "__rec/<id>":
+   {id, name, pub, surahs: {<n>: {url, size, sha, dur, at, own}}}; `at` is the ayahs' bounds, so that listening and
+   memorising work with no connection. loadTrack() plays a kept surah from its copy. */
+const OFFR = { tracks: new Map(), busy: null, open: false, ask: null };
+const offrN = (n) => (n === 1 ? "سورة واحدة" : n === 2 ? "سورتان" : n <= 10 ? ar(n) + " سور" : ar(n) + " سورة");
+const offrSize = (b) => (b >= 1073741824 ? ar((b / 1073741824).toFixed(b >= 10737418240 ? 0 : 1)).replace(".", "٫") + " غ.ب" : b >= 1048576 ? ar(Math.round(b / 1048576)) + " م.ب" : ar(Math.max(1, Math.round(b / 1024))) + " ك.ب");
+async function offrState(c, id) { const r = await c.match("__rec/" + id); return r ? r.json() : null; }
+const offrSave = (c, st) => (Object.keys(st.surahs).length ? c.put("__rec/" + st.id, new Response(JSON.stringify(st), { headers: { "Content-Type": "application/json" } })) : c.delete("__rec/" + st.id));
+async function offrAll() { const c = await caches.open(KEPT), out = []; for (const k of await c.keys()) if (/\/__rec\/[^/]+$/.test(new URL(k.url).pathname)) { try { out.push(await (await c.match(k)).json()); } catch (e) {} } return out; }
+async function offrKept(reciter, surah) {   // a surah's kept sound and its record, or nothing
+  try { if (!("caches" in window) || !(await caches.has(KEPT))) return null; const c = await caches.open(KEPT), st = await offrState(c, reciter), m = st && st.surahs[surah], hit = m && await c.match(m.url); return hit ? { m, blob: await hit.blob() } : null; } catch (e) { return null; }
+}
+async function offrFresh(reciter, surah, res) {   // the bounds Fanar gives now, written beside the kept sound
+  try { const c = await caches.open(KEPT), st = await offrState(c, reciter), m = st && st.surahs[surah]; if (!m) return; const at = res.at || null; if (JSON.stringify(m.at || null) === JSON.stringify(at) && !!m.own === !!res.own) return; m.at = at; m.dur = res.dur || m.dur; if (res.own) m.own = 1; else delete m.own; await offrSave(c, st); } catch (e) {}
+}
+function offrTracks(id) {   // a recitation's surahs as Fanar has them now: address, size, bounds
+  if (!OFFR.tracks.has(id)) { const p = api(`/recitations/${id}/?page_size=114`).then((j) => j.results.filter((t) => t.audio_url).sort((a, b) => a.surah_number - b.surah_number)); p.catch(() => OFFR.tracks.delete(id)); OFFR.tracks.set(id, p); }
+  return OFFR.tracks.get(id);
+}
+const offrGot = (st, t) => { const m = st && st.surahs[t.surah_number]; return !m ? 0 : m.url === t.audio_url && (!t.sha256 || !m.sha || m.sha === t.sha256) ? 2 : 1; };   // 0 not kept, 1 kept but replaced in Fanar since, 2 kept
+async function offrPull(rec, tracks) {   // brings the surahs one after another; what was brought stays if the rest is stopped or fails
+  const c = await caches.open(KEPT), st = (await offrState(c, rec.id)) || { id: rec.id, name: rpName(rec), pub: rec.pub || "", surahs: {} };
+  const job = OFFR.busy = { id: rec.id, n: 0, of: tracks.length, got: 0, need: tracks.reduce((x, t) => x + (t.size_bytes || 0), 0), ac: new AbortController(), failed: 0, full: false, tracks: tracks.map((t) => t.surah_number) };
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  offrParts(c);
+  for (const t of tracks) {
+    if (job.ac.signal.aborted) break;
+    const base = job.got; let seen = 0;
+    try {
+      const res = await fetch(t.audio_url, { signal: job.ac.signal, cache: "no-store" }); if (!res.ok) throw new Error("fetch");
+      const body = res.body && window.TransformStream ? res.body.pipeThrough(new TransformStream({ transform(ch, ctl) { seen += ch.byteLength; job.got = base + seen; offrTick(); ctl.enqueue(ch); } })) : res.body;
+      await c.put(t.audio_url, new Response(body, { headers: { "Content-Type": res.headers.get("Content-Type") || "audio/mpeg" } }));
+      if (!seen) seen = t.size_bytes || 0;
+      if (t.size_bytes && seen !== t.size_bytes) { await c.delete(t.audio_url); throw new Error("size"); }   // (a file cut short on the way is not kept)
+      const old = st.surahs[t.surah_number]; if (old && old.url !== t.audio_url) await c.delete(old.url);
+      let at = null, own = 0;
+      if (t.ayahs_timings && t.ayahs_timings.length) { at = {}; t.ayahs_timings.forEach((x) => { at[+x.ayah_key.split(":")[1]] = [x.start_ms, x.end_ms]; }); }
+      if ((rpFine[rec.id] || []).includes(t.surah_number)) {   // the words' and sentences' timings the site has for it
+        const f = `timings/${rec.id}/${pad(t.surah_number)}.json`;
+        try { const r2 = await fetch(f, { cache: "no-store" }); if (r2.ok) { if (!at) { const j = await r2.clone().json(); if (j.at) { at = j.at; own = 1; } } await c.put(f, r2); } } catch (e) {}
+      }
+      st.surahs[t.surah_number] = { url: t.audio_url, size: seen, sha: t.sha256 || "", dur: t.duration_ms || 0, at, ...(own ? { own } : {}) };
+      await offrSave(c, st); trackCache.delete(rec.id + ":" + t.surah_number);
+    } catch (e) {
+      if (job.ac.signal.aborted) break;
+      if (e && e.name === "QuotaExceededError") { job.full = true; break; }
+      job.failed += 1;
+    }
+    job.got = base + (t.size_bytes || seen); job.n += 1; offrTick(true);
+  }
+  OFFR.busy = null; return job;
+}
+// What listening needs besides the sound and is not in any pack: the Tikrar component, which makes every session's plan.
+// Kept beside the recitations (the worker reads KEPT whatever the build's address of the file) and renewed at every start.
+const offrParts = (c) => fetch("tikrar.js", { cache: "no-store" }).then((r) => (r.ok ? c.put("tikrar.js", r) : null)).catch(() => {});
+async function offrDrop(id, surahs) {   // removes surahs of a recitation from the device (all of them when none are named)
+  const c = await caches.open(KEPT), st = await offrState(c, id); if (!st) return;
+  for (const n of surahs || Object.keys(st.surahs)) { const m = st.surahs[n]; if (!m) continue; await c.delete(m.url); await c.delete(`timings/${id}/${pad(n)}.json`); delete st.surahs[n]; trackCache.delete(id + ":" + n); }
+  await offrSave(c, st);
+}
+function offrTick(row) {
+  const b = OFFR.busy, st = $("#offr-status"); if (!b || !st) return;
+  st.replaceChildren(document.createTextNode(`جارٍ التنزيل… السورة ${ar(Math.min(b.n + 1, b.of))} من ${ar(b.of)}، ${offrSize(b.got)} من ${offrSize(b.need)}. `));
+  const stop = acEl("button", "btn", "إيقاف التنزيل"); stop.type = "button"; stop.style.width = "auto"; stop.addEventListener("click", () => { b.ac.abort(); stop.disabled = true; }); st.append(stop);
+  if (row) offrPaint();
+}
+// What a download costs, said before it starts: its size, the room the device has for the app, and the data plan.
+async function offrAsk(rec, tracks, what) {
+  const need = tracks.reduce((x, t) => x + (t.size_bytes || 0), 0); let free = null;
+  try { const e = await navigator.storage.estimate(); if (e.quota != null && e.usage != null) free = e.quota - e.usage; } catch (e) {}
+  const cell = navigator.connection && (navigator.connection.type === "cellular" || navigator.connection.saveData);
+  const box = $("#offr-ask"), yes = $("#offr-yes"), tight = free != null && need > free;
+  $("#offr-ask-t").textContent = `${what}: حجم التنزيل نحو ${offrSize(need)}. يأخذ هذا المقدار من تخزين جهازك` + (free != null ? ` (المتاح للتطبيق في هذا المتصفح الآن نحو ${offrSize(Math.max(0, free))})` : "") + ". وإن كنت على باقة بيانات الجوال فسيُحسب من باقتك، والأفضل أن تنزّل وأنت على واي فاي." + (cell ? " يبدو أنك الآن على بيانات الجوال أو على وضع توفير البيانات." : "") + (tight ? " المساحة المتاحة لا تكفي لهذا التنزيل: اختر سورًا أقل، أو أفرغ مساحة في جهازك." : "");
+  yes.hidden = tight; box.hidden = false; OFFR.ask = { rec, tracks }; (tight ? $("#offr-no") : yes).focus(); box.scrollIntoView({ block: "nearest" });
+}
+async function offrStart() {
+  const a = OFFR.ask; if (!a || OFFR.busy) return; OFFR.ask = null; $("#offr-ask").hidden = true;
+  const p = offrPull(a.rec, a.tracks); offrTick(true); const job = await p; await offrPaint();
+  $("#offr-status").textContent = job.full ? "امتلأت المساحة المتاحة للتطبيق في هذا المتصفح، فتوقف التنزيل. ما نُزّل قبل ذلك باقٍ." : job.ac.signal.aborted ? `أُوقف التنزيل. ما اكتمل تنزيله قبل الإيقاف باقٍ على الجهاز.` : job.failed ? `تعذّر تنزيل ${ar(job.failed)} من ${ar(job.of)}. اضغط التنزيل مرة أخرى لإكمالها.` : (job.of === 1 ? "تم تنزيل السورة ✓" : `تم التنزيل: ${offrN(job.of)} ✓`);
+}
+async function offrPaint() {
+  const have = $("#offr-have"), sel = $("#offr-rec"), body = $("#offr-body"); if (!have || !("caches" in window)) return;
+  // what is on the device, whatever the connection
+  const all = await offrAll(); have.replaceChildren();
+  for (const st of all.sort((a, b) => a.name.localeCompare(b.name, "ar"))) {
+    const ns = Object.keys(st.surahs), li = acEl("li"), top = acEl("div", "top"), acts = acEl("div", "acts"), del = acEl("button", "btn", "حذف من الجهاز"); del.type = "button";
+    top.append(acEl("strong", "", st.name), acEl("small", "", offrSize(ns.reduce((x, n) => x + (st.surahs[n].size || 0), 0))));
+    del.disabled = !!(OFFR.busy && OFFR.busy.id === st.id);
+    del.addEventListener("click", async () => { if (!confirm(`حذف تلاوة «${st.name}» المنزَّلة (${offrN(ns.length)}) من هذا الجهاز؟`)) return; await offrDrop(st.id); offrPaint(); });
+    acts.append(del); li.append(top, acEl("small", "", ns.length >= 114 ? "منزَّلة: المصحف كاملًا ✓" : `منزَّلة: ${offrN(ns.length)} من ١١٤`), acts); have.append(li);
+  }
+  // (listening shows the page and finds each ayah on it: without the mushaf's pack that needs a connection)
+  try { const need = $("#offr-need"); need.hidden = !all.length || !!(await offState(await caches.open(KEPT), "core")); } catch (e) {}
+  // the recitations to choose from
+  let list = null; try { list = await loadReciters(); } catch (e) {}
+  if (list && sel.options.length === 1) { list.forEach((r) => sel.add(new Option(recLabel(r), r.id))); recPicker(sel, [{ id: "", name: "اختر تلاوة…", timed: true, pub: "" }, ...list]); }
+  const rec = list && list.find((r) => r.id === sel.value);
+  if (!rec) { body.hidden = true; return; }
+  body.hidden = false;
+  const sum = $("#offr-sum"), ul = $("#offr-surahs"), allBtn = $("#offr-all"), some = $("#offr-some"), status = $("#offr-status");
+  let tracks; try { tracks = await offrTracks(rec.id); } catch (e) { sum.textContent = "تعذّر جلب قائمة سور هذه التلاوة من فنار. تحقق من الاتصال."; $("#offr-acts").hidden = true; ul.hidden = true; return; }
+  if (sel.value !== rec.id) return;
+  const c = await caches.open(KEPT), st = await offrState(c, rec.id), busy = OFFR.busy, mine = busy && busy.id === rec.id;
+  const got = tracks.filter((t) => offrGot(st, t) === 2), todo = tracks.filter((t) => offrGot(st, t) !== 2), total = tracks.reduce((x, t) => x + (t.size_bytes || 0), 0);
+  sum.textContent = `في هذه التلاوة ${offrN(tracks.length)}، وحجمها كاملةً نحو ${offrSize(total)}. ` + (got.length ? `المنزَّل منها على هذا الجهاز: ${got.length === tracks.length ? "كلها ✓" : offrN(got.length)} (${offrSize(got.reduce((x, t) => x + (t.size_bytes || 0), 0))}).` : "لم يُنزَّل منها شيء على هذا الجهاز.");
+  $("#offr-acts").hidden = false; allBtn.hidden = !todo.length; allBtn.disabled = !!busy; allBtn.textContent = got.length ? `تنزيل الباقي (${offrSize(todo.reduce((x, t) => x + (t.size_bytes || 0), 0))})` : `تنزيل المصحف كاملًا (${offrSize(total)})`;
+  allBtn.onclick = () => offrAsk(rec, todo, got.length ? `باقي المصحف بتلاوة ${rpName(rec)} (${offrN(todo.length)})` : `المصحف كاملًا بتلاوة ${rpName(rec)}`);
+  some.setAttribute("aria-expanded", String(OFFR.open)); some.textContent = OFFR.open ? "إخفاء السور" : "اختيار سور"; ul.hidden = !OFFR.open;
+  if (!busy && /^جارٍ/.test(status.textContent)) status.textContent = "";
+  if (OFFR.open) {
+    const top = ul.scrollTop;
+    ul.replaceChildren(...tracks.map((t) => {
+      const g = offrGot(st, t), li = acEl("li"), txt = acEl("span"), b = acEl("button", "btn", g === 2 ? "حذف" : g === 1 ? "تحديث" : "تنزيل"); b.type = "button";
+      const now = mine && !g && busy.tracks && busy.tracks.includes(t.surah_number);
+      txt.append(acEl("strong", "", "سورة " + meta.surahs[t.surah_number].name), acEl("small", "", `${offrSize(t.size_bytes || 0)} · ${g === 2 ? "منزَّلة ✓" : g === 1 ? "منزَّلة، وتغيّر ملفها في فنار" : now ? "في قائمة التنزيل…" : "غير منزَّلة"}`));
+      b.setAttribute("aria-label", `${b.textContent} سورة ${meta.surahs[t.surah_number].name}`); b.disabled = !!busy;
+      b.addEventListener("click", async () => {
+        if (g === 2) { await offrDrop(rec.id, [t.surah_number]); offrPaint(); return; }
+        const what = `سورة ${meta.surahs[t.surah_number].name} بتلاوة ${rpName(rec)}`;
+        if ((t.size_bytes || 0) >= 25 * 1048576) { offrAsk(rec, [t], what); return; }
+        OFFR.ask = { rec, tracks: [t] }; offrStart();   // (a small file: the standing warning above is its warning)
+      });
+      li.append(txt, b); return li;
+    }));
+    ul.scrollTop = top;
+  }
+}
+$("#offr-rec").addEventListener("change", () => { OFFR.ask = null; $("#offr-ask").hidden = true; $("#offr-status").textContent = ""; offrPaint(); });
+$("#offr-some").addEventListener("click", () => { OFFR.open = !OFFR.open; offrPaint(); });
+$("#offr-yes").addEventListener("click", offrStart);
+$("#offr-no").addEventListener("click", () => { OFFR.ask = null; $("#offr-ask").hidden = true; });
 async function paintOffline() {
   const ul = $("#off-list"), st = $("#off-status"); if (!("caches" in window)) { st.textContent = "هذا المتصفح لا يدعم الحفظ للعمل دون اتصال."; return; }
+  offrPaint();
   let list; try { list = await offFetchList(); } catch (e) { list = null; }
   const c = await caches.open(KEPT), mb = (b) => (b >= 1048576 ? ar(Math.round(b / 1048576)) + " م.ب" : ar(Math.max(1, Math.round(b / 1024))) + " ك.ب");
   if (!list) { st.textContent = "لا يوجد اتصال الآن. ما نزّلته سابقًا يعمل، والقائمة تظهر عند عودة الاتصال."; ul.replaceChildren(); return; }
@@ -6776,6 +6948,7 @@ async function paintOffline() {
 }
 async function offSync() {   // on start and when the connection returns: bring what is kept up to date with the sources
   if (!("caches" in window) || navigator.onLine === false || !(await caches.has(KEPT))) return;
+  try { const c0 = await caches.open(KEPT); if ((await offrAll()).length) offrParts(c0); } catch (e) {}
   try { const list = await offFetchList(), c = await caches.open(KEPT); for (const u of offUnits(list)) { if ((await Promise.all(u.packs.map((k) => offState(c, k)))).every(Boolean) && !offBusy.has(u.id)) await offPull(list, u, true); } if (setSec === "content" && setTab === "offline" && settings.classList.contains("open")) paintOffline(); } catch (e) {}
 }
 window.addEventListener("online", offSync);
@@ -6865,6 +7038,10 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 46, d: "٢٤ ديسمبر ٢٠٢٦", items: [
+    ["تنزيل التلاوات للعمل بلا إنترنت", "صار بإمكانك تنزيل تلاوة القارئ الذي تريد لتستمع وتحفظ بلا إنترنت: المصحف كاملًا أو سورًا تختارها. من الإعدادات ← المحتوى ← «دون اتصال» ← «التلاوات». ملفات التلاوة كبيرة، فيُعرض عليك حجم التنزيل قبل أن يبدأ: يأخذ من تخزين جهازك، وقد يُحسب من باقة الجوال إن لم تكن على واي فاي."],
+    ["لون المدود", "الحرف الذي فيه مد متصل أو منفصل أو لازم أو عارض للسكون صار يأخذ لون مدّه هذا في «ألوان مبين»، وكان يأخذ لون المد الطبيعي."],
+  ] },
   { n: 45, d: "٢٤ ديسمبر ٢٠٢٦", items: [
     ["طرق تلوين التجويد", "صار لتلوين التجويد في صفحة المصحف أكثر من طريقة: «ألوان مبين» التي تختار أحكامها أنت، أو ألوان مصحف مطبوع معروف كمصحف التجويد لدار المعرفة، ومعها دليل ألوانه بأسمائها. اخترها من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات» ← «التجويد» ← «طريقة تلوين التجويد». والطرق من إعداد موقع quran.ws."],
     ["زر «علاماتي»", "زر جديد في الشريط العلوي يفتح علاماتك مباشرة: علامة الصفحة وعلامات الحفظ والقراءة والمراجعة، وتنتقل إلى أيٍّ منها بضغطة. وفي «مساحتي» ← «نظرة عامة» زر إكمال لكل علامة."],
