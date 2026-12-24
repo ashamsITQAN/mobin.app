@@ -102,7 +102,7 @@ body.fit #stage,body.fit.full #stage{padding:0 4px;background:var(--paper)}
 body.fit #stage{overflow:hidden}   /* the page is cut to fit, so nothing scrolls and no scrollbar shows at the edge */
 body.fit .page{border:0;border-radius:0;box-shadow:none;background:none}
 body.fit .art{margin-inline:3px;padding-bottom:6px}   /* the two gold lines stay on a phone too, and the last line keeps a little room above the lower one (Ahmad, Dec 2026) */
-body.fit .head{height:34px;font-size:18px;padding:0 10px}body.fit .foot{height:30px;padding:0 12px}
+body.fit .head{height:var(--head-h,34px);font-size:18px;padding:0 10px}body.fit .foot{height:30px;padding:0 12px}
 body.fit .foot button{font-size:14px;padding:0 10px;min-width:44px;height:24px;line-height:1}   /* the same box as on a wide screen, a little smaller */
 @media (pointer:fine){body.fit.full .head{padding-inline-end:40px}}   /* room for the small × only where it is shown (not on a touch screen, where a swipe or the bar leaves full screen) */body.fit.full #full-exit{top:2px;left:3px;width:30px;height:30px;font-size:15px}
 /* a small floating square beside a page, clear of it, level with the line: a quarter, half or three quarters of a hizb,
@@ -178,7 +178,7 @@ body.bare #stage{background:var(--paper)}body.bare .page,body.bare .page.rt,body
 .head{height:57px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-family:var(--naskh);font-size:17px;color:color-mix(in srgb,var(--ink) 60%,var(--muted));flex:none}   /* the top margin is one and a half of the foot (38), so the bar over a full screen covers the margin, not the text; the surah and juz in it larger and darker (Ahmad, Dec 2026) */
 .head button,.foot button{background:none;border:0;padding:4px 8px;border-radius:6px;color:inherit}
 .head button:hover,.foot button:hover{background:var(--tint)}
-.head button.wait{color:transparent}.head button.drawn{display:flex;align-items:center;padding:2px 8px}.head button.drawn svg{display:block;height:var(--name-h,28px);width:auto;fill:currentColor}   /* the surah's name as the mushaf draws it (headName); its height follows the page's (pageShell) */
+.head button.wait{color:transparent}.head button.drawn{display:flex;align-items:center;padding:2px 8px}.head button.drawn svg{display:block;height:var(--name-h,28px);width:auto;fill:currentColor}   /* the surah's name as the mushaf draws it (headName), as large as the name drawn inside the page (nameHigh) */
 body.fit .head button.drawn{padding:0 6px}
 .art{position:relative;border-block:1px solid var(--mark);margin-inline:6px}
 .art.opens{border-top-color:transparent}   /* a page that opens with a surah's banner: no gold line above it */
@@ -1688,7 +1688,7 @@ const surahName = (s) => "سورة " + meta.surahs[s].name;
 // At the head of a page the surah's name stands as the mushaf draws it (surah-names/NNN.svg, cut by scripts/surah_names.py from
 // the quran.ws page where the surah begins).  The written name stays the button's name for a screen reader, and is what shows
 // where the drawing cannot be fetched.
-const nameInk = new Map(), nameGot = new Map(), NAME_H = .07;   // (the name's frame to the page's width)
+const nameInk = new Map(), nameGot = new Map();
 const getName = (s) => {
   if (!nameGot.has(s)) nameGot.set(s, fetch(`surah-names/${pad(s)}.svg${VQ}`).then((r) => { if (!r.ok) throw new Error("name " + s); return r.text(); })
     .then((t) => { if (!/^<svg [^>]*><path [^>]*\/><\/svg>\s*$/.test(t)) throw new Error("name " + s); nameInk.set(s, t.replace("<svg ", '<svg aria-hidden="true" ')); return nameInk.get(s); })
@@ -1720,13 +1720,25 @@ function measure() {
   if (phoneTwo() && w >= 500) return { cols: 2, artH: fitTwo };   // (each as wide as half the screen: the stage scrolls, as it does for one page on a phone held sideways)
   let one = (Math.min(w, 620) - 14) / RATIO;
   // a phone held upright: the page takes the whole screen, its side margins trimmed and its lines spread down the height
-  if (w < 700 && h > w * 1.25) { const fw = Math.min(stage.clientWidth, screen.width || 1e9, document.documentElement.clientWidth || 1e9) - 8, fh = stage.clientHeight - furn() - 2; return { cols: 1, artH: fh, artW: fw - 6, fit: true }; }
+  if (w < 700 && h > w * 1.25) { const fw = Math.min(stage.clientWidth, screen.width || 1e9, document.documentElement.clientWidth || 1e9) - 8, fh = stage.clientHeight - fitHead(fw - 6) - 30 - 2; return { cols: 1, artH: fh, artW: fw - 6, fit: true }; }
   if (h - FURN >= 460 || (w >= 700 && h - FURN >= 300)) one = Math.min(one, h - FURN);   // on a wide screen a page is never cut by the screen's foot
   return { cols: 1, artH: one };
 }
 // The height of a page's head and foot. On an upright phone the foot is as tall as the floating page-turning bar,
 // which lies over it: printed page number underneath, bar on top, and nothing moves when the bar comes and goes.
-const furn = () => (matchMedia("(max-width:700px) and (orientation:portrait)").matches ? 34 + 30 : FURN);   // the height of a page's head and foot
+// The drawn name at the head of a page is as large as the surah's name drawn inside the page (Ahmad, 24 Dec 2026: «حجم خط اسم
+// السورة يكون بنفس حجم اسم السورة في الصفحة نفسها»): the name's frame is 31.54 of the page's units high (surah_names.py's
+// 23.654 at the page's own 4/3), and the page's width is 345 of them as printed, about 333 on a phone held upright, where
+// its side margins are trimmed (fitPage). On such a phone the head, 34 high, grows to hold the name.
+const nameHigh = (artW, fit) => Math.round(Math.max(18, artW * 31.54 / (fit ? 333 : 345)));
+const fitHead = (artW) => Math.max(34, nameHigh(artW, true));
+// Once a page is laid out its own measure is known (a page trimmed or enlarged, or held to the screen's height, is not
+// drawn at the measure guessed from its width): the name takes it, within the head.
+function nameFit(art, svg) {
+  const pg = art.closest(".page"), vb = svg.viewBox.baseVal, w = art.clientWidth, h = art.clientHeight; if (!pg || !vb.width || !vb.height || !w || !h) return;
+  const head = pg.querySelector(".head").clientHeight || (render.fit ? 34 : 57);
+  pg.style.setProperty("--name-h", Math.round(Math.min(render.fit ? head : head - 2, Math.max(18, 31.54 * Math.min(w / vb.width, h / vb.height)))) + "px");
+}
 function firstOfSpread(n) { return cols === 2 && n % 2 === 0 ? n - 1 : n; }
 
 // the surah a page opens in, for the page counter and the slider
@@ -1775,9 +1787,8 @@ function pageShell(n, artH, artW) {
   if (n > meta.last) { el.classList.add("blank"); el.style.height = Math.round(artH + FURN) + "px"; return el; }
   const pm = pageMeta(n), s = pm.surahs[0];
   el.dataset.page = n; el.classList.add(n % 2 ? "rt" : "lt");   // odd pages sit on the right of the open mushaf
-  // The drawn name at the head follows the page's own writing: a share of the page's width, so it stands the same beside the
-  // lines of a small page and of a large one (Ahmad, 23 Dec 2026: at 40 high it stood larger than the page's writing)
-  el.style.setProperty("--name-h", Math.round(Math.min(render.fit ? 32 : 40, Math.max(18, (artW || artH * RATIO) * NAME_H))) + "px");
+  el.style.setProperty("--name-h", Math.min(render.fit ? 1e3 : 55, nameHigh(artW || artH * RATIO, render.fit)) + "px");   // (a boxed page's head is 57 high)
+  if (render.fit) el.style.setProperty("--head-h", fitHead(artW) + "px");
   // The page's bookmark sits by the spine: beside the juz on a right-hand page, beside the surah's name on a left-hand one (Ahmad)
   const mark = `<button type="button" class="pmark" data-pmark="${n}" aria-pressed="false" aria-label="علامة على الصفحة" title="ضع علامة على هذه الصفحة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v17l-5-3.8-5 3.8z"/></svg></button>`;
   const sur = `<button type="button" data-surah="${s}" title="مشروعات السورة">${surahName(s)}</button>`, juz = `الجزء ${ar(pm.juz)}`;
@@ -1804,6 +1815,7 @@ async function fillPage(n) {
   art.replaceChildren(svg);
   if (view === "flow") { keepInk(n, svg); reflow(svg, art); }
   else if (render.fit) { keepInk(n, svg); fitPage(svg, art, render.artH); }
+  nameFit(art, svg);
   decorate(svg);
   markTopics(svg);
   markGharib(n, svg);
