@@ -6,7 +6,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 
@@ -104,7 +103,7 @@ class Offline extends ChangeNotifier {
   Future<void> _put(String path, String hash) async {
     final text = await fetch('$path?h=$hash');
     if (path.endsWith('.svg')) {
-      final bytes = apart ? await Isolate.run(() => mbnOf(text)) : mbnOf(text);
+      final bytes = apart ? await mbnApart(text) : mbnOf(text); // (handed over from where only the text is in reach)
       await _write(File('${dir!.path}/${path.replaceFirst(RegExp(r'\.svg$'), '.mbn')}'), bytes);
     } else {
       jsonDecode(text); // (only what reads as JSON is kept)

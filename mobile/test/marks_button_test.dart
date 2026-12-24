@@ -1,6 +1,7 @@
 // «علاماتي» in the bar (Ahmad, 24 Dec 2026): a seventh tool before day/night; floating above the search where the bar
 // cannot hold seven; on a tablet held upright the search floats too, so its box is never squeezed in the bar. And what
-// the button opens: the marks first in «مساحتي», the page's ribbon with them, and carrying on from each mark.
+// the button opens: the marks' tab of «مساحتي» (in its old place among the tabs), the page's ribbon first in it, and
+// carrying on from each mark. «مساحتي» itself opens on the overview each time.
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
@@ -48,12 +49,11 @@ void main() {
     }
   });
 
-  testWidgets('the button opens «مساحتي» on «علاماتي»: the first tab, the page\'s ribbon first in it', (tester) async {
+  testWidgets('the button opens «مساحتي» on «علاماتي», the page\'s ribbon first in it; «مساحتي» opens on the overview', (tester) async {
     await pumpApp(tester, page: 3, more: kept);
     await tester.pumpAndSettle();
     await tester.tap(key('marks-go'));
     await tester.pumpAndSettle();
-    expect(spaceTabOrder.first, SpaceTab.marks);
     final rows = ['mark-page', 'mark-hifz', 'mark-read', 'mark-rev'];
     for (final r in rows) {
       expect(key(r), findsOneWidget);
@@ -62,8 +62,21 @@ void main() {
       expect(tester.getTopLeft(key(rows[i])).dy, greaterThan(tester.getTopLeft(key(rows[i - 1])).dy));
     }
     expect(find.text('علامة الصفحة'), findsOneWidget);
-    // «علاماتي» stands at the start of the tabs' line
-    expect(tester.getTopRight(find.text('علاماتي')).dx, greaterThan(tester.getTopRight(find.text('نظرة عامة')).dx));
+    // the tabs in their order of before: the overview first, «علاماتي» before «تعليقاتي» (Ahmad, 24 Dec 2026)
+    expect(SpaceTab.values.first, SpaceTab.home);
+    expect(SpaceTab.values[SpaceTab.values.length - 2], SpaceTab.marks);
+    expect(tester.getRect(key('space-tab-marks')).right, lessThan(tester.getRect(key('space-tab-home')).left));
+    // and «مساحتي» does not open on the marks after them: it opens on the overview each time
+    await tester.tap(key('space-close'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('me-open'));
+    await tester.pumpAndSettle();
+    expect(key('space-body-home'), findsOneWidget);
+    expect(key('mark-page'), findsNothing);
+    await tester.tap(key('space-close'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('marks-go'));
+    await tester.pumpAndSettle();
     await tester.tap(key('mark-page'));
     await tester.pumpAndSettle();
     expect(reader(tester).page, 3);

@@ -51,7 +51,7 @@ void main() {
     });
   }
 
-  testWidgets('the bar\'s «مساحتي» opens it on the tab it was left on; a mark\'s row goes to its ayah', (tester) async {
+  testWidgets('the bar\'s «مساحتي» opens it on the overview, whatever tab it was left on; a mark\'s row goes to its ayah', (tester) async {
     await open(tester);
     await tester.ensureVisible(find.byKey(const ValueKey('space-tab-marks')));
     await tester.pumpAndSettle();
@@ -61,6 +61,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('space')), findsNothing);
     await tester.tap(find.bySemanticsLabel('مساحتي: خططي وأهدافي ونشاطي وعلاماتي وتعليقاتي'));
+    await tester.pumpAndSettle();
+    // (the marks have their own button in the bar: Ahmad, 24 Dec 2026)
+    expect(find.byKey(const ValueKey('space-body-home')), findsOneWidget);
+    expect(find.byKey(const ValueKey('mark-hifz')), findsNothing);
+    await tester.ensureVisible(find.byKey(const ValueKey('space-tab-marks')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('space-tab-marks')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('mark-hifz')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('mark-read')));

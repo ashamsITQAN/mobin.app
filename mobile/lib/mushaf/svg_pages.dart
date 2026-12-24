@@ -2,6 +2,7 @@
 // byte for byte as tool/pages.py makes the pages the app carries. The 1405 print is not carried: its pages are read from
 // the site when they are first shown, as the web app reads them, and kept on the phone.
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -308,3 +309,9 @@ Uint8List mbnOf(String svg) {
   f.b.add(o.b.takeBytes());
   return f.b.takeBytes();
 }
+
+/// [mbnOf] done apart from the screen's work. The work is handed over from here, where nothing but the page's text is
+/// in reach: handed over from inside the reader of a print's pages (PageSource.site), it took with it the reader of the
+/// site, whose open connections cannot be sent to another isolate, and every page failed («تعذّر تحميل الصفحة», Ahmad,
+/// 24 Dec 2026: since the app began asking the site for news at every start, a connection was always open).
+Future<Uint8List> mbnApart(String svg) => Isolate.run(() => mbnOf(svg));
