@@ -48,7 +48,11 @@ class MediaMaker {
         let r = try work()
         DispatchQueue.main.async { result(r) }
       } catch {
-        DispatchQueue.main.async { result(FlutterError(code: "media", message: error.localizedDescription, details: nil)) }
+        // (Apple's own number of the failure, and of the one beneath it: its words alone say only «could not be completed»)
+        let e = error as NSError
+        var said = "\(e.domain) \(e.code) \(e.localizedDescription)"
+        if let u = e.userInfo[NSUnderlyingErrorKey] as? NSError { said += " / \(u.domain) \(u.code)" }
+        DispatchQueue.main.async { result(FlutterError(code: "media", message: said, details: nil)) }
       }
     }
   }
