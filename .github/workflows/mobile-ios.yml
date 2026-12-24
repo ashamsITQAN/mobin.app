@@ -21,8 +21,14 @@ on:
       version:
         description: "The store build's version"
         default: "1.0.0"
+      page:
+        # (Ahmad, 24 Dec 2026: «جهز». A draft only: nothing is sent for review)
+        description: "Only write the App Store page's draft (mobile/store/ios: texts, pictures, notes for the reviewer); builds nothing"
+        type: boolean
+        default: false
 concurrency:
-  group: mobile-ios-${{ github.ref }}
+  # (writing the page does not stop a build)
+  group: mobile-ios-${{ github.ref }}${{ inputs.page && '-page' || '' }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -30,7 +36,7 @@ jobs:
   # The same app for a real iPhone, NOT signed: an .ipa that a tool on the owner's computer (Sideloadly on Windows) signs
   # with his own Apple ID and installs over a cable. Apple's free signing lasts 7 days; nothing here is sent to Apple.
   ios-device-unsigned:
-    if: ${{ !inputs.store }}
+    if: ${{ !inputs.store && !inputs.page }}
     runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 60
     steps:
@@ -61,7 +67,7 @@ jobs:
   # App Store Connect API key's .p8 file, role Admin, so that Xcode makes the certificate and the profile by itself) and
   # QURANLAB_MOBILE_KEY (Quran Lab's production key of mobin.app).
   ios-store:
-    if: ${{ inputs.store }}
+    if: ${{ inputs.store && !inputs.page }}
     runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 90
     env:
@@ -134,3 +140,18 @@ jobs:
           xcodebuild -exportArchive -archivePath build/Mobin.xcarchive -exportOptionsPlist build/export.plist \
             -exportPath build/export "${AUTH[@]}" | tail -60
           echo "::notice::Sent version $BUILD_NAME ($BUILD_NUMBER). It shows in App Store Connect, TestFlight, once Apple has processed it."
+
+  # The App Store page's draft, written with the same key. Nothing is sent for review from here.
+  store-page:
+    if: ${{ inputs.page }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q 'pyjwt[crypto]' requests
+      - name: Texts, pictures and notes into the version being prepared
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 mobile/store/ios/page.py

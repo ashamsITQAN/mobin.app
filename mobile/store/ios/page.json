@@ -1,0 +1,32 @@
+{
+  "locale": "ar-SA",
+  "subtitle": "مصحف وتفسير وتسميع وحفظ",
+  "keywords": "مصحف,قرآن,تفسير,تلاوة,حفظ,تسميع,تجويد,إعراب,قراءات,متشابهات,ختمة,تدبر",
+  "supportUrl": "https://mobin.app",
+  "marketingUrl": "https://mobin.app",
+  "privacyPolicyUrl": "https://mobin.app/privacy.html",
+  "copyright": "2026 أحمد شمس",
+  "categories": ["BOOKS", "EDUCATION"],
+  "description": [
+    "«مبين» مصحف بصفحاته المعروفة، ومعه ما يعينك على فهم الآية وحفظها.",
+    "",
+    "• المس الآية أو الكلمة لترى التفسير والإعراب والصرف والقراءات والمتشابهات.",
+    "• استمع إلى القرّاء والصفحة تتبع التلاوة.",
+    "• احفظ بالتكرار المتقاطع، أو بالتناوب مع القارئ.",
+    "• سمّع غيبًا: يتابع التطبيق موضعك على جهازك، ويبيّن مواضع قد تحتاج مراجعة. هذا تقييم آلي قد يخطئ، ولا يغني عن معلّم متقن.",
+    "• ضع خطة للختم أو الحفظ، وعلّم مواضع القراءة والحفظ والمراجعة، واكتب تدبراتك.",
+    "• شارك الآية نصًّا أو صورة أو فيديو بصوت القارئ.",
+    "• زامن بياناتك إن شئت مع حسابك في Google Drive أو Quran.com.",
+    "",
+    "التطبيق مجاني بلا إعلانات، ولا يلزمك حساب لاستعماله."
+  ],
+  "reviewNotes": [
+    "Mobin is a free Quran reader in Arabic. It has no ads and no purchases, and no account is needed: every feature can be reviewed without signing in.",
+    "",
+    "MICROPHONE: tap the microphone button in the top bar, wait for the first download of the recognition model, then tap the red button (\"ابدأ التلاوة\") and allow the microphone. The page hides the words and shows each one as it is recited. Recognition runs on the device with the Quran Lab TajweedFormer SDK. Audio leaves the device only if the user explicitly agrees to share recordings with Quran Lab. To try it without reciting, play any recitation of the open page (for example surah 1) from a second device near the phone.",
+    "",
+    "BACKGROUND AUDIO: used for listening to recitations with the screen locked (press and hold an ayah, then \"استماع\").",
+    "",
+    "OPTIONAL SYNC: Settings, then \"بياناتي\". Google sign-in is used only to keep a backup in the app folder of the user's own Google Drive, and Quran.com sign-in only to sync bookmarks with the user's own Quran.com account. Neither creates an account with us, and the app is complete without them."
+  ]
+}
