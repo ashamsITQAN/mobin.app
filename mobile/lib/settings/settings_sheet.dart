@@ -778,6 +778,23 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
     'tj': 'حروف أحكام التجويد بألوانها، والحرف وحده يتلوّن ولا يتغيّر شيء في رسم الصفحة. وأسماء الألوان في نافذة الآية ← تبويب «التجويد».',
   };
 
+  /// The service whose words the chosen colouring marks (the readings, the rare words), if it is one that can be
+  /// switched off (the web app's wmarkService()).
+  Project? _markService(String mark) {
+    final all = widget.projects;
+    if (all == null) return null;
+    if (mark == 'gharib') return all.gharib;
+    if (mark == 'qir') return all.all.where((p) => p.qiraat).firstOrNull;
+    return null;
+  }
+
+  // Said after the colouring's own words when its service was switched off since it was chosen.
+  String _markOff(String mark) {
+    final sp = _markService(mark);
+    if (sp == null || !_hidden.contains(sp.id)) return '';
+    return ' لكن خدمة «${sp.name}» مطفأة في تبويب «المحتوى»، فلا يظهر تلوينها ولا محتواها: اضغط «${mark == 'qir' ? 'القراءات' : 'الغريب'}» هنا مرة أخرى لتشغيلها.';
+  }
+
   List<Widget> _look() {
     final mark = wordMark, scheme = store.get('tjscheme', '');
     return [
@@ -805,8 +822,15 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
         'تمييز الكلمات في صفحة المصحف',
         chosen: mark,
         choices: const [_Choice('', 'بلا'), _Choice('gharib', 'الغريب'), _Choice('mut', 'المتشابهات'), _Choice('qir', 'القراءات'), _Choice('tj', 'التجويد')],
-        onPick: (v) => _change(() => store.set('wmark', v)),
-        info: [_markHelp[mark] ?? ''],
+        onPick: (v) => _change(() {
+          store.set('wmark', v);
+          // choosing a kind of word to colour is wanting its service: one switched off in «المحتوى» is switched on
+          // again (the readings were chosen here while their service was off, and neither their colour nor their
+          // text showed, with no word why)
+          final sp = _markService(v), h = _hidden;
+          if (sp != null && h.remove(sp.id)) store.set('hidden', jsonEncode([...h]));
+        }),
+        info: ['${_markHelp[mark] ?? ''}${_markOff(mark)}'],
       ),
       if (mark == 'tj')
         FutureBuilder<List<TjScheme>>(
