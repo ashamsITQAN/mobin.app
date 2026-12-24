@@ -1,0 +1,25 @@
+name: iPhone video check (no app built)
+on: { push: { paths: [".github/workflows/ios-video-check.yml"] } }
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: The app's own video maker, alone, before and after
+        run: |
+          cd ios-video-check
+          ID=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$ID" &
+          for v in old new; do
+            mkdir -p /tmp/$v; cp $v.swift /tmp/$v/main.swift
+            swiftc -suppress-warnings /tmp/$v/main.swift -o /tmp/$v/mac
+            xcrun --sdk iphonesimulator swiftc -suppress-warnings -target x86_64-apple-ios17.0-simulator /tmp/$v/main.swift -o /tmp/$v/sim
+            echo "== mac $v"; /tmp/$v/mac "$PWD/cut.mp3" /tmp/$v/mac.mp4 || true
+          done
+          wait; xcrun simctl bootstatus "$ID" | tail -1
+          for v in old new; do echo "== sim $v"; xcrun simctl spawn "$ID" /tmp/$v/sim "$PWD/cut.mp3" /tmp/$v/sim.mp4 || true; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: videos, path: "/tmp/new/*.mp4", if-no-files-found: ignore }
