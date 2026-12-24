@@ -12,6 +12,15 @@ on:
         #  Macs, macos-15-intel, are another pool and build the same app)
         description: "The Mac of GitHub's that builds (macos-latest, or macos-15-intel when the Apple-silicon ones are full)"
         default: macos-latest
+      store:
+        # (signed with the owner's Apple Developer account and sent to App Store Connect, where it waits in TestFlight:
+        #  nothing reaches the public store from here. Only when Ahmad has said so.)
+        description: "Signed build sent to App Store Connect (TestFlight) instead of the unsigned .ipa"
+        type: boolean
+        default: false
+      version:
+        description: "The store build's version"
+        default: "1.0.0"
 concurrency:
   group: mobile-ios-${{ github.ref }}
   cancel-in-progress: true
@@ -21,6 +30,7 @@ jobs:
   # The same app for a real iPhone, NOT signed: an .ipa that a tool on the owner's computer (Sideloadly on Windows) signs
   # with his own Apple ID and installs over a cable. Apple's free signing lasts 7 days; nothing here is sent to Apple.
   ios-device-unsigned:
+    if: ${{ !inputs.store }}
     runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 60
     steps:
@@ -46,3 +56,63 @@ jobs:
           zip -qry mobin-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with: { name: mobin-ios-unsigned-ipa, path: mobile/build/ios/iphoneos/mobin-unsigned.ipa, retention-days: 30 }
+
+  # The store's build. Needs the repository's secrets APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the text of the
+  # App Store Connect API key's .p8 file, role Admin, so that Xcode makes the certificate and the profile by itself) and
+  # QURANLAB_MOBILE_KEY (Quran Lab's production key of mobin.app).
+  ios-store:
+    if: ${{ inputs.store }}
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    timeout-minutes: 90
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      BUILD_NAME: ${{ inputs.version }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - name: The secrets are there
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          QURANLAB_KEY: ${{ secrets.QURANLAB_MOBILE_KEY }}
+        run: |
+          for v in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 QURANLAB_KEY; do
+            [ -n "${!v}" ] || { echo "::error::the repository's secret for $v is missing"; exit 1; }
+          done
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "3.50.3", channel: stable, cache: true }
+      - name: Pages and index (the web app's own download and script)
+        run: mobile/tool/assets.sh
+      - name: Quran Lab key of the store's app (from the repository's secret, never in the repository)
+        working-directory: mobile
+        env:
+          QURANLAB_KEY: ${{ secrets.QURANLAB_MOBILE_KEY }}
+        run: python3 -c 'import json,os;open("quranlab.json","w").write(json.dumps({"QURANLAB_KEY":os.environ["QURANLAB_KEY"]}))'
+      - name: Build
+        working-directory: mobile
+        run: |
+          xcodebuild -version
+          flutter pub get
+          flutter build ios --release --no-codesign --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" --dart-define-from-file=quranlab.json
+      - name: Signed archive, sent to App Store Connect
+        working-directory: mobile
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -o pipefail
+          KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/Mobin.xcarchive \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" "${AUTH[@]}" archive | tail -60
+          python3 - <<'PY'
+          import os, plistlib
+          plistlib.dump({"method": "app-store-connect", "destination": "upload", "teamID": os.environ["APPLE_TEAM_ID"],
+                         "signingStyle": "automatic", "manageAppVersionAndBuildNumber": False}, open("build/export.plist", "wb"))
+          PY
+          xcodebuild -exportArchive -archivePath build/Mobin.xcarchive -exportOptionsPlist build/export.plist \
+            -exportPath build/export "${AUTH[@]}" | tail -60
+          echo "::notice::Sent version $BUILD_NAME ($BUILD_NUMBER). It shows in App Store Connect, TestFlight, once Apple has processed it."
