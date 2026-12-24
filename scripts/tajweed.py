@@ -2,7 +2,7 @@
 
 Usage (scripts/tajweed.sh runs both):
   python3 scripts/tajweed.py edition <letters bundle dir> <edition.json>      the page words as an edition for the engine
-  python3 scripts/tajweed.py build <letters bundle dir> <annotations.json> <rules.json> <public dir>
+  python3 scripts/tajweed.py build <letters bundle dir> <annotations.json> <rules.json> <public dir> [<schemes.json>]
 
 The page is quran.ws's letter bundle (quran-svg-elements v2.0.1): every letter of every word is its own <g class="letter">,
 and every path in it carries, directly or through its letter, `data-at`: the code-point offset in the word's KFGQPC text
@@ -13,6 +13,16 @@ Nothing is corrected: a span is carried onto the characters it covers, and a let
 Writes:
   public/content/tajweed/{page}.json  {"s:a:w": [[at, hukum, ...], ...]}  the hukums on each character of each word
   public/data/tajweed-rules.json      the hukums' names and their category and topic, in Arabic
+
+And, with <schemes.json> (scripts/tajweed_schemes.ts: quran.ws's colour schemes of printed tajweed mushafs, Ahmad, 24 Dec
+2026: «لو كان هناك أكثر من طريقة للتلوين فاجعلها في خيارات البرنامج»):
+  public/content/tajweed-schemes/{page}.json  {"<scheme>": {"s:a:w": [[first, last, class], ...]}}  what each scheme
+                                              colours: the characters first..last of the word, in the scheme's class
+  public/data/tajweed-schemes.json            each scheme's names, its classes' colours and its legend as printed
+
+A hukum is named in the page files by its number in the list of tajweed-rules.json, and a device may hold page files older
+than the list it has just fetched. So the numbers never move: HUKUMS_0_4_2 is the list as corpus 0.4.2 had it, and what a
+later corpus adds is numbered after it.
 """
 import glob, hashlib, json, os, sys, unicodedata
 
@@ -40,7 +50,11 @@ if digest != ann["edition"]["sha256"]:
     sys.exit(f"tajweed: the page words give {digest}, the annotations were made on {ann['edition']['sha256']}; not used")
 
 by_rule = {r["id"]: r["hukum"] for r in rules["rules"]}
-hukums = [h["id"] for h in rules["hukums"]]
+HUKUMS_0_4_2 = ["tafkheem-rank-1-jazari", "tafkheem-rank-2-jazari", "tafkheem-rank-3-jazari", "tafkheem-rank-4-jazari", "tafkheem-rank-5-relative-jazari", "tafkheem-rank-1-tahhan", "tafkheem-rank-2-tahhan", "tafkheem-rank-3-relative-tahhan", "always-tarqeeq", "ikhfa-ghunnah-tarqeeq", "ikhfa-ghunnah-tafkheem", "lam-jalalah-tafkheem", "lam-jalalah-tarqeeq", "raa-tafkheem", "raa-tarqeeq", "raa-either-permissible", "alef-tafkheem", "alef-tarqeeq", "mutamathilain-idgham-kamil", "mutamathilain-izhar", "mutajanisain-idgham-naqis", "mutajanisain-ikhfa-shafawi", "izhar-halqi-noon", "izhar-halqi-tanween", "idgham-bi-ghunnah-noon", "idgham-bi-ghunnah-tanween", "idgham-bila-ghunnah-noon", "idgham-bila-ghunnah-tanween", "idgham-kamil-noon", "idgham-kamil-tanween", "idgham-naqis-noon", "idgham-naqis-tanween", "iqlab-noon", "iqlab-tanween", "ikhfa-haqiqi-noon", "ikhfa-haqiqi-tanween", "izhar-mutlaq", "idgham-shafawi-meem", "noon-mushaddadah", "meem-mushaddadah", "madd-tabee-kalimi", "leen-waw", "leen-yaa", "madd-iwad", "madd-silah-sughra", "seven-alefs", "seven-alefs-khulf", "madd-badal", "madd-muttasil", "madd-munfasil", "ikhfa-shafawi-meem", "izhar-shafawi-meem", "qalqalah-sughra", "qalqalah-mutatarrifa", "qalqalah-kubra", "madd-lazim-kalimi-muthaqqal", "madd-lazim-kalimi-mukhaffaf", "madd-lazim-harfi", "madd-arid-lissukoon"]
+known = {h["id"] for h in rules["hukums"]}
+gone = [h for h in HUKUMS_0_4_2 if h not in known]
+if gone: sys.exit(f"tajweed: the corpus no longer has {gone}; decide what their numbers become before building")
+hukums = HUKUMS_0_4_2 + [h["id"] for h in rules["hukums"] if h["id"] not in HUKUMS_0_4_2]
 hidx = {h: i for i, h in enumerate(hukums)}
 is_mark = lambda c: unicodedata.category(c) in ("Mn", "Me")
 
@@ -78,7 +92,30 @@ meta = {
     "corpus": ann["corpusVersion"],
     "topics": [[t["id"], t["label"]["ar"]] for t in rules["topics"]],
     "cats": [[c["id"], c["label"]["ar"], c["topic"]] for c in rules["categories"] if not c.get("empty")],
-    "hukums": [[h["id"], h["label"]["ar"], h["category"]] for h in rules["hukums"]],
+    "hukums": [[h["id"], h["label"]["ar"], h["category"]] for h in sorted(rules["hukums"], key=lambda h: hidx[h["id"]])],
 }
 json.dump(meta, open(os.path.join(out, "data/tajweed-rules.json"), "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
 print(f"tajweed {ann['corpusVersion']}: {len(pages)} pages, {sum(len(r) for r in pages.values())} words coloured")
+
+if len(sys.argv) > 6:
+    sch = json.load(open(sys.argv[6], encoding="utf8"))
+    per_page, listed = {}, []
+    for sc in sch["schemes"]:
+        n = 0
+        for k, draws in sc["draws"].items():
+            ws = words[k]
+            for word, first, last, cls in draws:
+                _, q, wk = ws[word - 1]
+                if last >= len(q): sys.exit(f"tajweed: {sc['id']} draws past the end of {wk}")
+                per_page.setdefault(page_of[wk], {}).setdefault(sc["id"], {}).setdefault(wk, []).append([first, last, cls]); n += 1
+        listed.append({
+            "id": sc["id"], "short": sc["shortName"]["ar"], "name": sc["name"]["ar"], "printed": sc["printed"],
+            "classes": [[c["color"], c["label"].get("ar", "")] for c in sc["classes"]],
+            "legend": [[e["label"].get("ar", ""), e["color"], e["classes"]] for e in sc["legend"]],
+        })
+        print(f"tajweed scheme {sc['id']}: {n} draws")
+    folder = os.path.join(out, "content/tajweed-schemes")
+    os.makedirs(folder, exist_ok=True)
+    for p in pages:
+        json.dump(per_page.get(p, {}), open(os.path.join(folder, f"{p:03d}.json"), "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
+    json.dump({"corpus": sch["corpusVersion"], "schemes": listed}, open(os.path.join(out, "data/tajweed-schemes.json"), "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
