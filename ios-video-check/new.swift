@@ -207,5 +207,14 @@ do {
   }
   say("closed: \(try job.close(keep: true))")
   let a = AVURLAsset(url: URL(fileURLWithPath: out))
+  let rd = try AVAssetReader(asset: a)
+  let po = AVAssetReaderTrackOutput(track: a.tracks(withMediaType: .audio).first!, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 8000, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false])
+  rd.add(po); rd.startReading()
+  var all = Data()
+  while let sb = po.copyNextSampleBuffer() {
+    if all.isEmpty { say("first pts \(CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sb)))") }
+    if let b = CMSampleBufferGetDataBuffer(sb) { var d = Data(count: CMBlockBufferGetDataLength(b)); let n = d.count; d.withUnsafeMutableBytes { _ = CMBlockBufferCopyDataBytes(b, atOffset: 0, dataLength: n, destination: $0.baseAddress!) }; all.append(d) }
+  }
+  try all.write(to: URL(fileURLWithPath: "/tmp/o.raw"))
   for t in a.tracks { say("\(t.mediaType.rawValue) \(CMTimeGetSeconds(t.timeRange.start)) + \(CMTimeGetSeconds(t.timeRange.duration))") }
 } catch { say("FAILED \(error)"); exit(1) }

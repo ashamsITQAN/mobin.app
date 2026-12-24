@@ -12,6 +12,5 @@ jobs:
           cd ios-video-check; mkdir /tmp/new; cp new.swift /tmp/new/main.swift
           swiftc -suppress-warnings /tmp/new/main.swift -o /tmp/mac
           /tmp/mac "$PWD/cut.mp3" /tmp/mac.mp4
-          afconvert -f WAVE -d ulaw@8000 -c 1 /tmp/mac.mp4 /tmp/o.wav
-          echo SOUND; base64 -i /tmp/o.wav | fold -w 4000
+          echo SOUND; base64 -i /tmp/o.raw | fold -w 4000
 # again
