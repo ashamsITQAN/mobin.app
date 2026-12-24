@@ -8,10 +8,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobin/app.dart';
 import 'package:mobin/data/ayat.dart';
 import 'package:mobin/data/reminders.dart';
+import 'package:mobin/mushaf/page_hits.dart';
+import 'package:mobin/mushaf/page_painter.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
 import 'package:mobin/space/space_window.dart';
 
 import 'support.dart';
+
+/// A canvas that keeps the colour of each rectangle drawn on it.
+class _Rects implements Canvas {
+  final of = <Rect, Color>{};
+  @override
+  void drawRect(Rect rect, Paint paint) => of[rect] = paint.color;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
 
 void main() {
   setUpAll(loadFonts);
@@ -189,6 +200,23 @@ void main() {
     // the shade goes on to the next wird
     expect(reader(tester).litOf(3).wird, isEmpty);
     expect(reader(tester).litOf(4).wird, contains('2:17'));
+  });
+
+  // (the note's colour was left on the ayah's number alone while its ayah was in the day's wird: Ahmad, 24 Dec 2026)
+  testWidgets('a note is shaded over the wird: the whole ayah, or the word it is on', (tester) async {
+    await open(tester, page: 2, activity: short());
+    final painter = tester.widgetList<CustomPaint>(find.byType(CustomPaint)).map((w) => w.painter).whereType<PagePainter>().first;
+    const note = Color(0xFFF2C200);
+    final page = painter.page, layout = painter.layout;
+    final noted = PagePainter(page, layout, painter.colors, const PageLit(wird: {'2:1', '2:2', '2:3'}, ground: PageGround(noted: {'ayah:2:2': note, 'word:2:3:1': note})));
+    final canvas = _Rects();
+    noted.paint(canvas, const Size(400, 600));
+    final hits = PageHits.of(page, layout);
+    expect(hits.words.where((w) => w.ayah == '2:2'), isNotEmpty);
+    for (final w in hits.words.where((w) => const {'2:1', '2:2', '2:3'}.contains(w.ayah))) {
+      final want = w.ayah == '2:2' ? .42 : (w.word == '2:3:1' ? .62 : .09);
+      expect(canvas.of[w.rect]?.a, closeTo(want, .005), reason: w.word);
+    }
   });
 
   testWidgets('no shade when the plan says so', (tester) async {
