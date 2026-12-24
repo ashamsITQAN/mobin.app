@@ -17,7 +17,7 @@ const fixture = new URL('../test/fixtures/follow-rows.json', here);
 // ---- the ayat: whole surahs and stretches, from the site's data/search.json
 if (process.argv.includes('--rows')) {
   const all = JSON.parse(fs.readFileSync(new URL('../../public/data/search.json', here), 'utf8')), meta = JSON.parse(fs.readFileSync(new URL('../../public/data/meta.json', here), 'utf8'));
-  const keep = (s, a) => s === 1 || (s === 2 && a <= 62) || (s === 16 && a >= 90 && a <= 100) || (s === 29 && a >= 40 && a <= 50) || s === 36 || s === 55 || s === 67 || s >= 78;
+  const keep = (s, a) => s === 1 || (s === 2 && a <= 62) || (s === 18 && a <= 10) || (s === 16 && a >= 90 && a <= 100) || (s === 29 && a >= 40 && a <= 50) || s === 36 || s === 55 || s === 67 || s >= 78;
   const rows = all.filter((r) => keep(r[0], r[1])), names = {};
   rows.forEach((r) => { names[r[0]] = meta.surahs[r[0]].name; });
   console.log(JSON.stringify({ rows, names }));
@@ -69,7 +69,7 @@ function grab(name) {
   let j = i; while (html[j] !== '}') j += 1;
   return html.slice(i, j + 1).join('\n');
 }
-const NAMES = ['folLocate', 'folTrack', 'folAhead', 'folGapSkip', 'folCross', 'folStrict', 'folHold', 'folWordsIn', 'folSkipped', 'folBasmala', 'folFloor', 'folLinesUp', 'folUnitOf', 'folSurahEdge', 'folTakbir', 'folRestart', 'folBackFrom', 'folLay', 'folResume', 'folHeard', 'folHeard1', 'folHint', 'folName', 'folAway', 'folReveal', 'takeEnd', 'folCut', 'imamSet', 'folIndex'];
+const NAMES = ['folLocate', 'folTrack', 'folIsFatiha', 'folFatiha', 'folAhead', 'folGapSkip', 'folCross', 'folStrict', 'folHold', 'folWordsIn', 'folSkipped', 'folBasmala', 'folFloor', 'folLinesUp', 'folUnitOf', 'folSurahEdge', 'folTakbir', 'folRestart', 'folBackFrom', 'folLay', 'folResume', 'folHeard', 'folHeard1', 'folHint', 'folName', 'folAway', 'folReveal', 'takeEnd', 'folCut', 'imamSet', 'folIndex'];
 
 function world() {
   const log = [], w = { log, clock: 1000, shown: [1], two: false, hintKeys: [] };
@@ -78,7 +78,7 @@ function world() {
   const sight = (k) => pageOf.has(k) && w.shown.includes(pageOf.get(k));
   const ctx = {
     console, Math, Map, Set, Uint8Array, Uint16Array, Int32Array, Float32Array, Object, Array, Infinity, String, Number, JSON, Promise,
-    FOL: { on: false, K: 6 }, imam: false, imamHide: null, tsStrict: false, tsHide: true, tsHint: true, tsFb: true, cur: 1, mic: null, qlSession: null,
+    FOL: { on: false, K: 6 }, imam: false, imamHide: null, FV: { pos: null }, tsStrict: false, tsHide: true, tsHint: true, tsFb: true, cur: 1, mic: null, qlSession: null,
     meta: { last: 604 },
     $: (s) => els[s] || (els[s] = el()),
     document: { body: { classList: { toggle() {} } } },
@@ -125,6 +125,7 @@ function state(w) {
     e ? [e.pos, e.h, b(e.said), b(e.no), n(e.skip)].join(',') : '-',
     o ? [n(o.ist), n(o.bsm), b(o.done), b(o.said)].join(',') : '-',
     FOL.miss ? FOL.miss.join(',') : '-',
+    FOL.fat ? [FOL.fat.cut, FOL.fat.end, FOL.fat.rest, b(FOL.fat.run)].join(',') : '-',
     [...FOL.done].map(([k, r]) => `${k}=${r[0]}-${r[1]}`).join(' '), [...(FOL.skipW || [])].join(' '), [...FOL.full].join(' '), [...FOL.gs].join(' '),
     t ? [n(t.startPos), n(t.endPos), n(t.low), b(t.away), b(t.extra), b(t.back), b(t.judge), b(t.fin)].join(',') : '-',
     String(w.ctx.cur), w.log.join('¦'),
@@ -160,7 +161,7 @@ async function open(set) {
   w.two = !!set.two; w.turn(set.page || 1);
   // (folStart, then folTake)
   Object.assign(c.FOL, { on: true, done: new Map(), skipW: new Set(), full: new Set(), gs: new Set(), now: '', g1: null, g2: null });
-  Object.assign(c.FOL, { pos: null, seen: 0, cut: 0, bad: 0, walked: 0, away: null, notes: 0, judged: 0, full: new Set(), gs: new Set(), take: null, open: {}, edge: null, hints: 0 });
+  Object.assign(c.FOL, { pos: null, seen: 0, cut: 0, bad: 0, walked: 0, away: null, notes: 0, judged: 0, full: new Set(), gs: new Set(), take: null, open: {}, edge: null, fat: null, hints: 0 });
   c.mic = { quietMs: 0, spoke: false, sink: null };
   if (set.imam) c.imamSet(true);
   return w;
@@ -224,6 +225,10 @@ for (const [s, a, page] of [[2, 20, 300], [36, 12, 1], [67, 3, 2], [55, 30, 440]
 // the opening: the isti'adha and the basmala, then the ayat
 for (const [s, a] of [[2, 1], [36, 1], [1, 1], [67, 5], [112, 1]]) for (const pause of [false, true]) for (const what of ['both', 'ist', 'bsm']) {
   add(`opening ${what} ${s}:${a} ${pause ? 'pause' : ''}`, { page: P(s, a) }, (r) => { if (what !== 'bsm') r.ist(); if (pause) r.cut(400); if (what !== 'ist') r.basmala(); if (pause) r.cut(400); const g = r.G(s, a); r.say(r.ayat(g, g + 2)); r.cut(600); r.stop(); });
+}
+// the basmala said with the first page open: al-Fatiha itself, or another surah it opens (four of them with «الحمد لله» too)
+for (const [s, a] of [[1, 2], [2, 1], [18, 1], [36, 1], [67, 1], [78, 1], [93, 1], [97, 1], [103, 1], [108, 1], [112, 1], [114, 1]]) for (const pause of [false, true]) for (const ist of [false, true]) for (const strict of [false, true]) {
+  add(`first page ${s}:${a} ${pause ? 'pause' : ''} ${ist ? 'ist' : ''} ${strict ? 'strict' : ''}`, { page: 1, strict }, (r) => { if (ist) r.ist(); r.basmala(); if (pause) r.cut(700); const g = r.G(s, a); for (let i = 0; i < 4 && rows[g + i] && rows[g + i][0] === s; i++) { r.say(r.ayat(g + i, g + i)); if (pause) r.cut(500); } r.stop(); });
 }
 // from a surah to the next, with the basmala between them (or without it)
 for (const s of [93, 94, 99, 105, 109, 112, 113]) for (const strict of [false, true]) for (const mode of ['bsm', 'pause', 'none']) {

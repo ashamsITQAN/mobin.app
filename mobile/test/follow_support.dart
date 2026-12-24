@@ -179,6 +179,7 @@ String stateLine(Follow f, TestHost h) {
     e == null ? '-' : [e.pos, e.h, _b(e.said), _b(e.no), _n(e.skip)].join(','),
     o == null ? '-' : [_n(o.ist), _n(o.bsm), _b(o.done), _b(o.said)].join(','),
     f.miss == null ? '-' : f.miss!.join(','),
+    f.fat == null ? '-' : [f.fat!.cut, f.fat!.end, f.fat!.rest, f.fat!.runs ? 1 : 0].join(','),
     [for (final d in f.done.entries) '${d.key}=${d.value[0]}-${d.value[1]}'].join(' '), f.skipW.join(' '), f.full.join(' '), f.gs.join(' '),
     t == null ? '-' : [_n(t.startPos), _n(t.endPos), _n(t.low), _b(t.away), _b(t.extra), _b(t.back), _b(t.judge), _b(t.ended)].join(','),
     '${h.page}', h.log.join('¦'),
