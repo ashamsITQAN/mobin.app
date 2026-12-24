@@ -1548,7 +1548,7 @@ let dockOn = false, dockTimer;   // the three tools that float on a phone (setDo
 // The three tools (my space, memorising, recitation) stand in the top bar everywhere. On a phone the search box leaves
 // the bar and becomes one floating button, "search and navigate", at the foot of the screen, near the thumb and the
 // keyboard, which opens the panel that rises from the foot (Ahmad, Nov 2026). On a tablet or a computer it stays in the bar.
-const phoneTools = matchMedia("(max-width:700px)"), tightBar = matchMedia("(max-width:339px)");   // seven tools of 40 with their gaps need 336
+const phoneTools = matchMedia("(max-width:700px)"), tightBar = matchMedia("(max-width:347px)");   // seven tools of 40, six gaps of 6 and the sides of 16 need 348
 function placeTools() {
   const dock = document.getElementById("dock"), bar = document.querySelector("header.bar"), anchor = document.getElementById("sync-chip"), find = document.getElementById("find-open");
   ["me-open", "hifz-open", "ts-go"].forEach((i) => bar.insertBefore(document.getElementById(i), anchor));
