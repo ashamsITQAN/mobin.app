@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:isolate';
 import 'dart:ui';
 
 import 'package:flutter/services.dart';
@@ -93,7 +92,7 @@ class PageSource {
   static Future<ByteData> Function(int n) site(String dir, Directory? kept, Future<String> Function(String path) fetch, {bool apart = true}) => (n) async {
     final name = n.toString().padLeft(3, '0'), file = kept == null ? null : File('${kept.path}/$dir/$name.mbn');
     if (file != null && await file.exists()) return ByteData.sublistView(await file.readAsBytes());
-    final svg = await fetch('$dir/$name.svg'), bytes = apart ? await Isolate.run(() => mbnOf(svg)) : mbnOf(svg); // (made apart from the screen's work)
+    final svg = await fetch('$dir/$name.svg'), bytes = apart ? await mbnApart(svg) : mbnOf(svg); // (made apart from the screen's work)
     if (file != null) {
       try {
         await file.parent.create(recursive: true);
