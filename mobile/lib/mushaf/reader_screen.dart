@@ -3517,8 +3517,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   }
 
   /// The page is fitted to the screen (a phone held upright) as the web app's measure() says: the stage less its
-  /// padding narrower than 700 and taller than a quarter more than its width. Elsewhere the page is a box of its own
-  /// ([BoxedPage]) that scrolls when it is taller than the screen.
+  /// padding narrower than 700 and taller than a quarter more than its width; and on a tablet held upright. Elsewhere
+  /// the page is a box of its own ([BoxedPage]) that scrolls when it is taller than the screen.
   /// «طريقة عرض المصحف»: "print" (as printed), "flow" (the words set again bigger) or "tafsir" (each ayah with its
   /// content under it); and the size of the writing set again.
   String get view => widget.store.get('view', 'print');
@@ -3530,7 +3530,13 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   bool _fits(BoxConstraints stage) {
     if (view != 'print') return false; // (those views are pages that scroll down, as on a wider screen)
     final w = stage.maxWidth - (_full ? 18 : 32), h = stage.maxHeight - (_full ? 0 : _barHeight) - (_full ? 14 : 20);
-    return w < 700 && h > w * 1.25;
+    if (w < 700 && h > w * 1.25) return true;
+    // A tablet held upright is a mushaf held open at one page: the page fills the screen as on a phone, whatever
+    // «عرض الصفحات» says; the two pages side by side are for the tablet held sideways (Ahmad, 24 Dec 2026, a Samsung
+    // tablet: «لا يملأ الشاشة ويترك فيها فراغات محيطة بالصفحة»، «المفروض يستعرض الصفحتين في الوضع الأفقي فقط»). The web
+    // app's measure() knows only the window's width, and gave a tablet a computer's window.
+    final screen = MediaQuery.sizeOf(context);
+    return screen.shortestSide >= 600 && screen.height > screen.width;
   }
 
   /// The squares of the page's margin while a finger holds the page aside (gapShow), level with their lines on the
