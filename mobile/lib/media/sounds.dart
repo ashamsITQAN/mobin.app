@@ -40,6 +40,9 @@ abstract class Sounds {
   Future<SoundWriter> writer(String path, int rate);
   SoundPlay player();
 
+  /// The bytes of the file at the address [url] from [from] up to [to] (not included).
+  Future<Uint8List> bytes(String url, int from, int to);
+
   /// Starts an MP4 at [path]: [w] by [h] pictures, [fps] a second, and as its sound [audio] (a file or an address)
   /// from [from] to [to] thousandths of a second.
   Future<VideoJob> video(String path, {required int w, required int h, required int fps, required int bitRate, required String audio, required int from, required int to});
@@ -98,6 +101,26 @@ class PhoneSounds implements Sounds {
 
   @override
   SoundPlay player() => _PhonePlay();
+
+  @override
+  Future<Uint8List> bytes(String url, int from, int to) async {
+    final web = HttpClient()..connectionTimeout = const Duration(seconds: 12);
+    try {
+      final rq = await web.getUrl(Uri.parse(url));
+      rq.headers.set(HttpHeaders.rangeHeader, 'bytes=$from-${to - 1}');
+      final r = await rq.close();
+      if (r.statusCode == HttpStatus.requestedRangeNotSatisfiable) return Uint8List(0);
+      // (a server that gives the whole file instead is not read through: a surah may be 120 MB)
+      if (r.statusCode != HttpStatus.partialContent) throw HttpException('${r.statusCode}', uri: Uri.parse(url));
+      final out = BytesBuilder(copy: false);
+      await for (final part in r.timeout(const Duration(seconds: 30))) {
+        out.add(part);
+      }
+      return out.takeBytes();
+    } finally {
+      web.close(force: true);
+    }
+  }
 
   @override
   Future<VideoJob> video(String path, {required int w, required int h, required int fps, required int bitRate, required String audio, required int from, required int to}) async {

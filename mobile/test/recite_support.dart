@@ -13,6 +13,7 @@ import 'package:mobin/recite/follow.dart';
 import 'package:mobin/recite/tasmee.dart';
 
 import 'follow_support.dart';
+import 'mp3_support.dart';
 
 class FakeTake implements EarTake {
   FakeTake(this.rate, this.context);
@@ -253,10 +254,23 @@ class FakeSounds implements Sounds {
   /// The videos made: what was asked, and each picture (null: the one before again).
   final videos = <({String path, int w, int h, int fps, String audio, int from, int to, List<Uint8List?> frames})>[];
 
+  /// The recitations' files: each an MP3 of an hour (test/mp3_support.dart); what was read of them, and the sound each
+  /// video was given.
+  final read = <(String url, int from, int to)>[];
+  final heard = <Uint8List>[];
+  late final Uint8List hour = madeMp3(frames: 137813);
+
+  @override
+  Future<Uint8List> bytes(String url, int from, int to) async {
+    read.add((url, from, to));
+    return Uint8List.sublistView(hour, from, to);
+  }
+
   @override
   Future<VideoJob> video(String path, {required int w, required int h, required int fps, required int bitRate, required String audio, required int from, required int to}) async {
     final v = (path: path, w: w, h: h, fps: fps, audio: audio, from: from, to: to, frames: <Uint8List?>[]);
     videos.add(v);
+    if (audio.endsWith('.mp3')) heard.add(File(audio).readAsBytesSync());
     return _FakeVideo(v.frames, path);
   }
 

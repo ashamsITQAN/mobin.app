@@ -12,6 +12,7 @@ import 'package:mobin/audio/reciter_list.dart';
 import 'package:mobin/share/share_window.dart';
 import 'package:mobin/sheet/place_sheet.dart';
 
+import 'mp3_support.dart';
 import 'recite_support.dart';
 import 'share_test.dart' show FakeSender;
 import 'support.dart';
@@ -86,7 +87,12 @@ void main() {
 
     final v = sounds.videos.single;
     final st = ((at['6'] as List)[0] as num).toInt(), en = ((at['7'] as List)[1] as num).toInt();
-    expect((v.audio, v.from, v.to, v.w, v.fps), ('https://example.invalid/recitations/11/002.mp3', st, en, 1080, 15));
+    expect((v.w, v.fps), (1080, 15));
+    // the sound: only the stretch is fetched, and it begins at the ayah's own moment (Ahmad, 24 Dec 2026)
+    expect(sounds.read.map((r) => r.$1).toSet(), {'https://example.invalid/recitations/11/002.mp3'});
+    expect(frameNo(sounds.heard.single, 0) * frameMs + v.from, closeTo(st, 1));
+    expect(v.to - v.from, closeTo(en - st, 1));
+    expect(File(v.audio).existsSync(), isFalse); // (not kept)
     expect(v.h.isEven, isTrue);
     expect(v.frames.length, ((en - st) / 1000 * 15).ceil());
     expect(v.frames.first, isNotNull);

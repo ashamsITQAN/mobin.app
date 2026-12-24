@@ -316,7 +316,9 @@ class Mp4Job(
         val dec = MediaCodec.createDecoderByType(inF.getString(MediaFormat.KEY_MIME)!!)
         dec.configure(inF, null, null, 0)
         dec.start()
-        ex.seekTo(from * 1000, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+        // A start near the head is reached by decoding up to it: a jump lands only near the moment asked, and in a long MP3
+        // seconds away (a reciter's stretch comes here already cut for that: lib/media/mp3_cut.dart).
+        if (from > 1000) ex.seekTo(from * 1000, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
         var rate = inF.getInteger(MediaFormat.KEY_SAMPLE_RATE)
         var chans = inF.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
         var enc: MediaCodec? = null
