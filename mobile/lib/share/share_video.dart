@@ -3,6 +3,7 @@
 // coloured as it is heard in three layers where the recitation has word timings (the ayah, the reciter's sentence in it,
 // the word in that), else the ayah alone. An ordinary MP4 (H.264 and AAC) that WhatsApp and the other apps take. The
 // pictures are drawn at their exact moments; the phone puts them and the sound together, faster than it plays.
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -11,6 +12,7 @@ import 'package:flutter/painting.dart';
 
 import '../audio/player.dart' show withBasmala;
 import '../audio/recitations.dart';
+import '../media/mp3_cut.dart';
 import '../media/sounds.dart';
 import 'share_card.dart';
 import 'share_doc.dart';
@@ -146,13 +148,20 @@ Future<Uint8List> _rgba(int w, int h, void Function(Canvas g) draw) async {
   }
 }
 
-/// Makes the reciter's video of [layers] at [path] from the recitation's file [audio]; [onTick] says how far it is (0–1).
+/// Makes the reciter's video of [layers] at [path] from the recitation's file at the address [audio]: only its stretch is
+/// fetched, cut to the frame (cutMp3), and handed on as a small file. [onTick] says how far it is (0–1).
 Future<bool> reciteVideo(RecitedLayers layers, String audio, Sounds sounds, String path, {void Function(double frac)? onTick}) async {
   const fps = 15;
   final src = layers.card.pages.first, w = src.width, h = src.height + src.height % 2;
-  final job = await sounds.video(path, w: w, h: h, fps: fps, bitRate: 6000000, audio: audio, from: layers.st, to: layers.en);
+  final cut = await cutMp3((a, b) => sounds.bytes(audio, a, b), layers.st, layers.en);
+  if (cut == null) throw const VideoError('تعذّر قصّ صوت هذه التلاوة بدقة.');
+  final piece = File('$path.mp3');
   var ok = false;
+  VideoJob? job;
   try {
+    await piece.parent.create(recursive: true);
+    await piece.writeAsBytes(cut.bytes, flush: true);
+    job = await sounds.video(path, w: w, h: h, fps: fps, bitRate: 6000000, audio: piece.path, from: cut.from, to: cut.to);
     final frames = math.max(1, ((layers.en - layers.st) / 1000 * fps).ceil());
     (bool, int, int, int)? last;
     for (var k = 0; k < frames; k++) {
@@ -163,7 +172,8 @@ Future<bool> reciteVideo(RecitedLayers layers, String audio, Sounds sounds, Stri
     }
     ok = true;
   } finally {
-    ok = await job.close(keep: ok) && ok;
+    if (job != null) ok = await job.close(keep: ok) && ok;
+    if (await piece.exists()) await piece.delete();
   }
   onTick?.call(1);
   return ok;
