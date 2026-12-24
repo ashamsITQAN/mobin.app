@@ -14,3 +14,4 @@ jobs:
           /tmp/mac "$PWD/cut.mp3" /tmp/mac.mp4
           afconvert -f WAVE -d ulaw@8000 -c 1 /tmp/mac.mp4 /tmp/o.wav
           echo SOUND; base64 -i /tmp/o.wav | fold -w 4000
+# again

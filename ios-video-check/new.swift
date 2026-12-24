@@ -201,7 +201,7 @@ do {
   var pic = Data(repeating: 240, count: w * h * 4)
   let n = Int((Double(60609 - 269) / 1000 * Double(fps)).rounded(.up))
   for k in 0..<n {
-    if k % 12 == 0 { for i in stride(from: k * 4000, to: k * 4000 + 200_000, by: 4) { pic[i] = UInt8(k % 200) } }
+    if k % 12 == 0 { for i in stride(from: (k * 4000) % 60000, to: (k * 4000) % 60000 + 200_000, by: 4) { pic[i] = UInt8(k % 200) } }
     do { try job.frame(k % 12 == 0 ? pic : nil) } catch { say("frame \(k) of \(n) FAILED: \(error)"); throw error }
     if k % 90 == 0 { say("frame \(k)") }
   }
