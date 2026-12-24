@@ -293,7 +293,13 @@ class FakeSounds implements Sounds {
   }
 
   @override
-  SoundPlay player() => FakePlay();
+  SoundPlay player() {
+    players.add(FakePlay());
+    return players.last;
+  }
+
+  /// The players handed out, the last one the newest.
+  final players = <FakePlay>[];
 }
 
 class _FakeTake implements VoiceTake {
@@ -339,7 +345,16 @@ class _FakeWriter implements SoundWriter {
 }
 
 class FakePlay implements SoundPlay {
-  final _at = StreamController<Duration>.broadcast(), _on = StreamController<bool>.broadcast();
+  final _at = StreamController<Duration>.broadcast(), _on = StreamController<bool>.broadcast(), _end = StreamController<void>.broadcast();
+
+  /// The sound is heard to its end.
+  void finish() {
+    _on.add(false);
+    _end.add(null);
+  }
+
+  @override
+  Stream<void> get ended => _end.stream;
   @override
   Future<Duration?> load(String path) async => const Duration(seconds: 12);
   @override
@@ -356,5 +371,6 @@ class FakePlay implements SoundPlay {
   Future<void> dispose() async {
     await _at.close();
     await _on.close();
+    await _end.close();
   }
 }

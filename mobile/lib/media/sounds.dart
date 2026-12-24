@@ -28,6 +28,9 @@ abstract class SoundPlay {
   Future<Duration?> load(String path);
   Stream<Duration> get position;
   Stream<bool> get playing;
+
+  /// Each time the sound is heard to its end.
+  Stream<void> get ended;
   Future<void> play();
   Future<void> pause();
   Future<void> seek(Duration to);
@@ -205,6 +208,8 @@ class _PhonePlay implements SoundPlay {
   Stream<Duration> get position => _p.positionStream;
   @override
   Stream<bool> get playing => _p.playerStateStream.map((s) => s.playing && s.processingState != ja.ProcessingState.completed);
+  @override
+  Stream<void> get ended => _p.processingStateStream.where((s) => s == ja.ProcessingState.completed).map((_) {});
   @override
   Future<void> play() async {
     if (_p.processingState == ja.ProcessingState.completed) await _p.seek(Duration.zero);

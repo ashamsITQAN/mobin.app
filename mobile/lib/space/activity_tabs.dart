@@ -28,9 +28,7 @@ int _acDay(int ms) {
 
 int _spanCount(List r) => r.fold(0, (t, x) => t + ((x as List)[1] as num).toInt() - (x[0] as num).toInt() + 1);
 
-mixin _ActivityTabs on State<SpaceWindow> {
-  MobinColors get c;
-  TextStyle get _ui;
+mixin _ActivityTabs on State<SpaceWindow>, _GoalsTab {
   Widget _resume(String kind, MobinIcon icon, String name, AyahRow row, int g);
   int _resumeAt(String kind, Ayat rows, List<Map<String, dynamic>> sessions);
 
@@ -202,6 +200,122 @@ mixin _ActivityTabs on State<SpaceWindow> {
     await widget.sender?.send(await f.readAsBytes(), '${_recName(rows, x['r'] as List)}.m4a', 'audio/mp4');
   }
 
+  /// The order of the mushaf: where each sitting begins, then where it ends, then the oldest first.
+  int _byMushaf(Map<String, dynamic> a, Map<String, dynamic> b) {
+    final ra = a['r'] as List, rb = b['r'] as List;
+    final d = _g(ra, false) - _g(rb, false), e = _g(ra, true) - _g(rb, true);
+    return d != 0 ? d : (e != 0 ? e : ((a['t'] as num) - (b['t'] as num)).toInt());
+  }
+
+  // ---------- the recorded khatma's recordings ----------
+  // Heard where the reader meets the khatma and not only in «الجلسات» (Ahmad, 25 Dec 2026: «الختمة المسجلة لا يمكن الاستماع
+  // لمفرداتها إلا من تبويب الجلسات»): the sittings read aloud with the words shown that kept a recording on this device, in
+  // the order of the mushaf (the web app's recKept, recOver and recBox). A box is a folded list of them: one is heard at
+  // a time in the whole window, and the next of its list follows by itself when it ends.
+  final _openRecs = <String>{};
+  (String, String)? _recOn;
+
+  List<Map<String, dynamic>> _recKept(Ayat rows, List<Map<String, dynamic>> all) => [
+    for (final x in all)
+      if (x['k'] == 'r' && _recs.contains('${x['t']}') && _g(x['r'] as List, true) < rows.rows.length) x,
+  ]..sort(_byMushaf);
+
+  List<Map<String, dynamic>> _recOver(List<Map<String, dynamic>> kept, int a, int b) => [
+    for (final x in kept)
+      if ((x['r'] as List).any((r) => ((r as List)[0] as num) <= b && (r[1] as num) >= a)) x,
+  ];
+
+  Widget _recBox(String box, Ayat rows, List<Map<String, dynamic>> list, String title) {
+    final open = _openRecs.contains(box), words = '$title (${ar(list.length)})';
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            button: true,
+            expanded: open,
+            label: words,
+            excludeSemantics: true,
+            child: GestureDetector(
+              key: ValueKey('recs-$box'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() {
+                if (!open) {
+                  _openRecs.add(box);
+                } else {
+                  _openRecs.remove(box);
+                  if (_recOn?.$1 == box) _recOn = null;
+                }
+              }),
+              child: Row(
+                children: [
+                  CustomPaint(size: const Size(13 * .55 + 6, 19), painter: _Disclosure(c.accent, open)),
+                  Expanded(
+                    child: ExactText(words, style: _ui.copyWith(fontSize: 13, color: c.accent), lineHeight: 19),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (open)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(22, 6, 0, 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, x) in list.indexed) ...[if (i > 0) const SizedBox(height: 4), ..._recRow(box, rows, list, i, x)],
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _recRow(String box, Ayat rows, List<Map<String, dynamic>> list, int i, Map<String, dynamic> x) {
+    final t = (x['t'] as num).toInt(), id = '$t';
+    return [
+      ExactText(
+        _recName(rows, x['r'] as List),
+        style: _ui.copyWith(fontFamily: _naskh, fontSize: 15, fontWeight: FontWeight.w700),
+        lineHeight: 26,
+      ),
+      _muted('${fmtDate(t)}، ${fmtTime(t)} · ${spanOfTime((x['d'] as num? ?? 0).toInt())}'),
+      const SizedBox(height: 2),
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          _btn('تشغيل', () => setState(() => _recOn = (box, id)), key: ValueKey('recs-play-$box-$id')),
+          _btn('مشاركة', () => _recShare(rows, x), key: ValueKey('recs-share-$box-$id')),
+        ],
+      ),
+      if (_recOn == (box, id) && widget.sounds != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: SoundBar(
+            key: ValueKey('recs-sound-$box-$id'),
+            path: widget.soundFiles!.recording(id)!.path,
+            sounds: widget.sounds!,
+            colors: c,
+            autoplay: true,
+            onEnded: () {
+              if (i + 1 < list.length && _recOn == (box, id)) setState(() => _recOn = (box, '${list[i + 1]['t']}'));
+            },
+          ),
+        ),
+    ];
+  }
+
+  /// The recordings kept over the ayat [a] to [b] as a box, or nothing when there is none (a wird of the plan).
+  @override
+  Widget? _recsOver(String box, Ayat? rows, List<Map<String, dynamic>> all, int a, int b, String title) {
+    if (rows == null) return null;
+    final list = _recOver(_recKept(rows, all), a, b);
+    return list.isEmpty ? null : _recBox(box, rows, list, title);
+  }
+
   List<Widget> _log(Ayat rows, List<Map<String, dynamic>> all) {
     // «التسجيلات»: only the sessions kept with a recording, in the order of the mushaf (where each begins, then where it
     // ends, then the oldest first), not by date (Ahmad, 15 Dec 2026)
@@ -209,11 +323,7 @@ mixin _ActivityTabs on State<SpaceWindow> {
         ? ([
             for (final x in all)
               if (_recs.contains('${x['t']}')) x,
-          ]..sort((a, b) {
-            final ra = a['r'] as List, rb = b['r'] as List;
-            final d = _g(ra, false) - _g(rb, false), e = _g(ra, true) - _g(rb, true);
-            return d != 0 ? d : (e != 0 ? e : ((a['t'] as num) - (b['t'] as num)).toInt());
-          }))
+          ]..sort(_byMushaf))
         : [
             for (final x in all)
               if (_logKind == 'all' || x['k'] == _logKind) x,
@@ -582,6 +692,7 @@ mixin _ActivityTabs on State<SpaceWindow> {
     for (final (g, r) in rows.rows.indexed) {
       firstOf.putIfAbsent(r.surah, () => g);
     }
+    final kept = !map && _kh == 'voice' ? _recKept(rows, all) : const <Map<String, dynamic>>[]; // (the recorded khatma's recordings)
     final out = <Widget>[];
     if (!map) {
       final cur = rp == null ? -1 : planCur(rp), now = cur >= 0 ? 'الورد الحالي ${m.segText(planSegsOf(rp!)[cur])}.' : '';
@@ -687,6 +798,17 @@ mixin _ActivityTabs on State<SpaceWindow> {
         final r = SpaceWindowRes.of(_kh);
         out.add(Padding(padding: const EdgeInsets.only(top: 12), child: _resume(_kh, r.$1, r.$2, rows.rows[next], next)));
       }
+      if (_kh == 'voice') {
+        out.add(
+          kept.isNotEmpty
+              ? _recBox('kh', rows, kept, 'استمع إلى تسجيلات ختمتك بترتيب المصحف')
+              : _note(
+                  widget.keepsRecordings
+                      ? 'لا تسجيلات لهذه الختمة على هذا الجهاز بعد. يُحفظ تسجيل كل جلسة تقرأ فيها بصوتك آية كاملة على الأقل، وتسمعه من هنا.'
+                      : 'لا تسجيلات لهذه الختمة على هذا الجهاز. فعّل «تسجيل جلساتي على هذا الجهاز» من الإعدادات ← «التسميع والتلاوة» ليُحفظ صوتك وأنت تقرأ، فتسمعه من هنا.',
+                ),
+        );
+      }
       out.addAll([
         _h3('الختمة بحسب السورة'),
         Padding(
@@ -771,6 +893,7 @@ mixin _ActivityTabs on State<SpaceWindow> {
                 ),
               ),
             ),
+            if (_recOver(kept, g0, g0 + count - 1) case final mineRec when mineRec.isNotEmpty) _recBox('kh-$sn', rows, mineRec, 'تسجيلاتك في هذه السورة'),
           ]),
         );
       } else {

@@ -10,6 +10,11 @@ mixin _GoalsTab on State<SpaceWindow> {
   MobinColors get c;
   TextStyle get _ui;
   Widget _card(List<Widget> children);
+  Widget? _recsOver(String box, Ayat? rows, List<Map<String, dynamic>> all, int a, int b, String title);
+
+  /// The ayat and the sittings in hand while the tab is drawn (the recorded khatma's recordings of a wird).
+  Ayat? _goalRows;
+  List<Map<String, dynamic>> _goalSessions = const [];
   Widget _head(String title);
   Widget _smallLine(String words);
   Widget _main(String name, VoidCallback onTap, {Key? key});
@@ -201,6 +206,8 @@ mixin _GoalsTab on State<SpaceWindow> {
       if (cur >= 0) ExactText(_m.segText(segs[cur]), style: _ui.copyWith(fontSize: 15), lineHeight: 22),
       if (got > 0 && cur >= 0) ExactText('قرأت من هذا الورد ${ar(got)} من ${ar(segs[cur][1] - segs[cur][0] + 1)} آية.', style: small, lineHeight: 19),
       if (how[kind] case final h?) ExactText(h, style: small, lineHeight: 19),
+      // the recorded khatma: what was kept of the reader's voice over the current wird (and over each wird of the calendar)
+      if (kind == 'voice' && cur >= 0) ?_recsOver('plan-$id', _goalRows, _goalSessions, segs[cur][0], segs[cur][1], 'تسجيلاتك في هذا الورد'),
       Padding(
         padding: const EdgeInsets.only(top: 4),
         child: Wrap(
@@ -307,6 +314,7 @@ mixin _GoalsTab on State<SpaceWindow> {
                               ExactText(fmtDate(start + i * ev * day), style: small.copyWith(color: c.muted), lineHeight: 19),
                               const SizedBox(height: 2),
                               ExactText(_m.segText(sg), style: small.copyWith(color: c.muted), lineHeight: 19),
+                              if (kind == 'voice') ?_recsOver('plan-$id-$i', _goalRows, _goalSessions, sg[0], sg[1], 'تسجيلاتك فيه'),
                             ],
                           ),
                         ),
@@ -665,7 +673,9 @@ mixin _GoalsTab on State<SpaceWindow> {
     setState(() {});
   }
 
-  List<Widget> _goals() {
+  List<Widget> _goals(Ayat? rows, List<Map<String, dynamic>> sessions) {
+    _goalRows = rows;
+    _goalSessions = sessions;
     final plans = _mine.plans, goals = _mine.goals;
     final small = _ui.copyWith(fontSize: 12.5);
     return [
