@@ -78,6 +78,7 @@ class SpaceWindow extends StatefulWidget {
     this.now,
     this.sounds,
     this.soundFiles,
+    this.keepsRecordings = false,
     this.sender,
   });
   final Meta meta;
@@ -87,6 +88,9 @@ class SpaceWindow extends StatefulWidget {
   /// The sessions' recordings: heard here, and shared as files.
   final Sounds? sounds;
   final SoundFiles? soundFiles;
+
+  /// Whether «تسجيل جلساتي على هذا الجهاز» is on (the recorded khatma says how its recordings come to be kept).
+  final bool keepsRecordings;
   final Sender? sender;
   final AyatSource ayat;
   final SpaceTab tab;
@@ -233,7 +237,7 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
                     SpaceTab.home => _home(snap.data, sessions),
                     SpaceTab.marks => _marks(),
                     SpaceTab.notes => _notes(snap.data),
-                    SpaceTab.goals => _goals(),
+                    SpaceTab.goals => _goals(snap.data, sessions),
                     _ when snap.data == null => const [],
                     SpaceTab.stats => _gapped(_stats(snap.data!, sessions)),
                     _ when sessions.isEmpty && widget.tab != SpaceTab.khatma => [_empty('لا يوجد نشاط مسجَّل بعد. اضغط «تسميع» في الشريط العلوي واقرأ، فتُسجَّل الجلسة هنا عند انتهائها.')],
@@ -773,47 +777,47 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
   /// A row of a list (.idx-list button): its sign, its title in the naskh with a line under it, and its page.
   Widget _row({required String key, required Widget lead, required String title, required String sub, int? page, Color? edge, required VoidCallback onTap, VoidCallback? onDelete}) {
     final row = Semantics(
-    button: true,
-    label: '$title، $sub',
-    excludeSemantics: true,
-    child: GestureDetector(
-      key: ValueKey(key),
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: CustomPaint(
-        foregroundPainter: edge == null ? null : _Edge(edge, Directionality.of(context)),
-        child: Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(edge == null ? 8 : 13, 8, 8, 8),
-          child: Row(
-            children: [
-              SizedBox(width: 36, child: lead),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ExactText(
-                      title,
-                      style: TextStyle(fontFamily: 'Amiri', fontSize: 18, color: c.ink),
-                      lineHeight: 31,
-                    ),
-                    // (the naskh of the title, a size smaller: the browser's rule for this line names the ui's type, and a
-                    // later one gives it back the naskh)
-                    ExactText(
-                      sub,
-                      style: TextStyle(fontFamily: 'Amiri', fontSize: 13.5, color: c.muted),
-                      lineHeight: 24,
-                    ),
-                  ],
+      button: true,
+      label: '$title، $sub',
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: ValueKey(key),
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: CustomPaint(
+          foregroundPainter: edge == null ? null : _Edge(edge, Directionality.of(context)),
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(edge == null ? 8 : 13, 8, 8, 8),
+            child: Row(
+              children: [
+                SizedBox(width: 36, child: lead),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ExactText(
+                        title,
+                        style: TextStyle(fontFamily: 'Amiri', fontSize: 18, color: c.ink),
+                        lineHeight: 31,
+                      ),
+                      // (the naskh of the title, a size smaller: the browser's rule for this line names the ui's type, and a
+                      // later one gives it back the naskh)
+                      ExactText(
+                        sub,
+                        style: TextStyle(fontFamily: 'Amiri', fontSize: 13.5, color: c.muted),
+                        lineHeight: 24,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              if (page != null) ...[const SizedBox(width: 10), Text('ص ${ar(page)}', style: _ui.copyWith(fontSize: 12, color: c.muted))],
-            ],
+                if (page != null) ...[const SizedBox(width: 10), Text('ص ${ar(page)}', style: _ui.copyWith(fontSize: 12, color: c.muted))],
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
     if (onDelete == null) return row;
     const red = Color(0xFFC62828);
     return Row(

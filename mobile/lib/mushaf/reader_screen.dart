@@ -3222,6 +3222,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   onToast: toast,
                                   sounds: widget.sounds,
                                   soundFiles: widget.soundFiles,
+                                  keepsRecordings: widget.store.get('tsrec', '0') == '1',
                                   sender: widget.sender,
                                   onPlans: _plansMoved,
                                   onPlanGo: planGo,

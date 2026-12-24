@@ -99,8 +99,8 @@ void main() {
     ],
   };
 
-  Future<void> open(WidgetTester tester, SpaceTab tab, {Sounds? sounds, SoundFiles? soundFiles}) async {
-    await pumpApp(tester, page: 3, more: {'iqra-activity': jsonEncode(act)}, clock: () => now, ayat: wholeAyat(), sounds: sounds, soundFiles: soundFiles);
+  Future<void> open(WidgetTester tester, SpaceTab tab, {Sounds? sounds, SoundFiles? soundFiles, Map<String, Object?>? activity}) async {
+    await pumpApp(tester, page: 3, more: {'iqra-activity': jsonEncode(activity ?? act)}, clock: () => now, ayat: wholeAyat(), sounds: sounds, soundFiles: soundFiles);
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
     reader(tester).openSpace(tab);
@@ -155,5 +155,123 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(ValueKey('session-sound-$id')), findsOneWidget);
     expect(find.byKey(ValueKey('session-play-$id')), findsNothing);
+  });
+  // Ahmad, 25 Dec 2026: «الختمة المسجلة لا يمكن الاستماع لمفرداتها إلا من تبويب الجلسات».
+  group('the recorded khatma\'s recordings are heard from the khatma itself', () {
+    final fatiha = '${now - 3 * d}', baqarah = '${now - h}', hidden = '${now - 2 * h}';
+    Directory kept() {
+      final dir = Directory.systemTemp.createTempSync('khrecs');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      for (final id in [fatiha, baqarah, hidden]) {
+        File('${dir.path}/recordings/$id.m4a')
+          ..createSync(recursive: true)
+          ..writeAsBytesSync([1, 2, 3]);
+      }
+      return dir;
+    }
+
+    Future<void> wait(WidgetTester tester, Key key) async {
+      for (var i = 0; i < 100 && find.byKey(key).evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60))); // (the device's files answer, however slowly)
+        await tester.pump();
+      }
+    }
+
+    List<String> said(WidgetTester tester) => [for (final e in find.byType(ExactText).evaluate()) (e.widget as ExactText).text];
+
+    testWidgets('«الختمة» ← «صوتية»: the whole list in the mushaf\'s order, the next following by itself, and each surah\'s own', (tester) async {
+      final sounds = FakeSounds();
+      await open(tester, SpaceTab.khatma, sounds: sounds, soundFiles: SoundFiles(kept()));
+      expect(find.byKey(const ValueKey('recs-kh')), findsNothing); // (the khatma by reading has none)
+      await tester.tap(find.text('صوتية'));
+      await tester.pumpAndSettle();
+      await wait(tester, const ValueKey('recs-kh'));
+      expect(said(tester), contains('استمع إلى تسجيلات ختمتك بترتيب المصحف (٢)')); // (the sitting with the words hidden is not of this khatma)
+      expect(find.byKey(ValueKey('recs-play-kh-$fatiha')), findsNothing);
+      await tester.ensureVisible(find.byKey(const ValueKey('recs-kh')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('recs-kh')));
+      await tester.pumpAndSettle();
+      final names = said(tester);
+      expect(names.indexOf('سورة الفاتحة'), greaterThan(-1));
+      expect(names.indexOf('سورة البقرة من آية ١ إلى آية ١٣'), greaterThan(names.indexOf('سورة الفاتحة')));
+      expect(find.byKey(ValueKey('recs-play-kh-$hidden')), findsNothing);
+      await tester.ensureVisible(find.byKey(ValueKey('recs-play-kh-$baqarah'), skipOffstage: false));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('recs-play-kh-$fatiha')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey('recs-sound-kh-$fatiha')), findsOneWidget);
+      sounds.players.last.finish(); // (heard to its end: the next of the list)
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey('recs-sound-kh-$fatiha')), findsNothing);
+      expect(find.byKey(ValueKey('recs-sound-kh-$baqarah')), findsOneWidget);
+      sounds.players.last.finish(); // (the last of the list: nothing follows)
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey('recs-sound-kh-$baqarah')), findsOneWidget);
+      // each surah's own
+      expect(find.byKey(const ValueKey('recs-kh-1'), skipOffstage: false), findsOneWidget);
+      expect(find.byKey(const ValueKey('recs-kh-2'), skipOffstage: false), findsOneWidget);
+      expect(find.byKey(const ValueKey('recs-kh-3'), skipOffstage: false), findsNothing);
+      await tester.ensureVisible(find.byKey(const ValueKey('recs-kh-2'), skipOffstage: false));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('recs-kh-2')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(ValueKey('recs-play-kh-2-$baqarah'), skipOffstage: false));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('recs-play-kh-2-$baqarah')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey('recs-sound-kh-2-$baqarah'), skipOffstage: false), findsOneWidget);
+      expect(find.byKey(ValueKey('recs-sound-kh-$baqarah'), skipOffstage: false), findsNothing); // (one is heard at a time)
+    });
+
+    testWidgets('none kept: the tab says how they come to be kept', (tester) async {
+      await open(tester, SpaceTab.khatma, sounds: FakeSounds());
+      await tester.tap(find.text('صوتية'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('recs-kh')), findsNothing);
+      expect(said(tester), contains('لا تسجيلات لهذه الختمة على هذا الجهاز. فعّل «تسجيل جلساتي على هذا الجهاز» من الإعدادات ← «التسميع والتلاوة» ليُحفظ صوتك وأنت تقرأ، فتسمعه من هنا.'));
+    });
+
+    testWidgets('the recorded khatma\'s plan: the current wird\'s recordings, and each wird\'s in the calendar', (tester) async {
+      final plan = {
+        'id': 'pv',
+        'kind': 'voice',
+        'tpl': 'custom',
+        'days': 3,
+        'start': DateTime(2026, 12, 17).millisecondsSinceEpoch,
+        'segs': [
+          [0, 6],
+          [7, 30],
+          [31, 6235],
+        ],
+        'done': {'0': now - d},
+        'hl': false,
+        'n': 0,
+      };
+      await open(
+        tester,
+        SpaceTab.goals,
+        sounds: FakeSounds(),
+        soundFiles: SoundFiles(kept()),
+        activity: {
+          ...act,
+          'plans': [plan],
+        },
+      );
+      await wait(tester, const ValueKey('recs-plan-pv'));
+      expect(said(tester), contains('تسجيلاتك في هذا الورد (١)'));
+      await tester.tap(find.byKey(const ValueKey('recs-plan-pv')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('recs-play-plan-pv-$baqarah')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey('recs-sound-plan-pv-$baqarah')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('plan-cal-voice'), skipOffstage: false));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('plan-cal-voice')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('recs-plan-pv-0'), skipOffstage: false), findsOneWidget);
+      expect(find.byKey(const ValueKey('recs-plan-pv-1'), skipOffstage: false), findsOneWidget);
+      expect(find.byKey(const ValueKey('recs-plan-pv-2'), skipOffstage: false), findsNothing);
+    });
   });
 }

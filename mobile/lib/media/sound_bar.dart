@@ -8,11 +8,14 @@ import '../ui/colors.dart';
 import 'sounds.dart';
 
 class SoundBar extends StatefulWidget {
-  const SoundBar({super.key, required this.path, required this.sounds, required this.colors, this.autoplay = false});
+  const SoundBar({super.key, required this.path, required this.sounds, required this.colors, this.autoplay = false, this.onEnded});
   final String path;
   final Sounds sounds;
   final MobinColors colors;
   final bool autoplay;
+
+  /// Told when the sound was heard to its end (a list goes on to its next).
+  final VoidCallback? onEnded;
 
   @override
   State<SoundBar> createState() => _SoundBarState();
@@ -29,6 +32,7 @@ class _SoundBarState extends State<SoundBar> {
     super.initState();
     _subs.add(_p.position.listen((d) => mounted ? setState(() => _at = d) : null));
     _subs.add(_p.playing.listen((v) => mounted ? setState(() => _playing = v) : null));
+    _subs.add(_p.ended.listen((_) => mounted ? widget.onEnded?.call() : null));
     _p.load(widget.path).then((d) {
       if (mounted) setState(() => _all = d ?? Duration.zero);
       if (widget.autoplay) _p.play();
