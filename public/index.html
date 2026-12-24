@@ -834,10 +834,11 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .aq{color:var(--aq);font-family:var(--quran);font-size:1.08em}   /* a Quranic quotation inside content text: its own colour (a light red, Ahmad 19 Dec 2026), the mushaf typeface and its brackets */
 .bm{position:absolute;transform:translate(-50%,-100%);min-width:17px;height:17px;border-radius:9px 9px 9px 0;font:600 11px/17px var(--ui);text-align:center;color:#fff;pointer-events:none;padding:0 3px;box-shadow:0 0 0 1.5px var(--paper)}
 .bm-page{background:#c0392b}
-.head .pmark{display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:8px;color:inherit}
-.head .pmark svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;transition:fill .2s,stroke .2s}
+.head .pmark{display:flex;align-items:center;justify-content:center;width:min(55px,calc(34px*var(--wk,1)));height:min(55px,calc(34px*var(--wk,1)));padding:0;border-radius:8px;color:inherit}   /* (--wk, --writ: «الجزء» and the bookmark grow with a large drawn name, setNameHigh) */
+.head .juz{font-size:var(--writ,inherit)}
+.head .pmark svg{width:calc(21px*var(--wk,1));height:calc(21px*var(--wk,1));fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;transition:fill .2s,stroke .2s}
 .head .pmark[aria-pressed="true"]{color:#c0392b}.head .pmark[aria-pressed="true"] svg{fill:#c0392b}
-body.fit .head .pmark{width:28px;height:28px}
+body.fit .head .pmark{width:calc(28px*var(--wk,1));height:calc(28px*var(--wk,1))}
 .ribbon{position:absolute;width:15px;height:0;background:#c0392b;border-radius:0 0 2px 2px;box-shadow:0 1px 4px rgba(0,0,0,.25);z-index:3;pointer-events:none;
   clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 7px),0 100%);animation:ribbon 1.9s ease-out forwards}
 .head .hj{display:flex;align-items:center;gap:4px}
@@ -1735,12 +1736,19 @@ function measure() {
 // its side margins are trimmed (fitPage). On such a phone the head, 34 high, grows to hold the name.
 const nameHigh = (artW, fit) => Math.round(Math.max(18, artW * 31.54 / (fit ? 333 : 345)));
 const fitHead = (artW) => Math.max(34, nameHigh(artW, true));
+// The name's height on a page, and with it the size of «الجزء» and of the page's bookmark beside it: half the name's
+// height, as on a phone (18 beside a name of 36), and never smaller than they were (Ahmad, 24 Dec 2026, a tablet held
+// upright: «اسم الجزء ورقمه صغير غير متناسب مع حجم خط الصفحة ولا اسم السورة»).
+function setNameHigh(pg, h) {
+  const least = render.fit ? 18 : 17, writ = Math.max(least, Math.round(h / 2));
+  pg.style.setProperty("--name-h", h + "px"); pg.style.setProperty("--writ", writ + "px"); pg.style.setProperty("--wk", writ / least);
+}
 // Once a page is laid out its own measure is known (a page trimmed or enlarged, or held to the screen's height, is not
 // drawn at the measure guessed from its width): the name takes it, within the head.
 function nameFit(art, svg) {
   const pg = art.closest(".page"), vb = svg.viewBox.baseVal, w = art.clientWidth, h = art.clientHeight; if (!pg || !vb.width || !vb.height || !w || !h) return;
   const head = pg.querySelector(".head").clientHeight || (render.fit ? 34 : 57);
-  pg.style.setProperty("--name-h", Math.round(Math.min(render.fit ? head : head - 2, Math.max(18, 31.54 * Math.min(w / vb.width, h / vb.height)))) + "px");
+  setNameHigh(pg, Math.round(Math.min(render.fit ? head : head - 2, Math.max(18, 31.54 * Math.min(w / vb.width, h / vb.height)))));
 }
 function firstOfSpread(n) { return cols === 2 && n % 2 === 0 ? n - 1 : n; }
 
@@ -1790,12 +1798,12 @@ function pageShell(n, artH, artW) {
   if (n > meta.last) { el.classList.add("blank"); el.style.height = Math.round(artH + FURN) + "px"; return el; }
   const pm = pageMeta(n), s = pm.surahs[0];
   el.dataset.page = n; el.classList.add(n % 2 ? "rt" : "lt");   // odd pages sit on the right of the open mushaf
-  el.style.setProperty("--name-h", Math.min(render.fit ? 1e3 : 55, nameHigh(artW || artH * RATIO, render.fit)) + "px");   // (a boxed page's head is 57 high)
+  setNameHigh(el, Math.min(render.fit ? 1e3 : 55, nameHigh(artW || artH * RATIO, render.fit)));   // (a boxed page's head is 57 high)
   if (render.fit) el.style.setProperty("--head-h", fitHead(artW) + "px");
   // The page's bookmark sits by the spine: beside the juz on a right-hand page, beside the surah's name on a left-hand one (Ahmad)
   const mark = `<button type="button" class="pmark" data-pmark="${n}" aria-pressed="false" aria-label="علامة على الصفحة" title="ضع علامة على هذه الصفحة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v17l-5-3.8-5 3.8z"/></svg></button>`;
   const sur = `<button type="button" data-surah="${s}" title="مشروعات السورة">${surahName(s)}</button>`, juz = `الجزء ${ar(pm.juz)}`;
-  el.innerHTML = (n % 2 ? `<div class="head">${sur}<span class="hj">${juz}${mark}</span></div>` : `<div class="head"><span class="hj">${mark}${sur}</span><span>${juz}</span></div>`) + `
+  el.innerHTML = (n % 2 ? `<div class="head">${sur}<span class="hj"><span class="juz">${juz}</span>${mark}</span></div>` : `<div class="head"><span class="hj">${mark}${sur}</span><span class="juz">${juz}</span></div>`) + `
     <div class="art" style="height:${Math.round(artH)}px"><div class="wait">جارٍ تحميل الصفحة…</div></div>
     <div class="foot"><button type="button" data-pnum="${n}" title="مشروعات الصفحة" aria-label="الصفحة ${n}">${ar(n)}</button></div>`;
   headName(el.querySelector(".head button[data-surah]"), s);
