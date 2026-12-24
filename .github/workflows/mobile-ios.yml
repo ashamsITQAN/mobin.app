@@ -89,10 +89,17 @@ jobs:
         env:
           QURANLAB_KEY: ${{ secrets.QURANLAB_MOBILE_KEY }}
         run: python3 -c 'import json,os;open("quranlab.json","w").write(json.dumps({"QURANLAB_KEY":os.environ["QURANLAB_KEY"]}))'
+      # (Apple takes only what Xcode 26 or later built; an older Mac of GitHub's holds it beside an older one it starts with)
+      - name: The newest Xcode on this Mac
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | grep -v -i -E 'beta|_rc|candidate' | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+          V=$(xcodebuild -version | sed -n 's/^Xcode \([0-9]*\).*/\1/p')
+          [ "$V" -ge 26 ] || { echo "::error::Xcode $V on this Mac; Apple asks for 26 or later"; exit 1; }
       - name: Build
         working-directory: mobile
         run: |
-          xcodebuild -version
           flutter pub get
           flutter build ios --release --no-codesign --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" --dart-define-from-file=quranlab.json
       - name: Signed archive, sent to App Store Connect
