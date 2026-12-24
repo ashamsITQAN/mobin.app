@@ -12,6 +12,7 @@ import 'package:mobin/data/tajweed.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
 import 'package:mobin/settings/settings_sheet.dart';
 import 'package:mobin/sheet/tajweed_card.dart';
+import 'package:mobin/ui/exact_text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support.dart';
@@ -60,6 +61,22 @@ void main() {
         ]),
         isEmpty,
       ); // (a class the list does not have colours nothing)
+    });
+
+    test('the lines of a legend switched off are kept by way, by their names; their classes colour nothing', () {
+      expect(dar.off('{}'), isEmpty);
+      expect(dar.off('not json'), isEmpty);
+      final kept = dar.withOff('{"qurancom":["الغنة"]}', {'قلقلة', 'مدّ حركتان', 'gone'});
+      expect(jsonDecode(kept), {
+        'qurancom': ['الغنة'],
+        'dar-al-maarifa': ['مدّ حركتان', 'قلقلة'],
+      });
+      expect(dar.off(kept), {'مدّ حركتان', 'قلقلة'});
+      expect(dar.hidden(dar.off(kept)), {3, 4, 6, 18});
+      expect(dar.letters(page3['dar-al-maarifa']['2:7:8'] as List, hidden: dar.hidden({'قلقلة'})), {6: dar.classes[3]});
+      expect(jsonDecode(dar.withOff(kept, {})), {
+        'qurancom': ['الغنة'],
+      });
     });
 
     test('a paper colour by day is itself; by night it is lightened until it can be read', () {
@@ -176,6 +193,32 @@ void main() {
       expect(reader(tester).marks.letters['2:7:4'], {4: 'madd-tabee', 9: 'izhar-shafawi', 10: 'izhar-shafawi'});
     });
 
+    testWidgets('a colour of the way is switched off and on: kept by way, and the page wears only what is left on', (tester) async {
+      await look(tester, more: const {'iqra-wmark': 'tj', 'iqra-tjscheme': 'dar-al-maarifa'});
+      expect(find.byWidgetPredicate((w) => w is ExactText && w.text == 'اختر ما يُلوَّن من ألوان هذه الطريقة، أو لونًا واحدًا كالقلقلة لتتدرّب على تتبّعه.'), findsOneWidget);
+      expect([for (final (n, _) in dar.legend.indexed) on(tester, 'tjs-l-$n')], everyElement(isTrue));
+      // «قلقلة» alone, to follow it: nothing, then that one
+      await press(tester, 'tjs-none');
+      expect(jsonDecode((await kept('tjsoff'))!), {
+        'dar-al-maarifa': [for (final l in dar.legend) l.label],
+      });
+      expect(reader(tester).marks.letters, isEmpty);
+      await press(tester, 'tjs-l-${dar.legend.length - 1}');
+      expect(on(tester, 'tjs-l-${dar.legend.length - 1}'), isTrue);
+      expect(on(tester, 'tjs-l-0'), isFalse);
+      // «وَعَلَىٰٓ» 2:7:8: its qalqalah keeps its colour, its madd is ink again
+      expect(reader(tester).marks.letters['2:7:8'], {2: '#12a8f0', 3: '#12a8f0'});
+      expect(reader(tester).marks.letters.values.expand((w) => w.values).toSet(), {'#12a8f0'});
+      // another way is as it was, and this one's choice is found again
+      await press(tester, 'tjs-qurancom');
+      expect(reader(tester).marks.letters.values.expand((w) => w.values).toSet().length, greaterThan(3));
+      await press(tester, 'tjs-dar-al-maarifa');
+      expect(reader(tester).marks.letters.values.expand((w) => w.values).toSet(), {'#12a8f0'});
+      await press(tester, 'tjs-all');
+      expect(await kept('tjsoff'), '{}');
+      expect(reader(tester).marks.letters['2:7:8'], {2: '#12a8f0', 3: '#12a8f0', 6: '#e8b830'});
+    });
+
     testWidgets('a legend printed in another language, and one that is not printed, say so', (tester) async {
       await look(tester, more: const {'iqra-wmark': 'tj', 'iqra-tjscheme': 'lafz-e-noor'});
       expect(find.textContaining('دليله المطبوع بغير العربية'), findsOneWidget);
@@ -226,6 +269,13 @@ void main() {
       expect(card.lines, hasLength(10));
       expect(key('tj-sw-madd-tabee'), findsNothing);
       expect(key('tj-sw-#12a8f0'), findsOneWidget);
+    });
+
+    testWidgets('a colour of the way that is switched off says so beside its name', (tester) async {
+      await colours(tester, more: const {'iqra-wmark': 'tj', 'iqra-tjscheme': 'dar-al-maarifa', 'iqra-tjsoff': '{"dar-al-maarifa":["قلقلة"]}'});
+      final card = tester.widget<TajweedCard>(find.byType(TajweedCard));
+      expect(card.schemeOff, {'قلقلة'});
+      expect(find.text('قلقلة${TajweedCard.notNow}'), findsOneWidget);
     });
 
     testWidgets('«اختيار طريقة التلوين» opens the settings at the ways', (tester) async {

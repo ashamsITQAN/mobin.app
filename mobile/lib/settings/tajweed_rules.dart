@@ -265,7 +265,17 @@ class _TajweedRules extends StatelessWidget {
 /// colour is never the only sign (the web app's #opt-tjscheme and tjPaintScheme()). The web app's choice is a
 /// browser's own list; here the ways stand one under another, the one chosen with a full circle.
 class _TajweedScheme extends StatelessWidget {
-  const _TajweedScheme({super.key, required this.schemes, required this.colors, required this.chosen, required this.title, required this.info, required this.onChosen});
+  const _TajweedScheme({
+    super.key,
+    required this.schemes,
+    required this.colors,
+    required this.chosen,
+    required this.title,
+    required this.info,
+    required this.onChosen,
+    this.off = const {},
+    this.onOff,
+  });
 
   /// The ways as the site names them; nothing while they are being read, and an error when they could not be.
   final AsyncSnapshot<List<TjScheme>> schemes;
@@ -277,8 +287,35 @@ class _TajweedScheme extends StatelessWidget {
   final String? info;
   final ValueChanged<String> onChosen;
 
+  /// The names of the chosen way's legend lines that are switched off, and what is told when the reader turns one
+  /// (or all of them): the page then wears only the colours left on.
+  final Set<String> off;
+  final ValueChanged<Set<String>>? onOff;
+
   static const explanation =
-      '«ألوان مبين» تلوّن الأحكام التي تختارها أنت، لكل حكم لون. والطرق الأخرى تلوّن كما يلوّن مصحف مطبوع معروف، بألوانه ودليله، كما أعدّها موقع quran.ws وراجعها على نسخ من تلك المصاحف.';
+      '«ألوان مبين» تلوّن الأحكام التي تختارها أنت، لكل حكم لون. والطرق الأخرى تلوّن كما يلوّن مصحف مطبوع معروف، بألوانه ودليله، كما أعدّها موقع quran.ws وراجعها على نسخ من تلك المصاحف. وفي كل طريقة تختار من ألوانها ما يظهر في الصفحة.';
+  static const how = 'اختر ما يُلوَّن من ألوان هذه الطريقة، أو لونًا واحدًا كالقلقلة لتتدرّب على تتبّعه.';
+
+  Widget _quick(String key, String name, Set<String> what) => Semantics(
+    button: true,
+    label: name,
+    excludeSemantics: true,
+    child: GestureDetector(
+      key: ValueKey('tjs-$key'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onOff?.call(what),
+      child: Container(
+        height: 33,
+        padding: const EdgeInsets.symmetric(horizontal: 11),
+        decoration: BoxDecoration(
+          color: colors.paper,
+          border: Border.all(color: colors.line),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Center(widthFactor: 1, child: ExactText(name, style: _ui.copyWith(fontSize: 13.5), lineHeight: 21, hug: true)),
+      ),
+    ),
+  );
 
   TextStyle get _ui => TextStyle(fontFamily: 'IBM Plex Sans Arabic', color: colors.ink, fontWeight: FontWeight.w400);
 
@@ -346,31 +383,54 @@ class _TajweedScheme extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     ExactText(sc.name, style: _ui.copyWith(fontSize: 14.5, fontWeight: FontWeight.w600), lineHeight: 22, onPoint: true),
+                    const SizedBox(height: 2),
+                    ExactText(how, style: _ui.copyWith(fontSize: 13.5, color: colors.muted), lineHeight: 22, onPoint: true),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _quick('all', 'كل الألوان', const {}),
+                        _quick('none', 'لا شيء', {for (final l in sc.legend) l.label}),
+                      ],
+                    ),
                     const SizedBox(height: 4),
-                    for (final l in sc.legend)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(top: 3.5),
-                              child: OnPoint(
-                                child: Container(
-                                  width: 14,
-                                  height: 14,
-                                  decoration: BoxDecoration(
-                                    color: tjColor(sc.classes[l.classes.first], dark: colors.dark),
-                                    borderRadius: BorderRadius.circular(4),
+                    // a line of the legend: whether the page wears its colour now (a box to press), the colour's sample
+                    // (left empty, with a broken line round it, when it is off) and its name
+                    for (final (n, l) in sc.legend.indexed)
+                      Semantics(
+                        checked: !off.contains(l.label),
+                        label: l.label,
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          key: ValueKey('tjs-l-$n'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => onOff?.call(off.contains(l.label) ? off.difference({l.label}) : {...off, l.label}),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 5),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                OnPoint(
+                                  child: CustomPaint(size: const Size(20, 20), painter: _CheckBox(off.contains(l.label) ? 0 : 2, colors)),
+                                ),
+                                const SizedBox(width: 8),
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 3),
+                                  child: OnPoint(
+                                    child: CustomPaint(
+                                      size: const Size(14, 14),
+                                      painter: TjSample(tjColor(sc.classes[l.classes.first], dark: colors.dark) ?? colors.ink, !off.contains(l.label), MediaQuery.devicePixelRatioOf(context)),
+                                    ),
                                   ),
                                 ),
-                              ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: ExactText(l.label, style: _ui.copyWith(fontSize: 14, fontWeight: FontWeight.w600), lineHeight: 21, hug: true, onPoint: true),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: ExactText(l.label, style: _ui.copyWith(fontSize: 14, fontWeight: FontWeight.w600), lineHeight: 21, hug: true, onPoint: true),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     const SizedBox(height: 6),

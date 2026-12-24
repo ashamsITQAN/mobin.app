@@ -133,14 +133,48 @@ class TjScheme {
           ? 'دليله المطبوع بغير العربية، وهذه ترجمة أسمائه من quran.ws.'
           : 'لا دليل مطبوع له، وهذه أسماء ألوانه من quran.ws.'} والألوان ألوان الورق المطبوع، وتُفتَّح في الوضع الليلي لتُقرأ. وما لا يلوّنه هذا المصحف من الأحكام يبقى بلون الحبر.';
 
+  /// The lines of this scheme's legend the reader switched off, by their names, to follow the others alone ([kept]:
+  /// what is kept under `tjsoff`, {scheme: [names]}; a name the source changes later shows its colour again).
+  Set<String> off(String kept) {
+    try {
+      final j = jsonDecode(kept), mine = j is Map ? j[id] : null;
+      return mine is List ? {for (final x in mine) '$x'} : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// [kept] with this scheme's lines switched off made [off] (in the legend's order; no entry when none is off).
+  String withOff(String kept, Set<String> off) {
+    Map<String, dynamic> all;
+    try {
+      final j = jsonDecode(kept);
+      all = j is Map<String, dynamic> ? {...j} : {};
+    } catch (_) {
+      all = {};
+    }
+    final mine = [
+      for (final l in legend)
+        if (off.contains(l.label)) l.label,
+    ];
+    mine.isEmpty ? all.remove(id) : all[id] = mine;
+    return jsonEncode(all);
+  }
+
+  /// The classes that are not coloured now: those of the legend's lines switched [off].
+  Set<int> hidden(Set<String> off) => {
+    for (final l in legend)
+      if (off.contains(l.label)) ...l.classes,
+  };
+
   /// The paper colour that colours each character of a word: [draws] as a page's file gives them ([[first, last,
-  /// class], ...]).
-  Map<int, String> letters(List<dynamic> draws) {
+  /// class], ...]); a class in [hidden] colours nothing (the letter keeps the ink's colour).
+  Map<int, String> letters(List<dynamic> draws, {Set<int> hidden = const {}}) {
     final out = <int, String>{};
     for (final d in draws) {
       if (d is! List || d.length < 3) continue;
       final a = (d[0] as num).toInt(), b = (d[1] as num).toInt(), c = (d[2] as num).toInt();
-      if (c < 0 || c >= classes.length) continue;
+      if (c < 0 || c >= classes.length || hidden.contains(c)) continue;
       for (var i = a; i <= b; i++) {
         out[i] = classes[c];
       }

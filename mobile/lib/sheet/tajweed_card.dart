@@ -24,6 +24,7 @@ class TajweedCard extends StatelessWidget {
     this.under = false,
     this.scheme,
     this.schemeLines = const [],
+    this.schemeOff = const {},
   });
   final List<TjLine> lines;
 
@@ -31,6 +32,9 @@ class TajweedCard extends StatelessWidget {
   /// legend that colour something here.
   final TjScheme? scheme;
   final List<TjLegend> schemeLines;
+
+  /// The names of the scheme's lines the reader switched off: said beside their names, their samples left empty.
+  final Set<String> schemeOff;
 
   /// Of a word (of an ayah otherwise), and whether the page is coloured by tajweed now.
   final bool word, marking;
@@ -43,9 +47,10 @@ class TajweedCard extends StatelessWidget {
   /// «اختيار الأحكام الملوّنة»: to the settings, where the hukums coloured are chosen.
   final VoidCallback onRules;
 
-  static const order = 'الحرف الذي يجتمع عليه أكثر من حكم يأخذ لون أولها في هذا الترتيب: المد، ثم القلقلة، ثم النون الساكنة والتنوين، ثم الميم الساكنة، ثم المشددتان. وإذا اجتمع على الحرف المد الطبيعي ومدّ آخر أخذ لون الآخر.';
+  static const order =
+      'الحرف الذي يجتمع عليه أكثر من حكم يأخذ لون أولها في هذا الترتيب: المد، ثم القلقلة، ثم النون الساكنة والتنوين، ثم الميم الساكنة، ثم المشددتان. وإذا اجتمع على الحرف المد الطبيعي ومدّ آخر أخذ لون الآخر.';
   static const off = 'تلوين التجويد في صفحة المصحف مطفأ الآن. شغّله من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات» ← «التجويد».';
-  static const choose = 'اختيار الأحكام الملوّنة', chooseWay = 'اختيار طريقة التلوين';
+  static const choose = 'اختيار الأحكام الملوّنة', chooseWay = 'اختيار طريقة التلوين وألوانها';
   static String schemeHeading(bool word, String short) => 'ألوان ${word ? 'الكلمة' : 'الآية'} في صفحة المصحف، بطريقة «$short»';
   static String schemeNone(bool word) => 'هذه الطريقة لا تلوّن شيئًا في هذه ${word ? 'الكلمة' : 'الآية'}.';
   static String allHeading(bool word) => 'كل أحكام التجويد في ${word ? 'الكلمة' : 'الآية'}';
@@ -112,7 +117,7 @@ class TajweedCard extends StatelessWidget {
                                       child: CustomPaint(
                                         key: ValueKey('tj-sw-${l.cat}'),
                                         size: const Size(14, 14),
-                                        painter: _Sample(tjColor(l.cat, dark: c.dark) ?? c.ink, l.on, ratio),
+                                        painter: TjSample(tjColor(l.cat, dark: c.dark) ?? c.ink, l.on, ratio),
                                       ),
                                     ),
                                   )
@@ -166,7 +171,7 @@ class TajweedCard extends StatelessWidget {
           if (schemeLines.isEmpty)
             Padding(padding: const EdgeInsets.only(top: 6), child: para(schemeNone(word)))
           else
-            grid([for (final l in schemeLines) TjLine(cat: sc.classes[l.classes.first], name: l.label, on: true, kinds: '')]),
+            grid([for (final l in schemeLines) TjLine(cat: sc.classes[l.classes.first], name: l.label, on: !schemeOff.contains(l.label), kinds: '')]),
           if (!marking) Padding(padding: const EdgeInsets.only(top: 6), child: para(off)),
         ],
         if (lines.isEmpty)
@@ -213,8 +218,8 @@ class TajweedCard extends StatelessWidget {
 }
 
 /// A category's colour: a full square while it is coloured on the page, a dashed outline while it is not.
-class _Sample extends CustomPainter {
-  const _Sample(this.color, this.on, this.ratio);
+class TjSample extends CustomPainter {
+  const TjSample(this.color, this.on, this.ratio);
   final Color color;
   final bool on;
 
@@ -244,5 +249,5 @@ class _Sample extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Sample old) => old.color != color || old.on != on || old.ratio != ratio;
+  bool shouldRepaint(TjSample old) => old.color != color || old.on != on || old.ratio != ratio;
 }

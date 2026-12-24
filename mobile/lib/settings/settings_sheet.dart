@@ -29,6 +29,7 @@ import '../mushaf/page_painter.dart' show PagePainter;
 import '../mushaf/tafsir_view.dart' show tvAll, tvNames, tvSetOf, tvChoose;
 import '../recite/tasmee.dart' show tsVoiceWait;
 import '../sheet/note_card.dart' show noteDates, noteText;
+import '../sheet/tajweed_card.dart' show TjSample;
 import '../space/space_window.dart' show fmtTime, noteWhere, sortedNotes;
 import '../sync/drive.dart';
 import '../sync/files.dart';
@@ -846,6 +847,11 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
               title: _name('tjscheme', 'طريقة تلوين التجويد', room: 22, said: false),
               info: _info.contains('tjscheme') ? _TajweedScheme.explanation : null,
               onChosen: (id) => _change(() => store.set('tjscheme', id)),
+              off: schemes.data?.where((x) => x.id == scheme).firstOrNull?.off(store.get('tjsoff', '{}')) ?? const {},
+              onOff: (off) {
+                final sc = schemes.data?.where((x) => x.id == scheme).firstOrNull;
+                if (sc != null) _change(() => store.set('tjsoff', sc.withOff(store.get('tjsoff', '{}'), off)));
+              },
             );
           },
         ),

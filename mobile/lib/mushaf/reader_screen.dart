@@ -551,7 +551,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   /// another choice are thrown away.
   String get _marksNow {
     final kind = widget.store.wordMark;
-    return kind.isEmpty ? '' : '$kind|${widget.store.get('hidden', '[]')}|${kind == 'tj' ? '${widget.store.get('tjscheme', '')}|${widget.store.get('tjrules', 'null')}' : ''}';
+    return kind.isEmpty
+        ? ''
+        : '$kind|${widget.store.get('hidden', '[]')}|${kind == 'tj' ? '${widget.store.get('tjscheme', '')}|${widget.store.get('tjsoff', '{}')}|${widget.store.get('tjrules', 'null')}' : ''}';
   }
 
   /// The marks of the page shown.
@@ -678,8 +680,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     final sc = await widget.content.tajweedScheme(widget.store.get('tjscheme', ''));
     if (sc != null) {
       final rows = await widget.content.tajweedSchemePage(page, sc.id), letters = <String, Map<int, String>>{};
+      // (the colours of this way the reader switched off stay the ink's)
+      final hidden = sc.hidden(sc.off(widget.store.get('tjsoff', '{}')));
       rows.forEach((word, draws) {
-        final at = draws is List ? sc.letters(draws) : const <int, String>{};
+        final at = draws is List ? sc.letters(draws, hidden: hidden) : const <int, String>{};
         if (at.isNotEmpty) letters[word] = at;
       });
       return PageMarks(kind: 'tj', letters: letters);

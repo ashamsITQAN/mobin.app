@@ -387,6 +387,7 @@ class PlaceSheetState extends State<PlaceSheet> {
           marking: widget.marks.kind == 'tj',
           scheme: sc,
           schemeLines: used,
+          schemeOff: sc?.off(widget.store.get('tjsoff', '{}')) ?? const {},
         );
       } catch (_) {
         return CardWord.tajweedFailed;
