@@ -56,6 +56,7 @@ app.*.map.json
 /assets/data/search.json
 /assets/data/projects.json
 /assets/data/surah-intro.json
+/assets/data/letters.json
 
 # the Quran Lab key of the mobile app (the recitation): written by hand or by CI from its secret, never committed
 /quranlab.json
