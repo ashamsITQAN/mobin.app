@@ -18,7 +18,7 @@ class NameWindow extends StatefulWidget {
   static const title = 'اسمك في تعليقاتك';
   static const sub = 'يُوقَّع به ما تنشره أو تشاركه من تعليقاتك وتدبراتك';
   static const words = 'اكتب الاسم الذي تحب أن يظهر تحت تعليقاتك عند مشاركتها. يبقى على جهازك وفي نسختك الاحتياطية، وتستطيع تغييره متى شئت من الإعدادات ← «بياناتي».';
-  static const example = 'مثال: أحمد شمس';
+  static const example = 'مثال: محمد عبد الرحمن';
 
   /// «حُفظ اسمك: …», said once the name is kept.
   static String kept(String name) => 'حُفظ اسمك: $name';
