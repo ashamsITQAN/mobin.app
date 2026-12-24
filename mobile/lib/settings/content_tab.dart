@@ -31,10 +31,25 @@ mixin _ContentTab on State<SettingsSheet> {
   bool _offRead = false, _offLoading = false;
   String _offSay = '';
 
+  // «التلاوات»: the reciters to choose from (none: not read, or no connection), the surahs each has words' moments
+  // for, the recitations on the phone, the one chosen here with its surahs as Fanar has them now, whether the list of
+  // surahs is open, the download asked about, and the last word on a download.
+  List<Reciter>? _recList;
+  Map<String, List<int>> _recFine = const {};
+  List<KeptRec> _recHave = const [];
+  String _recId = '', _recSay = '';
+  List<FanarTrack>? _recTracks;
+  bool _recRead = false, _recNoList = false, _recFailed = false, _recOpen = false;
+  final _recAskAt = GlobalKey();
+  // (the list of surahs begins at its head: it does not take the place the settings were scrolled to)
+  final _recScroll = ScrollController(keepScrollOffset: false);
+  ({List<FanarTrack> tracks, String words})? _recAsk;
+
   @override
   void initState() {
     super.initState();
     widget.offline?.addListener(_offMoved);
+    widget.kept?.addListener(_recMoved);
   }
 
   @override
@@ -44,12 +59,111 @@ mixin _ContentTab on State<SettingsSheet> {
       oldWidget.offline?.removeListener(_offMoved);
       widget.offline?.addListener(_offMoved);
     }
+    if (oldWidget.kept != widget.kept) {
+      oldWidget.kept?.removeListener(_recMoved);
+      widget.kept?.addListener(_recMoved);
+    }
   }
 
   @override
   void dispose() {
     widget.offline?.removeListener(_offMoved);
+    widget.kept?.removeListener(_recMoved);
+    _recScroll.dispose();
     super.dispose();
+  }
+
+  void _recMoved() {
+    if (mounted) setState(() {});
+  }
+
+  /// What is on the phone, and the reciters to choose from.
+  Future<void> _recLoad() async {
+    final k = widget.kept, r = widget.recitations;
+    if (k == null || r == null) return;
+    _recRead = true;
+    final have = await k.all();
+    if (mounted) setState(() => _recHave = have);
+    try {
+      final list = await r.reciters(), fine = await r.fineSurahs();
+      if (mounted) {
+        setState(() {
+          _recList = list;
+          _recFine = fine;
+        });
+      }
+    } catch (_) {
+      // (no connection and no list kept: what is on the phone is still shown, and can be taken off it)
+      if (mounted) setState(() => _recNoList = true);
+    }
+  }
+
+  String _recTimed(Reciter r) => timedDownTo(r, _recFine[r.id] ?? const [], (s) => widget.meta.surahs[s]!.name);
+
+  Future<void> _recPick(String id) async {
+    setState(() {
+      _recId = id;
+      _recTracks = null;
+      _recFailed = false;
+      _recAsk = null;
+      _recSay = '';
+    });
+    try {
+      final list = await widget.kept!.tracks(id);
+      if (mounted && _recId == id) setState(() => _recTracks = list);
+    } catch (_) {
+      if (mounted && _recId == id) setState(() => _recFailed = true);
+    }
+  }
+
+  Future<void> _recGet(Reciter r, List<FanarTrack> list) async {
+    final k = widget.kept!, rec = widget.recitations!;
+    if (k.busy != null) return;
+    setState(() {
+      _recAsk = null;
+      _recSay = '';
+    });
+    // (the words' moments of a surah are kept as they are read; its ayat's own moments stand in where Fanar has none)
+    final job = await k.pull(r.id, r.short, r.source, list, moments: (s) async => (await rec.fine(r.id, s))?.at);
+    final have = await k.all();
+    if (!mounted) return;
+    setState(() {
+      _recHave = have;
+      _recSay = job.full
+          ? 'امتلأت مساحة التخزين في جهازك، فتوقف التنزيل. ما نُزّل قبل ذلك باقٍ.'
+          : job.stopped
+          ? 'أُوقف التنزيل. ما اكتمل تنزيله قبل الإيقاف باقٍ على الجهاز.'
+          : job.failed > 0
+          ? 'تعذّر تنزيل ${_ar(job.failed)} من ${_ar(job.count)}. اضغط التنزيل مرة أخرى لإكمالها.'
+          : (job.count == 1 ? 'تم تنزيل السورة ✓' : 'تم التنزيل: ${surahsCount(job.count)} ✓');
+    });
+    unawaited(_offLoad()); // (the storage the app uses is said anew)
+  }
+
+  Future<void> _recDrop(String id, [List<int>? surahs]) async {
+    await widget.kept!.drop(id, surahs);
+    final have = await widget.kept!.all();
+    if (mounted) setState(() => _recHave = have);
+    unawaited(_offLoad());
+  }
+
+  // What a download costs, said before it starts: its size on the phone, and the data plan.
+  void _recAskFor(List<FanarTrack> list, String what) {
+    setState(() {
+      final need = list.fold(0, (x, t) => x + t.size);
+      _recSay = '';
+      _recAsk = (
+        tracks: list,
+        words: '$what: حجم التنزيل نحو ${soundSize(need)}. يأخذ هذا المقدار من تخزين جهازك. وإن كنت على باقة بيانات الجوال فسيُحسب من باقتك، والأفضل أن تنزّل وأنت على واي فاي.',
+      );
+    });
+    // (asked from a surah's row far down the list: the question is brought into sight)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final at = _recAskAt.currentContext;
+      if (at == null) return;
+      Scrollable.ensureVisible(at, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      Scrollable.ensureVisible(at, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+    });
   }
 
   void _offMoved() {
@@ -272,10 +386,291 @@ mixin _ContentTab on State<SettingsSheet> {
         if (d != null)
           for (final (n, (u, stale, some)) in d.rows.indexed) ...[if (n > 0) const SizedBox(height: 6), _offRow(u, stale, some)],
         const SizedBox(height: 12),
+        if (widget.kept != null && widget.recitations != null) _recs(),
         _note(
-          'ما لا يُنزَّل بعد: التلاوات الصوتية. والتسميع يحتاج اتصالًا في أول تشغيل لتنزيل النموذج. مشاريع موقع سورة (الإعراب، الصرف، القراءات) تُجلب من مصدرها على مراحل، وما لم يكتمل منها يُقرأ مباشرة عند الاتصال.',
+          '${widget.kept != null && widget.recitations != null ? 'التسميع' : 'ما لا يُنزَّل بعد: التلاوات الصوتية. والتسميع'} يحتاج اتصالًا في أول تشغيل لتنزيل النموذج. مشاريع موقع سورة (الإعراب، الصرف، القراءات) تُجلب من مصدرها على مراحل، وما لم يكتمل منها يُقرأ مباشرة عند الاتصال.',
         ),
       ],
+    );
+  }
+
+  /// «التلاوات»: a recitation's sound kept on the phone, whole or surah by surah (the web app's #offr).
+  Widget _recs() {
+    final k = widget.kept!, busy = k.busy;
+    if (!_recRead) scheduleMicrotask(_recLoad);
+    final small = _ui.copyWith(fontSize: 12, color: c.muted), body = _ui.copyWith(fontSize: 13.5);
+    Reciter? rec;
+    for (final r in _recList ?? const <Reciter>[]) {
+      if (r.id == _recId) rec = r;
+    }
+    final tracks = rec == null ? null : _recTracks;
+    KeptRec? st;
+    for (final r in _recHave) {
+      if (r.id == _recId) st = r;
+    }
+    Widget box({Key? key, required Widget child, EdgeInsets padding = const EdgeInsets.fromLTRB(12, 8, 12, 8), Color? line, double width = 1}) => Container(
+      key: key,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: c.paper,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: line ?? c.line, width: width),
+      ),
+      child: child,
+    );
+    return Column(
+      key: const ValueKey('offr'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(height: 1, color: c.line),
+        const SizedBox(height: 10),
+        Semantics(
+          header: true,
+          child: ExactText('التلاوات', style: _ui.copyWith(fontSize: 15, fontWeight: FontWeight.w700), lineHeight: 22),
+        ),
+        const SizedBox(height: 6),
+        ExactText.pieces(
+          const [
+            (false, 'نزّل تلاوة قارئ لتستمع إليها وتحفظ بها بلا إنترنت: المصحف كاملًا أو سورًا تختارها. '),
+            (true, 'تنبيه:'),
+            (false, ' ملفات التلاوة كبيرة. كل ما تنزّله يأخذ مساحته من تخزين جهازك، وإن كنت على باقة بيانات الجوال لا على واي فاي فسيُحسب حجمه من باقتك.'),
+          ],
+          key: const ValueKey('offr-warn'),
+          style: small,
+          lineHeight: 18,
+        ),
+        const SizedBox(height: 8),
+        if (!k.can) _note('لا يمكن حفظ التلاوات على هذا الجهاز.', below: 8),
+        // what is on the phone, whatever the connection
+        for (final r in _recHave) ...[
+          box(
+            key: ValueKey('offr-have-${r.id}'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: ExactText(r.name, style: _ui.copyWith(fontSize: 14, fontWeight: FontWeight.w600), lineHeight: 21),
+                    ),
+                    const SizedBox(width: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: ExactText(soundSize(r.bytes), style: small, lineHeight: 18, hug: true),
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 3, bottom: 1),
+                  child: ExactText(r.surahs.length >= 114 ? 'منزَّلة: المصحف كاملًا ✓' : 'منزَّلة: ${surahsCount(r.surahs.length)} من ١١٤', style: small, lineHeight: 18),
+                ),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: PlainButton(
+                    'حذف من الجهاز',
+                    key: ValueKey('offr-del-${r.id}'),
+                    colors: c,
+                    off: busy != null && busy.id == r.id,
+                    onTap: () async {
+                      if (!await askYesNo(context, c, 'حذف تلاوة «${r.name}» المنزَّلة (${surahsCount(r.surahs.length)}) من هذا الجهاز؟', 'حذف')) return;
+                      await _recDrop(r.id);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+        ],
+        // the recitation to bring
+        if (k.can) ...[
+          const SizedBox(height: 2),
+          ExactText('القارئ الذي تنزّل تلاوته', style: _ui.copyWith(fontSize: 14, fontWeight: FontWeight.w600), lineHeight: 21),
+          const SizedBox(height: 4),
+          if (_recList == null)
+            _note(_recNoList ? 'قائمة القرّاء تحتاج اتصالًا. ما نزّلته سابقًا يعمل.' : '', key: const ValueKey('offr-nolist'))
+          else if (rec == null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: PlainButton('اختر تلاوة…', key: const ValueKey('offr-rec'), colors: c, onTap: () => widget.onReciters?.call(_recList!, '', _recTimed, (id) => unawaited(_recPick(id)))),
+            )
+          else
+            ReciterButton(
+              key: const ValueKey('offr-rec'),
+              reciter: rec,
+              timed: _recTimed(rec),
+              colors: c,
+              onTap: () => widget.onReciters?.call(_recList!, rec!.id, _recTimed, (id) => unawaited(_recPick(id))),
+            ),
+        ],
+        if (rec != null && _recFailed) _note('تعذّر جلب قائمة سور هذه التلاوة من فنار. تحقق من الاتصال.', above: 8, key: const ValueKey('offr-sum')),
+        if (rec != null && tracks != null)
+          ...() {
+            final got = [
+              for (final t in tracks)
+                if (KeptRecitations.got(st, t) == 2) t,
+            ];
+            final todo = [
+              for (final t in tracks)
+                if (KeptRecitations.got(st, t) != 2) t,
+            ];
+            int size(List<FanarTrack> l) => l.fold(0, (x, t) => x + t.size);
+            final total = size(tracks), mine = busy != null && busy.id == rec!.id, who = rec!;
+            final status = busy != null && mine ? 'جارٍ التنزيل… السورة ${_ar(math.min(busy.n + 1, busy.count))} من ${_ar(busy.count)}، ${soundSize(busy.got)} من ${soundSize(busy.need)}.' : _recSay;
+            return [
+              Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 6),
+                child: ExactText(
+                  'في هذه التلاوة ${surahsCount(tracks.length)}، وحجمها كاملةً نحو ${soundSize(total)}. ${got.isNotEmpty ? 'المنزَّل منها على هذا الجهاز: ${got.length == tracks.length ? 'كلها ✓' : surahsCount(got.length)} (${soundSize(size(got))}).' : 'لم يُنزَّل منها شيء على هذا الجهاز.'}',
+                  key: const ValueKey('offr-sum'),
+                  style: body,
+                  lineHeight: 21,
+                ),
+              ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (todo.isNotEmpty)
+                    PlainButton(
+                      got.isNotEmpty ? 'تنزيل الباقي (${soundSize(size(todo))})' : 'تنزيل المصحف كاملًا (${soundSize(total)})',
+                      key: const ValueKey('offr-all'),
+                      colors: c,
+                      main: true,
+                      off: busy != null,
+                      onTap: () => _recAskFor(todo, got.isNotEmpty ? 'باقي المصحف بتلاوة ${who.short} (${surahsCount(todo.length)})' : 'المصحف كاملًا بتلاوة ${who.short}'),
+                    ),
+                  PlainButton(_recOpen ? 'إخفاء السور' : 'اختيار سور', key: const ValueKey('offr-some'), colors: c, onTap: () => setState(() => _recOpen = !_recOpen)),
+                ],
+              ),
+              if (_recAsk case final ask?)
+                Padding(
+                  key: _recAskAt,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: box(
+                      key: const ValueKey('offr-ask'),
+                      padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
+                      line: c.accent,
+                      width: 2,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ExactText(ask.words, key: const ValueKey('offr-ask-t'), style: body, lineHeight: 24),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              PlainButton('نزّل الآن', key: const ValueKey('offr-yes'), colors: c, main: true, off: busy != null, onTap: () => unawaited(_recGet(who, ask.tracks))),
+                              PlainButton('إلغاء', key: const ValueKey('offr-no'), colors: c, onTap: () => setState(() => _recAsk = null)),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              if (status.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Semantics(
+                        liveRegion: true,
+                        child: ExactText(status, key: const ValueKey('offr-status'), style: small, lineHeight: 18, hug: true),
+                      ),
+                      if (busy != null && mine) PlainButton('إيقاف التنزيل', key: const ValueKey('offr-stop'), colors: c, off: busy.stopped, onTap: k.stop),
+                    ],
+                  ),
+                ),
+              // the surahs, in a frame of their own that scrolls (the web app's #offr-surahs: 330 high at most)
+              if (_recOpen)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Container(
+                    key: const ValueKey('offr-surahs'),
+                    constraints: const BoxConstraints(maxHeight: 330),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: c.line),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListView.separated(
+                      controller: _recScroll,
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.all(6),
+                      itemCount: tracks.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 4),
+                      itemBuilder: (_, i) => _recRow(who, st, tracks[i], busy),
+                    ),
+                  ),
+                ),
+            ];
+          }(),
+        const SizedBox(height: 12),
+      ],
+    );
+  }
+
+  // A surah of the recitation chosen: its size, whether it is on the phone, and what brings it or takes it off.
+  Widget _recRow(Reciter rec, KeptRec? st, FanarTrack t, KeptJob? busy) {
+    final g = KeptRecitations.got(st, t), name = widget.meta.surahs[t.surah]?.name ?? _ar(t.surah);
+    final queued = busy != null && busy.id == rec.id && g == 0 && busy.surahs.contains(t.surah);
+    final act = g == 2 ? 'حذف' : (g == 1 ? 'تحديث' : 'تنزيل');
+    return Container(
+      key: ValueKey('offr-s-${t.surah}'),
+      padding: const EdgeInsets.fromLTRB(10, 5, 10, 5),
+      decoration: BoxDecoration(
+        color: c.paper,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: c.line),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ExactText('سورة $name', style: _ui.copyWith(fontSize: 14, fontWeight: FontWeight.w600), lineHeight: 21),
+                ExactText(
+                  '${soundSize(t.size)} · ${g == 2 ? 'منزَّلة ✓' : (g == 1 ? 'منزَّلة، وتغيّر ملفها في فنار' : (queued ? 'في قائمة التنزيل…' : 'غير منزَّلة'))}',
+                  key: ValueKey('offr-info-${t.surah}'),
+                  style: _ui.copyWith(fontSize: 12, color: c.muted),
+                  lineHeight: 18,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Semantics(
+            label: '$act سورة $name',
+            button: true,
+            excludeSemantics: true,
+            child: PlainButton(
+              act,
+              key: ValueKey('offr-act-${t.surah}'),
+              colors: c,
+              off: busy != null,
+              onTap: () {
+                if (g == 2) {
+                  unawaited(_recDrop(rec.id, [t.surah]));
+                  return;
+                }
+                // (a small file: the standing warning above is its warning)
+                t.size >= 25 * 1048576 ? _recAskFor([t], 'سورة $name بتلاوة ${rec.short}') : unawaited(_recGet(rec, [t]));
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 

@@ -7,11 +7,15 @@
 // both. What a setting changes on the page is built with its part of the app: this window keeps the reader's choice.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
+import '../audio/kept.dart';
+import '../audio/recitations.dart';
+import '../audio/reciter_list.dart';
 import '../data/content.dart';
 import '../data/dates.dart';
 import '../data/meta.dart';
@@ -88,12 +92,21 @@ class SettingsSheet extends StatefulWidget {
     this.openLink,
     this.projects,
     this.offline,
+    this.kept,
+    this.recitations,
+    this.onReciters,
   });
   final Store store;
 
   /// «المحتوى»: the services offered (none: the section waits), and what is kept for use without a connection.
   final Projects? projects;
   final Offline? offline;
+
+  /// «التلاوات» of «دون اتصال»: what keeps recitations on the phone, the reciters to choose from, and what opens
+  /// their list (none of the first two: that part is not shown).
+  final KeptRecitations? kept;
+  final Recitations? recitations;
+  final void Function(List<Reciter> list, String chosen, String Function(Reciter r) timed, ValueChanged<String> onPick)? onReciters;
 
   /// «تواصل معنا»: the way to the project's server (none: the section waits), the page open (said with a fault), and
   /// what opens a page of the site in the browser.

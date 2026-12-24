@@ -20,6 +20,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../audio/hifz_window.dart';
+import '../audio/kept.dart';
 import '../audio/listen_window.dart';
 import '../audio/player.dart';
 import '../media/sounds.dart';
@@ -98,6 +99,7 @@ class ReaderScreen extends StatefulWidget {
     this.sounds,
     this.soundFiles,
     this.offline,
+    this.kept,
     this.reciteSample = false,
     this.engine,
     this.reminders,
@@ -144,6 +146,9 @@ class ReaderScreen extends StatefulWidget {
 
   /// What is kept on the phone for use without a connection («دون اتصال» in the settings).
   final Offline? offline;
+
+  /// The recitations kept on the phone to be heard with no connection («دون اتصال» ← «التلاوات»).
+  final KeptRecitations? kept;
   final bool reciteSample;
   final Future<EngineResult> Function(EngineJob job)? engine;
 
@@ -352,6 +357,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     tasmee.addListener(_followWord);
     recital.wirdEnded = _wirdEnded;
     _reminders.opened.addListener(_reminderOpened);
+    widget.kept?.addListener(_keptMoved);
     _warm();
     _wake();
     // the tools show themselves once at the start, so a reader knows where they are
@@ -379,6 +385,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.kept?.removeListener(_keptMoved);
     recital.removeListener(_recitalMoved);
     recital.dispose();
     tasmee.removeListener(_tasmeeMoved);
@@ -1474,7 +1481,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   }
 
   // ---------- the recitations: listening and memorising ----------
-  late final recitations = Recitations(widget.content, widget.store);
+  late final recitations = Recitations(widget.content, widget.store, kept: widget.kept);
   late final Recital recital = Recital(
     recitations: recitations,
     store: widget.store,
@@ -1977,9 +1984,20 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     setSettings(true);
   }
 
+  bool _keptBusy = false;
+
+  // A download of a recitation began or ended: the screen is held, or left to the reader's choice again.
+  void _keptMoved() {
+    final busy = widget.kept?.busy != null;
+    if (busy == _keptBusy) return;
+    _keptBusy = busy;
+    _wake();
+  }
+
   /// The screen stays lit while the app is in front of the reader, unless the reader turned that off.
   void _wake() {
-    widget.keepAwake?.call(_held || _reciteHeld || widget.store.get('awake', '1') == '1').catchError((_) {});
+    // (and while a recitation is being brought to the phone: a phone that sleeps stops the download)
+    widget.keepAwake?.call(_held || _reciteHeld || widget.kept?.busy != null || widget.store.get('awake', '1') == '1').catchError((_) {});
   }
 
   /// The spine's shade on the screen's own edge («شكل الكتاب» on a phone).
@@ -3043,6 +3061,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   openLink: widget.openLink,
                                   projects: widget.projects,
                                   offline: widget.offline,
+                                  kept: widget.kept,
+                                  recitations: recitations,
+                                  onReciters: _openReciters,
                                 ),
                               ),
                             ),
