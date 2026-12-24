@@ -92,9 +92,24 @@ void main() {
     expect(find.text('٣ علامة · ١ تعليقًا'), findsOneWidget);
   });
 
-  testWidgets('marks have no «حذف»; «فتح» on a mark goes to its ayah; the name is kept on leaving its field', (tester) async {
+  testWidgets('a mark\'s «حذف» asks first, then takes it away', (tester) async {
     await open(tester);
-    expect(find.byKey(const ValueKey('del-hifz')), findsNothing);
+    final del = find.byKey(const ValueKey('del-hifz'));
+    await tester.ensureVisible(del);
+    await tester.pumpAndSettle();
+    await tester.tap(del);
+    await tester.pumpAndSettle();
+    expect(find.text('حذف علامة الحفظ؟'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('confirm-yes')));
+    await tester.pump();
+    expect(find.text('حُذفت علامة الحفظ.'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 3));
+    expect(find.byKey(const ValueKey('mine-hifz')), findsNothing);
+    expect(reader(tester).mine.marks.keys, unorderedEquals(['read', 'page']));
+  });
+
+  testWidgets('«فتح» on a mark goes to its ayah; the name is kept on leaving its field', (tester) async {
+    await open(tester);
     await tester.enterText(find.byKey(const ValueKey('set-author')), 'أحمد شمس');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();

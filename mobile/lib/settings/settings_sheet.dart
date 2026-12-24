@@ -1153,6 +1153,15 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
     widget.onToast('حُذف التعليق.');
   }
 
+  /// «حذف» of a mark in the list, asked first, too (Ahmad, 24 Dec 2026).
+  Future<void> _deleteMark(String kind, String title) async {
+    if (!await askYesNo(context, c, 'حذف $title؟', 'حذف')) return;
+    widget.mine.setMark(kind);
+    if (mounted) setState(() {});
+    widget.onChanged();
+    widget.onToast('حُذفت $title.');
+  }
+
   /// A row of the list: its sign, its name in the naskh, a line of what and when, the note's own words, and its buttons.
   Widget _mineRow({required String key, required Widget badge, required String title, required String sub, String text = '', required List<Widget> acts, Widget? del, required bool first}) =>
       Container(
@@ -1356,6 +1365,7 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
             _small('مشاركة', widget.onShareItem == null ? null : () => widget.onShareItem!(kind), off: widget.onShareItem == null),
             _small('نسخ', () async => _copy(await _itemText(kind))),
           ],
+          del: _small('حذف', () => _deleteMark(kind, 'علامة $name'), del: true, key: ValueKey('del-$kind'), label: 'حذف علامة $name'),
         ),
       );
     }
@@ -1369,6 +1379,7 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
           title: 'علامة الصفحة',
           sub: 'الصفحة ${ar(page)} · ${meta.pageSurah(page)} · وُضعت ${when(m)}',
           acts: [_small('فتح', () => widget.onJump(page, null)), _small('نسخ', () => _copy('علامة الصفحة: الصفحة $page · ${meta.pageSurah(page)}'))],
+          del: _small('حذف', () => _deleteMark('page', 'علامة الصفحة'), del: true, key: const ValueKey('del-page'), label: 'حذف علامة الصفحة'),
         ),
       );
     }
