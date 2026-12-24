@@ -127,10 +127,14 @@ class AacWriter {
 
   init(path: String, rate: Int, bitRate: Int) throws {
     format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: Double(rate), channels: 1, interleaved: true)!
-    let settings: [String: Any] = [
-      AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: Double(rate), AVNumberOfChannelsKey: 1,
-      AVEncoderBitRateKey: min(bitRate, rate * 6),
-    ]
+    var settings: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: Double(rate), AVNumberOfChannelsKey: 1]
+    // (Apple's encoder refuses a bit rate above what it knows for the sound's own rate, and then no file is made at all:
+    // 96 kbit/s was refused for the recitation's 16 kHz, Ahmad's iPhone, 24 Dec 2026. The highest it allows is asked for)
+    if let aac = AVAudioFormat(settings: settings), let rates = AVAudioConverter(from: format, to: aac)?.applicableEncodeBitRates,
+      let best = rates.map({ $0.intValue }).filter({ $0 > 0 && $0 <= bitRate }).max()
+    {
+      settings[AVEncoderBitRateKey] = best
+    }
     file = try AVAudioFile(forWriting: URL(fileURLWithPath: path), settings: settings, commonFormat: .pcmFormatInt16, interleaved: true)
   }
 

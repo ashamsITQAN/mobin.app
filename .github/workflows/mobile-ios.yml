@@ -103,6 +103,10 @@ jobs:
           xcodebuild -version
           V=$(xcodebuild -version | sed -n 's/^Xcode \([0-9]*\).*/\1/p')
           [ "$V" -ge 26 ] || { echo "::error::Xcode $V on this Mac; Apple asks for 26 or later"; exit 1; }
+      # (a recitation session kept: Apple's encoder is asked on this Mac, before the long build)
+      - name: The app's sound writer makes a file that opens
+        timeout-minutes: 5
+        run: mobile/tool/aac_check.sh
       - name: Build
         timeout-minutes: 35   # (it takes 11 to 13; on 24 Dec 2026 one hung for 47)
         working-directory: mobile
