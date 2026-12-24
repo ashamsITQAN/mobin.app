@@ -128,15 +128,20 @@ class PageShell extends StatelessWidget {
         ),
       ),
     );
-    final juz = Padding(
+    // ([writ] is the size of this writing: 18, or more beside a large drawn name, see [headWrit])
+    Widget juzAt(double writ) => Padding(
       padding: const EdgeInsets.only(top: 2),
       child: Transform.translate(
         offset: Offset(0, headShift),
-        child: Text('الجزء ${ar(pm.juz)}', style: head),
+        child: Text(
+          'الجزء ${ar(pm.juz)}',
+          key: const ValueKey('head-juz'),
+          style: writ == 18 ? head : head.copyWith(fontSize: writ),
+        ),
       ),
     );
     // The page's bookmark sits by the spine: beside the juz on a right-hand page, beside the surah's name on a left-hand one
-    Widget mark(GlobalKey key) => own(
+    Widget mark(GlobalKey key, double writ) => own(
       Semantics(
         button: true,
         toggled: marked,
@@ -148,9 +153,11 @@ class PageShell extends StatelessWidget {
           onTap: onMark,
           child: SizedBox(
             key: key,
-            width: 28,
-            height: 28,
-            child: Center(child: MobinIcon.bookmark.draw(21, marked ? ribbonRed : colors.headInk, stroke: 1.7, fill: marked ? ribbonRed : null)),
+            width: 28 * writ / 18,
+            height: 28 * writ / 18,
+            child: Center(
+              child: MobinIcon.bookmark.draw(21 * writ / 18, marked ? ribbonRed : colors.headInk, stroke: 1.7 * writ / 18, fill: marked ? ribbonRed : null),
+            ),
           ),
         ),
       ),
@@ -169,7 +176,8 @@ class PageShell extends StatelessWidget {
             final layout = page == null ? null : PageLayout.fit(page, artWidth, room);
             // (the drawing's own room: inside the gold line above and the 7 points clear below)
             final artRoom = Size(artWidth, box.maxHeight - top - headH - bottom - footHeight - 8);
-            final surah = surahAt(layout == null || artRoom.height <= 0 ? math.min(headH, nameHigh(artWidth, fit: true)) : nameFit(layout.viewBox, artRoom, headH));
+            final nameH = layout == null || artRoom.height <= 0 ? math.min(headH, nameHigh(artWidth, fit: true)) : nameFit(layout.viewBox, artRoom, headH);
+            final surah = surahAt(nameH), writ = source.drawsNames ? headWrit(nameH, 18) : 18.0, juz = juzAt(writ);
             face?.show(page, layout);
             return Stack(
               children: [
@@ -186,10 +194,10 @@ class PageShell extends StatelessWidget {
                       children: right
                           ? [
                               surah,
-                              Row(mainAxisSize: MainAxisSize.min, children: [juz, const SizedBox(width: 4), mark(markKey)]),
+                              Row(mainAxisSize: MainAxisSize.min, children: [juz, const SizedBox(width: 4), mark(markKey, writ)]),
                             ]
                           : [
-                              Row(mainAxisSize: MainAxisSize.min, children: [mark(markKey), const SizedBox(width: 4), surah]),
+                              Row(mainAxisSize: MainAxisSize.min, children: [mark(markKey, writ), const SizedBox(width: 4), surah]),
                               juz,
                             ],
                     ),
@@ -323,6 +331,8 @@ class BoxedPage extends StatelessWidget {
     final pm = meta.page(number), right = number.isOdd;
     Widget own(Widget child) => Listener(onPointerDown: (_) => onButtonDown?.call(), child: child);
     final head = TextStyle(fontFamily: 'Amiri', fontSize: 17, color: colors.headInk);
+    // (beside a large drawn name, «الجزء» and the bookmark grow with it: [headWrit])
+    final nameH = math.min(55.0, nameHigh(artHeight * ratio, fit: false)), writ = source.drawsNames ? headWrit(nameH, 17) : 17.0;
     final surah = own(
       GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -335,8 +345,8 @@ class BoxedPage extends StatelessWidget {
             surah: pm.surahs.first,
             written: meta.surahName(pm.surahs.first),
             style: lit.head ? head.copyWith(color: colors.accent) : head,
-            height: math.min(55, nameHigh(artHeight * ratio, fit: false)),
-            drawnPadding: EdgeInsets.symmetric(horizontal: 8, vertical: math.min(2, (57 - math.min(55, nameHigh(artHeight * ratio, fit: false))) / 2)),
+            height: nameH,
+            drawnPadding: EdgeInsets.symmetric(horizontal: 8, vertical: math.min(2, (57 - nameH) / 2)),
             // (the browser sets this writing half a point lower in its line than Flutter does)
             writtenPadding: const EdgeInsets.fromLTRB(8, 5, 8, 4),
           ),
@@ -346,7 +356,11 @@ class BoxedPage extends StatelessWidget {
     // (the browser's line of these words is 4 points longer at its end, past the number)
     final juz = Padding(
       padding: EdgeInsets.only(top: 1, left: right ? 4 : 0), // (on a left-hand page nothing follows it)
-      child: Text('الجزء ${ar(pm.juz)}', style: head),
+      child: Text(
+        'الجزء ${ar(pm.juz)}',
+        key: const ValueKey('head-juz'),
+        style: writ == 17 ? head : head.copyWith(fontSize: writ),
+      ),
     );
     Widget mark(GlobalKey key) => own(
       Semantics(
@@ -360,9 +374,11 @@ class BoxedPage extends StatelessWidget {
           onTap: onMark,
           child: SizedBox(
             key: key,
-            width: 34,
-            height: 34,
-            child: Center(child: MobinIcon.bookmark.draw(21, marked ? ribbonRed : colors.headInk, stroke: 1.7, fill: marked ? ribbonRed : null)),
+            width: math.min(55, 34 * writ / 17),
+            height: math.min(55, 34 * writ / 17),
+            child: Center(
+              child: MobinIcon.bookmark.draw(21 * writ / 17, marked ? ribbonRed : colors.headInk, stroke: 1.7 * writ / 17, fill: marked ? ribbonRed : null),
+            ),
           ),
         ),
       ),
@@ -543,6 +559,11 @@ const nameFrame = 31.54;
 double nameHigh(double artWidth, {required bool fit}) => math.max(18.0, artWidth * nameFrame / (fit ? 333 : 345)).roundToDouble();
 
 /// The head of a phone's page: 34 high, and higher where the drawn name needs it (the web app's fitHead).
+/// The size of the head's writing («الجزء» and its number) beside a drawn name [nameHeight] high: half the name's
+/// height, as on a phone (18 beside a name of 36), and never under [least]. The page's bookmark grows with it. (Ahmad,
+/// 24 Dec 2026, a tablet held upright: «اسم الجزء ورقمه صغير غير متناسب مع حجم خط الصفحة ولا اسم السورة».)
+double headWrit(double nameHeight, double least) => math.max(least, (nameHeight / 2).roundToDouble());
+
 double fitHead(double artWidth) => math.max(headHeight, nameHigh(artWidth, fit: true));
 
 /// The same once the page is laid out and its own measure is known (a page trimmed, or held to the screen's height, is

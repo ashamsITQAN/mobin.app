@@ -78,6 +78,36 @@ void main() {
     expect(nameFit(const Rect.fromLTWH(0, 0, 333, 560), const Size(586, 880), 56), 50, reason: 'a tablet held upright: the page is held to the screen\'s height');
   });
 
+  // Ahmad, 24 Dec 2026, a tablet held upright: «اسم الجزء ورقمه صغير غير متناسب مع حجم خط الصفحة ولا اسم السورة».
+  test('«الجزء» is half as high as the drawn name beside it, and never smaller than it was', () {
+    expect(headWrit(36, 18), 18, reason: 'a phone: as it was');
+    expect(headWrit(30, 18), 18);
+    expect(headWrit(74, 18), 37, reason: 'a tablet held upright');
+    expect(headWrit(55, 17), 28, reason: 'one boxed page of 620');
+    expect(headWrit(31, 17), 17, reason: 'two pages side by side');
+  });
+
+  testWidgets('on a tablet held upright «الجزء» and the bookmark grow with the drawn name; on a phone they are as they were', (tester) async {
+    double writ() => tester.widget<Text>(find.byKey(const ValueKey('head-juz'))).style!.fontSize!;
+    await pumpApp(tester, page: 3, size: const Size(800, 1280), source: _pages());
+    await tester.pumpAndSettle();
+    final name = tester.getSize(find.byKey(const ValueKey('head-name-drawn'))).height;
+    expect(name, greaterThan(60));
+    expect(writ(), headWrit(name, 18));
+    expect(tester.getSize(find.byKey(const ValueKey('pmark'))).height, closeTo(28 * writ() / 18, .01));
+    final head = tester.getRect(find.byKey(const ValueKey('page-head')));
+    expect(tester.getRect(find.byKey(const ValueKey('head-juz'))).bottom, lessThanOrEqualTo(head.bottom));
+    expect(tester.getRect(find.byKey(const ValueKey('pmark'))).bottom, lessThanOrEqualTo(head.bottom));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('on a phone «الجزء» is 18 beside the drawn name, as it was', (tester) async {
+    await pumpApp(tester, page: 3, source: _pages());
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const ValueKey('head-juz'))).style!.fontSize, 18);
+    expect(tester.getSize(find.byKey(const ValueKey('pmark'))), const Size(28, 28));
+  });
+
   testWidgets('with no drawing for a surah the written name stands, seen', (tester) async {
     await pumpApp(tester, page: 2, source: _pages(none: {2}));
     await tester.pumpAndSettle();
