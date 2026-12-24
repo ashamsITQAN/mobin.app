@@ -83,6 +83,8 @@
 		</dict>
 	</array>
 	<!-- A recitation goes on with the screen locked or the app behind another. -->
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>يحفظ «مبين» في صورك الفيديو الذي صنعته لتشاركه.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>يستمع «مبين» إلى تلاوتك ليتابع موضعك في المصحف ويُظهر الكلمات كلما قرأتها.</string>
 	<key>UIBackgroundModes</key>

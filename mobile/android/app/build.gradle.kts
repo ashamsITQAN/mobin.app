@@ -35,11 +35,29 @@ android {
         versionName = flutter.versionName
     }
 
+    // The store's file is signed with the upload key Play Console knows: the build is told where the key is and its words
+    // through the environment (MOBIN_UPLOAD_STORE, MOBIN_UPLOAD_STORE_PASSWORD, MOBIN_UPLOAD_KEY_ALIAS,
+    // MOBIN_UPLOAD_KEY_PASSWORD: the repository's secrets, never in the repository). MOBIN_UNSIGNED=1 leaves the file
+    // unsigned, to be signed where the key is kept. With neither, a build is signed as a trial.
+    val uploadStore: String? = System.getenv("MOBIN_UPLOAD_STORE")
+    signingConfigs {
+        if (!uploadStore.isNullOrEmpty()) {
+            create("upload") {
+                storeFile = file(uploadStore)
+                storePassword = System.getenv("MOBIN_UPLOAD_STORE_PASSWORD")
+                keyAlias = System.getenv("MOBIN_UPLOAD_KEY_ALIAS")
+                keyPassword = System.getenv("MOBIN_UPLOAD_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = when {
+                !uploadStore.isNullOrEmpty() -> signingConfigs.getByName("upload")
+                System.getenv("MOBIN_UNSIGNED") == "1" -> null
+                else -> signingConfigs.getByName("debug")
+            }
             // (the app's own keep rules, beside Flutter's: what R8 must not remove, see proguard-rules.pro)
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

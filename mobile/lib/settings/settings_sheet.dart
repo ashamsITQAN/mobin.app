@@ -7,11 +7,15 @@
 // both. What a setting changes on the page is built with its part of the app: this window keeps the reader's choice.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
+import '../audio/kept.dart';
+import '../audio/recitations.dart';
+import '../audio/reciter_list.dart';
 import '../data/content.dart';
 import '../data/dates.dart';
 import '../data/meta.dart';
@@ -25,6 +29,7 @@ import '../mushaf/page_painter.dart' show PagePainter;
 import '../mushaf/tafsir_view.dart' show tvAll, tvNames, tvSetOf, tvChoose;
 import '../recite/tasmee.dart' show tsVoiceWait;
 import '../sheet/note_card.dart' show noteDates, noteText;
+import '../sheet/tajweed_card.dart' show TjSample;
 import '../space/space_window.dart' show fmtTime, noteWhere, sortedNotes;
 import '../sync/drive.dart';
 import '../sync/files.dart';
@@ -88,12 +93,21 @@ class SettingsSheet extends StatefulWidget {
     this.openLink,
     this.projects,
     this.offline,
+    this.kept,
+    this.recitations,
+    this.onReciters,
   });
   final Store store;
 
   /// «المحتوى»: the services offered (none: the section waits), and what is kept for use without a connection.
   final Projects? projects;
   final Offline? offline;
+
+  /// «التلاوات» of «دون اتصال»: what keeps recitations on the phone, the reciters to choose from, and what opens
+  /// their list (none of the first two: that part is not shown).
+  final KeptRecitations? kept;
+  final Recitations? recitations;
+  final void Function(List<Reciter> list, String chosen, String Function(Reciter r) timed, ValueChanged<String> onPick)? onReciters;
 
   /// «تواصل معنا»: the way to the project's server (none: the section waits), the page open (said with a fault), and
   /// what opens a page of the site in the browser.
@@ -765,6 +779,23 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
     'tj': 'حروف أحكام التجويد بألوانها، والحرف وحده يتلوّن ولا يتغيّر شيء في رسم الصفحة. وأسماء الألوان في نافذة الآية ← تبويب «التجويد».',
   };
 
+  /// The service whose words the chosen colouring marks (the readings, the rare words), if it is one that can be
+  /// switched off (the web app's wmarkService()).
+  Project? _markService(String mark) {
+    final all = widget.projects;
+    if (all == null) return null;
+    if (mark == 'gharib') return all.gharib;
+    if (mark == 'qir') return all.all.where((p) => p.qiraat).firstOrNull;
+    return null;
+  }
+
+  // Said after the colouring's own words when its service was switched off since it was chosen.
+  String _markOff(String mark) {
+    final sp = _markService(mark);
+    if (sp == null || !_hidden.contains(sp.id)) return '';
+    return ' لكن خدمة «${sp.name}» مطفأة في تبويب «المحتوى»، فلا يظهر تلوينها ولا محتواها: اضغط «${mark == 'qir' ? 'القراءات' : 'الغريب'}» هنا مرة أخرى لتشغيلها.';
+  }
+
   List<Widget> _look() {
     final mark = wordMark, scheme = store.get('tjscheme', '');
     return [
@@ -792,8 +823,15 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
         'تمييز الكلمات في صفحة المصحف',
         chosen: mark,
         choices: const [_Choice('', 'بلا'), _Choice('gharib', 'الغريب'), _Choice('mut', 'المتشابهات'), _Choice('qir', 'القراءات'), _Choice('tj', 'التجويد')],
-        onPick: (v) => _change(() => store.set('wmark', v)),
-        info: [_markHelp[mark] ?? ''],
+        onPick: (v) => _change(() {
+          store.set('wmark', v);
+          // choosing a kind of word to colour is wanting its service: one switched off in «المحتوى» is switched on
+          // again (the readings were chosen here while their service was off, and neither their colour nor their
+          // text showed, with no word why)
+          final sp = _markService(v), h = _hidden;
+          if (sp != null && h.remove(sp.id)) store.set('hidden', jsonEncode([...h]));
+        }),
+        info: ['${_markHelp[mark] ?? ''}${_markOff(mark)}'],
       ),
       if (mark == 'tj')
         FutureBuilder<List<TjScheme>>(
@@ -809,6 +847,11 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
               title: _name('tjscheme', 'طريقة تلوين التجويد', room: 22, said: false),
               info: _info.contains('tjscheme') ? _TajweedScheme.explanation : null,
               onChosen: (id) => _change(() => store.set('tjscheme', id)),
+              off: schemes.data?.where((x) => x.id == scheme).firstOrNull?.off(store.get('tjsoff', '{}')) ?? const {},
+              onOff: (off) {
+                final sc = schemes.data?.where((x) => x.id == scheme).firstOrNull;
+                if (sc != null) _change(() => store.set('tjsoff', sc.withOff(store.get('tjsoff', '{}'), off)));
+              },
             );
           },
         ),

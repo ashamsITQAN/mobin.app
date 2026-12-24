@@ -244,6 +244,29 @@ void main() {
     expect(await kept('theme'), 'auto');
   });
 
+  testWidgets('colouring the readings switches their service on again; the settings say when it is off', (tester) async {
+    await open(tester, tab: SettingsTab.look, more: {'iqra-hidden': '["qiraat-word","ghareeb"]', 'iqra-wmark': 'qir'});
+    // (switched off since it was chosen: the colouring's own words say so, and how to switch it on)
+    await press(tester, 'i-wmark');
+    Finder off(String words) => find.byWidgetPredicate((w) => w is ExactText && w.text.endsWith(words));
+    expect(off(' لكن خدمة «بيان القراءات (على مستوى الكلمة)» مطفأة في تبويب «المحتوى»، فلا يظهر تلوينها ولا محتواها: اضغط «القراءات» هنا مرة أخرى لتشغيلها.'), findsOneWidget);
+    await press(tester, 'i-wmark'); // (the explanation is put away: the row's own press is on its head)
+    await choose(tester, 'wmark', 'القراءات');
+    await tester.pumpAndSettle();
+    expect(await kept('hidden'), '["ghareeb"]');
+    await press(tester, 'i-wmark');
+    expect(off('لتشغيلها.'), findsNothing);
+    expect(written('كلمات الخلاف بين القراءات بالبنفسجي؛ ولمسها يعرض أوجه الخلاف.'), findsOneWidget);
+    await press(tester, 'i-wmark');
+    // another colouring leaves the services as they are
+    await choose(tester, 'wmark', 'المتشابهات');
+    await tester.pumpAndSettle();
+    expect(await kept('hidden'), '["ghareeb"]');
+    await choose(tester, 'wmark', 'الغريب');
+    await tester.pumpAndSettle();
+    expect(await kept('hidden'), '[]');
+  });
+
   testWidgets('the words coloured: the older switches are read until the reader chooses; the subjects put the colouring aside', (tester) async {
     await open(tester, tab: SettingsTab.look, more: {'iqra-gharib': '0', 'iqra-mut': '1'});
     expect(said(tester, 'v-wmark'), 'المتشابهات');

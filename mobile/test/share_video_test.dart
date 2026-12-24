@@ -75,14 +75,42 @@ void main() {
 
     await tester.ensureVisible(key('shr-rv'));
     await tester.pumpAndSettle();
+    // a phone that cannot make it: what its encoder answered is shown (Ahmad's iPhone, 24 Dec 2026)
+    sounds.videoFails = 'AVFoundationErrorDomain -11800';
+    await tester.tap(key('shr-rv'));
+    await until(tester, () => window(tester).msg.startsWith('تعذّر'));
+    expect(window(tester).msg, 'تعذّر تجهيز الملف. (start: AVFoundationErrorDomain -11800)');
+    expect(key('shr-made'), findsNothing);
+    sounds.videoFails = null;
+    await tester.ensureVisible(key('shr-rv'));
+    await tester.pumpAndSettle();
     await tester.tap(key('shr-rv'));
     await tester.pump();
     expect(key('shr-busy'), findsOneWidget);
-    await until(tester, () => sender.sent.isNotEmpty);
+    await until(tester, () => window(tester).made != null);
     expect(key('shr-busy'), findsNothing);
+    // the video waits for the reader: kept in the phone, shared, or both, made once (Ahmad, 24 Dec 2026)
+    expect(sender.sent, isEmpty);
+    sender.mayKeep = false;
+    await tester.tap(key('shr-made-keep'));
+    await tester.pumpAndSettle();
+    expect(window(tester).madeMsg, startsWith('لم يُحفظ'));
+    sender.mayKeep = true;
+    await tester.tap(key('shr-made-keep'));
+    await tester.pumpAndSettle();
+    expect(sender.kept, ['mobin.app-ayat-2-6-7-r11.mp4']);
+    expect(window(tester).madeMsg, startsWith('حُفظ الفيديو'));
+    await tester.tap(key('shr-made-send'));
+    await tester.pumpAndSettle();
     expect(sender.sent.single.$1, 'mobin.app-ayat-2-6-7-r11.mp4');
     expect(sender.sent.single.$2, 'video/mp4');
-    expect(window(tester).msg, 'تمت المشاركة.');
+    expect(window(tester).madeMsg, 'تمت المشاركة.');
+    final look = Platform.environment['MADE_SHOT'];
+    if (look != null) await expectLater(find.byType(ReaderScreen), matchesGoldenFile(look));
+    await tester.tap(key('shr-made-done'));
+    await tester.pumpAndSettle();
+    expect(key('shr-made'), findsNothing);
+    expect(key('shr-rv'), findsOneWidget);
     expect(dir.listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.mp4')), isEmpty); // (handed out, not kept)
 
     final v = sounds.videos.single;
@@ -152,7 +180,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(key('shr-video'));
     await tester.pump();
-    await until(tester, () => sender.sent.isNotEmpty);
+    await until(tester, () => window(tester).made != null);
+    await tester.tap(key('shr-made-send'));
+    await tester.pumpAndSettle();
     expect(sender.sent.single.$2, 'video/mp4');
     expect(sender.sent.single.$1, endsWith('.mp4'));
     final v = sounds.videos.single;

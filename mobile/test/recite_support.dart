@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:mobin/media/sounds.dart';
 import 'package:mobin/data/ayat.dart';
 import 'package:mobin/recite/ear.dart';
@@ -251,6 +252,9 @@ class FakeSounds implements Sounds {
   bool denied = false;
   final written = <String, List<int>>{};
 
+  /// What the phone's encoder answers instead of making a video.
+  String? videoFails;
+
   /// The videos made: what was asked, and each picture (null: the one before again).
   final videos = <({String path, int w, int h, int fps, String audio, int from, int to, List<Uint8List?> frames})>[];
 
@@ -268,6 +272,7 @@ class FakeSounds implements Sounds {
 
   @override
   Future<VideoJob> video(String path, {required int w, required int h, required int fps, required int bitRate, required String audio, required int from, required int to}) async {
+    if (videoFails != null) throw PlatformException(code: 'media', message: videoFails);
     final v = (path: path, w: w, h: h, fps: fps, audio: audio, from: from, to: to, frames: <Uint8List?>[]);
     videos.add(v);
     if (audio.endsWith('.mp3')) heard.add(File(audio).readAsBytesSync());

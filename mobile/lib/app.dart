@@ -7,6 +7,7 @@ import 'recite/engine.dart' show EngineResult;
 import 'recite/tasmee.dart' show EngineJob;
 import 'media/sounds.dart';
 import 'data/ayat.dart';
+import 'audio/kept.dart';
 import 'data/offline.dart';
 import 'data/content.dart';
 import 'data/projects.dart';
@@ -39,6 +40,7 @@ class MobinApp extends StatefulWidget {
     this.sounds,
     this.soundFiles,
     this.offline,
+    this.kept,
     this.reciteSample = false,
     this.engine,
     this.reminders,
@@ -85,6 +87,9 @@ class MobinApp extends StatefulWidget {
 
   /// What is kept on the phone for use without a connection («دون اتصال» in the settings).
   final Offline? offline;
+
+  /// The recitations kept on the phone («دون اتصال» ← «التلاوات»).
+  final KeptRecitations? kept;
   final bool reciteSample;
   final Future<EngineResult> Function(EngineJob job)? engine;
 
@@ -195,6 +200,7 @@ class _MobinAppState extends State<MobinApp> {
               sounds: widget.sounds,
               soundFiles: widget.soundFiles,
               offline: widget.offline,
+              kept: widget.kept,
               reciteSample: widget.reciteSample,
               engine: widget.engine,
               reminders: widget.reminders,

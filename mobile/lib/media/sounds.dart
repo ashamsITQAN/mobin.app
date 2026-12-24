@@ -104,6 +104,16 @@ class PhoneSounds implements Sounds {
 
   @override
   Future<Uint8List> bytes(String url, int from, int to) async {
+    if (url.startsWith('file:')) {
+      // (a surah kept on the phone: read from its file)
+      final f = File.fromUri(Uri.parse(url)), n = await f.length();
+      if (from >= n) return Uint8List(0);
+      final out = BytesBuilder(copy: false);
+      await for (final part in f.openRead(from, to > n ? n : to)) {
+        out.add(part);
+      }
+      return out.takeBytes();
+    }
     final web = HttpClient()..connectionTimeout = const Duration(seconds: 12);
     try {
       final rq = await web.getUrl(Uri.parse(url));

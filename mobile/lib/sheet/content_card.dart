@@ -42,13 +42,16 @@ class CardMut extends CardBody {
 
 /// The hukums of tajweed found on the ayah or the word, by category; whether the page is coloured by them now.
 class CardTajweed extends CardBody {
-  const CardTajweed(this.lines, {required this.word, required this.marking, this.scheme, this.schemeLines = const []});
+  const CardTajweed(this.lines, {required this.word, required this.marking, this.scheme, this.schemeLines = const [], this.schemeOff = const {}});
   final List<TjLine> lines;
   final bool word, marking;
 
   /// The printed mushaf's way of colouring chosen, and the lines of its legend that colour something here.
   final TjScheme? scheme;
   final List<TjLegend> schemeLines;
+
+  /// The names of the scheme's lines the reader switched off.
+  final Set<String> schemeOff;
 }
 
 /// The subjects of the thematic division on the page.
@@ -144,7 +147,19 @@ class ContentCard extends StatelessWidget {
       rows.add(MutList(groups: b.groups, gaps: b.gaps, colors: c, onJump: onJump ?? (_, _) {}));
       if (p.sourceLine case final line?) rows.add(para(line));
     } else if (b is CardTajweed) {
-      rows.add(TajweedCard(lines: b.lines, word: b.word, marking: b.marking, scheme: b.scheme, schemeLines: b.schemeLines, colors: c, onRules: onRules ?? () {}, under: p.sourceLine != null));
+      rows.add(
+        TajweedCard(
+          lines: b.lines,
+          word: b.word,
+          marking: b.marking,
+          scheme: b.scheme,
+          schemeLines: b.schemeLines,
+          schemeOff: b.schemeOff,
+          colors: c,
+          onRules: onRules ?? () {},
+          under: p.sourceLine != null,
+        ),
+      );
     } else if (b is CardTopics) {
       rows.add(TopicsCard(rows: b.rows, proposed: b.proposed, colors: c, onShow: onShow ?? (_) {}));
     } else if (b is CardWords) {

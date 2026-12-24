@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import '../data/content.dart';
 import '../data/store.dart';
+import 'kept.dart';
 
 String _ar(Object n) => '$n'.replaceAllMapped(RegExp(r'\d'), (m) => '٠١٢٣٤٥٦٧٨٩'[int.parse(m[0]!)]);
 
@@ -51,8 +52,11 @@ class Reciter {
 /// The file of one surah in a recitation: where it is, and where each ayah begins and ends in it (in thousandths of a
 /// second); no moments at all when the recitation is not timed.
 class Track {
-  const Track({required this.url, required this.at, required this.duration, this.own = false});
+  const Track({required this.url, required this.at, required this.duration, this.own = false, this.kept = false});
+
+  /// Where the sound is: Fanar's address, or the file on the phone when the surah is kept there ([kept]).
   final String url;
+  final bool kept;
   final Map<int, (int, int)>? at;
   final int duration;
 
@@ -149,10 +153,16 @@ int byArabic(String a, String b) {
 }
 
 class Recitations {
-  Recitations(this.content, this.store, {this.api = 'https://api.cms.itqan.dev'});
+  Recitations(this.content, this.store, {this.api = 'https://api.cms.itqan.dev', this.kept}) {
+    // (a surah brought to the phone or taken off it is looked for again the next time it is played)
+    kept?.changed.addListener(_tracks.clear);
+  }
   final ContentSource content;
   final Store store;
   final String api;
+
+  /// The recitations kept on the phone for use without a connection («دون اتصال»).
+  final KeptRecitations? kept;
 
   static const untimed = 'تلاوة هذه السورة غير مزمّنة في فنار لهذا القارئ: يتاح بها الاستماع إلى السورة كاملة فقط، ولا يتاح الحفظ ولا الاستماع إلى آية بعينها.';
 
@@ -228,7 +238,9 @@ class Recitations {
   }();
 
   /// The file of a surah and its ayat's moments, from Fanar; where Fanar has no moments for it, from the app's own
-  /// where it has them.
+  /// where it has them. A surah kept on the phone is played from there: with a connection its moments are still
+  /// Fanar's of now, and the kept file is used only while it is the file Fanar has; with none (or with Fanar slow to
+  /// answer), the file and the moments kept with it.
   Future<Track> track(String reciter, int surah) => _tracks['$reciter:$surah'] ??=
       () async {
         Map<String, dynamic>? pick(Object? j) {
@@ -239,17 +251,32 @@ class Recitations {
           return null;
         }
 
-        var t = pick(await content.json('$api/recitations/$reciter/?page=$surah&page_size=1'));
-        t ??= pick(await content.json('$api/recitations/$reciter/?page_size=114'));
-        final url = t?['audio_url'];
-        if (t == null || url is! String || url.isEmpty) throw StateError('no track');
+        final have = await kept?.kept(reciter, surah);
+        Track mine() => Track(url: Uri.file(have!.$1.path).toString(), at: have.$2.at, duration: have.$2.duration, own: have.$2.own, kept: true);
+        Map<String, dynamic>? t;
+        try {
+          final asked = () async {
+            return pick(await content.json('$api/recitations/$reciter/?page=$surah&page_size=1')) ?? pick(await content.json('$api/recitations/$reciter/?page_size=114'));
+          }();
+          t = await (have == null ? asked : asked.timeout(const Duration(seconds: 4)));
+        } catch (_) {
+          if (have == null) rethrow;
+          return mine();
+        }
+        var url = t?['audio_url'];
+        if (t == null || url is! String || url.isEmpty) {
+          if (have == null) throw StateError('no track');
+          return mine();
+        }
+        final sha = '${t['sha256'] ?? ''}', same = have != null && have.$2.url == url && (have.$2.sha.isEmpty || sha.isEmpty || have.$2.sha == sha);
+        if (same) url = Uri.file(have.$1.path).toString();
         final dur = (t['duration_ms'] as num?)?.toInt() ?? 0, timings = t['ayahs_timings'];
         if (timings is! List || timings.isEmpty) {
           final f = await fine(reciter, surah);
-          return Track(url: url, at: f?.at, duration: dur, own: f?.at != null);
+          return Track(url: url, at: f?.at, duration: dur, own: f?.at != null, kept: same);
         }
         // (the moments are taken as they are)
-        return Track(url: url, at: {for (final x in timings) int.parse('${x['ayah_key']}'.split(':')[1]): ((x['start_ms'] as num).toInt(), (x['end_ms'] as num).toInt())}, duration: dur);
+        return Track(url: url, at: {for (final x in timings) int.parse('${x['ayah_key']}'.split(':')[1]): ((x['start_ms'] as num).toInt(), (x['end_ms'] as num).toInt())}, duration: dur, kept: same);
       }().onError<Object>((e, s) {
         _tracks.remove('$reciter:$surah');
         return Future<Track>.error(e, s);
