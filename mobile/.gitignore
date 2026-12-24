@@ -52,6 +52,8 @@ app.*.map.json
 !/assets/pages/.gitkeep
 /assets/surah-names/*
 !/assets/surah-names/.gitkeep
+/assets/seed/*
+!/assets/seed/.gitkeep
 /assets/data/meta.json
 /assets/data/search.json
 /assets/data/projects.json
