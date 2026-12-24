@@ -458,6 +458,7 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
             sub: '${_ayahName(m['key'] as String, dot: true)} · ${fmtDate(((m['t'] as num?) ?? 0).toInt())}',
             page: (m['page'] as num?)?.toInt(),
             onTap: () => widget.onJump((m['page'] as num).toInt(), m['key'] as String),
+            onDelete: () => _deleteMark(kind, 'علامة $name'),
           ),
     ];
     // the page's ribbon, first (Ahmad, Dec 2026: it showed only in the settings)
@@ -472,10 +473,19 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
           sub: '${widget.meta.pageSurah(page)} · ${fmtDate(((m['t'] as num?) ?? 0).toInt())}',
           page: page,
           onTap: () => widget.onJump(page, null),
+          onDelete: () => _deleteMark('page', 'علامة الصفحة'),
         ),
       );
     }
     return rows.isEmpty ? [_empty('لا علامات بعد. المس رقم آية في المصحف، ثم اختر علامة الحفظ أو القراءة أو المراجعة. ولعلامة الصفحة اضغط الشريط في رأس الصفحة.')] : rows;
+  }
+
+  /// «حذف» of a mark, asked first (Ahmad, 24 Dec 2026).
+  Future<void> _deleteMark(String kind, String title) async {
+    if (!await askYesNo(context, c, 'حذف $title؟', 'حذف')) return;
+    widget.mine.setMark(kind);
+    if (mounted) setState(() {});
+    widget.onToast?.call('حُذفت $title.');
   }
 
   /// A mark's flag, as it stands over the ayah's number on the page.
@@ -761,7 +771,8 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
   );
 
   /// A row of a list (.idx-list button): its sign, its title in the naskh with a line under it, and its page.
-  Widget _row({required String key, required Widget lead, required String title, required String sub, int? page, Color? edge, required VoidCallback onTap}) => Semantics(
+  Widget _row({required String key, required Widget lead, required String title, required String sub, int? page, Color? edge, required VoidCallback onTap, VoidCallback? onDelete}) {
+    final row = Semantics(
     button: true,
     label: '$title، $sub',
     excludeSemantics: true,
@@ -803,6 +814,46 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
       ),
     ),
   );
+    if (onDelete == null) return row;
+    const red = Color(0xFFC62828);
+    return Row(
+      children: [
+        Expanded(child: row),
+        // (a word, red, as on the notes of «بياناتي»; the room around it takes the finger too)
+        Semantics(
+          key: ValueKey('del-$key'),
+          button: true,
+          label: 'حذف $title',
+          excludeSemantics: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onDelete,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(8, 10, 8, 10),
+              child: GroundOnPoint(
+                color: red,
+                line: red,
+                radius: 8,
+                height: 27,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Center(
+                  widthFactor: 1,
+                  child: ExactText(
+                    'حذف',
+                    style: _ui.copyWith(fontSize: 12.5, color: const Color(0xFFFFFFFF), fontWeight: FontWeight.w600),
+                    lineHeight: 19,
+                    hug: true,
+                    onPoint: true,
+                    oneLine: true,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   /// A card's line of small words alone (a `small` in the card's line of 15): its letters stand on the line's
   /// baseline, a point lower than a line of their own size would put them.

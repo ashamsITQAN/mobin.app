@@ -76,6 +76,24 @@ void main() {
     expect(reader(tester).lit.ayahs, {'2:12'});
   });
 
+  testWidgets('a mark is deleted from «علاماتي»: asked first; the others stay', (tester) async {
+    await open(tester, SpaceTab.marks);
+    for (final yes in const [false, true]) {
+      await tester.tap(find.byKey(const ValueKey('del-mark-read')));
+      await tester.pumpAndSettle();
+      expect(find.text('حذف علامة القراءة؟'), findsOneWidget);
+      await tester.tap(find.byKey(ValueKey(yes ? 'confirm-yes' : 'confirm-no')));
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+      expect(find.byKey(const ValueKey('mark-read')), yes ? findsNothing : findsOneWidget);
+      expect(find.byKey(const ValueKey('space')), findsOneWidget);
+    }
+    await tester.tap(find.byKey(const ValueKey('del-mark-page')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-yes')));
+    await tester.pumpAndSettle(const Duration(seconds: 3));
+    expect(reader(tester).mine.marks.keys, ['hifz']);
+  });
+
   testWidgets('a note\'s row opens its place on the tab of the reader\'s notes; the tags sort the list', (tester) async {
     await open(tester, SpaceTab.notes);
     expect(find.byKey(const ValueKey('note-page:3')), findsOneWidget);
