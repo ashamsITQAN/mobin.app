@@ -85,6 +85,9 @@
 	<!-- A recitation goes on with the screen locked or the app behind another. -->
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>يحفظ «مبين» في صورك الفيديو الذي صنعته لتشاركه.</string>
+	<!-- Apple asks for this text because the packages that save the video and choose a file can also read photos; the app does not. -->
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>لا يقرأ «مبين» صورك. يحتاج هذا الإذن فقط إن اخترت بنفسك ملفًا من صورك، أو ليحفظ فيها فيديو صنعته.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>يستمع «مبين» إلى تلاوتك ليتابع موضعك في المصحف ويُظهر الكلمات كلما قرأتها.</string>
 	<key>UIBackgroundModes</key>
