@@ -1,0 +1,86 @@
+name: Mobile app, Android file for Google Play
+# The native app as the file Play Console takes (an .aab with the store's identifier mobin.app). It only builds the file
+# and keeps it as an artifact: nothing here sends anything to Google Play. The developer uploads it by hand, to the track
+# of their choice, when they decide to.
+#
+# Signing: Play Console accepts a file only when it is signed with the app's upload key. With the four secrets below the
+# file comes out signed; without them it comes out unsigned, to be signed on the computer where the key is kept:
+#   ANDROID_UPLOAD_KEYSTORE_B64     the keystore file, base64
+#   ANDROID_UPLOAD_STORE_PASSWORD   the keystore's password
+#   ANDROID_UPLOAD_KEY_ALIAS        the key's alias in it
+#   ANDROID_UPLOAD_KEY_PASSWORD     the key's password
+# QURANLAB_MOBILE_KEY is Quran Lab's production key of mobin.app; without it the file still builds, and the recitation
+# says that it is not set up.
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "Version code: a whole number above every file uploaded to Play Console before"
+        default: "100"
+      build_name:
+        description: "Version name shown to people"
+        default: "2.0.0"
+  # (a change to this file runs it once, so the file it describes can be looked at)
+  push:
+    paths: [".github/workflows/mobile-store-android.yml"]
+concurrency:
+  group: mobile-store-android
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BUILD_NUMBER: ${{ inputs.build_number || '100' }}
+      BUILD_NAME: ${{ inputs.build_name || '2.0.0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "3.50.3", channel: stable, cache: true }
+      - name: Pages and index (the web app's own download and script)
+        run: mobile/tool/assets.sh
+      - name: Quran Lab key of the store's app (from the repository's secret, never in the repository)
+        working-directory: mobile
+        env:
+          QURANLAB_KEY: ${{ secrets.QURANLAB_MOBILE_KEY }}
+        run: |
+          python3 -c 'import json,os;open("quranlab.json","w").write(json.dumps({"QURANLAB_KEY":os.environ.get("QURANLAB_KEY","")}))'
+          if [ -z "$QURANLAB_KEY" ]; then echo "::warning::QURANLAB_MOBILE_KEY is not set: the recitation is not set up in this file."; fi
+      - name: The upload key (from the repository's secrets), or none
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+            echo "MOBIN_UPLOAD_STORE=$RUNNER_TEMP/upload.keystore" >> "$GITHUB_ENV"
+            echo "SIGNED=signed" >> "$GITHUB_ENV"
+          else
+            echo "MOBIN_UNSIGNED=1" >> "$GITHUB_ENV"
+            echo "SIGNED=unsigned" >> "$GITHUB_ENV"
+            echo "::warning::The upload key's secrets are not set: the file is unsigned, and Play Console will not take it until it is signed with the upload key."
+          fi
+      - name: The file for Play Console
+        working-directory: mobile
+        env:
+          MOBIN_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          MOBIN_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          MOBIN_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          flutter pub get
+          flutter build appbundle --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" --dart-define-from-file=quranlab.json
+          ls -la build/app/outputs/bundle/release/
+      - name: Who signed it
+        working-directory: mobile
+        run: |
+          rm -f "$RUNNER_TEMP/upload.keystore"
+          keytool -printcert -jarfile build/app/outputs/bundle/release/app-release.aab | grep -E "Owner|SHA1|SHA256" || echo "The file carries no signature."
+          echo "Version $BUILD_NAME ($BUILD_NUMBER), $SIGNED" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobin-android-store-${{ env.SIGNED }}-aab
+          path: mobile/build/app/outputs/bundle/release/app-release.aab
+          retention-days: 30
