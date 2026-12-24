@@ -62,6 +62,18 @@ class Opening {
   Take? take;
 }
 
+/// On the first page, a place taken from the basmala alone: al-Fatiha, or another surah it opens?
+/// [cut]: where it began in what was heard in [take]; [end]: where it ended; [rest]: how much was heard after it;
+/// [run]: the take in which what came after it began to be followed as al-Fatiha.
+class OpeningFatiha {
+  OpeningFatiha(this.take, this.cut, this.end);
+  final Take? take;
+  final int cut, end;
+  int rest = 0;
+  bool runs = false;
+  Take? run;
+}
+
 class _Mark {
   _Mark(this.take, this.h, this.pos);
   final Take? take;
@@ -155,6 +167,8 @@ class Follow {
   Away? away;
   SurahEdge? edge;
   Opening? open;
+  OpeningFatiha? fat;
+  List<int>? _hamd;
   Take? take;
   double? hintAt;
   bool awayBar = false, jumpHidden = true;
@@ -217,6 +231,7 @@ class Follow {
       ..rows = rows
       ..blank = blank
       ..wordBar = wordBar;
+    _hamd = null;
     ix.clear();
     for (var g = 0; g < rows.length; g++) {
       ix.putIfAbsent(rows[g].key, () => g);
@@ -262,6 +277,7 @@ class Follow {
     take = null;
     open = Opening();
     edge = null;
+    fat = null;
     hinted = 0;
     awayBar = false;
     jumpHidden = true;
@@ -352,6 +368,19 @@ class Follow {
       cands.removeWhere((c) => c[0] < start[7]);
     }
     if (cands.isEmpty) return null;
+    // The basmala is the first ayah of al-Fatiha and opens every other surah too (Ahmad, 24 Dec 2026): heard, it does
+    // not say by itself that al-Fatiha is read. What is heard after it does: only that is looked for, unless it goes
+    // on as al-Fatiha.
+    if (!imam) {
+      List<int>? f;
+      for (final c in cands) {
+        if (c[0] < start[1] && (f == null || c[1] > f[1])) f = c;
+      }
+      if (f != null) {
+        final rest = _from(H, off + math.max(0, start[1] - f[0]));
+        if (isFatiha(rest) < 0 && !(host.page == 1 && pos == null && rest.length < 8)) return locate(rest, force);
+      }
+    }
     final best = top(cands),
         tops = [
           for (final c in cands)
@@ -384,6 +413,97 @@ class Follow {
       }
     }
     return Hit(math.max(0, d), math.min(n, d + L));
+  }
+
+  /// What was heard after a basmala: does it go on as al-Fatiha, «الحمد لله رب العالمين»? 1 it does, -1 it does not,
+  /// 0 it may: four other surahs open with «الحمد لله» too, and what was heard so far reads as well as one of them.
+  int isFatiha(List<int> S) {
+    final s1 = start[1], Q = S.sublist(0, math.min(S.length, 36)), L = Q.length;
+    if (L < 5) return -1;
+    final c = lay(Q, s1).$1;
+    if (c / L > 0.35) return -1;
+    final like = _hamd ??= [
+      for (var g = 1; g < rows.length; g++)
+        if (rows[g].ayah == 1 && start[g] + 8 <= n && Iterable<int>.generate(8).every((k) => U[start[g] + k] == U[s1 + k])) g,
+    ];
+    final o = like.fold(double.infinity, (double m, g) => math.min(m, lay(Q, start[g]).$1));
+    return c + 2 <= o
+        ? 1
+        : o + 2 <= c
+        ? -1
+        : 0;
+  }
+
+  /// On the first page the basmala is shown as it is read, as the first ayah of al-Fatiha, but the place is not settled
+  /// by it ([fat]): the reader may be opening another surah with it. What comes after it is held until it reads as
+  /// al-Fatiha (it is followed then as always, all of it) or as another place, which is gone to.
+  /// -1: the chunk is done with; n > 0: the last n units are to be followed; 0: as always.
+  int _fatiha(List<int> H, bool isFinal) {
+    final F = fat!;
+    if (imam || pos == null || away != null || pos! > start[2] || (F.runs && !identical(F.run, take))) {
+      fat = null;
+      return 0;
+    }
+    var at = 0; // (in a take begun after it, all that is heard comes after it)
+    if (identical(F.take, take)) {
+      final b = basmala(_from(H, F.cut));
+      if (b == _wait) return 0;
+      at = b > 0 ? F.cut + b : F.end;
+    }
+    final rest = _from(H, at);
+    F.rest = rest.length;
+    if (rest.isEmpty) return 0;
+    final si = isFatiha(rest), runs = F.runs;
+    if (si >= 0) {
+      if (si > 0) fat = null;
+      F
+        ..runs = true
+        ..run = take;
+      return runs ? 0 : rest.length;
+    }
+    if (pos! < start[1] && !strict) {
+      pos = start[1]; // the basmala itself was said whole
+      reveal();
+    }
+    if (rest.length < 8) return -1;
+    var hit = locate(rest, isFinal);
+    if (hit != null && hit.from >= start[2] && hit.pos <= start[7]) {
+      fat = null;
+      return runs ? 0 : rest.length;
+    }
+    if (hit != null && hit.from < start[2]) hit = null;
+    if (hit == null && rest.length < 60) return -1;
+    fat = null;
+    // another surah (or nothing found yet: it is looked for afresh): nothing of al-Fatiha was read
+    for (var g = 0; g < 2; g++) {
+      done.remove(_key(g));
+      full.remove(_key(g));
+      gs.remove(g);
+    }
+    g1 = g2 = null;
+    now = '';
+    bad = 0;
+    walked = 0;
+    final tk = take;
+    if (tk != null) {
+      tk.startPos = null;
+      if (at > 0) tk.extra = true;
+    }
+    if (hit == null) {
+      pos = null;
+      cut = at;
+      host.paint(false);
+      return -1;
+    }
+    pos = hit.pos;
+    from = hit.from;
+    final s0 = start[ug[hit.from]];
+    if (hit.from - s0 <= 2) {
+      if (at == 0) tk?.startPos = s0;
+      if (!strict) from = s0;
+    }
+    reveal();
+    return -1;
   }
 
   /// Follow on from a known place: the latest heard units are laid along the text around it, allowing for sounds
@@ -949,9 +1069,14 @@ class Follow {
       final id = tokens[i];
       if (id != blank && id != wordBar && id < 37) H.add(id);
     }
-    final fresh = H.length - seen;
+    var fresh = H.length - seen;
     if (fresh <= 0) return;
     seen = H.length;
+    if (fat != null) {
+      final k = _fatiha(H, isFinal);
+      if (k < 0) return;
+      if (k > 0) fresh = k;
+    }
     final tb = imam ? _takbir(H) : 0;
     if (tb == 1) return;
     _tbHold = tb == _wait && pos != null && pos! > 0 ? _Kept(take, seen, ug[pos! - 1], pos, from, now, Map.of(done), Set.of(skipW)) : null;
@@ -1006,6 +1131,17 @@ class Follow {
           tk.startPos = s0; // the take began with this ayah
           if (!strict) from = s0;
         }
+      }
+      // (al-Fatiha's place taken from the basmala alone is not settled yet: _fatiha)
+      if (!imam && hit.from < start[1] && host.page == 1) {
+        final int end = math.max(0, H.length - math.max(0, hit.pos - start[1])), si = isFatiha(_from(H, end));
+        if (si < 1) {
+          fat = OpeningFatiha(take, cut, end)
+            ..rest = H.length - end
+            ..runs = si == 0
+            ..run = si == 0 ? take : null;
+        }
+        if (si < 0) pos = math.min(pos!, start[1]);
       }
       reveal();
       return;
@@ -1273,7 +1409,7 @@ class Follow {
   bool? cutNow(double quietMs, bool spoke) {
     final tk = take, p = pos;
     if (tk == null || tk.ended) return null;
-    final atEnd = p != null && away == null && p > 0 && (p >= n || ug[p] != ug[p - 1]), e = edge, o = open;
+    final atEnd = p != null && away == null && !(fat != null && fat!.rest > 0 && !fat!.runs) && p > 0 && (p >= n || ug[p] != ug[p - 1]), e = edge, o = open;
     if (e != null && e.said && identical(e.take, tk) && p == e.pos && quietMs >= 350) return false; // a pause after the basmala: the surah begins a take of its own
     if (o != null && o.said && identical(o.take, tk) && p == null && seen - cut < 5 && quietMs >= 350) return false; // a pause after the opening isti'adha or basmala
     if (atEnd && p != tk.startPos && quietMs >= 450) return true;
