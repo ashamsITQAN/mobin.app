@@ -9,9 +9,24 @@ import UserNotifications
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    leaveOutOfBackup()
     // (the plans' reminders show while the app is in front, too: flutter_local_notifications)
     UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  /// What the app has downloaded and can download again (the recitations and the content kept for «دون اتصال») stays out
+  /// of the iPhone's backup, as Apple asks of every app. The reader's own marks, notes and recordings are not in these
+  /// two folders and are backed up as before. A folder's mark covers all that is put in it later.
+  private func leaveOutOfBackup() {
+    guard let own = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true) else { return }
+    for name in ["recitations", "site"] {
+      var folder = own.appendingPathComponent(name, isDirectory: true)
+      try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      var values = URLResourceValues()
+      values.isExcludedFromBackup = true
+      try? folder.setResourceValues(values)
+    }
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
