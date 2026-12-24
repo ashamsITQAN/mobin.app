@@ -667,6 +667,7 @@ body.ts-on.ts-nomark .art svg g.ayah-mark:not(.rdm):not(.pre){opacity:0}
 body.ts-on .art svg g.word.fb .hit{fill:color-mix(in srgb,var(--gharib) 34%,transparent)}   /* a place to look at again: a red highlight, the writing left in its ink (Ahmad); the review list names it in words */   /* a place to look at again */
 #fb-list small{display:block;margin-top:2px}
 .ac-fl{margin-top:6px}.ac-fl summary{cursor:pointer;font-size:13px;color:var(--accent)}.ac-fl ol{margin:6px 0;padding-inline-start:22px;display:flex;flex-direction:column;gap:4px}.ac-fl li{border:0;padding:0;background:none}.ac-fl .btn{padding:1px 8px}
+details.ac-recs li{display:flex;flex-direction:column;gap:2px;border:0;padding:0;background:none}.ac-recs strong{font-family:var(--naskh);font-size:15px}.ac-recs small{color:var(--muted);font-size:12.5px}.ac-recs audio{width:100%;height:34px;margin-top:4px}   /* the recorded khatma's recordings, under the khatma, a surah or a wird */
 .hz-sets{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.hz-sets label{font-size:13px;color:var(--muted)}.hz-sets select{flex:1 1 130px;min-width:0}.hz-sets input{flex:1 1 130px;min-width:0;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit}
 .art svg g.ayah-fragment.wird:where(:not(.noted)) g.word:where(:not(.notedw,.found,.sel)) .hit{fill:rgba(190,140,40,.09)}:root[data-theme="dark"] .art svg g.ayah-fragment.wird:where(:not(.noted)) g.word:where(:not(.notedw,.found,.sel)) .hit{fill:rgba(211,176,103,.07)}
 .plan{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;flex-direction:column;gap:6px}
@@ -4507,6 +4508,12 @@ function planView(pl) {
     li.append(tx, t); ol.append(li);
   });
   cal.append(ol);
+  // the recorded khatma: what was kept of the reader's voice over the current wird, and over each wird of the calendar
+  if (pl.kind === "voice") recKept().then(async (kept) => {
+    if (!kept.length) return; const rows = await getJSON("data/search.json"), now = recOver(kept, ...pl.segs[cur]);
+    if (now.length) row.before(recBox(now, rows, "تسجيلاتك في هذا الورد"));
+    pl.segs.forEach((sg, i) => { const m = recOver(kept, ...sg); if (m.length) ol.children[i].firstChild.append(recBox(m, rows, "تسجيلاتك فيه")); });
+  }).catch(() => {});
   const hl = acEl("label", "plan-opt"), hcb = acEl("input"); hcb.type = "checkbox"; hcb.checked = pl.hl !== false; hcb.addEventListener("change", () => { pl.hl = hcb.checked; planTouch(); }); hl.append(hcb, " ظلّل الورد في المصحف حتى تنهيه");
   // the reminder: asked for from the tap itself (browsers allow the question only then)
   const rm = acEl("div", "plan-rem"), rl = acEl("label", "plan-opt"), rcb = acEl("input"), at = acEl("input");
@@ -7105,6 +7112,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 48, d: "٢٥ ديسمبر ٢٠٢٦", items: [
+    ["تسجيلات الختمة الصوتية في الختمة نفسها", "صار بإمكانك الاستماع إلى ما سجّلته من ختمتك الصوتية من «مساحتي» ← «الختمة» ← «صوتية»: قائمة بتسجيلاتك كلها بترتيب المصحف، وتحت كل سورة تسجيلاتها، وفي خطة الختمة تسجيلات كل ورد. شغّل تسجيلًا فيتبعه ما بعده وحده. وكانت تُسمع من «الجلسات» فقط."],
+  ] },
   { n: 47, d: "٢٤ ديسمبر ٢٠٢٦", items: [
     ["اختيار ألوان كل طريقة تلوين", "في طرق تلوين التجويد المأخوذة من المصاحف المطبوعة صار بإمكانك اختيار ما يظهر من ألوانها، كما في «ألوان مبين»: أظهر لونًا واحدًا كالقلقلة لتتدرّب على تتبّعه وأخفِ الباقي. من الإعدادات ← المظهر والتلوين ← «طريقة تلوين التجويد»، تحت دليل ألوان الطريقة."],
   ] },
@@ -7360,6 +7370,35 @@ async function recShare(x, rows) {
   const got = await deliver(b, `${recName(x.r, rows)}.${ext}`, type);
   if (got === "saved") toast("حُفظ التسجيل في التنزيلات.");
 }
+// The recordings of the recorded khatma, heard where the reader meets the khatma and not only in «الجلسات» (Ahmad, 25 Dec 2026:
+// «الختمة المسجلة لا يمكن الاستماع لمفرداتها إلا من تبويب الجلسات»): the sittings read aloud with the words shown that kept a
+// recording on this device, in the order of the mushaf. recBox is a folded list of them: one plays at a time, and the next
+// in the list follows by itself when it ends, so a wird, a surah or the whole khatma is heard in a row.
+async function recKept() {
+  const recs = new Set((await recKeys()).map(String));
+  return acSessions().filter((x) => x.k === "r" && recs.has(String(x.t))).sort((a, b) => a.r[0][0] - b.r[0][0] || a.r[a.r.length - 1][1] - b.r[b.r.length - 1][1] || a.t - b.t);
+}
+const recOver = (kept, a, b) => kept.filter((x) => x.r.some(([p, q]) => p <= b && q >= a));
+function recBox(list, rows, title) {
+  const det = acEl("details", "ac-fl ac-recs"), ol = acEl("ol"); let au = null;
+  det.append(acEl("summary", "", `${title} (${ar(list.length)})`), ol);
+  const play = async (i) => {
+    const x = list[i], li = ol.children[i]; if (!x || !li) return;
+    const b = await recGet(String(x.t)); if (!b) return toast("لم يُعثر على التسجيل.");
+    if (au) { au.pause(); URL.revokeObjectURL(au.src); au.remove(); }
+    au = acEl("audio"); au.controls = true; au.src = URL.createObjectURL(b); au.addEventListener("ended", () => play(i + 1));
+    li.append(au); au.play().catch(() => {});
+  };
+  det.addEventListener("toggle", () => {
+    if (!det.open || ol.children.length) return;
+    list.forEach((x, i) => {
+      const li = acEl("li"), acts = acEl("span", "acts"), go = acEl("button", "btn", "تشغيل"), dl = acEl("button", "btn", HANDHELD ? "مشاركة" : "تنزيل"); go.type = dl.type = "button";
+      go.addEventListener("click", () => play(i)); dl.addEventListener("click", () => recShare(x, rows)); acts.append(go, dl);
+      li.append(acEl("strong", "", recName(x.r, rows)), acEl("small", "", ` ${fmtDateTime(x.t)} · ${acDur(x.d)}`), acts); ol.append(li);
+    });
+  });
+  return det;
+}
 function actSave() {   // called when a take ends: one session, if at least one whole ayah was read
   if (!FOL.gs || !FOL.gs.size) return;
   const r = ranges(FOL.gs), id = String(FOL.t0);
@@ -7414,6 +7453,7 @@ async function paintActivity() {
   const body = $("#ac-body"), rows = await getJSON("data/search.json"), all = acSessions(), name = (g) => `${meta.surahs[rows[g][0]].name} ${ar(rows[g][1])}`;
   const span = (r) => { const a = r[0][0], b = r[r.length - 1][1]; return rows[a][0] === rows[b][0] ? `${meta.surahs[rows[a][0]].name} ${ar(rows[a][1])}` + (b > a ? `–${ar(rows[b][1])}` : "") : `${name(a)} – ${name(b)}`; };
   $("#ac-sub").textContent = all.length ? `${ar(all.length)} جلسة` : "";
+  const kept = acTab === "khatma" && acKh === "voice" ? await recKept() : [];   // the recorded khatma's recordings on this device
   body.replaceChildren(); spaceDb = rows;
   if (ME_TABS.includes(acTab)) { const ol = acEl("ol", "idx-list"); ol.style.padding = "0"; body.append(ol); paintIndex(ol, acTab); return; }
   if (!all.length && acTab !== "khatma") { body.append(acEl("p", "note", "لا يوجد نشاط مسجَّل بعد. اضغط «تسميع» في الشريط العلوي واقرأ، فتُسجَّل الجلسة هنا عند انتهائها.")); if (acTab !== "stats") return; }
@@ -7504,6 +7544,7 @@ async function paintActivity() {
     const dl = acEl("dl"); [["إجمالي الصفحات", ar(Object.keys(perPage).length)], ["الصفحات المتبقية", ar(Math.round(left * 10) / 10)], [{ read: "الآيات المتلوّة", voice: "الآيات المقروءة بالصوت", listen: "الآيات المسموعة", hifz: "الآيات المسمَّعة", rev: "الآيات المراجَعة", mem: "الآيات المحفوظة في الخطة" }[acKh], `${ar(read)} من ${ar(scopeN)}`], ["الختمات المكتملة", ar(khN)]].forEach(([t, v]) => dl.append(acEl("dt", "", t), acEl("dd", "", v)));
     ring.append(dl); body.append(ring);
     const next = resumeG(acKh, rows); if (next >= 0) { const go = resumeBtn(acKh, next, rows); go.style.marginTop = "12px"; body.append(go); }
+    if (acKh === "voice") body.append(kept.length ? recBox(kept, rows, "استمع إلى تسجيلات ختمتك بترتيب المصحف") : acEl("p", "note", tsRec ? "لا تسجيلات لهذه الختمة على هذا الجهاز بعد. يُحفظ تسجيل كل جلسة تقرأ فيها بصوتك آية كاملة على الأقل، وتسمعه من هنا." : "لا تسجيلات لهذه الختمة على هذا الجهاز. فعّل «تسجيل جلساتي على هذا الجهاز» من الإعدادات ← «التسميع والتلاوة» ليُحفظ صوتك وأنت تقرأ، فتسمعه من هنا."));
     const fl = acEl("div", "ac-filter"); [["done", "مكتمل"], ["part", "بدأت"], ["none", "لم تبدأ"]].forEach(([k, t]) => { const lb = acEl("label"), cb = acEl("input"); cb.type = "checkbox"; cb.checked = acShow[k]; cb.addEventListener("change", () => { acShow[k] = cb.checked; paintActivity(); }); lb.append(cb, " " + t); fl.append(lb); });
     body.append(acEl("h3", "", "الختمة بحسب السورة"), fl);
   } else body.append(acEl("p", "note", "كل آية خانة في الشريط: الفارغة لم تُسمَّع، وتزداد قتامة الخانة كلما تكرر تسميعها مع إخفاء الكلمات (مرة، مرتان إلى ثلاث، أربع فأكثر)."));
@@ -7516,7 +7557,9 @@ async function paintActivity() {
       const state = read === n ? "done" : read ? "part" : "none"; if (!acShow[state]) return;
       const li = acEl("li"), top = acEl("div", "top"), bar = acEl("div", "ac-bar"), fill = acEl("i"); fill.style.width = (read / n) * 100 + "%"; bar.append(fill);
       top.append(acEl("strong", "", su.name), acEl("small", "", `${ar(Math.round((read / n) * 100))}٪ (${ar(read)}/${ar(n)})`));
-      li.append(top, acEl("small", "", read === n ? "لم يبقَ شيء" : "المتبقي: " + gaps.slice(0, 4).map((r) => (r[0] === r[1] ? ar(r[0]) : ar(r[0]) + "–" + ar(r[1]))).join("، ") + (gaps.length > 4 ? "…" : "")), bar); ul.append(li);
+      li.append(top, acEl("small", "", read === n ? "لم يبقَ شيء" : "المتبقي: " + gaps.slice(0, 4).map((r) => (r[0] === r[1] ? ar(r[0]) : ar(r[0]) + "–" + ar(r[1]))).join("، ") + (gaps.length > 4 ? "…" : "")), bar);
+      const mineRec = recOver(kept, g0, g0 + n - 1); if (mineRec.length) li.append(recBox(mineRec, rows, "تسجيلاتك في هذه السورة"));
+      ul.append(li);
     } else {
       if (!heard) return;
       const li = acEl("li"), top = acEl("div", "top"), strip = acEl("div", "ac-strip");
@@ -8056,7 +8099,7 @@ const SET_INFO = {
   "set-topics": "يقسّم كل سورة إلى مقاطع بحسب موضوعها: كل مقطع يُظلَّل بلون يتناوب مع الذي بعده، وقبل أول كلمة فيه خط صغير. وإذا شغّلت «مرشد» معه صار المقطع خطًّا ملوّنًا تحت كلماته، ليبقى تظليل المرشد ظاهرًا. وعناوين المقاطع في محتوى الصفحة (اضغط رقم الصفحة).",
   "seg-tpi": "درجة وضوح ألوان التفصيل الموضوعي في الصفحة: هادئ أو واضح أو قوي.",
   "set-ayat": "الآيات المقتبسة داخل نصوص التفاسير وغيرها من المحتوى تُميَّز عن بقية الكلام.",
-  "set-tsrec": "يُحفظ تسجيل كل جلسة تسميع على هذا الجهاز، فتسمعه أو تنزّله من «الجلسات» في «مساحتي».",
+  "set-tsrec": "يُحفظ تسجيل كل جلسة تسميع أو قراءة بصوتك على هذا الجهاز، فتسمعه أو تنزّله من «الجلسات» في «مساحتي»، وتسجيلات الختمة الصوتية من «الختمة» ← «صوتية» ومن خطتها أيضًا.",
   "set-tshide": "في التسميع تختفي كلمات الصفحة، وتظهر كل كلمة حين تقرؤها، لتختبر حفظك. وزر العين في شريط التسميع يُظهرها ويخفيها متى شئت.",
   "set-tsmark": "مع إخفاء الكلمات تختفي أرقام الآيات أيضًا، فلا تدلّك على نهاية الآية.",
   "set-tsstrict": "لا تتقدّم المتابعة حتى تقرأ الكلمة التي أنت عندها: إن تجاوزت كلمة، ولو واحدة، بقي موضعك عندها ولم يظهر ما بعدها، ونبّهك التطبيق لترجع إليها. ولا تظهر كلمة قبل أن تقرأها: الكلمات مخفية، ولا تلقين للكلمة التالية. في التسميع المعتاد تمرّ كلمة أو كلمتان لم يلتقطهما التطبيق، لأن أكثر ذلك أصوات فاتت النموذج؛ أما هنا فقد يقف بك عند كلمة قرأتها ولم يلتقطها جيدًا، فأعدها بوضوح.",
