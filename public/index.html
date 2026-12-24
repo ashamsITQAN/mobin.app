@@ -1483,7 +1483,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <button class="sh-close sh-help" id="ac-help" type="button" aria-label="تلميحات هذا القسم" title="تلميحات هذا القسم">؟</button>
     <button class="sh-close" id="ac-close" type="button" aria-label="إغلاق">×</button>
   </div>
-  <div class="tabs" id="ac-tabs" role="tablist"><button type="button" role="tab" data-v="marks">علاماتي</button><button type="button" role="tab" data-v="home">نظرة عامة</button><button type="button" role="tab" data-v="goals">الخطط والأهداف</button><button type="button" role="tab" data-v="log">الجلسات</button><button type="button" role="tab" data-v="khatma">الختمة</button><button type="button" role="tab" data-v="hifz">الحفظ</button><button type="button" role="tab" data-v="stats">الإحصائيات</button><button type="button" role="tab" data-v="notes">تعليقاتي</button></div>
+  <div class="tabs" id="ac-tabs" role="tablist"><button type="button" role="tab" data-v="home">نظرة عامة</button><button type="button" role="tab" data-v="goals">الخطط والأهداف</button><button type="button" role="tab" data-v="log">الجلسات</button><button type="button" role="tab" data-v="khatma">الختمة</button><button type="button" role="tab" data-v="hifz">الحفظ</button><button type="button" role="tab" data-v="stats">الإحصائيات</button><button type="button" role="tab" data-v="marks">علاماتي</button><button type="button" role="tab" data-v="notes">تعليقاتي</button></div>
   <div class="sh-body" id="ac-body"></div>
 </section>
 
@@ -4673,8 +4673,8 @@ function paintIndex(into, tab) {   // into, tab: one of my own lists (marks, not
   const on = list.querySelector(".here");
   if (on) on.scrollIntoView({ block: "center" }); else list.scrollTop = 0;
 }
-$("#me-open").addEventListener("click", () => openActivity());
-$("#marks-go").addEventListener("click", () => { acTab = "marks"; openActivity(); });   // the marks are used often: one press from the bar (Ahmad, Dec 2026)
+$("#me-open").addEventListener("click", () => openActivity("home"));   // «مساحتي» opens on the overview, whatever was open last: the marks have their own button (Ahmad, 24 Dec 2026)
+$("#marks-go").addEventListener("click", () => openActivity("marks"));   // the marks are used often: one press from the bar (Ahmad, Dec 2026)
 $("#bar-idx").addEventListener("click", () => $("#idx-open").click());
 $("#idx-open").addEventListener("click", () => { findBox.hidden = true; ctx = null; show(sheet, false); show(settings, false); applySelection(); show(indexBox, true); $("#idx-num").value = cur; $("#idx-sura").dataset.set = ""; idxGo(); paintIndex(); });
 $("#idx-close").addEventListener("click", close);
@@ -6652,7 +6652,7 @@ function imamSet(on) {
 }
 $("#ts-imam").addEventListener("click", () => imamSet(!imam));
 $("#ts-eye").addEventListener("click", () => { tsHide = !tsHide; if (!imam) store.set("tshide", tsHide ? "1" : "0"); tsClasses(); });   // (in Fateh, for this sitting only)
-$("#ts-act").addEventListener("click", () => { if (FOL.on) folStop(); openActivity(); });
+$("#ts-act").addEventListener("click", () => { if (FOL.on) folStop(); openActivity("home"); });
 
 /* ---------- kept for use without a connection. The reader chooses packs (the mushaf, a tafsir…); their files go into a
    cache that outlives builds. data/offline.json lists every file with a short hash: on each start with a connection the
@@ -7081,7 +7081,7 @@ function actCard(lv) {
       }
       ul.append(li);
     });
-    const all = acEl("button", "btn", "كل نشاطي"); all.type = "button"; all.style.marginTop = "10px"; all.addEventListener("click", openActivity);
+    const all = acEl("button", "btn", "كل نشاطي"); all.type = "button"; all.style.marginTop = "10px"; all.addEventListener("click", () => openActivity("home"));
     body.append(ul, all, acEl("p", "note", "التسجيل يبدأ من أول الجلسة، لا من هذا الموضع. يُحفظ التسجيل فقط إذا فعّلت «تسجيل جلساتي على هذا الجهاز» من الإعدادات ← «التسميع والتلاوة»، وقرأت في الجلسة آية كاملة على الأقل."));
   })();
   return el;
@@ -7091,7 +7091,7 @@ const acEl = (tag, cls, text) => { const e = document.createElement(tag); if (cl
 const acDur = (sec) => { const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60); return h ? `${ar(h)} س ${ar(m)} د` : m ? `${ar(m)} د` : `${ar(sec)} ث`; };
 const acDay = (ms) => { const d = new Date(ms); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
 const acSessions = () => Object.values(rawAct.s).filter((x) => x && !x.del && x.r).sort((a, b) => b.t - a.t);
-async function openActivity() { close(); show($("#activity"), true); await paintActivity(); }
+async function openActivity(tab) { if (typeof tab === "string") acTab = tab; close(); show($("#activity"), true); await paintActivity(); }
 async function paintActivity() {
   document.querySelectorAll("#ac-tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === acTab));
   const body = $("#ac-body"), rows = await getJSON("data/search.json"), all = acSessions(), name = (g) => `${meta.surahs[rows[g][0]].name} ${ar(rows[g][1])}`;
