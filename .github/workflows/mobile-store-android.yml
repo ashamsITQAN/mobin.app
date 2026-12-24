@@ -7,8 +7,9 @@ name: Mobile app, Android file for Google Play
 # file comes out signed; without them it comes out unsigned, to be signed on the computer where the key is kept:
 #   ANDROID_UPLOAD_KEYSTORE_B64     the keystore file, base64
 #   ANDROID_UPLOAD_STORE_PASSWORD   the keystore's password
-#   ANDROID_UPLOAD_KEY_ALIAS        the key's alias in it
-#   ANDROID_UPLOAD_KEY_PASSWORD     the key's password
+#   ANDROID_UPLOAD_KEY_PASSWORD     the key's password (left out: the keystore's password)
+#   ANDROID_UPLOAD_KEY_ALIAS        the key's alias in it (left out: «upload», the alias of the key the wrapped app was
+#                                   signed with, mobin-upload.keystore)
 # QURANLAB_MOBILE_KEY is Quran Lab's production key of mobin.app; without it the file still builds, and the recitation
 # says that it is not set up.
 on:
@@ -67,8 +68,8 @@ jobs:
         working-directory: mobile
         env:
           MOBIN_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
-          MOBIN_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
-          MOBIN_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          MOBIN_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS || 'upload' }}
+          MOBIN_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD || secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
         run: |
           flutter pub get
           flutter build appbundle --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" --dart-define-from-file=quranlab.json
