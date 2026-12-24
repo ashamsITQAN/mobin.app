@@ -277,7 +277,6 @@ class PagePainter extends CustomPainter {
         if (w.ayah == follow.now || w.word == follow.word || follow.breath.contains(w.word)) continue;
         final own = ground.noted['word:${w.word}'];
         final shade =
-            (lit.wird.contains(w.ayah) ? wird : null) ??
             (passage ? soft : null) ??
             ofAyah(w.ayah) ??
             (found
@@ -286,6 +285,8 @@ class PagePainter extends CustomPainter {
                 ? (Paint()..color = own.withValues(alpha: .62))
                 : open
                 ? strong
+                : lit.wird.contains(w.ayah)
+                ? wird // (the day's portion, the faintest: a note's colour is seen over it — Ahmad, 24 Dec 2026)
                 : ofTopic(w.ayah) ?? (pressed ? tint : null));
         if (shade == null) continue;
         // (the word open or under a finger has round corners)
