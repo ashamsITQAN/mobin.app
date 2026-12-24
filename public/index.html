@@ -3068,7 +3068,7 @@ async function tjData(n) {
 }
 function tjMeta() {
   return tjMetaP || (tjMetaP = getJSON("data/tajweed-rules.json").then((m) => {
-    const cats = m.cats.filter((c) => TJ_COL[c[0]]).map(([id, name, topic]) => ({ id, name, topic, t: TJ_TOPICS.indexOf(topic) })), byCat = Object.fromEntries(cats.map((c) => [c.id, c]));
+    const cats = m.cats.filter((c) => TJ_COL[c[0]]).map(([id, name, topic]) => ({ id, name, topic, t: TJ_TOPICS.indexOf(topic), w: TJ_TOPICS.indexOf(topic) * 2 + (id === "madd-tabee" ? 1 : 0) }))   /* w decides the colour of a character under several hukums: the topic first; and among the madds the natural madd gives way to any other (a madd lengthened for a hamz or a sukoon stands on a natural one, and the source names both on the letter) */, byCat = Object.fromEntries(cats.map((c) => [c.id, c]));
     const all = m.hukums.map(([id, name, cat]) => ({ id, name, cat, c: byCat[cat] })), hukums = all.filter((h) => h.c);
     const topics = TJ_TOPICS.map((id) => { const t = m.topics.find((x) => x[0] === id); return t && { id, name: t[1] }; }).filter(Boolean);
     return { cats, byCat, all, hukums, byHukum: Object.fromEntries(hukums.map((h) => [h.id, h])), topics };
@@ -3093,7 +3093,7 @@ function tjApply(root, { m, sc, rows }) {
     if (!g) continue;
     const at = {};
     if (sc) chars.forEach(([a, b, c]) => { for (let i = a; i <= b; i++) at[i] = "x" + c; });   // a scheme's draw: the characters a..b in its class c
-    else chars.forEach(([i, ...hs]) => { let best = null; hs.forEach((x) => { const h = m.all[x]; if (h && h.c && sel[h.id] && (!best || h.c.t < best.t)) best = h.c; }); if (best) at[i] = best.id; });
+    else chars.forEach(([i, ...hs]) => { let best = null; hs.forEach((x) => { const h = m.all[x]; if (h && h.c && sel[h.id] && (!best || h.c.w < best.w)) best = h.c; }); if (best) at[i] = best.id; });
     if (!Object.keys(at).length) continue;
     g.querySelectorAll("path").forEach((p) => { const i = p.dataset.at ?? (p.closest("g.letter") || {}).dataset?.at, c = i != null && at[i]; if (c) p.dataset.tj = c; });
   }
@@ -3140,7 +3140,7 @@ async function tajweedCard(p, key, el) {
     const h = document.createElement("h4"); h.className = "tj-h"; h.textContent = sc ? `كل أحكام التجويد في ${what}` : `أحكام التجويد في ${what}، بألوانها في صفحة المصحف`;
     if (sc) h.style.marginTop = "12px";
     el.append(h, ul);
-    const note = sc ? para(`«${sc.name}» يلوّن بعض هذه الأحكام لا كلها، وقد يجمع عدة أحكام في لون واحد.`) : para(wmark === "tj" ? "الحرف الذي يجتمع عليه أكثر من حكم يأخذ لون أولها في هذا الترتيب: المد، ثم القلقلة، ثم النون الساكنة والتنوين، ثم الميم الساكنة، ثم المشددتان." : "تلوين التجويد في صفحة المصحف مطفأ الآن. شغّله من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات» ← «التجويد».");
+    const note = sc ? para(`«${sc.name}» يلوّن بعض هذه الأحكام لا كلها، وقد يجمع عدة أحكام في لون واحد.`) : para(wmark === "tj" ? "الحرف الذي يجتمع عليه أكثر من حكم يأخذ لون أولها في هذا الترتيب: المد، ثم القلقلة، ثم النون الساكنة والتنوين، ثم الميم الساكنة، ثم المشددتان. وإذا اجتمع على الحرف المد الطبيعي ومدّ آخر أخذ لون الآخر." : "تلوين التجويد في صفحة المصحف مطفأ الآن. شغّله من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات» ← «التجويد».");
     note.className = "note"; el.append(note);
   }
   const go = document.createElement("button"); go.type = "button"; go.className = "btn"; go.style.cssText = "width:auto;margin-top:8px"; go.textContent = sc ? "اختيار طريقة التلوين" : "اختيار الأحكام الملوّنة";
