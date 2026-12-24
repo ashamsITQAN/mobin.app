@@ -540,5 +540,51 @@ void main() {
       // with no connection and no copy, the reading fails
       await expectLater(SiteFiles(dir, fetch: (url) => throw const SocketException('no connection')).read('content/z/001.json'), throwsA(isA<SocketException>()));
     });
+
+    test('a file that came with the app is shown from that copy first, and brought from the site behind', () async {
+      final dir = Directory.systemTemp.createTempSync('mobin-seed'), fetched = <String>[];
+      addTearDown(() => dir.deleteSync(recursive: true));
+      Future<String?> seed(String path) async => path == 'data/waqf.json' ? '{"s":"carried"}' : null;
+      Future<String> fetch(String url) async {
+        fetched.add(url);
+        return '{"s":"site"}';
+      }
+
+      // with no connection, from the first opening
+      expect(await SiteFiles(dir, seed: seed, fetch: (url) => throw const SocketException('no connection')).read('data/waqf.json'), '{"s":"carried"}');
+      expect(File('${dir.path}/data/waqf.json').existsSync(), isFalse);
+
+      // with one: the copy that came with the app at once, the site's kept behind for the next time
+      final files = SiteFiles(dir, seed: seed, fetch: fetch);
+      expect(await files.read('data/waqf.json'), '{"s":"carried"}');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(fetched, ['https://mobin.app/data/waqf.json']);
+      expect(await files.read('data/waqf.json'), '{"s":"site"}');
+
+      // a file the app does not carry is read from the site as before; the moments of words always are
+      expect(await files.read('content/x/003.json'), '{"s":"site"}');
+      Future<String?> all(String path) async => '{"s":"carried"}';
+      expect(await SiteFiles(dir, seed: all, fetch: fetch).read('timings/11/001.json'), '{"s":"site"}');
+      // nowhere to keep anything: still the copy that came with the app
+      expect(await SiteFiles(null, seed: seed, fetch: fetch).read('data/waqf.json'), '{"s":"carried"}');
+    });
+
+    // (the files are put in assets/seed by tool/seed.py, from the site; a checkout that has not run it carries none)
+    testWidgets('what colours the page is in the app\'s own bundle', (tester) async {
+      expect(await tester.runAsync(() => SiteFiles.carried('content/no-such-service/001.json')), isNull);
+      for (final path in const [
+        'data/waqf.json',
+        'data/mutashabihat.json',
+        'data/qiraat.json',
+        'data/tajweed-rules.json',
+        'data/tajweed-schemes.json',
+        'content/tajweed/604.json',
+        'content/tajweed-schemes/001.json',
+      ]) {
+        final text = await tester.runAsync(() => SiteFiles.carried(path));
+        expect(text, isNotNull, reason: path);
+        expect(jsonDecode(text!), isNotNull, reason: path);
+      }
+    }, skip: !File('assets/seed/data~waqf.json').existsSync());
   });
 }

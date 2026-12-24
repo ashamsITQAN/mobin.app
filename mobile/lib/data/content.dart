@@ -317,12 +317,30 @@ class ContentSource {
 /// is opened; the recitations' moments of words (timings/ and data/timings.json) are asked of the site first, once
 /// each time the app is opened, and the kept copy is shown only when the site does not answer: what Fanar is given
 /// reaches the app as soon as the site has it (Ahmad, 22 Dec 2026: «أريد التحديث أولا بأول»).
+///
+/// What colours the words of the page (the guide of stopping, the phrases that recur, the readings, the ghareeb and the
+/// colours of tajweed) also comes with the app, as the site had it on the day the app was built ([seed], put there by
+/// tool/seed.py), so the colours show from the first opening and with no connection (Ahmad, 24 Dec 2026: «لماذا لا
+/// تكون مع النسخة التي تنزل من المتجر مباشرة؟»). A file the device has not read yet is shown from that copy at once
+/// and brought from the site behind, for the next time; once kept, it is treated as any kept file.
 class SiteFiles {
-  SiteFiles(this.dir, {this.fresh = const Duration(days: 7), Future<String> Function(String url)? fetch, DateTime? opened}) : opened = opened ?? DateTime.now() {
+  SiteFiles(this.dir, {this.fresh = const Duration(days: 7), Future<String> Function(String url)? fetch, DateTime? opened, this.seed}) : opened = opened ?? DateTime.now() {
     _fetch = fetch ?? _get;
   }
   final Directory? dir;
   final Duration fresh;
+
+  /// The copy of a file of the site that came with the app, or null when the app carries none of it.
+  final Future<String?> Function(String path)? seed;
+
+  /// The app's own bundle as [seed]: "content/tajweed/003.json" is the asset assets/seed/content~tajweed~003.json.
+  static Future<String?> carried(String path) async {
+    try {
+      return await rootBundle.loadString('assets/seed/${path.replaceAll('/', '~')}', cache: false);
+    } catch (_) {
+      return null; // (not a file the app carries)
+    }
+  }
 
   /// When the app was opened: a copy kept before it is looked at again.
   final DateTime opened;
@@ -348,14 +366,25 @@ class SiteFiles {
           return text; // (no connection, or not a file of the site's: the copy kept)
         }
       }
-      if ((path.startsWith('data/') ? at.isBefore(opened) : DateTime.now().difference(at) > fresh) && _busy.add(path)) {
-        unawaited(_fetch(site + path).then((t) => _keep(kept, t)).catchError((_) {}).whenComplete(() => _busy.remove(path)));
-      }
+      if (path.startsWith('data/') ? at.isBefore(opened) : DateTime.now().difference(at) > fresh) _behind(path, kept);
       return text;
+    }
+    if (!outside && seed != null && !_timings(path)) {
+      final first = await seed!(path);
+      if (first != null) {
+        if (kept != null) _behind(path, kept);
+        return first;
+      }
     }
     final text = await _fetch(outside ? path : site + path);
     if (kept != null) await _keep(kept, text).catchError((_) {});
     return text;
+  }
+
+  /// Brings a file from the site into its place on the device without being waited for; a failure leaves what there is.
+  void _behind(String path, File kept) {
+    if (!_busy.add(path)) return;
+    unawaited(Future.sync(() => _fetch(site + path)).then((t) => _keep(kept, t)).catchError((_) {}).whenComplete(() => _busy.remove(path)));
   }
 
   /// A file of the site as it is now, not kept (a page of the 1405 print: the page itself is kept, made into the app's own).

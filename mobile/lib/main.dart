@@ -42,7 +42,7 @@ Future<void> main() async {
   } catch (_) {
     // (nowhere to keep it: it is read from the site each time)
   }
-  final site = SiteFiles(kept);
+  final site = SiteFiles(kept, seed: SiteFiles.carried);
   // «دون اتصال»: what the reader chose to keep, brought up to date with its sources after each start
   final offline = Offline(kept, site.fetchNow);
   // and the recitations brought to the phone to be heard with no connection
