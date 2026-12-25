@@ -140,6 +140,11 @@ body.spine .page.blank::after{display:none}
 :root{--bk-table:#a8927b;--bk-edge:#c4b398;--bk-leaf:#f3ecdc;--bk-paper:#fffdf6}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bk-table:#3a2f25;--bk-edge:#56635e;--bk-leaf:#222c2a;--bk-paper:#171f1d}}
 :root[data-theme="dark"]{--bk-table:#3a2f25;--bk-edge:#56635e;--bk-leaf:#222c2a;--bk-paper:#171f1d}
+/* The book's own colours wherever «شكل الكتاب» shows a page: its paper, the edges of its leaves and the table under it are the
+   same whether one page stands upright or two lie side by side (Ahmad, 26 Dec 2026, with two pictures: «شوف الفرق في الألوان
+   بين الوضع الرأسي والأفقي»: the two pages had kept the app's plain paper and ground). */
+body.spine #stage,body.spine .flip-layer{--paper:var(--bk-paper);--line:var(--bk-edge)}
+body.spine #stage{background:var(--bk-table)}
 body.spine.fit.one{background:linear-gradient(var(--bg) 0 50%,var(--bk-table) 50%)}body.spine.fit.one.full{background:var(--bk-table)}
 body.spine.fit.one #stage,body.spine.fit.one.full #stage{background:var(--bk-table);padding:9px 0 max(0px,calc(9px - env(safe-area-inset-bottom,0px)))}
 body.spine.fit.one.full #stage{padding-top:max(0px,calc(9px - env(safe-area-inset-top,0px)))}
@@ -7130,6 +7135,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 51, d: "٢٦ ديسمبر ٢٠٢٦", items: [
+    ["ألوان شكل الكتاب واحدة", "ورق «شكل الكتاب» وحافة أوراقه والطاولة تحته صارت بالألوان نفسها في الصفحة الواحدة القائمة وفي الصفحتين المتقابلتين."],
+  ] },
   { n: 50, d: "٢٦ ديسمبر ٢٠٢٦", items: [
     ["شكل الكتاب للصفحة الواحدة", "إذا شغّلت «شكل الكتاب» من الإعدادات ← «عرض المصحف» والجوال قائم، صارت الصفحة ورقة داخل حدّ، بزوايا مستديرة وحافة أوراق عند طرفها، والتظليل نحو الكعب من أعلاها إلى أسفلها. الشريط العلوي كما هو، ويختفي في ملء الشاشة."],
   ] },
