@@ -2741,7 +2741,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     number: _page,
                                     meta: meta,
                                     source: widget.source,
-                                    colors: c,
+                                    colors: leafOn ? c.book : c,
                                     side: 4,
                                     top: top,
                                     bottom: bottom,
@@ -2775,7 +2775,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                           key: _leafLayer,
                           child: ValueListenableBuilder<Leaf?>(
                             valueListenable: leaf,
-                            builder: (context, l, _) => l == null ? const SizedBox.shrink() : LeafLayer(leaf: l, paper: c.paper),
+                            builder: (context, l, _) => l == null ? const SizedBox.shrink() : LeafLayer(leaf: l, paper: spine ? c.leafPaper : c.paper),
                           ),
                         ),
                       ),
@@ -3650,7 +3650,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       number: n,
       meta: widget.meta,
       source: widget.source,
-      colors: c,
+      colors: spine ? c.book : c, // («شكل الكتاب»: the book's paper and leaf edges)
       artHeight: art,
       spine: spine && !bare,
       joined: joined,
@@ -3704,7 +3704,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     return Padding(
       padding: EdgeInsets.only(top: top, bottom: foot),
       child: ColoredBox(
-        color: bare ? c.paper : c.bg,
+        // («شكل الكتاب»: the pages lie on the table, as the one upright page does)
+        color: bare ? (spine ? c.leafPaper : c.paper) : (spine ? c.table : c.bg),
         child: SingleChildScrollView(
           // (a page turned starts at its top, also a printed page taller than the screen, held sideways: Ahmad, 19 Dec)
           key: ValueKey('stage-scroll-$_start'),
