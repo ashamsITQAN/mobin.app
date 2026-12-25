@@ -1310,6 +1310,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     </div>
   </div>
   <div class="sh-body" id="set-news" hidden>
+    <section class="nw-day" id="news-about"><h4>حول التطبيق</h4><div class="news-one"><b>مبين – القرآن الكريم</b><p id="about-line">نسخة الموقع</p></div></section>
     <p class="note" style="margin:0 0 10px">ما أُضيف إلى التطبيق، الأحدث أولًا.</p>
     <div id="news-all"></div>
   </div>
@@ -7112,6 +7113,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 49, d: "٢٥ ديسمبر ٢٠٢٦", items: [
+    ["حول التطبيق ورقم الإصدار", "في الإعدادات ← «جديد التطبيق» صار في أوله «حول التطبيق»، وفيه رقم الإصدار الذي بين يديك، لتعرف أي نسخة عندك."],
+  ] },
   { n: 48, d: "٢٥ ديسمبر ٢٠٢٦", items: [
     ["تسجيلات الختمة الصوتية في الختمة نفسها", "صار بإمكانك الاستماع إلى ما سجّلته من ختمتك الصوتية من «مساحتي» ← «الختمة» ← «صوتية»: قائمة بتسجيلاتك كلها بترتيب المصحف، وتحت كل سورة تسجيلاتها، وفي خطة الختمة تسجيلات كل ورد. شغّل تسجيلًا فيتبعه ما بعده وحده. وكانت تُسمع من «الجلسات» فقط."],
   ] },
@@ -7305,6 +7309,9 @@ $("#news-open").addEventListener("click", () => { setSec = "news"; paintSettings
 // the settings' section «جديد التطبيق» (Ahmad: «قسم لأخبار التطبيق توضع فيه الإضافات تاريخيًّا»): every item of NEWS under its date
 function paintNewsAll() {
   store.set("news", String(NEWS[0].n));
+  // «حول التطبيق» (Ahmad, 25 Dec 2026: «أريد أن يكون هناك في جديد التطبيق حول التطبيق ويوضع فيه رقم الإصدار»): the number of the
+  // last addition, and beside it the build the page was made from, so a reader can say which copy is in front of them
+  $("#about-line").textContent = `نسخة الموقع · رقم الإصدار: ${ar(NEWS[0].n)}` + (BUILD.startsWith("__") ? "" : ` (${BUILD})`);
   const days = [];
   NEWS.forEach((x) => { let g = days.find((d) => d.d === x.d); if (!g) days.push((g = { d: x.d, items: [] })); g.items.push(...x.items); });
   $("#news-all").replaceChildren(...days.map((g) => {
