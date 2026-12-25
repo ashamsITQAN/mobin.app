@@ -47,6 +47,13 @@ class MobinColors {
   /// for the common kinds of colour blindness), and the bar before a subject's first word.
   final Color topicA, topicB, topicBar;
 
+  /// «شكل الكتاب», one page held upright: the table the leaf lies on, the leaf's own paper, and past its outer edge the
+  /// edges of the leaves under it with the paper between them (the web app's --bk-table, --bk-paper, --bk-edge, --bk-leaf).
+  Color get table => dark ? const Color(0xFF3A2F25) : const Color(0xFFA8927B);
+  Color get leafPaper => dark ? const Color(0xFF171F1D) : const Color(0xFFFFFDF6);
+  Color get leafEdge => dark ? const Color(0xFF56635E) : const Color(0xFFC4B398);
+  Color get leafUnder => dark ? const Color(0xFF222C2A) : const Color(0xFFF3ECDC);
+
   /// The surah and juz at the head of a page: color-mix(in srgb, ink 60%, muted).
   Color get headInk => Color.lerp(muted, ink, 0.6)!;
 

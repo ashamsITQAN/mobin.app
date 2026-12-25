@@ -325,7 +325,7 @@ void main() {
     expect(asked, [false]);
   });
 
-  testWidgets('«شكل الكتاب» shades the screen\'s edge toward the spine: the left of a right-hand page, the right of a left-hand one', (tester) async {
+  testWidgets('«شكل الكتاب» shades the leaf toward the spine: the left of a right-hand page, the right of a left-hand one', (tester) async {
     await open(tester);
     expect(key('spine'), findsNothing);
     await press(tester, 'opt-book');
@@ -333,7 +333,7 @@ void main() {
     await tester.pumpAndSettle();
     var r = tester.getRect(key('spine'));
     expect(r.left, 0); // page 3 is a right-hand page
-    expect(r.width, closeTo(390 * .09, .01));
+    expect(r.width, closeTo(377 * .1, .01)); // (a tenth of the leaf, which stops 13 short of the screen's other edge)
     reader(tester).go(-1);
     await tester.pumpAndSettle();
     expect(reader(tester).page, 2);

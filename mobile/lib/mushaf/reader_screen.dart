@@ -2606,7 +2606,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       reciting: _reciting,
       frame: _frame,
     );
-    final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
+    final safe = MediaQuery.viewPaddingOf(context), safeBottom = safe.bottom;
     // (past 700 points the search stands in the bar; «علاماتي» floats above it only where the bar cannot hold it)
     final wide = TopBar.findInBar(MediaQuery.sizeOf(context)), marksFloat = !TopBar.marksInBar(MediaQuery.sizeOf(context));
     return PopScope(
@@ -2665,6 +2665,12 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                   child: Stack(
                     key: _stageKey,
                     children: [
+                      // «شكل الكتاب», one upright page: the table the leaf lies on
+                      if (spine && !boxed)
+                        Positioned.fill(
+                          key: const ValueKey('table'),
+                          child: ColoredBox(color: c.table),
+                        ),
                       // The page has the whole screen under it, less the room the bar takes; and that room opens and closes
                       // smoothly, the page being set out anew at every step (its lines draw apart or together: nothing is
                       // stretched). Its foot is the fixed point: the page's number and the gold line above it are placed
@@ -2714,14 +2720,20 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   _stageWidth = stage.maxWidth;
                                   if (boxed) return _boxedStage(stage, c);
                                   final barRoom = _barRoom, foot = _foot, rest = stage.maxHeight - foot;
+                                  // «شكل الكتاب»: the page is a leaf in a frame, the table showing 9 above and below it, less
+                                  // what the phone already keeps there for itself (its gestures at the foot; its clock at the
+                                  // top, where the bar stands between the two until full screen takes the bar away)
+                                  final leafOn = spine, barHeight = _barHeight;
+                                  final frameFull = leafOn ? math.max(0.0, 9 - safe.top) : 0.0, frameBottom = leafOn ? math.max(0.0, 9 - safe.bottom) : 0.0;
+                                  final frameTop = leafOn ? frameFull + (9 - frameFull) * (barHeight > 0 ? (barRoom / barHeight).clamp(0.0, 1.0) : 0) : 0.0;
                                   // (the page's sides of 4 and the drawing's of 3: the head grows with the drawn name, as [PageShell] sets it)
-                                  final headH = widget.source.drawsNames ? fitHead(stage.maxWidth - 2 * 4 - 6) : headHeight;
+                                  final headH = widget.source.drawsNames ? fitHead(stage.maxWidth - (leafOn ? PageShell.leafOuter : 2 * 4) - 6) : headHeight;
                                   final atRest = !_footFit.isAnimating && !_refit.isAnimating && (foot - foot.roundToDouble()).abs() > .01; // (a bar of a broken height, come to rest)
                                   final whole = atRest ? rest.roundToDouble() - headH - footHeight - 2 + foot : (stage.maxHeight - headH - footHeight - 2).roundToDouble();
-                                  final spare = (stage.maxHeight - headH - footHeight - whole) / 2, room = whole - barRoom - foot;
+                                  final spare = (stage.maxHeight - headH - footHeight - whole) / 2, room = whole - barRoom - foot - frameTop - frameBottom;
                                   final dots = MediaQuery.devicePixelRatioOf(context);
-                                  final top = atRest ? ((barRoom + spare) * dots).roundToDouble() / dots : barRoom + spare;
-                                  final bottom = atRest ? stage.maxHeight - top - headH - footHeight - room : spare + foot;
+                                  final top = atRest ? ((barRoom + spare + frameTop) * dots).roundToDouble() / dots : barRoom + spare + frameTop;
+                                  final bottom = atRest ? stage.maxHeight - top - headH - footHeight - room : spare + foot + frameBottom;
                                   _shellTop = top;
                                   _shellBottom = bottom;
                                   return PageShell(
@@ -2734,7 +2746,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     top: top,
                                     bottom: bottom,
                                     room: room,
-                                    headShift: atRest ? (barRoom + spare + 1.5).roundToDouble() - 2 - top : 0,
+                                    leaf: leafOn,
+                                    headShift: atRest ? (barRoom + spare + frameTop + 1.5).roundToDouble() - 2 - top : 0,
                                     lit: _lit(),
                                     face: _face,
                                     marked: _marked(_page),
@@ -2766,30 +2779,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                           ),
                         ),
                       ),
-                      // «شكل الكتاب»: the page darkens toward the spine, as an open book does. On a phone the shade lies
-                      // on the screen's own edge (9 in the hundred of its width), on the left of a right-hand page and on
-                      // the right of a left-hand one.
-                      if (spine && !boxed)
-                        Positioned(
-                          key: const ValueKey('spine'),
-                          top: 0,
-                          bottom: 0,
-                          left: _page.isOdd ? 0 : null,
-                          right: _page.isOdd ? null : 0,
-                          width: stage.maxWidth * .09,
-                          child: IgnorePointer(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: _page.isOdd ? Alignment.centerLeft : Alignment.centerRight,
-                                  end: _page.isOdd ? Alignment.centerRight : Alignment.centerLeft,
-                                  colors: const [Color.fromRGBO(0, 0, 0, .22), Color.fromRGBO(0, 0, 0, .07), Color.fromRGBO(0, 0, 0, 0)],
-                                  stops: const [0, .3, 1],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+                      // («شكل الكتاب» on one upright page: the shade toward the spine lies on the leaf itself, in [PageShell])
                       // The player's bar at the foot while a recitation goes, on the app's ground colour: it rises into
                       // its place as the page draws up to give it room.
                       if (_playing)
@@ -3552,7 +3542,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
               },
             ),
           ),
-        ),
+          // «شكل الكتاب», one upright page: the room the phone keeps for itself at the foot is part of the table the leaf
+          // lies on, and so is the room at the top once full screen has taken the bar away
+        ).onTable(spine && !_isBoxed ? c.table : null, foot: safe.bottom, top: _full ? safe.top : 0),
       ),
     );
   }
@@ -3599,7 +3591,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         for (final t in placeTabs(onPage, h))
           Positioned(
             top: _shellTop + t.y - 25,
-            left: right ? stage.maxWidth - 4 + x + 14 : 4 + x - 14 - 50,
+            left: right ? stage.maxWidth - (spine ? PageShell.leafOuter : 4) + x + 14 : (spine ? PageShell.leafOuter : 4) + x - 14 - 50,
             child: MarginSquare(tab: t, colors: c),
           ),
       ],
@@ -3847,4 +3839,34 @@ class _SearchButton extends StatelessWidget {
       ),
     );
   }
+}
+
+extension on Widget {
+  /// This over strips of the table's colour at the foot and the top of the screen, [foot] and [top] high (nothing under
+  /// it where [table] is null).
+  Widget onTable(Color? table, {required double foot, required double top}) => table == null
+      ? this
+      : Stack(
+          children: [
+            if (foot > 0)
+              Positioned(
+                key: const ValueKey('table-foot'),
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: foot,
+                child: ColoredBox(color: table),
+              ),
+            if (top > 0)
+              Positioned(
+                key: const ValueKey('table-top'),
+                left: 0,
+                right: 0,
+                top: 0,
+                height: top,
+                child: ColoredBox(color: table),
+              ),
+            Positioned.fill(child: this),
+          ],
+        );
 }
