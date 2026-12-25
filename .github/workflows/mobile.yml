@@ -51,6 +51,7 @@ jobs:
           MOBIN_ID_SUFFIX: .preview
           MOBIN_APP_NAME: "مبين (تجربة)"
         # (x64 too, so the same file runs on a computer's emulator, a tablet emulator or Appetize; recitation needs a phone)
-        run: flutter build apk --release --target-platform android-arm64,android-arm,android-x64 --dart-define-from-file=quranlab.json
+        # (the run's number as the build's, so «حول التطبيق» tells one trial from the next)
+        run: flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" --target-platform android-arm64,android-arm,android-x64 --dart-define-from-file=quranlab.json
       - uses: actions/upload-artifact@v4
         with: { name: mobin-android-preview, path: mobile/build/app/outputs/flutter-apk/app-release.apk, retention-days: 30 }

@@ -130,7 +130,8 @@ void main() {
     });
 
     testWidgets('one thing to a page, «تم» on the last; then counted as seen', (tester) async {
-      await pumpApp(tester, page: 3, more: {...quiet, 'iqra-news': '42'});
+      await pumpApp(tester, page: 3, more: {...quiet, 'iqra-news': '${newsTop - 3}'});
+      expect(newsSince(newsTop - 3), hasLength(3)); // (three things since then)
       final r = reader(tester);
       r.showNews();
       await settle(tester);
@@ -150,8 +151,20 @@ void main() {
       expect(newsSince(0, all: true).length, greaterThan(50));
     });
 
+    testWidgets('«حول التطبيق» at the head of «جديد التطبيق» says the app\'s number', (tester) async {
+      expect(versionWords('1.0.0', '103', 'mobin.app'), '١.٠.٠ (١٠٣)');
+      expect(versionWords('0.1.0', '57', 'mobin.app.preview'), '٠.١.٠ (٥٧) · نسخة تجريبية');
+      await pumpApp(tester, page: 3, more: quiet, version: versionWords('1.0.0', '103', 'mobin.app'));
+      reader(tester).setSettings(true);
+      await settle(tester);
+      tester.widget<SettingsSheet>(find.byType(SettingsSheet)).onTab(SettingsTab.news);
+      await settle(tester);
+      final said = [for (final e in find.descendant(of: find.byKey(const ValueKey('news-about')), matching: find.byType(ExactText)).evaluate()) (e.widget as ExactText).text];
+      expect(said, ['حول التطبيق', 'مبين – القرآن الكريم', 'نسخة الجوال · رقم الإصدار: ١.٠.٠ (١٠٣)']);
+    });
+
     testWidgets('set-news', (tester) async {
-      await pumpApp(tester, page: 3, more: quiet);
+      await pumpApp(tester, page: 3, more: quiet, version: versionWords('1.0.0', '104', 'mobin.app'));
       reader(tester).setSettings(true);
       await settle(tester);
       tester.widget<SettingsSheet>(find.byType(SettingsSheet)).onTab(SettingsTab.news);
@@ -262,8 +275,8 @@ void main() {
   });
 
   test('the news is the site\'s, word for word', () {
-    expect(newsTop, 44);
-    expect(newsDays().first.$1, '٢٢ ديسمبر ٢٠٢٦');
+    expect(newsTop, 49);
+    expect(newsDays().first.$1, '٢٥ ديسمبر ٢٠٢٦');
     expect(welcomePages, hasLength(7));
   });
 }
