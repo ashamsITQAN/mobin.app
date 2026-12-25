@@ -20,7 +20,9 @@ import 'sync/quran_id.dart';
 import 'data/store.dart';
 import 'mushaf/page_source.dart';
 import 'mushaf/reader_screen.dart';
+import 'mushaf/page_data.dart';
 import 'ui/colors.dart';
+import 'ui/splash.dart';
 
 class MobinApp extends StatefulWidget {
   const MobinApp({
@@ -52,7 +54,12 @@ class MobinApp extends StatefulWidget {
     this.greet = false,
     this.openLink,
     this.reboot,
+    this.opening,
   });
+
+  /// The opening screen (the logo and the line «قد جاءكم من الله نور وكتاب مبين») when the app opens: what reads page 110
+  /// of the app's own mushaf for its line. The phone's own app gives it once; the tests give none, and see none.
+  final Future<MushafPage> Function()? opening;
 
   /// Starts the app again from its entry (the mushaf chosen is another print: its index and pages are read anew); the
   /// tests give none, and the app then starts again over what it has.
@@ -113,6 +120,9 @@ class _MobinAppState extends State<MobinApp> {
   /// "auto" follows the device; the bar's button chooses the other of what is shown, as in the web app.
   late String _theme = widget.store.get('theme', 'auto');
 
+  /// The opening screen stands over the app until it ends.
+  late bool _opening = widget.opening != null;
+
   /// Counts the starts again (a backup brought back settings: the web app reloads its page).
   int _start = 0;
   void _restart() {
@@ -170,7 +180,17 @@ class _MobinAppState extends State<MobinApp> {
               data: TextSelectionThemeData(cursorColor: colors.ink, selectionColor: colors.tintStrong, selectionHandleColor: colors.accent),
               child: DefaultTextStyle(
                 style: TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 15, color: colors.ink),
-                child: child!,
+                child: _opening
+                    ? Stack(
+                        textDirection: TextDirection.rtl,
+                        children: [
+                          child!,
+                          Positioned.fill(
+                            child: SplashScreen(page: widget.opening!, onDone: () => setState(() => _opening = false)),
+                          ),
+                        ],
+                      )
+                    : child!,
               ),
             ),
           ),

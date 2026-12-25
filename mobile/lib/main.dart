@@ -58,6 +58,7 @@ Future<void> main() async {
   final ear = QuranLabEar(), mic = PhoneMic(), reminders = PhoneReminders(), files = PhoneFiles(), sender = PhoneSender(), google = PhoneGoogle();
 
   // Started again when the mushaf chosen is another print (the web app reloads its page).
+  var opened = false;
   Future<void> start() async {
     // the 1405 print: its own index, read from the site (without it, the current print, as the web app does)
     var meta = printed;
@@ -109,10 +110,13 @@ Future<void> main() async {
         google: google,
         // the welcome round on a first visit, what is new on a later one; the site's pages in the phone's browser
         greet: true,
+        // the opening screen, once: not again when the app starts over for another print of the mushaf
+        opening: opened ? null : () => PageSource().page(110),
         openLink: (u) => unawaited(launchUrl(u, mode: LaunchMode.externalApplication)),
         reboot: () => unawaited(start()),
       ),
     );
+    opened = true;
     Timer(const Duration(seconds: 6), () async {
       final have = await content.surahHave();
       await offline.sync(projects, old: edition != null, have: (s) => have[s]);
