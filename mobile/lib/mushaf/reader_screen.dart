@@ -111,6 +111,7 @@ class ReaderScreen extends StatefulWidget {
     this.onRestart,
     this.greet = false,
     this.openLink,
+    this.version,
   });
   final Meta meta;
   final PageSource source;
@@ -174,6 +175,9 @@ class ReaderScreen extends StatefulWidget {
 
   /// Opens a page of the site in the phone's browser (none: nothing opens).
   final void Function(Uri)? openLink;
+
+  /// The app's number for «حول التطبيق» in the settings.
+  final String? version;
 
   @override
   State<ReaderScreen> createState() => ReaderScreenState();
@@ -3063,6 +3067,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   web: _web,
                                   page: _page,
                                   openLink: widget.openLink,
+                                  version: widget.version,
                                   projects: widget.projects,
                                   offline: widget.offline,
                                   kept: widget.kept,

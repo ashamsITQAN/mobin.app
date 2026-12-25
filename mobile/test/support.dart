@@ -128,6 +128,7 @@ Future<void> pumpApp(
   KeptRecitations? kept,
   Future<MushafPage> Function()? opening,
   bool settle = true,
+  String? version,
 }) async {
   tester.view.devicePixelRatio = pixelRatio;
   tester.view.physicalSize = size * pixelRatio;
@@ -165,6 +166,7 @@ Future<void> pumpApp(
       offline: offline,
       kept: kept,
       opening: opening,
+      version: version,
     ),
   );
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200))); // the icons are read off the frame

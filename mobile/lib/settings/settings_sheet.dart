@@ -91,6 +91,7 @@ class SettingsSheet extends StatefulWidget {
     this.web,
     this.page = 1,
     this.openLink,
+    this.version,
     this.projects,
     this.offline,
     this.kept,
@@ -114,6 +115,9 @@ class SettingsSheet extends StatefulWidget {
   final http.Client? web;
   final int page;
   final void Function(Uri)? openLink;
+
+  /// The app's number, said under «حول التطبيق» at the head of «جديد التطبيق».
+  final String? version;
 
   /// Where a backup file is saved and read from (none: those buttons wait).
   final Files? files;
@@ -1605,7 +1609,7 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
       SettingsTab.recite => _recite(),
       SettingsTab.mine => _mine(),
       SettingsTab.content when widget.projects != null => _content(),
-      SettingsTab.news => newsSection(c),
+      SettingsTab.news => newsSection(c, version: widget.version),
       SettingsTab.contact when widget.web != null => [
         ContactForm(
           colors: c,

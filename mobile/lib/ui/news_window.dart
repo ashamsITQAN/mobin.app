@@ -153,10 +153,34 @@ class NewsWindow extends StatelessWidget {
   }
 }
 
-/// The settings' «جديد التطبيق»: a word on what it is, then every day with what it added.
-List<Widget> newsSection(MobinColors c) {
+/// «حول التطبيق»: which app this is and its number, so a reader can say which one is on the phone (Ahmad, 25 Dec 2026:
+/// «أريد أن يكون هناك في جديد التطبيق حول التطبيق ويوضع فيه رقم الإصدار»).
+String aboutLine(String? version) => version == null || version.isEmpty ? 'نسخة الجوال' : 'نسخة الجوال · رقم الإصدار: $version';
+
+/// «١.٠.٠ (١٠٣)» from the phone's own report of the app, and «نسخة تجريبية» after it in a trial build.
+String versionWords(String name, String build, String package) => '${ar(name)}${build.isEmpty ? '' : ' (${ar(build)})'}${package.endsWith('.preview') ? ' · نسخة تجريبية' : ''}';
+
+/// The settings' «جديد التطبيق»: about the app and its number, a word on what follows, then every day with what it added.
+List<Widget> newsSection(MobinColors c, {String? version}) {
   final ui = TextStyle(fontFamily: windowFace, color: c.ink, fontWeight: FontWeight.w400);
   return [
+    Padding(
+      key: const ValueKey('news-about'),
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ExactText(
+            'حول التطبيق',
+            style: ui.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: c.muted),
+            lineHeight: 19,
+            onPoint: true,
+          ),
+          const SizedBox(height: 6),
+          NewsCard(colors: c, title: 'مبين – القرآن الكريم', text: aboutLine(version)),
+        ],
+      ),
+    ),
     Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: ExactText('ما أُضيف إلى التطبيق، الأحدث أولًا.', style: ui.copyWith(fontSize: 12, color: c.muted), lineHeight: 18),

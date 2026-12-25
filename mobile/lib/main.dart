@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -27,6 +28,7 @@ import 'recite/quranlab_ear.dart';
 import 'sync/drive.dart';
 import 'share/share_window.dart' show PhoneSender;
 import 'sync/files.dart';
+import 'ui/news_window.dart' show versionWords;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -58,6 +60,14 @@ Future<void> main() async {
   final ear = QuranLabEar(), mic = PhoneMic(), reminders = PhoneReminders(), files = PhoneFiles(), sender = PhoneSender(), google = PhoneGoogle();
 
   // Started again when the mushaf chosen is another print (the web app reloads its page).
+  // the app's own number, as the phone reports it (for «حول التطبيق»)
+  String? version;
+  try {
+    final info = await PackageInfo.fromPlatform();
+    version = versionWords(info.version, info.buildNumber, info.packageName);
+  } catch (_) {
+    // (not said, then)
+  }
   var opened = false;
   Future<void> start() async {
     // the 1405 print: its own index, read from the site (without it, the current print, as the web app does)
@@ -112,6 +122,7 @@ Future<void> main() async {
         greet: true,
         // the opening screen, once: not again when the app starts over for another print of the mushaf
         opening: opened ? null : () => PageSource().page(110),
+        version: version,
         openLink: (u) => unawaited(launchUrl(u, mode: LaunchMode.externalApplication)),
         reboot: () => unawaited(start()),
       ),

@@ -55,7 +55,12 @@ class MobinApp extends StatefulWidget {
     this.openLink,
     this.reboot,
     this.opening,
+    this.version,
   });
+
+  /// The app's own number for «حول التطبيق» («١.٠.٠ (١٠٣)», and «نسخة تجريبية» after it in a trial build), as the phone
+  /// reports it; the tests give none.
+  final String? version;
 
   /// The opening screen (the logo and the line «قد جاءكم من الله نور وكتاب مبين») when the app opens: what reads page 110
   /// of the app's own mushaf for its line. The phone's own app gives it once; the tests give none, and see none.
@@ -232,6 +237,7 @@ class _MobinAppState extends State<MobinApp> {
               onRestart: _restart,
               greet: widget.greet,
               openLink: widget.openLink,
+              version: widget.version,
               clock: widget.clock,
               ticking: widget.ticking,
             ),
