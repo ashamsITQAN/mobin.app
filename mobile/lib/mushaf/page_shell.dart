@@ -59,6 +59,7 @@ class PageShell extends StatelessWidget {
     required this.top,
     required this.bottom,
     required this.room,
+    this.leaf = false,
     this.headShift = 0,
     this.lit = PageLit.none,
     this.face,
@@ -72,6 +73,16 @@ class PageShell extends StatelessWidget {
   final Meta meta;
   final PageSource source;
   final MobinColors colors;
+
+  /// «شكل الكتاب»: the page is a leaf of a book lying on a table (Ahmad, 26 Dec 2026: «هل يمكن أن يكون تشغيل شكل الكتاب
+  /// هكذا»، «وضع حد للصفحات سيجعل الأمر أكثر جمالا»). The leaf reaches the screen's edge at the spine and stops [leafOuter]
+  /// short of the other, where the edges of the leaves under it show; its outer corners are round; it darkens toward the
+  /// spine over its own height; and no arrow stands beside its number, its shape saying which page of the two it is. The
+  /// table is the reader's to draw: [side] is not used, and [top] and [bottom] say where the leaf begins and ends.
+  final bool leaf;
+
+  /// What of the table shows past a leaf's outer edge (the web app's 13px of the stage's padding).
+  static const leafOuter = 13.0;
 
   /// The page lies in the whole of the space given to it, this far in from its sides, its top and its bottom; [room] is
   /// the height that leaves for its drawing's frame.
@@ -172,20 +183,45 @@ class PageShell extends StatelessWidget {
           builder: (context, box) {
             final page = snap.data;
             // (the head grows only for a drawn name: a written one stands in the 34 points as it always did)
-            final artWidth = box.maxWidth - 2 * side - 6, headH = source.drawsNames ? fitHead(artWidth) : headHeight;
+            // (a leaf: nothing at the spine and [leafOuter] at its other edge, and its drawing 3 further in on that side)
+            final left = leaf ? (right ? 0.0 : leafOuter) : side, rightSide = leaf ? (right ? leafOuter : 0.0) : side;
+            final artLeft = left + (leaf && !right ? 6 : 3), artRight = rightSide + (leaf && right ? 6 : 3);
+            // (the head goes by the page's width less 6, as the web app's does; the drawing by its own)
+            final headWidth = box.maxWidth - left - rightSide - 6, artWidth = box.maxWidth - artLeft - artRight;
+            final headH = source.drawsNames ? fitHead(headWidth) : headHeight;
             final layout = page == null ? null : PageLayout.fit(page, artWidth, room);
             // (the drawing's own room: inside the gold line above and the 7 points clear below)
             final artRoom = Size(artWidth, box.maxHeight - top - headH - bottom - footHeight - 8);
-            final nameH = layout == null || artRoom.height <= 0 ? math.min(headH, nameHigh(artWidth, fit: true)) : nameFit(layout.viewBox, artRoom, headH);
+            final nameH = layout == null || artRoom.height <= 0 ? math.min(headH, nameHigh(headWidth, fit: true)) : nameFit(layout.viewBox, artRoom, headH);
             final surah = surahAt(nameH), writ = source.drawsNames ? headWrit(nameH, 18) : 18.0, juz = juzAt(writ);
             face?.show(page, layout);
             return Stack(
               children: [
+                if (leaf)
+                  Positioned(
+                    key: const ValueKey('leaf'),
+                    top: top,
+                    bottom: bottom,
+                    left: left,
+                    right: rightSide,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.leafPaper,
+                        borderRadius: right ? const BorderRadius.horizontal(right: Radius.circular(15)) : const BorderRadius.horizontal(left: Radius.circular(15)),
+                        // (a soft shadow on the table, then three leaves under this one, the lowest first: each an edge's
+                        // line with a line of paper before it)
+                        boxShadow: [
+                          BoxShadow(color: const Color.fromRGBO(0, 0, 0, .28), offset: Offset(right ? 12 : -12, 3), blurRadius: 7.79),
+                          for (final x in const [9.0, 8.0, 6.0, 5.0, 3.0, 2.0]) BoxShadow(color: x % 3 == 0 ? colors.leafEdge : colors.leafUnder, offset: Offset(right ? x : -x, 0)),
+                        ],
+                      ),
+                    ),
+                  ),
                 Positioned(
                   key: const ValueKey('page-head'),
                   top: top,
-                  left: side,
-                  right: side,
+                  left: left,
+                  right: rightSide,
                   height: headH,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -208,8 +244,8 @@ class PageShell extends StatelessWidget {
                   key: const ValueKey('page-art'),
                   top: top + headH,
                   bottom: bottom + footHeight,
-                  left: side + 3,
-                  right: side + 3,
+                  left: artLeft,
+                  right: artRight,
                   child: Container(
                     padding: const EdgeInsets.only(bottom: 7),
                     decoration: BoxDecoration(
@@ -231,27 +267,49 @@ class PageShell extends StatelessWidget {
                 ),
                 Positioned(
                   bottom: bottom + footHeight,
-                  left: side + 3,
-                  right: side + 3,
+                  left: artLeft,
+                  right: artRight,
                   height: 1,
                   child: ColoredBox(color: colors.mark),
                 ),
                 Positioned(
                   key: const ValueKey('page-foot'),
                   bottom: bottom,
-                  left: side,
-                  right: side,
+                  left: left,
+                  right: rightSide,
                   height: footHeight,
                   child: Center(
                     child: own(
                       GestureDetector(
                         key: const ValueKey('pnum'),
                         onTap: onNumber,
-                        child: _PageNumber(number: number, right: right, colors: colors, open: lit.foot, noted: lit.ground.page(number)),
+                        child: _PageNumber(number: number, right: right, colors: colors, open: lit.foot, noted: lit.ground.page(number), arrow: !leaf),
                       ),
                     ),
                   ),
                 ),
+                // the leaf darkens toward the spine, as an open book does: a tenth of its width, from its top to its foot
+                if (leaf)
+                  Positioned(
+                    key: const ValueKey('spine'),
+                    top: top,
+                    bottom: bottom,
+                    left: right ? 0 : null,
+                    right: right ? null : 0,
+                    width: (box.maxWidth - leafOuter) * .1,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: right ? Alignment.centerLeft : Alignment.centerRight,
+                            end: right ? Alignment.centerRight : Alignment.centerLeft,
+                            colors: const [Color.fromRGBO(0, 0, 0, .22), Color.fromRGBO(0, 0, 0, .07), Color.fromRGBO(0, 0, 0, 0)],
+                            stops: const [0, .3, 1],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             );
           },
@@ -769,8 +827,11 @@ class _RibbonCut extends CustomClipper<Path> {
 /// The number sits in the middle of the foot, and a small arrow beside its box points to the page's own side of the
 /// spread, with the box's shadow falling the same way.
 class _PageNumber extends StatelessWidget {
-  const _PageNumber({required this.number, required this.right, required this.colors, this.open = false, this.noted, this.big = false});
+  const _PageNumber({required this.number, required this.right, required this.colors, this.open = false, this.noted, this.big = false, this.arrow = true});
   final int number;
+
+  /// The small arrow on the number's outer side (none beside a leaf's number in «شكل الكتاب»).
+  final bool arrow;
 
   /// On a wide screen (.foot button): 16 points, at least 48 wide, its padding 4 8, as high as the foot (38).
   final bool big;
@@ -810,12 +871,13 @@ class _PageNumber extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
-            top: big ? 14 : 7,
-            left: right ? null : -7,
-            right: right ? -7 : null,
-            child: CustomPaint(size: const Size(5, 10), painter: _Arrow(colors.mark, right)),
-          ),
+          if (arrow)
+            Positioned(
+              top: big ? 14 : 7,
+              left: right ? null : -7,
+              right: right ? -7 : null,
+              child: CustomPaint(size: const Size(5, 10), painter: _Arrow(colors.mark, right)),
+            ),
         ],
       ),
     );
