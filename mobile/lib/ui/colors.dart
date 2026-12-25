@@ -54,6 +54,32 @@ class MobinColors {
   Color get leafEdge => dark ? const Color(0xFF56635E) : const Color(0xFFC4B398);
   Color get leafUnder => dark ? const Color(0xFF222C2A) : const Color(0xFFF3ECDC);
 
+  /// The colours of a page in «شكل الكتاب»: the book's paper for the app's, and the colour of its leaves' edges for the
+  /// app's lines (the web app's `body.spine #stage{--paper:var(--bk-paper);--line:var(--bk-edge)}`), so one upright page
+  /// and two side by side are the same book (Ahmad, 26 Dec 2026: «شوف الفرق في الألوان بين الوضع الرأسي والأفقي»).
+  MobinColors get book => MobinColors(
+    dark: dark,
+    bg: bg,
+    paper: leafPaper,
+    ink: ink,
+    muted: muted,
+    line: leafEdge,
+    accent: accent,
+    mark: mark,
+    panel: panel,
+    banner: banner,
+    tint: tint,
+    tintStrong: tintStrong,
+    gharib: gharib,
+    aq: aq,
+    qir: qir,
+    mut: mut,
+    tintSoft: tintSoft,
+    topicA: topicA,
+    topicB: topicB,
+    topicBar: topicBar,
+  );
+
   /// The surah and juz at the head of a page: color-mix(in srgb, ink 60%, muted).
   Color get headInk => Color.lerp(muted, ink, 0.6)!;
 
