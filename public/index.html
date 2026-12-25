@@ -131,13 +131,26 @@ body.spine #spread{gap:0}
 body.spine .page.rt::after{left:0;background:linear-gradient(to right,rgba(0,0,0,.22),rgba(0,0,0,.07) 30%,rgba(0,0,0,0))}
 body.spine .page.lt::after{right:0;background:linear-gradient(to left,rgba(0,0,0,.22),rgba(0,0,0,.07) 30%,rgba(0,0,0,0))}
 body.spine .page.blank::after{display:none}
-/* One page on a phone: the shade lies on the screen's own edge, not on the page, so the margin round the page (which
-   changes with full screen and the bars) never leaves a strip of paper past it (Ahmad). */
-body.spine.fit.one .page::after{display:none}
-body.spine.fit.one #stage{position:relative}
-body.spine.fit.one #stage::after{content:"";position:absolute;top:0;bottom:0;width:9%;pointer-events:none;z-index:4}
-body.spine.fit.one.spine-l #stage::after{left:0;background:linear-gradient(to right,rgba(0,0,0,.22),rgba(0,0,0,.07) 30%,rgba(0,0,0,0))}
-body.spine.fit.one.spine-r #stage::after{right:0;background:linear-gradient(to left,rgba(0,0,0,.22),rgba(0,0,0,.07) 30%,rgba(0,0,0,0))}
+/* One page held upright with «شكل الكتاب»: a leaf of a book lying on a table (Ahmad, 26 Dec 2026, with a picture: «هل يمكن أن
+   يكون تشغيل شكل الكتاب هكذا»، «وضع حد للصفحات سيجعل الأمر أكثر جمالا»). The table shows above and below the leaf and past
+   its outer edge, where the edges of the leaves under it show; its outer corners are round; at the spine it reaches the
+   screen's edge and darkens toward it, from its top to its foot (the shade lay on the screen's edge before, and stopped
+   short of the screen's ends). The room a phone keeps for its own gestures at the foot, and for its clock at the top in
+   full screen, is part of the table, so the leaf loses nothing to the frame there. */
+:root{--bk-table:#a8927b;--bk-edge:#c4b398;--bk-leaf:#f3ecdc;--bk-paper:#fffdf6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bk-table:#3a2f25;--bk-edge:#56635e;--bk-leaf:#222c2a;--bk-paper:#171f1d}}
+:root[data-theme="dark"]{--bk-table:#3a2f25;--bk-edge:#56635e;--bk-leaf:#222c2a;--bk-paper:#171f1d}
+body.spine.fit.one{background:linear-gradient(var(--bg) 0 50%,var(--bk-table) 50%)}body.spine.fit.one.full{background:var(--bk-table)}
+body.spine.fit.one #stage,body.spine.fit.one.full #stage{background:var(--bk-table);padding:9px 0 max(0px,calc(9px - env(safe-area-inset-bottom,0px)))}
+body.spine.fit.one.full #stage{padding-top:max(0px,calc(9px - env(safe-area-inset-top,0px)))}
+body.spine.fit.one.spine-l #stage,body.spine.fit.one.spine-l.full #stage{padding-right:13px}body.spine.fit.one.spine-r #stage,body.spine.fit.one.spine-r.full #stage{padding-left:13px}
+body.spine.fit.one .page{background:var(--bk-paper)}
+body.spine.fit.one .page.rt{border-radius:0 15px 15px 0;box-shadow:2px 0 0 var(--bk-leaf),3px 0 0 var(--bk-edge),5px 0 0 var(--bk-leaf),6px 0 0 var(--bk-edge),8px 0 0 var(--bk-leaf),9px 0 0 var(--bk-edge),12px 3px 10px rgba(0,0,0,.28)}
+body.spine.fit.one .page.lt{border-radius:15px 0 0 15px;box-shadow:-2px 0 0 var(--bk-leaf),-3px 0 0 var(--bk-edge),-5px 0 0 var(--bk-leaf),-6px 0 0 var(--bk-edge),-8px 0 0 var(--bk-leaf),-9px 0 0 var(--bk-edge),-12px 3px 10px rgba(0,0,0,.28)}
+body.spine.fit.one .page::after{width:10%}
+body.spine.fit.one .page.rt .art{margin-right:6px}body.spine.fit.one .page.lt .art{margin-left:6px}   /* a little more paper at the leaf's outer edge */
+body.spine.fit.one .foot button::after{display:none}   /* the leaf's own shape says which page of the two it is: no arrow beside its number (Ahmad) */
+#safe{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
 .flip-layer{position:fixed;inset:0;z-index:3;pointer-events:none}   /* over the pages and the floating tools, under every window and its veil: a window is never behind a leaf */
 .flip-layer .page{background:var(--paper) !important}
 .flip-card{transform-style:preserve-3d;will-change:transform}
@@ -1106,7 +1119,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
   <button type="button" id="set-open" class="btn ico" aria-label="الإعدادات" title="الإعدادات"><svg viewBox="-2.4 -2.4 28.8 28.8" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.900 2.900l-.1-.1a1.7 1.7 0 0 0-1.800-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.3l-.1.1a2 2 0 1 1-2.900-2.900l.1-.1a1.700 1.700 0 0 0 .3-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.800l-.1-.1a2 2 0 1 1 2.900-2.900l.1.1a1.700 1.700 0 0 0 1.800.3h.1a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.3l.1-.1a2 2 0 1 1 2.900 2.900l-.1.1a1.700 1.700 0 0 0-.3 1.800v.1a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z"/></svg></button>
 </header>
 
-<main id="stage"><div id="spread"></div></main>
+<main id="stage"><div id="spread"></div></main><div id="safe"></div>
 <button type="button" class="fs" id="full-exit" aria-label="الخروج من ملء الشاشة" title="الخروج من ملء الشاشة">×</button>
 <button type="button" class="fs" id="full-prev" aria-label="الصفحة السابقة">›</button>
 <button type="button" class="fs" id="full-next" aria-label="الصفحة التالية">‹</button>
@@ -1217,7 +1230,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
       <div class="seg" id="seg-mode" role="group" aria-label="عدد الصفحات المعروضة">
         <button type="button" data-v="auto">تلقائي</button><button type="button" data-v="1">صفحة</button><button type="button" data-v="2">صفحتان</button>
       </div></div>
-    <div class="opt" id="book-row"><h3><label for="set-book">شكل الكتاب</label><p>الصفحة تغمق نحو الكعب كالكتاب المفتوح. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان بخط واحد، والتقليب باللمس أو بالأسهم كتقليب ورقة حقيقية.</p></h3><input id="set-book" type="checkbox" class="sw"></div>
+    <div class="opt" id="book-row"><h3><label for="set-book">شكل الكتاب</label><p>الصفحة تغمق نحو الكعب كالكتاب المفتوح، والصفحة الواحدة ورقة داخل حدّ تظهر عند طرفها حافة الأوراق. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان بخط واحد، والتقليب باللمس أو بالأسهم كتقليب ورقة حقيقية.</p></h3><input id="set-book" type="checkbox" class="sw"></div>
     <div class="opt" id="dock-row"><h3>محتوى الآية حين تظهر صفحتان</h3>
       <div class="seg" id="seg-dock" role="group" aria-label="مكان نافذة الآية">
         <button type="button" data-v="side">صفحة وصفحة</button><button type="button" data-v="pop">نافذة منبثقة</button>
@@ -1743,7 +1756,11 @@ function measure() {
   if (view === "tafsir") return { cols: 1, artH: (Math.min(w, 620) - 14) / RATIO };
   if (view === "flow") return { cols: 1, artH: (Math.min(w, 640) - 14) / RATIO };   // one page, as wide as is comfortable; its height follows the text
   // a phone held upright, and a tablet held upright: the page takes the whole screen, its side margins trimmed and its lines spread down the height
-  const fit = () => { const fw = Math.min(stage.clientWidth, screen.width || 1e9, document.documentElement.clientWidth || 1e9) - 8, fh = stage.clientHeight - fitHead(fw - 6) - 30 - 2; return { cols: 1, artH: fh, artW: fw - 6, fit: true }; };
+  // (with «شكل الكتاب» the leaf lies in a frame: 13 past its outer edge and none at the spine, and 9 above and below less
+  // what the phone already keeps there for itself, as the style sheet has it)
+  const fit = () => { const bk = spineOn(), safe = bk ? getComputedStyle(document.getElementById("safe")) : null, away = (v) => Math.max(0, 9 - (parseFloat(v) || 0));
+    const fw = Math.min(stage.clientWidth, screen.width || 1e9, document.documentElement.clientWidth || 1e9) - (bk ? 13 : 8), art = fw - 6;
+    const fh = stage.clientHeight - fitHead(art) - 30 - 2 - (bk ? (full ? away(safe.paddingTop) : 9) + away(safe.paddingBottom) : 0); return { cols: 1, artH: fh, artW: art, fit: true }; };
   // A tablet held upright is a mushaf held open at one page, whatever «عرض الصفحات» says; the two pages side by side are for
   // the tablet held sideways (Ahmad, 24 Dec 2026, a Samsung tablet: «لا يملأ الشاشة ويترك فيها فراغات محيطة بالصفحة»،
   // «المفروض يستعرض الصفحتين في الوضع الأفقي فقط»: by its width alone it was given a computer's window, two small pages).
@@ -7113,6 +7130,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 50, d: "٢٦ ديسمبر ٢٠٢٦", items: [
+    ["شكل الكتاب للصفحة الواحدة", "إذا شغّلت «شكل الكتاب» من الإعدادات ← «عرض المصحف» والجوال قائم، صارت الصفحة ورقة داخل حدّ، بزوايا مستديرة وحافة أوراق عند طرفها، والتظليل نحو الكعب من أعلاها إلى أسفلها. الشريط العلوي كما هو، ويختفي في ملء الشاشة."],
+  ] },
   { n: 49, d: "٢٥ ديسمبر ٢٠٢٦", items: [
     ["حول التطبيق ورقم الإصدار", "في الإعدادات ← «جديد التطبيق» صار في أوله «حول التطبيق»، وفيه رقم الإصدار الذي بين يديك، لتعرف أي نسخة عندك."],
   ] },
