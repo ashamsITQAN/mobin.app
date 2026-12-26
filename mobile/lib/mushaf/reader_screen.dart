@@ -2795,7 +2795,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                       ),
                       // («شكل الكتاب» on one upright page: the shade toward the spine lies on the leaf itself, in [PageShell])
                       // The player's bar at the foot while a recitation goes, on the app's ground colour: it rises into
-                      // its place as the page draws up to give it room.
+                      // its place as the page draws up to give it room. In «شكل الكتاب» that ground is the table (the
+                      // book's paper round a phone's one page held sideways), as everything round the leaf is (Ahmad,
+                      // 26 Dec 2026: «انظر كذلك للون المحيط للمشغل في وضعية شكل الكتاب»).
                       if (_playing)
                         Positioned(
                           left: 0,
@@ -2813,7 +2815,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     right: 0,
                                     bottom: 0,
                                     height: _foot,
-                                    child: ColoredBox(color: c.bg),
+                                    child: ColoredBox(key: const ValueKey('foot-ground'), color: _round(c) ?? c.bg),
                                   ),
                                   Opacity(
                                     opacity: t,
@@ -2872,7 +2874,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     right: 0,
                                     bottom: 0,
                                     height: _foot,
-                                    child: ColoredBox(color: c.bg),
+                                    child: ColoredBox(key: const ValueKey('foot-ground'), color: _round(c) ?? c.bg),
                                   ),
                                   Opacity(
                                     opacity: t,
