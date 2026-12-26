@@ -63,6 +63,34 @@ void main() {
     });
   }
 
+  // Ahmad, 26 Dec 2026, a video of the web app on a phone turned on its side on an even page: the two pages came in
+  // faint and from the side, as a page turned does. A device turned is not a page turned: the pages stand at once.
+  testWidgets('a phone turned on its side on an even page: the two pages stand at once, as no page was turned', (tester) async {
+    await pumpApp(tester, page: 2, more: {'iqra-mode': '2', 'iqra-book': '1'});
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.byType(PageShell), findsOneWidget);
+    Finder above(Finder of, bool Function(Widget) what) => find.ancestor(of: of, matching: find.byWidgetPredicate(what));
+    bool faint(Widget w) => w is Opacity && w.opacity < 1;
+    bool moved(Widget w) => w is Transform && w.transform.getTranslation().x != 0;
+
+    tester.view.physicalSize = const Size(844, 390) * 2;
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 32));
+      expect(find.byType(BoxedPage), findsNWidgets(2));
+      expect(above(find.byType(BoxedPage).first, faint), findsNothing);
+      expect(above(find.byType(BoxedPage).first, moved), findsNothing);
+    }
+    expect(reader(tester).page, 2);
+    tester.view.physicalSize = const Size(390, 844) * 2;
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 32));
+      expect(find.byType(PageShell), findsOneWidget);
+      expect(above(find.byType(PageShell), faint), findsNothing);
+      expect(above(find.byType(PageShell), moved), findsNothing);
+    }
+    expect(reader(tester).page, 2);
+  });
+
   // (Ahmad, 19 Dec 2026: he has no tablet; «صفحتان» on a phone held sideways shows the tablet's look to try it)
   for (final (mode, two) in [('2', true), ('auto', false), ('1', false)]) {
     testWidgets('a phone held sideways, «${const {'2': 'صفحتان', '1': 'صفحة'}[mode] ?? 'تلقائي'}»: ${two ? 'two pages, the book with them' : 'the page alone'}', (tester) async {
