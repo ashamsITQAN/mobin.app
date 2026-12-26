@@ -35,6 +35,11 @@ void main() {
     expect(frameNo(c.bytes, 0) * frameMs + c.from, closeTo(500000 + 1105 / 44.1, 1));
   });
 
+  test('a stretch asked past the end of the file ends with it', () async {
+    final c = (await cutMp3(of(madeMp3(frames: 4000)), 100000, (4000 * frameMs).floor() + 200))!;
+    expect(c.to - c.from, closeTo(4000 * frameMs - 100000, 2));
+  });
+
   test('a bitrate that varies, or a file that is not an MP3: no cut rather than a wrong one', () async {
     expect(await cutMp3(of(madeMp3(frames: 4000, tag: 'Xing')), 1000, 2000), isNull);
     expect(await cutMp3(of(Uint8List(20000)), 1000, 2000), isNull);

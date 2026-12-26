@@ -114,9 +114,11 @@ void main() {
     expect(dir.listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.mp4')), isEmpty); // (handed out, not kept)
 
     final v = sounds.videos.single;
-    final st = ((at['6'] as List)[0] as num).toInt(), en = ((at['7'] as List)[1] as num).toInt();
+    final st = ((at['6'] as List)[0] as num).toInt() - 200, voiced = ((at['7'] as List)[1] as num).toInt();
+    // a little before the voice and a little after it, so no letter is clipped (Ahmad, 26 Dec 2026)
+    final next = ((at['8'] as List)[0] as num).toInt(), en = voiced + (next - voiced < 200 ? 100 : 200);
     expect((v.w, v.fps), (1080, 15));
-    // the sound: only the stretch is fetched, and it begins at the ayah's own moment (Ahmad, 24 Dec 2026)
+    // the sound: only the stretch is fetched, and it begins where asked, to the frame (Ahmad, 24 Dec 2026)
     expect(sounds.read.map((r) => r.$1).toSet(), {'https://example.invalid/recitations/11/002.mp3'});
     expect(frameNo(sounds.heard.single, 0) * frameMs + v.from, closeTo(st, 1));
     expect(v.to - v.from, closeTo(en - st, 1));

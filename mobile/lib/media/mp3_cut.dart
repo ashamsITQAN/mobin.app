@@ -41,7 +41,7 @@ class Mp3Header {
 int _u32(Uint8List b, int i) => b[i] << 24 | b[i + 1] << 16 | b[i + 2] << 8 | b[i + 3];
 
 /// The frames of an MP3 that hold [from] to [to] (thousandths of a second). None when the file is not an MP3 at a constant
-/// bitrate that says so: there a moment's place cannot be reckoned.
+/// bitrate that says so: there a moment's place cannot be reckoned. A stretch asked past the file's end ends with the file.
 Future<Mp3Cut?> cutMp3(ReadBytes read, int from, int to) async {
   // the pictures and names at the head of the file (ID3), which may be large, are passed over
   final head = await read(0, 10);
@@ -66,6 +66,8 @@ Future<Mp3Cut?> cutMp3(ReadBytes read, int from, int to) async {
   final delay = _u32(b, tag + 4) & 15 == 15 ? b[tag + 141] << 4 | b[tag + 142] >> 4 : 0;
   final start = base + p + h.size, each = (total - h.size) / frames, ms = h.samples * 1000 / h.rate;
   final wait = delay * 1000 / h.rate;
+
+  to = math.min(to, (frames * ms - wait).floor());
 
   // ten frames more on each side: a frame leans on the bytes of those before it
   final first = math.max(0, ((from + wait) / ms).floor() - 10), last = math.min(frames, ((to + wait) / ms).ceil() + 10);
