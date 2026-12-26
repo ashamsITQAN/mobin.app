@@ -91,6 +91,9 @@ void main() {
     expect(of('table-left'), MobinColors.light.table);
     expect(of('table-foot'), MobinColors.light.table);
     expect(key('table-right'), findsNothing);
+    // no arrow beside either page's number: the book's shape says which page each is (Ahmad, 26 Dec 2026: «بقيت الأسهم في
+    // الوضع الأفقي بجانب مربع الرقم»)
+    expect(arrow(), findsNothing);
     reader(tester).setFull(true);
     await tester.pumpAndSettle();
     expect(tester.getRect(key('table-top')), const Rect.fromLTWH(0, 0, 844, 24));

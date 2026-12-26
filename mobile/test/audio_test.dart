@@ -13,6 +13,7 @@ import 'package:mobin/audio/tikrar.dart';
 import 'package:mobin/data/store.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
 import 'package:mobin/sheet/place_sheet.dart';
+import 'package:mobin/ui/colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'audio_support.dart';
@@ -31,10 +32,10 @@ void main() {
     }
   }
 
-  Future<void> start(WidgetTester tester, {int page = 1, Map<String, Object> more = const {}}) async {
+  Future<void> start(WidgetTester tester, {int page = 1, Size size = const Size(390, 844), Map<String, Object> more = const {}}) async {
     clock = FakeClock();
     out = FakeOut(clock);
-    await pumpApp(tester, page: page, audio: out, clock: () => clock.ms, more: {'iqra-hifz': '{"reciter":"11"}', ...more});
+    await pumpApp(tester, page: page, size: size, audio: out, clock: () => clock.ms, more: {'iqra-hifz': '{"reciter":"11"}', ...more});
   }
 
   // Time passes, [step] thousandths of a second at a look (the session's own ticker looks every 40).
@@ -226,6 +227,38 @@ void main() {
       await settle(tester);
       expect(r.playing, isFalse);
       expect(find.byType(PlayerBar), findsNothing);
+    });
+
+    // Ahmad, 26 Dec 2026, with a picture of the player under an upright leaf, grey round it: «انظر كذلك للون المحيط للمشغل
+    // في وضعية شكل الكتاب».
+    testWidgets('in «شكل الكتاب» the player stands on the table, as the leaf does; without it, on the app\'s ground', (tester) async {
+      Color ground() => tester.widget<ColoredBox>(key('foot-ground')).color;
+      await start(tester, more: {'iqra-book': '1'});
+      await listen(tester);
+      await press(tester, 'lis-ayah');
+      expect(find.byType(PlayerBar), findsOneWidget);
+      expect(ground(), MobinColors.light.table);
+      expect(tester.getRect(key('foot-ground')).bottom, 844);
+      expect(tester.getRect(key('foot-ground')).top, lessThanOrEqualTo(tester.getRect(key('player')).top));
+      await expectLater(find.byType(ReaderScreen), matchesGoldenFile('goldens/leaf-001-player.png'));
+
+      await start(tester);
+      await listen(tester);
+      await press(tester, 'lis-ayah');
+      expect(ground(), MobinColors.light.bg);
+    });
+
+    // Ahmad, 26 Dec 2026, a picture of two pages held sideways with the player on a grey band: «لا تنس المشغل في الوضع الأفقي».
+    testWidgets('two pages of the book on a phone held sideways: the player stands on the table there too', (tester) async {
+      tester.view.padding = const FakeViewPadding(top: 48, left: 94, bottom: 40);
+      tester.view.viewPadding = const FakeViewPadding(top: 48, left: 94, bottom: 40);
+      addTearDown(tester.view.reset);
+      await start(tester, size: const Size(844, 390), more: {'iqra-book': '1', 'iqra-mode': '2'});
+      await listen(tester);
+      await press(tester, 'lis-ayah');
+      expect(find.byType(PlayerBar), findsOneWidget);
+      expect(tester.widget<ColoredBox>(key('foot-ground')).color, MobinColors.light.table);
+      await expectLater(find.byType(ReaderScreen), matchesGoldenFile('goldens/book-side-player.png'));
     });
 
     testWidgets('the player\'s own buttons: a pause and going on, and the stop', (tester) async {

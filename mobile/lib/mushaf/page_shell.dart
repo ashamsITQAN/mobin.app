@@ -568,7 +568,7 @@ class BoxedPage extends StatelessWidget {
                               GestureDetector(
                                 key: const ValueKey('pnum'),
                                 onTap: onNumber,
-                                child: _PageNumber(number: number, right: right, colors: colors, open: lit.foot, noted: lit.ground.page(number), big: true),
+                                child: _PageNumber(number: number, right: right, colors: colors, open: lit.foot, noted: lit.ground.page(number), big: true, arrow: !spine),
                               ),
                             ),
                           ),
@@ -830,7 +830,8 @@ class _PageNumber extends StatelessWidget {
   const _PageNumber({required this.number, required this.right, required this.colors, this.open = false, this.noted, this.big = false, this.arrow = true});
   final int number;
 
-  /// The small arrow on the number's outer side (none beside a leaf's number in «شكل الكتاب»).
+  /// The small arrow on the number's outer side (none in «شكل الكتاب», where the book's own shape says which page of the
+  /// two it is: beside a leaf's number, and beside the numbers of two pages lying open; Ahmad, 26 Dec 2026).
   final bool arrow;
 
   /// On a wide screen (.foot button): 16 points, at least 48 wide, its padding 4 8, as high as the foot (38).
