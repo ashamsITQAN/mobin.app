@@ -41,6 +41,14 @@ double _med(List<double> a) {
   return s[s.length >> 1];
 }
 
+/// Where the sound of the ayat is cut (the web app's rvCut), [st] being where their voice begins. Fanar's timings begin and
+/// end an ayah on the voice itself, and a cut there clips a letter wherever the timing is a little off (Ahmad, 26 Dec 2026):
+/// 200 ms before, and after it 200, or 100 where the next ayah begins sooner than that.
+(int, int) rvCut(Map<int, (int, int)> at, int st, int to) {
+  final en = at[to]!.$2, next = at[to + 1];
+  return (math.max(0, st - 200), en + (next != null && next.$1 - en < 200 ? 100 : 200));
+}
+
 class _Line {
   final mids = <double>[];
   double m = double.nan, foot = 0;
@@ -51,8 +59,10 @@ class RecitedLayers {
   RecitedLayers(this.card, ShareRange r, Track tr, Fine? fine) : su = r.surah, from = r.from, to = r.to, at = tr.at ?? const {} {
     if (at[from] == null || at[to] == null) throw const VideoError(untimedSay);
     // from the first ayah of a surah, the opening (and the basmala the card shows) comes too
-    st = withBasmala(su, from) ? 0 : at[from]!.$1;
-    en = at[to]!.$2;
+    first = withBasmala(su, from) ? 0 : at[from]!.$1;
+    final cut = rvCut(at, first, to);
+    st = cut.$1;
+    en = cut.$2;
     for (var a = from; a <= to; a++) {
       final ws = fine?.words[a] ?? const <(int, int)>[], ends = fine?.ends[a] ?? const <int>[];
       for (final (i, (w, s0)) in ws.indexed) {
@@ -89,7 +99,9 @@ class RecitedLayers {
   final CardPaint card;
   final int su, from, to;
   final Map<int, (int, int)> at;
-  late final int st, en;
+
+  /// Where the voice begins, and the stretch the video shows: a little before it and a little after its end.
+  late final int first, st, en;
   final words = <({int s, int e, String key})>[];
   final groups = <({int s, int e, Set<String> keys})>[];
   final _lines = <int, _Line>{};
@@ -103,7 +115,7 @@ class RecitedLayers {
       if (x != null && t >= x.$1 && t < x.$2) ay = a;
     }
     final gr = groups.indexWhere((x) => t >= x.s && t < x.e), wd = words.indexWhere((x) => t >= x.s && t < x.e);
-    return (ay == 0 && st < at[from]!.$1 && t < at[from]!.$1, ay, gr, wd);
+    return (ay == 0 && first < at[from]!.$1 && t < at[from]!.$1, ay, gr, wd);
   }
 
   // the chosen words as one band on each line they sit on
@@ -162,7 +174,7 @@ Future<bool> reciteVideo(RecitedLayers layers, String audio, Sounds sounds, Stri
     await piece.parent.create(recursive: true);
     await piece.writeAsBytes(cut.bytes, flush: true);
     job = await sounds.video(path, w: w, h: h, fps: fps, bitRate: 6000000, audio: piece.path, from: cut.from, to: cut.to);
-    final frames = math.max(1, ((layers.en - layers.st) / 1000 * fps).ceil());
+    final frames = math.max(1, ((cut.to - cut.from) / 1000 * fps).ceil());
     (bool, int, int, int)? last;
     for (var k = 0; k < frames; k++) {
       final s = layers.state(layers.st + k * 1000 / fps);
