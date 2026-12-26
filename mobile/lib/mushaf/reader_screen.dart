@@ -762,6 +762,16 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   bool _isBoxed = false;
 
+  /// The colour of what the phone keeps for itself round the pages (its clock, its camera, its gestures' bar) in
+  /// «شكل الكتاب»: the table, upright or sideways, and the book's paper round a phone's one page held sideways, which
+  /// has no box; null without «شكل الكتاب». Ahmad, 26 Dec 2026, a video of two pages in full screen on a phone held
+  /// sideways: «يبقى لون أبيض محيط بالصفحتين شكله مزعج جدا».
+  Color? _round(MobinColors c) {
+    if (!spine) return null;
+    final screen = MediaQuery.sizeOf(context);
+    return screen.width > screen.height && screen.shortestSide < 600 && !_phoneTwo ? c.leafPaper : c.table;
+  }
+
   /// Each page shown, where it stands over the stage, and its picture as it is now.
   List<LeafPage> _pagesLR() {
     final layer = _leafLayer.currentContext?.findRenderObject(), dots = MediaQuery.devicePixelRatioOf(context), out = <LeafPage>[];
@@ -3544,7 +3554,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           ),
           // «شكل الكتاب», one upright page: the room the phone keeps for itself at the foot is part of the table the leaf
           // lies on, and so is the room at the top once full screen has taken the bar away
-        ).onTable(spine && !_isBoxed ? c.table : null, foot: safe.bottom, top: _full ? safe.top : 0),
+        ).onTable(_round(c), foot: safe.bottom, top: _full ? safe.top : 0, left: safe.left, right: safe.right, sideTop: _full ? 0 : safe.top + _barHeight),
       ),
     );
   }
@@ -3843,9 +3853,9 @@ class _SearchButton extends StatelessWidget {
 }
 
 extension on Widget {
-  /// This over strips of the table's colour at the foot and the top of the screen, [foot] and [top] high (nothing under
-  /// it where [table] is null).
-  Widget onTable(Color? table, {required double foot, required double top}) => table == null
+  /// This over strips of the table's colour at the foot and the top of the screen, [foot] and [top] high, and at its
+  /// sides, [left] and [right] wide from [sideTop] down (nothing under it where [table] is null).
+  Widget onTable(Color? table, {required double foot, required double top, double left = 0, double right = 0, double sideTop = 0}) => table == null
       ? this
       : Stack(
           children: [
@@ -3865,6 +3875,24 @@ extension on Widget {
                 right: 0,
                 top: 0,
                 height: top,
+                child: ColoredBox(color: table),
+              ),
+            if (left > 0)
+              Positioned(
+                key: const ValueKey('table-left'),
+                left: 0,
+                width: left,
+                top: sideTop,
+                bottom: 0,
+                child: ColoredBox(color: table),
+              ),
+            if (right > 0)
+              Positioned(
+                key: const ValueKey('table-right'),
+                right: 0,
+                width: right,
+                top: sideTop,
+                bottom: 0,
                 child: ColoredBox(color: table),
               ),
             Positioned.fill(child: this),

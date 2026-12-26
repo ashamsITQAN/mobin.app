@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobin/app.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
 import 'package:mobin/ui/colors.dart';
+import 'package:mobin/ui/top_bar.dart';
 
 import 'support.dart';
 
@@ -70,6 +71,40 @@ void main() {
     expect(tester.getRect(key('table-top')), const Rect.fromLTWH(0, 0, 390, 47));
     expect(tester.getRect(key('leaf')), const Rect.fromLTWH(0, 48, 377, 761));
     await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/leaf-003-safe.png'));
+  });
+
+  // Ahmad, 26 Dec 2026, a video of the mobile app held sideways in full screen: «في الوضع الرأسي تتلون خلفية الشاشة بلون
+  // يملأ ما دون الصفحة حتى منطقة الساعة والإشعارات. في الوضع الأفقي يبقى لون أبيض محيط بالصفحتين شكله مزعج جدا».
+  testWidgets('two pages on a phone held sideways: the phone\'s own room above, beside and below them is the table too', (tester) async {
+    // (the clock above, the camera at the left, the gestures' bar at the foot: 24, 47 and 20 points)
+    tester.view.padding = const FakeViewPadding(top: 48, left: 94, bottom: 40);
+    tester.view.viewPadding = const FakeViewPadding(top: 48, left: 94, bottom: 40);
+    await pumpApp(tester, page: 3, size: const Size(844, 390), more: {...book, 'iqra-mode': '2'});
+    await tester.pump(const Duration(seconds: 3));
+    Color of(String k) => tester.widget<ColoredBox>(find.descendant(of: key(k), matching: find.byType(ColoredBox))).color;
+    final bar = TopBar.heightFor(const Size(844, 390));
+    // with the bar: the clock's room stays the bar's; under the bar the side and the foot are the table
+    expect(key('table-top'), findsNothing);
+    expect(tester.getRect(key('table-left')), Rect.fromLTRB(0, 24 + bar, 47, 390));
+    expect(tester.getRect(key('table-foot')), const Rect.fromLTWH(0, 370, 844, 20));
+    expect(of('table-left'), MobinColors.light.table);
+    expect(of('table-foot'), MobinColors.light.table);
+    expect(key('table-right'), findsNothing);
+    reader(tester).setFull(true);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(key('table-top')), const Rect.fromLTWH(0, 0, 844, 24));
+    expect(tester.getRect(key('table-left')), const Rect.fromLTWH(0, 0, 47, 390));
+    expect(tester.getRect(key('table-foot')), const Rect.fromLTWH(0, 370, 844, 20));
+    await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/book-side-safe-full.png'));
+  });
+
+  testWidgets('one page on a phone held sideways has no box: the phone\'s own room round it is the book\'s paper', (tester) async {
+    tester.view.padding = const FakeViewPadding(top: 48, left: 94, bottom: 40);
+    tester.view.viewPadding = const FakeViewPadding(top: 48, left: 94, bottom: 40);
+    await pumpApp(tester, page: 3, size: const Size(844, 390), more: book);
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.widget<ColoredBox>(find.descendant(of: key('table-foot'), matching: find.byType(ColoredBox))).color, MobinColors.light.leafPaper);
+    expect(tester.widget<ColoredBox>(find.descendant(of: key('table-left'), matching: find.byType(ColoredBox))).color, MobinColors.light.leafPaper);
   });
 
   testWidgets('without «شكل الكتاب» the page is as it was, with the arrow beside its number', (tester) async {

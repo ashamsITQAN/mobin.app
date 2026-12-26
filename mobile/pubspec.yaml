@@ -26,6 +26,7 @@ dependencies:
   file_picker: ^13.6.3
   flutter_web_auth_2: ^6.1.0
   google_sign_in: ^7.2.0
+  google_sign_in_platform_interface: ^3.1.0 # (the quiet token on Android: lib/sync/drive.dart)
   http: ^1.7.0
   crypto: ^3.0.8
   share_plus: ^13.3.1

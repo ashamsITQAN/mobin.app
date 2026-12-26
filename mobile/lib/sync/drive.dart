@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart' show AuthorizationRequestDetails, ClientAuthorizationTokensForScopesParameters, GoogleSignInPlatform;
 import 'package:http/http.dart' as http;
 
 import '../data/mine.dart';
@@ -35,6 +36,11 @@ class PhoneGoogle implements GoogleAuth {
   static const webClient = '211770488344-avd9qseh2p1nspfb18gidlg0frd6n775.apps.googleusercontent.com';
   // (on iPhone the app's own client, 211770488344-7890muom8d1qvsselvcau0i05mrceb47, is named in ios/Runner/Info.plist: GIDClientID)
   static const scopes = ['https://www.googleapis.com/auth/drive.appdata'];
+
+  PhoneGoogle({this.lastEmail});
+
+  /// The address of the account the copy was last kept in, as the app remembers it (none: never linked).
+  final String? Function()? lastEmail;
   Future<void>? _ready;
   GoogleSignInAccount? _who;
 
@@ -46,6 +52,21 @@ class PhoneGoogle implements GoogleAuth {
     final g = GoogleSignIn.instance;
     await (_ready ??= g.initialize(serverClientId: webClient));
     try {
+      // On Android the «lightweight» sign-in is not quiet: Google's own sheet «جارٍ تسجيل الدخول» rises over the app,
+      // and with no account to pick by itself it asks for one. The copy is synced each time the app opens, so the sheet
+      // came over the opening screen every time (Ahmad, 26 Dec 2026, with a picture of the app installed from Google
+      // Play: «كل ما افتحها تفعل هكذا»). Asked quietly, the token is taken from the permission given before, for the
+      // account remembered, with nothing shown; where that needs a window, it waits for the reader's own press.
+      if (_who == null && !interactive && defaultTargetPlatform == TargetPlatform.android) {
+        final mail = lastEmail?.call() ?? '';
+        final got = await GoogleSignInPlatform.instance.clientAuthorizationTokensForScopes(
+          ClientAuthorizationTokensForScopesParameters(
+            request: AuthorizationRequestDetails(scopes: scopes, userId: null, email: mail.isEmpty ? null : mail, promptIfUnauthorized: false),
+          ),
+        );
+        if (got == null) throw const GoogleQuiet();
+        return got.accessToken;
+      }
       _who ??= await g.attemptLightweightAuthentication();
       if (_who == null) {
         if (!interactive) throw const GoogleQuiet();
