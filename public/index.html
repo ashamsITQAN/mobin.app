@@ -145,7 +145,12 @@ body.spine .page.blank::after{display:none}
    بين الوضع الرأسي والأفقي»: the two pages had kept the app's plain paper and ground). */
 body.spine #stage,body.spine .flip-layer{--paper:var(--bk-paper);--line:var(--bk-edge)}
 body.spine #stage{background:var(--bk-table)}
-body.spine.fit.one{background:linear-gradient(var(--bg) 0 50%,var(--bk-table) 50%)}body.spine.fit.one.full{background:var(--bk-table)}
+/* What shows round the stage is the table too: round the player and the recitation's bar at the foot, and in the room a
+   phone keeps for itself, in every shape of the book (Ahmad, 26 Dec 2026, with a picture of the player under an upright
+   leaf: «انظر كذلك للون المحيط للمشغل في وضعية شكل الكتاب»). Above the bar's lower edge (--bar-b, set by barEdge) it stays
+   the app's ground, so the clock's room goes with the bar. Round a phone's one page held sideways: the book's paper. */
+body.spine{background:linear-gradient(var(--bg) 0 var(--bar-b,50%),var(--bk-table) var(--bar-b,50%))}body.spine.full{background:var(--bk-table)}
+body.spine.bare{background:linear-gradient(var(--bg) 0 var(--bar-b,50%),var(--bk-paper) var(--bar-b,50%))}body.spine.bare.full{background:var(--bk-paper)}
 body.spine.fit.one #stage,body.spine.fit.one.full #stage{background:var(--bk-table);padding:9px 0 max(0px,calc(9px - env(safe-area-inset-bottom,0px)))}
 body.spine.fit.one.full #stage{padding-top:max(0px,calc(9px - env(safe-area-inset-top,0px)))}
 body.spine.fit.one.spine-l #stage,body.spine.fit.one.spine-l.full #stage{padding-right:13px}body.spine.fit.one.spine-r #stage,body.spine.fit.one.spine-r.full #stage{padding-left:13px}
@@ -1818,6 +1823,7 @@ async function render() {
   document.body.classList.toggle("fit", render.fit); document.body.classList.toggle("one", cols === 1); document.body.classList.toggle("book", bookOn()); document.body.classList.toggle("spine", spineOn());
   if (render.last !== cur) stage.scrollTop = 0;   // a page turned starts at its top (also a printed page taller than the screen, held sideways: Ahmad, 19 Dec 2026)
   document.body.classList.toggle("bare", phoneDev() && sideways() && !phoneTwo());
+  barEdge();
   cur = Math.max(meta.first, Math.min(meta.last, cur));
   const start = firstOfSpread(cur);
   const want = cols === 2 ? [start, start + 1] : [cur];
@@ -2693,6 +2699,8 @@ function dockSheet() {
 }
 // In full screen the top bar comes back over the page (the pointer at the top edge, or a tap): the window in the facing page's
 // place then gives its top to the bar, so its × and title stay in sight below it (Ahmad, 18 Dec 2026).
+// where the top bar ends, for the ground behind it (the book's table begins under it)
+function barEdge() { const bar = document.querySelector("body>.bar"), on = bar && bar.offsetHeight && !document.body.classList.contains("full"); document.body.style.setProperty("--bar-b", (on ? Math.round(bar.getBoundingClientRect().bottom) : 0) + "px"); }
 function barRoom() {
   const b = document.body.classList, bar = document.querySelector("body>.bar"), shown = b.contains("full") && (b.contains("peek") || b.contains("dock-on")) && bar && bar.offsetHeight;
   const room = shown && sheet.classList.contains("docked") ? Math.max(0, bar.getBoundingClientRect().bottom + 6 - sheet.getBoundingClientRect().top) : 0;
@@ -8686,6 +8694,7 @@ if (window.ResizeObserver) new ResizeObserver(() => window.dispatchEvent(new Eve
 window.addEventListener("resize", () => {
   if (!meta) return;   // not yet started
   if (sheet.classList.contains("docked")) requestAnimationFrame(dockSheet);
+  barEdge();
   clearTimeout(rz); rz = setTimeout(() => refit(), 120); });   // (refit: the new size, drawn from the old)
 window.addEventListener("hashchange", () => { const n = +location.hash.replace("#p", ""); if (n && n !== cur) { cur = n; render(); } });
 
