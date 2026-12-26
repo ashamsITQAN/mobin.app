@@ -1035,29 +1035,30 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
   .bar .grow{display:none}
   #stage{padding:6px 16px}
   .modal{max-height:calc(100% - 12px)}
-  #sheet{width:calc(100% - 16px);height:calc(100% - 12px)}
-  #sheet.open{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto auto auto;grid-template-rows:auto minmax(0,1fr) auto;align-items:center;column-gap:8px}
-  #sheet .sh-top{display:contents}
-  #sheet .sh-title{grid-column:1;padding-inline-start:12px;max-width:34vw}
+  /* The content window on a phone held sideways (Ahmad, 26 Dec 2026, with pictures: «النافذة مسيطرة على الشاشة كلها… تداخل
+     بين التابات الخاصة بالمحتوى وبين تابات مستويات المحتوى. المفروض تكون النافذة أقل عرضا ومتوسطة الصفحتين ويكون نص الآية
+     يختفي مع الاسكرول علشان يوسع للتابات»): narrower and in the middle, with the rows of the
+     upright window, each made lower: the title; the levels with «استماع» in a row of their own (his comment pinned on
+     the proposal: «اجعل تابات الآية والسورة والصفحة وزر الاستماع في سطر مستقل كما هو الحال في الوضع الرأسي»); the
+     content's tabs; its sources (one line, which scrolls sideways); then one column that scrolls, the ayah first, so it
+     goes up out of the way of what is read. */
+  #sheet{width:min(600px,calc(100% - 32px));height:calc(100% - 12px)}
+  #sheet .sh-top{padding:5px 14px 0;align-items:center}
   #sheet .sh-title .big{font-size:20px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #sheet .sh-title .big.plain{font-size:14px}
   #sheet .sh-title .sub{display:none}
-  #sheet .levels{grid-column:2;padding:0;flex-wrap:nowrap}
+  #sheet .sh-close{margin:0;width:30px;height:30px}
+  #sheet .lv-row{padding:4px 14px 0;align-items:center}
+  #sheet .levels{padding:0;flex-wrap:nowrap}
   #sheet .levels button{padding:2px 10px;font-size:12.5px}
-  #sheet .tabs{grid-column:3;border-bottom:0;padding:0;min-width:0}
-  #sheet .tabs button{padding:8px 9px;font-size:13px}
-  #sheet .subtabs{grid-column:4;padding:0;flex-wrap:nowrap;overflow-x:auto;max-width:30vw;scrollbar-width:thin}
+  #sheet .sh-listen{height:30px;margin:0;padding:0 10px;font-size:13px}#sheet .sh-lisset{width:30px;height:30px;margin:0}
+  #sheet .tabs{padding:0 10px;min-width:0}
+  #sheet .tabs button{padding:5px 12px;font-size:13.5px}
+  #sheet .subtabs{padding:6px 12px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   #sheet .subtabs select{min-width:110px;padding:3px 8px}
   #sheet .subtabs button{white-space:nowrap;padding:2px 10px}
-  #sheet .lv-row{display:contents}
-  #sheet .lis-grp{grid-column:5;grid-row:1}#sheet .sh-listen{height:30px;margin:0;padding:0 10px;font-size:13px}#sheet .sh-lisset{width:30px;height:30px;margin:0}
-  #sheet .sh-close{grid-column:7;grid-row:1;margin:4px 0;margin-inline-end:10px;width:30px;height:30px}
-  #sheet .sh-help{grid-column:6;margin-inline-end:0}
-  #sheet .sh-body{grid-column:1/-1;grid-row:2;align-self:stretch;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:12px;overflow:hidden;padding:8px 12px}
-  #sheet .sh-body>*{overflow:auto;max-height:100%;min-height:0;align-self:start}
-  #sheet .sh-body>:only-child{grid-column:1/-1}
-  #sheet .sh-body>.qcol{align-items:stretch}#sheet .sh-body .ayah-block{max-width:none;max-height:none}
-  #sheet .sh-nav{grid-column:1/-1;grid-row:3;padding:4px 12px}
+  #sheet .sh-body{padding:8px 14px}
+  #sheet .sh-nav{padding:4px 12px}
   #sheet .sh-nav button{padding:3px 12px}
 }
 /* On a wide screen the bars' controls keep to the width of the open pages, so they sit close to the mushaf. */
@@ -7148,6 +7149,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 52, d: "٢٦ ديسمبر ٢٠٢٦", items: [
+    ["نافذة المحتوى والجوال على جنبه", "إذا فتحت نافذة آية والجوال على جنبه، صارت النافذة أضيق وفي وسط الصفحتين، ولكل نوع من التبويبات سطره كما في الوضع القائم، ونص الآية يصعد مع التمرير ليتسع المكان لما تقرؤه."],
+  ] },
   { n: 51, d: "٢٦ ديسمبر ٢٠٢٦", items: [
     ["ألوان شكل الكتاب واحدة", "ورق «شكل الكتاب» وحافة أوراقه والطاولة تحته صارت بالألوان نفسها في الصفحة الواحدة القائمة وفي الصفحتين المتقابلتين."],
   ] },
