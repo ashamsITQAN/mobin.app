@@ -42,10 +42,7 @@ void main() {
   Future<void> run(WidgetTester tester, int ms, {int step = 40}) async {
     for (var t = 0; t < ms; t += step) {
       clock.ms += step;
-      if (out.playing && out.ended) {
-        out.playing = false;
-        out.onEnded?.call();
-      }
+      if (out.playing && out.ended) out.finish();
       reader(tester).recital.tick();
       await tester.pump();
     }

@@ -57,10 +57,7 @@ void main() {
     final r = reader(tester).recital;
     for (var t = 0; t < 30000 && r.phase != 'wait'; t += 40) {
       clock.ms += 40;
-      if (out.playing && out.ended) {
-        out.playing = false;
-        out.onEnded?.call();
-      }
+      if (out.playing && out.ended) out.finish();
       r.tick();
       await tester.pump();
     }

@@ -35,6 +35,13 @@ class FakeOut implements AudioOut {
   @override
   bool get ended => length != null && at >= length!;
 
+  /// The file has played to its end, and stays there: the phone says so.
+  void finish() {
+    _pos = at;
+    playing = false;
+    onEnded?.call();
+  }
+
   @override
   Future<void> open(String url) async {
     log.add('open $url');

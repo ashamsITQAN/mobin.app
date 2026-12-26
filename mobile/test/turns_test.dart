@@ -29,10 +29,7 @@ void main() {
   Future<void> run(int ms) async {
     for (var t = 0; t < ms; t += 40) {
       clock.ms += 40;
-      if (out.playing && out.ended) {
-        out.playing = false;
-        out.onEnded?.call();
-      }
+      if (out.playing && out.ended) out.finish();
       r
         ..tick()
         ..turnBeat();
@@ -78,7 +75,7 @@ void main() {
     expect(r.view!.turns, isTrue);
     expect(r.view!.mic, '');
     expect(mic.lines.length, 1); // (the microphone is made ready from the start, for the first turn)
-    await run(4240);
+    await run(4440);
     expect(r.phase, 'wait');
     return ear.takes.single;
   }
@@ -141,7 +138,7 @@ void main() {
     await r.start(turns);
     await settle();
     mic.line.speak(3000, amp: 20000); // the phone's loudspeaker beside its microphone, while the sheikh recites
-    await run(4240);
+    await run(4440);
     expect(r.phase, 'wait');
     final take = ear.takes.single;
     mic.line.speak(1000, amp: 1500); // the learner, many times softer
@@ -196,7 +193,7 @@ void main() {
     await make();
     await r.start(turns.copyWith(from: 2, to: 2));
     await settle();
-    await run(4240);
+    await run(4440);
     expect(r.steps.length, 1);
     expect(tips.last, 'دورك، وهي الأخيرة: اقرأ وأنا أستمع');
     expect(r.view!.button, 'تم');
@@ -207,7 +204,7 @@ void main() {
     ear.held = Completer<void>();
     await r.start(turns);
     await settle();
-    await run(4240);
+    await run(4440);
     final v = r.view!;
     expect([r.phase, v.mic, v.phase], ['wait', 'prep', 'انتظر']);
     expect(v.left, 'تنزيل نموذج التسميع لأول مرة (مرة واحدة فقط): ١٠٠٪ — انتظر حتى يكتمل.');
@@ -224,7 +221,7 @@ void main() {
     await r.start(turns);
     await settle();
     expect(toasts, ['التسميع غير مفعّل في هذه النسخة. ستعمل المهلة يدويًا: ردّد ثم اضغط «التالي».']);
-    await run(4240);
+    await run(4440);
     var v = r.view!;
     expect([r.phase, v.mic, v.phase, v.turns], ['wait', '', 'ردّد ثم اضغط «التالي»', true]);
     r.stop();
@@ -233,7 +230,7 @@ void main() {
     await r.start(turns);
     await settle();
     expect(toasts.single, 'لم يُسمح باستعمال الميكروفون. اسمح به من إعدادات الجهاز ثم حاول. ستعمل المهلة يدويًا: ردّد ثم اضغط «التالي».');
-    await run(4240);
+    await run(4440);
     v = r.view!;
     expect([r.phase, v.mic, v.phase], ['wait', '', 'ردّد ثم اضغط «التالي»']);
   });
@@ -242,7 +239,7 @@ void main() {
     await make();
     await r.start(turns.copyWith(mode: 'repeat', gap: 'manual'));
     await settle();
-    await run(4240);
+    await run(4440);
     expect([r.phase, r.view!.turns, r.view!.mic], ['wait', false, '']);
     expect(mic.lines, isEmpty);
     expect(ear.takes, isEmpty);

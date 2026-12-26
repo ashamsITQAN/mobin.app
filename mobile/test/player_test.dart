@@ -31,10 +31,7 @@ void main() {
   Future<void> run(int ms) async {
     for (var t = 0; t < ms; t += 40) {
       clock.ms += 40;
-      if (out.playing && out.ended) {
-        out.playing = false;
-        out.onEnded?.call();
-      }
+      if (out.playing && out.ended) out.finish();
       r.tick();
       await settle();
     }
@@ -191,22 +188,48 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 60));
     // the reciter chosen has none, so the first timed word by word in the surah: from word 3 to the end of its phrase
     expect(out.log, ['seek 69640', 'play']);
-    clock.ms += 73140 - 69640 - 200;
+    // (and a hundred past it; from the middle of a phrase it starts on the word itself)
+    clock.ms += 73140 - 69640 - 100;
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(out.playing, isTrue);
     clock.ms += 300;
     await going;
     expect(out.playing, isFalse);
-    expect(out.log.last, 'pause@73240');
+    expect(out.log.last, 'pause@73340');
     // the last phrase of an ayah, and one stopped by the sitting's end
     out.log.clear();
     final next = r.phrase(2, 7, 7, ready: () => true, still: () => still);
     await Future<void>.delayed(const Duration(milliseconds: 60));
-    expect(out.log, ['seek 73630', 'play']);
+    expect(out.log, ['seek 73530', 'play']); // (this word begins its phrase: a hundred before it)
     still = false;
     await next;
     expect(out.playing, isFalse);
     expect(r.on, isFalse);
+  });
+
+  group('the room round a passage', () {
+    const at = {1: (5000, 9000), 2: (9500, 12000), 3: (12120, 15000), 4: (15000, 18000), 5: (17950, 20000)};
+
+    test('a hundred each way, at most half the silence beside it, and none where the voices touch or overlap', () {
+      expect(padRound(at, null, 9500, 12000), (100, 60));
+      expect(padRound(at, null, 12120, 15000), (60, 0));
+      expect(padRound(at, null, 15000, 18000), (0, 0));
+      expect(padRound(at, null, 17950, 20000), (0, 100)); // (nothing after the last)
+      expect(padRound(at, null, 9500, 15000), (100, 0)); // (what lies inside the passage is not beside it)
+    });
+
+    test('before the first ayah, where the surah\'s opening lies, 50; from the start of the file, and without moments, none', () {
+      expect(padRound(at, null, 5000, 9000), (50, 100));
+      expect(padRound(at, null, 0, 9000), (0, 100));
+      expect(padRound(null, null, 0, 9000), (0, 0));
+    });
+
+    test('a phrase looks to the phrases beside it, within its ayah too', () {
+      final fine = Fine(words: const {}, count: const {}, groups: [Breath(9500, 10500, 2, 2, 1), Breath(10540, 11200, 2, 2, 2), Breath(11200, 12000, 2, 2, 3)]);
+      expect(padRound(at, fine, 9500, 10500), (100, 20));
+      expect(padRound(at, fine, 10540, 11200), (20, 0));
+      expect(padRound(at, fine, 11200, 12000), (0, 60));
+    });
   });
 
   group('listening', () {
@@ -214,7 +237,7 @@ void main() {
       await r.start(listen(2, 2));
       await settle();
       expect(r.on, isTrue);
-      expect(out.log, ['open https://example.invalid/recitations/11/001.mp3', 'seek 10500', 'play']);
+      expect(out.log, ['open https://example.invalid/recitations/11/001.mp3', 'seek 10400', 'play']);
       expect(awake, [true]);
       final v = r.view!;
       expect([v.step, v.phase, v.say, v.rep, v.left], ['استماع · الآية ٢', 'استمع', false, '', 'الباقي أقل من دقيقة']);
@@ -226,17 +249,17 @@ void main() {
       expect([f.now, f.word, f.seg, f.segWords, f.hide], ['1:2', '1:2:1', isEmpty, isEmpty, false]);
       expect(f.breath, {'1:2:1', '1:2:2', '1:2:3', '1:2:4'});
       expect(ayat, ['1:2']);
-      await run(1400); // 11900: the third word
+      await run(1520); // 11920: the third word
       f = r.following.value;
       expect([f.now, f.word], ['1:2', '1:2:3']);
-      expect(r.fill.value, closeTo(1400 / 4220, .001));
-      await run(2800); // past 14720 less 30
+      expect(r.fill.value, closeTo(1420 / 4220, .001));
+      await run(2920); // to a hundred past 14720 (looked at every 40, so up to 30 early)
       expect(r.on, isFalse);
       expect(said, ['انتهت التلاوة.']);
       expect(awake, [true, false]);
       expect(r.following.value.isEmpty, isTrue);
       expect(out.playing, isFalse);
-      expect(out.log.last, 'pause@14700');
+      expect(out.log.last, 'pause@14800');
     });
 
     test('from an ayah to the end of the surah: the ayah lit moves on, and the page is told', () async {
@@ -255,7 +278,7 @@ void main() {
     test('between two ayat the one just heard stays lit, with no word of a breath', () async {
       await r.start(listen(1, 2));
       await settle();
-      await run(4200); // 9810: after ayah 1 (to 9570), before ayah 2 (from 10500)
+      await run(4240); // 9800: after ayah 1 (to 9570), before ayah 2 (from 10500)
       final f = r.following.value;
       expect([f.now, f.breath, f.word], ['1:1', isEmpty, '1:1:4']);
     });
@@ -264,15 +287,26 @@ void main() {
       await r.start(listen(2, 2, times: 3).copyWith(run: 1));
       await settle();
       expect(r.view!.rep, 'المرة ١ من ٣');
-      await run(4240);
+      await run(4440);
       expect([r.on, r.view!.rep], [true, 'المرة ٢ من ٣']);
-      expect(out.log.where((l) => l.startsWith('seek')), ['seek 10500', 'seek 10500']);
-      await run(4240);
+      expect(out.log.where((l) => l.startsWith('seek')), ['seek 10400', 'seek 10400']);
+      await run(4440);
       expect(r.view!.rep, 'المرة ٣ من ٣');
-      await run(4240);
+      await run(4440);
       expect(r.on, isFalse);
       expect(said, ['انتهت التلاوة.']);
       expect(out.log.where((l) => l.startsWith('open')).length, 1);
+    });
+
+    test('several times, when the file ends within the room after the passage: no hearing is passed over', () async {
+      out.lengths['https://example.invalid/recitations/11/001.mp3'] = 14740;
+      await r.start(listen(2, 2, times: 3));
+      await settle();
+      await run(4400);
+      expect([r.on, r.view!.rep], [true, 'المرة ٢ من ٣']);
+      out.onEnded?.call(); // (the phone's word of the end, come late)
+      await settle();
+      expect(r.view!.rep, 'المرة ٢ من ٣');
     });
 
     test('listening has its own speed, apart from memorising', () async {
@@ -280,7 +314,7 @@ void main() {
       await r.start(listen(2, 2).copyWith(speed: '0.75'));
       await settle();
       expect([out.speed, r.asked!.speed], [1.5, '1.5']);
-      await run(2840); // 4220 at one and a half
+      await run(2960); // 4220 and the room round it, at one and a half
       expect(r.on, isFalse);
     });
 
@@ -289,7 +323,7 @@ void main() {
       out.lengths['https://example.invalid/recitations/11/001.mp3'] = 47000;
       await r.start(listen(7, 7));
       await settle();
-      await run(12500);
+      await run(12700);
       await settle();
       expect(said, ['التالية: سورة البقرة']);
       expect([r.on, r.asked!.surah, r.asked!.from, r.asked!.to, r.view!.step], [true, 2, 1, 286, 'استماع · الآيات ١–٢٨٦']);
@@ -300,7 +334,7 @@ void main() {
     test('not when it is off, nor when what was heard did not reach the surah\'s end', () async {
       await r.start(listen(7, 7));
       await settle();
-      await run(12500);
+      await run(12700);
       expect(
         [r.on, said],
         [
@@ -311,7 +345,7 @@ void main() {
       await make({'iqra-lnext': '1'});
       await r.start(listen(2, 2));
       await settle();
-      await run(4300);
+      await run(4500);
       expect(
         [r.on, said],
         [
@@ -339,7 +373,7 @@ void main() {
     test('a recitation whose moments are the app\'s own is followed like any other', () async {
       await r.start(listen(2, 3, reciter: '131'));
       await settle();
-      expect(out.log.sublist(1), ['seek 11395', 'play']);
+      expect(out.log.sublist(1), ['seek 11395', 'play']); // (his ayat run end to start: no room is added)
       await run(6000);
       expect(r.following.value.now, '1:3');
     });
@@ -367,7 +401,7 @@ void main() {
       await settle();
       expect([for (final s in r.steps) '${s.kind} ${s.a}-${s.b} @${s.st}'], ['talqin 1-1 @0', 'talqin 2-2 @12990', 'wasl 1-2 @0']);
       await run(120000);
-      expect(out.log.where((l) => l.startsWith('seek')).toList(), ['seek 0', 'seek 5560', 'seek 12990', 'seek 12990', 'seek 5560']); // (2:1 begins at 5560)
+      expect(out.log.where((l) => l.startsWith('seek')).toList(), ['seek 0', 'seek 5510', 'seek 12890', 'seek 12890', 'seek 5510']); // (2:1 begins at 5560)
     });
 
     test('hear, then the pause to recite back, as long as the passage; the bar says which', () async {
@@ -388,7 +422,7 @@ void main() {
           false,
         ],
       );
-      await run(4200);
+      await run(4400);
       v = r.view!;
       expect([v.phase, v.say, v.reciting, v.button, v.sign, v.rep], ['ردّد الآن', true, true, 'إيقاف مؤقت', 'pause', 'المرة ١ من ٢']);
       f = r.following.value;
@@ -398,8 +432,8 @@ void main() {
       expect(r.fill.value, closeTo(.5, .02)); // the line empties as the pause goes
       await run(2150);
       expect([r.view!.phase, r.view!.rep, r.stepIndex], ['استمع', 'المرة ٢ من ٢', 0]);
-      expect(out.log.where((l) => l.startsWith('seek')), ['seek 10500', 'seek 10500']);
-      await run(8500);
+      expect(out.log.where((l) => l.startsWith('seek')), ['seek 10400', 'seek 10400']);
+      await run(8700);
       expect([r.stepIndex, r.view!.step, r.view!.left], [1, 'تلقين · الآية ٣', 'الخطوة ٢ من ٣ · الباقي أقل من دقيقة']);
     });
 
@@ -407,7 +441,7 @@ void main() {
       await r.start(two.copyWith(r1: 1, to: 2));
       await settle();
       expect(r.view!.rep, ''); // (heard once: no count)
-      await run(4240);
+      await run(4440);
       expect([r.view!.phase, r.phase], ['ردّد الآن، وهي الأخيرة', 'gap']);
       await run(4300);
       expect(
@@ -424,7 +458,7 @@ void main() {
       await r.start(two.copyWith(r1: 1, r2: 0, gap: 'manual'));
       await settle();
       expect(r.view!.left, 'الخطوة ١ من ٢ · الباقي أقل من دقيقة');
-      await run(4240);
+      await run(4440);
       var v = r.view!;
       expect([v.phase, v.say, v.button, v.sign], ['ردّد ثم اضغط «التالي»', true, 'التالي', 'go']);
       expect(r.fill.value, 1);
@@ -433,7 +467,7 @@ void main() {
       r.toggle();
       await settle();
       expect([r.stepIndex, r.view!.phase], [1, 'استمع']);
-      await run(3100);
+      await run(3300);
       v = r.view!;
       expect([v.phase, v.button], ['ردّد ثم اضغط «تم»', 'تم']);
       r.toggle();
@@ -450,14 +484,14 @@ void main() {
     test('taking turns waits for the learner by hand until the app can listen', () async {
       await r.start(two.copyWith(r1: 1, r2: 0, mode: 'turns'));
       await settle();
-      await run(4240);
+      await run(4440);
       expect([r.phase, r.view!.button], ['wait', 'التالي']);
     });
 
     test('hearing only: no pause, one hearing after the other', () async {
       await r.start(two.copyWith(mode: 'listen'));
       await settle();
-      await run(4240);
+      await run(4440);
       expect([r.phase, r.view!.rep, r.view!.phase], ['play', 'المرة ٢ من ٢', 'استمع']);
     });
 
@@ -465,9 +499,9 @@ void main() {
       await r.start(two.copyWith(hide: true));
       await settle();
       expect(r.following.value.hide, isFalse);
-      await run(4240);
+      await run(4440);
       expect([r.following.value.hide, r.following.value.segWords.length], [true, 4]);
-      await run(4240);
+      await run(4440);
       expect(r.following.value.hide, isFalse);
     });
 
@@ -492,7 +526,7 @@ void main() {
           isEmpty,
         ],
       );
-      await run(4240 + 4240 + 4240 + 4240 + 3100 + 3100 + 3100 + 3100);
+      await run(4440 + 4240 + 4440 + 4240 + 3300 + 3100 + 3300 + 3100);
       expect(
         [r.view!.step, r.following.value.seg],
         [
@@ -511,11 +545,11 @@ void main() {
       var v = r.view!;
       expect([v.phase, v.say, v.button, v.sign, out.playing], ['متوقف مؤقتًا', false, 'متابعة', 'play', false]);
       await run(5000);
-      expect([r.phase, out.at], ['play', 11500]);
+      expect([r.phase, out.at], ['play', 11400]);
       r.toggle();
       await settle();
       expect([r.view!.phase, out.playing], ['استمع', true]);
-      await run(3240);
+      await run(3440);
       expect(r.phase, 'gap');
       await run(1000);
       r.toggle();
@@ -543,11 +577,11 @@ void main() {
       r.jump(-1);
       await settle();
       expect(r.stepIndex, 1);
-      await run(3100 + 3100 + 1000); // in its second hearing
+      await run(3300 + 3100 + 1000); // in its second hearing
       expect(r.view!.rep, 'المرة ٢ من ٢');
       r.jump(0);
       await settle();
-      expect([r.stepIndex, r.view!.rep, out.at, out.playing], [1, 'المرة ١ من ٢', 15450, true]);
+      expect([r.stepIndex, r.view!.rep, out.at, out.playing], [1, 'المرة ١ من ٢', 15350, true]);
       expect(out.log.last, 'play');
     });
 
@@ -556,8 +590,8 @@ void main() {
       r.jump(1);
       r.jump(1);
       await settle();
-      expect(out.log, ['open https://example.invalid/recitations/11/001.mp3', 'seek 10500', 'play']);
-      expect([r.stepIndex, out.at], [2, 10500]);
+      expect(out.log, ['open https://example.invalid/recitations/11/001.mp3', 'seek 10400', 'play']);
+      expect([r.stepIndex, out.at], [2, 10400]);
       expect(out.said, ('سورة الفاتحة', 'الآيات ٢–٣'));
     });
 
@@ -666,7 +700,7 @@ void main() {
         [r.view!.step, out.log.where((l) => l.startsWith('seek'))],
         [
           'استماع · الآية ٣',
-          ['seek 15450'],
+          ['seek 15350'],
         ],
       );
     });
@@ -709,7 +743,7 @@ void main() {
       const two = Hz(surah: 1, from: 2, to: 3, reciter: '11', r1: 2, r2: 1, r3: 0);
       await r.start(two.copyWith(r1: 2, r2: 0));
       await settle();
-      await run(4240);
+      await run(4440);
       expect(
         [r.phase, out.playing, out.shown],
         [
@@ -723,7 +757,7 @@ void main() {
 
       await r.start(two.copyWith(r1: 1, r2: 0, gap: 'manual'));
       await settle();
-      await run(4240);
+      await run(4440);
       expect(
         [r.phase, out.shown],
         [
@@ -750,7 +784,7 @@ void main() {
       out.lengths['https://example.invalid/recitations/11/001.mp3'] = 47000;
       await r.start(listen(7, 7));
       await settle();
-      await run(12500);
+      await run(12700);
       await settle();
       expect(
         [r.on, r.asked!.surah, out.shown],
@@ -770,7 +804,7 @@ void main() {
       await r.start(listen(7, 7));
       await settle();
       down.add('https://fanar.test/recitations/11/?page=2&page_size=1');
-      await run(12500);
+      await run(12700);
       await settle();
       expect(
         [r.on, said.last, out.shown],
@@ -915,7 +949,7 @@ void main() {
       await run(3000);
       r.toggle();
       await settle();
-      await run(2300);
+      await run(2500);
       expect(
         jsonEncode([r.on, lk()['done']]),
         jsonEncode([

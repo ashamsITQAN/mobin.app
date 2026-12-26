@@ -449,6 +449,9 @@ class _Session {
   bool basm = false;
   num from = 0;
 
+  // the room it is played with, before its voice and after it (padRound)
+  (int, int) pad = (0, 0);
+
   // what was really heard of the file, for the listening khatma
   final heard = <(int, int)>[];
   int? heardFrom;
@@ -965,7 +968,8 @@ class Recital extends ChangeNotifier {
       // ayah starts at its own beginning (Ahmad, 22 Dec: «يفترض أن تقال البسملة مرة واحدة في المرة الأولى فقط»)
       final at = me.t.at, basm = step.st == 0 && at != null && at[step.a] != null && withBasmala(me.c.surah, step.a);
       me.from = basm && me.basm ? at[step.a]!.$1 : step.st;
-      await out.seek(me.from.round()); // Fanar's files and moments as they are
+      me.pad = padRound(at, me.fine, me.from, step.en);
+      await out.seek(me.from.round() - me.pad.$1); // Fanar's files and moments as they are, with a little room round the passage
       if (!mine()) return;
       await out.play();
       if (basm) me.basm = true;
@@ -980,7 +984,7 @@ class Recital extends ChangeNotifier {
       unawaited(out.pause()); // (paused while the file was being opened)
       return;
     }
-    me.heardFrom = me.from.round();
+    me.heardFrom = me.from.round() - me.pad.$1;
     _tickOn();
     out.says(meta.surahName(me.c.surah), step.label);
     tick();
@@ -993,7 +997,10 @@ class Recital extends ChangeNotifier {
     if (s == null || s.paused) return;
     final step = s.steps[s.i];
     if (s.phase == 'play') {
-      final ms = out.at, st = s.from, en = step.en == 0 ? double.infinity : step.en, at = s.t.at;
+      if (s.heardFrom == null) return; // (the next hearing is being made ready: the player still stands where the last one ended)
+      final real = out.at, st = s.from, en = step.en == 0 ? double.infinity : step.en, at = s.t.at;
+      // in the room round the passage, the page still shows the passage and not its neighbour
+      final ms = at == null ? real : math.max(st, math.min(en - 1, real));
       if (at == null) {
         if (step.en > 0) {
           fill.value = math.min(1, ms / step.en);
@@ -1044,7 +1051,7 @@ class Recital extends ChangeNotifier {
       }
       if (changed) _follow();
       fill.value = en.isInfinite ? 0 : ((ms - st) / (en - st)).clamp(0, 1).toDouble();
-      if (ms >= en - 30 || out.ended) _passed(s);
+      if (real >= en + s.pad.$2 - 30 || out.ended) _passed(s);
     } else if (s.phase == 'gap') {
       final t = _clock();
       s.gapLeft -= t - s.stamp;
@@ -1063,7 +1070,8 @@ class Recital extends ChangeNotifier {
 
   void _ended() {
     final s = _s;
-    if (s == null || s.phase != 'play' || s.paused) return;
+    // (when [tick] has already gone on to the next hearing, its sound has not begun, or the file is no longer at its end)
+    if (s == null || s.heardFrom == null || !out.ended || s.phase != 'play' || s.paused) return;
     _ticker?.cancel();
     _ticker = null;
     _close(s);
@@ -1133,14 +1141,16 @@ class Recital extends ChangeNotifier {
     final st = ws[i].$2, ends = f.ends[ayah] ?? const <int>[];
     final grp = f.groups.where((g) => st >= g.start && st < g.end).firstOrNull;
     final en = grp?.end ?? (ends.isNotEmpty && ends.last >= 0 ? ends.last : (i < ends.length && ends[i] >= 0 ? ends[i] : st));
+    // (a prompt from the middle of a phrase starts on its word: the word before is right against it)
+    final pad = padRound(t.at, f, st, en), from = grp?.start == st ? st - pad.$1 : st;
     if (_s != null) return;
     await _open(t.url);
     if (_s != null || !ready()) return;
     try {
       await out.rate(1);
-      await out.seek(st);
+      await out.seek(from);
       await out.play();
-      while (_s == null && still() && !out.ended && out.at < en) {
+      while (_s == null && still() && !out.ended && out.at < en + pad.$2) {
         await Future<void>.delayed(const Duration(milliseconds: 40));
       }
     } finally {
