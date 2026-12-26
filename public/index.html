@@ -159,7 +159,7 @@ body.spine.fit.one .page.rt{border-radius:0 15px 15px 0;box-shadow:2px 0 0 var(-
 body.spine.fit.one .page.lt{border-radius:15px 0 0 15px;box-shadow:-2px 0 0 var(--bk-leaf),-3px 0 0 var(--bk-edge),-5px 0 0 var(--bk-leaf),-6px 0 0 var(--bk-edge),-8px 0 0 var(--bk-leaf),-9px 0 0 var(--bk-edge),-12px 3px 10px rgba(0,0,0,.28)}
 body.spine.fit.one .page::after{width:10%}
 body.spine.fit.one .page.rt .art{margin-right:6px}body.spine.fit.one .page.lt .art{margin-left:6px}   /* a little more paper at the leaf's outer edge */
-body.spine.fit.one .foot button::after{display:none}   /* the leaf's own shape says which page of the two it is: no arrow beside its number (Ahmad) */
+body.spine:not(.bare) .foot button::after{display:none}   /* the book's own shape says which page of the two it is: no arrow beside its number, upright (Ahmad) and with two pages lying open (Ahmad, 26 Dec 2026: «بقيت الأسهم في الوضع الأفقي بجانب مربع الرقم») */
 #safe{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
 .flip-layer{position:fixed;inset:0;z-index:3;pointer-events:none}   /* over the pages and the floating tools, under every window and its veil: a window is never behind a leaf */
 .flip-layer .page{background:var(--paper) !important}
