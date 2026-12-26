@@ -1,0 +1,162 @@
+name: Mobile app, iPhone build (unsigned)
+# The native app (mobile/) built for the iPhone on a Mac of GitHub's, with no signing, for the owner to sign and install
+# on his own phone (Ahmad, 19 Dec 2026: the device only, no simulator build). Publishes nothing. Started by hand
+# (Actions, «Run workflow») or when this file changes.
+on:
+  push:
+    paths: [".github/workflows/mobile-ios.yml"]
+  workflow_dispatch:
+    inputs:
+      runner:
+        # (GitHub's Apple-silicon Macs were full for a day, 22-23 Dec 2026: «The job was not acquired by Runner»; its Intel
+        #  Macs, macos-15-intel, are another pool and build the same app)
+        description: "The Mac of GitHub's that builds (macos-latest, or macos-15-intel when the Apple-silicon ones are full)"
+        default: macos-latest
+      store:
+        # (signed with the owner's Apple Developer account and sent to App Store Connect, where it waits in TestFlight:
+        #  nothing reaches the public store from here. Only when Ahmad has said so.)
+        description: "Signed build sent to App Store Connect (TestFlight) instead of the unsigned .ipa"
+        type: boolean
+        default: false
+      version:
+        description: "The store build's version"
+        default: "1.0.0"
+      page:
+        # (Ahmad, 24 Dec 2026: «جهز». A draft only: nothing is sent for review)
+        description: "Only write the App Store page's draft (mobile/store/ios: texts, pictures, notes for the reviewer); builds nothing"
+        type: boolean
+        default: false
+concurrency:
+  # (writing the page does not stop a build)
+  group: mobile-ios-${{ github.ref }}${{ inputs.page && '-page' || '' }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  # The same app for a real iPhone, NOT signed: an .ipa that a tool on the owner's computer (Sideloadly on Windows) signs
+  # with his own Apple ID and installs over a cable. Apple's free signing lasts 7 days; nothing here is sent to Apple.
+  ios-device-unsigned:
+    if: ${{ !inputs.store && !inputs.page }}
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "3.50.3", channel: stable, cache: true }
+      - name: Pages and index (the web app's own download and script)
+        run: mobile/tool/assets.sh
+      - name: Quran Lab key of the trial (from the repository's secret, never in the repository)
+        working-directory: mobile
+        env:
+          QURANLAB_KEY: ${{ secrets.QURANLAB_MOBILE_KEY_DEV }}
+        run: python3 -c 'import json,os;open("quranlab.json","w").write(json.dumps({"QURANLAB_KEY":os.environ.get("QURANLAB_KEY","")}))'
+      - name: Build for a real iPhone, unsigned
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter build ios --release --no-codesign --dart-define-from-file=quranlab.json
+      - name: The .ipa
+        working-directory: mobile/build/ios/iphoneos
+        run: |
+          mkdir Payload && cp -R Runner.app Payload/
+          zip -qry mobin-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: mobin-ios-unsigned-ipa, path: mobile/build/ios/iphoneos/mobin-unsigned.ipa, retention-days: 30 }
+
+  # The store's build. Needs the repository's secrets APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the text of the
+  # App Store Connect API key's .p8 file, role Admin, so that Xcode makes the certificate and the profile by itself) and
+  # QURANLAB_MOBILE_KEY (Quran Lab's production key of mobin.app).
+  ios-store:
+    if: ${{ inputs.store && !inputs.page }}
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    timeout-minutes: 90
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      BUILD_NAME: ${{ inputs.version }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - name: The secrets are there
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          QURANLAB_KEY: ${{ secrets.QURANLAB_MOBILE_KEY }}
+        run: |
+          for v in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 QURANLAB_KEY; do
+            [ -n "${!v}" ] || { echo "::error::the repository's secret for $v is missing"; exit 1; }
+          done
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "3.50.3", channel: stable, cache: true }
+      - name: Pages and index (the web app's own download and script)
+        run: mobile/tool/assets.sh
+      - name: Quran Lab key of the store's app (from the repository's secret, never in the repository)
+        working-directory: mobile
+        env:
+          QURANLAB_KEY: ${{ secrets.QURANLAB_MOBILE_KEY }}
+        run: python3 -c 'import json,os;open("quranlab.json","w").write(json.dumps({"QURANLAB_KEY":os.environ["QURANLAB_KEY"]}))'
+      # (Apple takes only what Xcode 26 or later built; an older Mac of GitHub's holds it beside an older one it starts with)
+      - name: The newest Xcode on this Mac
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | grep -v -i -E 'beta|_rc|candidate' | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+          V=$(xcodebuild -version | sed -n 's/^Xcode \([0-9]*\).*/\1/p')
+          [ "$V" -ge 26 ] || { echo "::error::Xcode $V on this Mac; Apple asks for 26 or later"; exit 1; }
+      # (a recitation session kept: Apple's encoder is asked on this Mac, before the long build)
+      - name: The app's sound writer makes a file that opens
+        timeout-minutes: 5
+        run: mobile/tool/aac_check.sh
+      - name: Build
+        timeout-minutes: 35   # (it takes 11 to 13; on 24 Dec 2026 one hung for 47)
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter build ios --release --no-codesign --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" --dart-define-from-file=quranlab.json
+      - name: Signed archive, sent to App Store Connect
+        working-directory: mobile
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -o pipefail
+          KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          # The archive asks for no certificate: Xcode would make a new development certificate on every run (its private
+          # key is gone with the Mac), and Apple soon refuses another. It is signed by the machine alone, only so that it
+          # carries the app's entitlements (App Attest); the export below signs it anew with Apple's own cloud-held
+          # distribution certificate, which every run shares.
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/Mobin.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive | tail -60
+          APP=build/Mobin.xcarchive/Products/Applications/Runner.app
+          cp ios/Runner/Runner.entitlements build/store.entitlements
+          plutil -insert 'application-identifier' -string "$APPLE_TEAM_ID.mobin.app" build/store.entitlements
+          plutil -insert 'com\.apple\.developer\.team-identifier' -string "$APPLE_TEAM_ID" build/store.entitlements
+          find "$APP/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - {} \;
+          codesign --force --sign - --entitlements build/store.entitlements "$APP"
+          codesign -d --entitlements - "$APP"
+          python3 - <<'PY'
+          import os, plistlib
+          plistlib.dump({"method": "app-store-connect", "destination": "upload", "teamID": os.environ["APPLE_TEAM_ID"],
+                         "signingStyle": "automatic", "manageAppVersionAndBuildNumber": False}, open("build/export.plist", "wb"))
+          PY
+          xcodebuild -exportArchive -archivePath build/Mobin.xcarchive -exportOptionsPlist build/export.plist \
+            -exportPath build/export "${AUTH[@]}" | tail -60
+          echo "::notice::Sent version $BUILD_NAME ($BUILD_NUMBER). It shows in App Store Connect, TestFlight, once Apple has processed it."
+
+  # The App Store page's draft, written with the same key. Nothing is sent for review from here.
+  store-page:
+    if: ${{ inputs.page }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q 'pyjwt[crypto]' requests
+      - name: Texts, pictures and notes into the version being prepared
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 mobile/store/ios/page.py
