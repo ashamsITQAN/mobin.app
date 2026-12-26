@@ -1826,12 +1826,17 @@ async function render() {
   statSee(want);
   // When a bar at the foot comes or goes the pages take their new size at once, and are drawn from the old size to it
   // (Ahmad: the screen jolted when the player or the recitation bar opened or closed)
+  // A device turned, or one page become two, is neither a bar nor a page turned: the pages stand in their new places
+  // at once (Ahmad, 26 Dec 2026, a video of a phone turned on its side on an even page: the two pages came in faint
+  // over the book's table and from the side, as if the page had been turned).
+  const same = render.cols === cols && render.vw === innerWidth; render.cols = cols; render.vw = innerWidth;
+  if (!same) spread.classList.remove("turn-next", "turn-prev");
   if (render.flipFrom) {
     const a = render.flipFrom, b = spread.getBoundingClientRect(); render.flipFrom = null;
-    if (b.width && b.height && render.last === start && !matchMedia("(prefers-reduced-motion:reduce)").matches && spread.animate)
+    if (b.width && b.height && render.last === start && same && !matchMedia("(prefers-reduced-motion:reduce)").matches && spread.animate)
       spread.animate([{ transformOrigin: "50% 0", transform: `translateY(${Math.round(a.top - b.top)}px) scale(${(a.width / b.width).toFixed(4)}, ${(a.height / b.height).toFixed(4)})` }, { transformOrigin: "50% 0", transform: "none" }], { duration: 240, easing: "cubic-bezier(.2,.7,.3,1)" });
   }
-  if (render.last != null && render.last !== start && !flip.busy) {   // a visible cue that the page has turned (a book's leaf is its own)
+  if (render.last != null && render.last !== start && same && !flip.busy) {   // a visible cue that the page has turned (a book's leaf is its own)
     spread.classList.remove("turn-next", "turn-prev"); void spread.offsetWidth; spread.classList.add(start > render.last ? "turn-next" : "turn-prev");
   }
   render.last = start;
