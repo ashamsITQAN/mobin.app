@@ -762,6 +762,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   bool _isBoxed = false;
 
+  /// A window stands over its veil (the index, the settings, a place's window, «مساحتي», the memorising session, the
+  /// recitation's windows, «مشاركة», a list, the welcome round and the news).
+  bool get _veiled => _index || _settings || _place != null || _space || _hifz || _review || _reciteGuide || _syncIntro || _sharing || _over != null || _welcome != null || _news != null;
+
   /// The colour of what the phone keeps for itself round the pages (its clock, its camera, its gestures' bar) in
   /// «شكل الكتاب»: the table, upright or sideways, and the book's paper round a phone's one page held sideways, which
   /// has no box; null without «شكل الكتاب». Ahmad, 26 Dec 2026, a video of two pages in full screen on a phone held
@@ -3093,9 +3097,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                             builder: (context, box) => _overKeyboard(
                               context,
                               safeBottom,
-                              // (a phone held sideways: the whole screen but a margin, as the web app's landscape and max-height 520)
+                              // (a phone held sideways: 600 wide at most, in the middle, over the two pages' spine; the web
+                              // app's landscape and max-height 520)
                               (room) => SizedBox(
-                                width: box.maxWidth > box.maxHeight && MediaQuery.sizeOf(context).height <= 520 ? box.maxWidth - 16 : math.min(520, box.maxWidth - 24),
+                                width: box.maxWidth > box.maxHeight && MediaQuery.sizeOf(context).height <= 520 ? math.min(600, box.maxWidth - 32) : math.min(520, box.maxWidth - 24),
                                 height: box.maxWidth > box.maxHeight && MediaQuery.sizeOf(context).height <= 520
                                     ? math.min(box.maxHeight - 12, room)
                                     : math.min(math.min(box.maxHeight * .84, 780), room),
@@ -3554,7 +3559,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           ),
           // «شكل الكتاب», one upright page: the room the phone keeps for itself at the foot is part of the table the leaf
           // lies on, and so is the room at the top once full screen has taken the bar away
-        ).onTable(_round(c), foot: safe.bottom, top: _full ? safe.top : 0, left: safe.left, right: safe.right, sideTop: _full ? 0 : safe.top + _barHeight),
+        ).onTable(_round(c), veil: _veiled ? safe : null, foot: safe.bottom, top: _full ? safe.top : 0, left: safe.left, right: safe.right, sideTop: _full ? 0 : safe.top + _barHeight),
       ),
     );
   }
@@ -3854,48 +3859,94 @@ class _SearchButton extends StatelessWidget {
 
 extension on Widget {
   /// This over strips of the table's colour at the foot and the top of the screen, [foot] and [top] high, and at its
-  /// sides, [left] and [right] wide from [sideTop] down (nothing under it where [table] is null).
-  Widget onTable(Color? table, {required double foot, required double top, double left = 0, double right = 0, double sideTop = 0}) => table == null
-      ? this
-      : Stack(
-          children: [
-            if (foot > 0)
-              Positioned(
-                key: const ValueKey('table-foot'),
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: foot,
-                child: ColoredBox(color: table),
-              ),
-            if (top > 0)
-              Positioned(
-                key: const ValueKey('table-top'),
-                left: 0,
-                right: 0,
-                top: 0,
-                height: top,
-                child: ColoredBox(color: table),
-              ),
-            if (left > 0)
-              Positioned(
-                key: const ValueKey('table-left'),
-                left: 0,
-                width: left,
-                top: sideTop,
-                bottom: 0,
-                child: ColoredBox(color: table),
-              ),
-            if (right > 0)
-              Positioned(
-                key: const ValueKey('table-right'),
-                right: 0,
-                width: right,
-                top: sideTop,
-                bottom: 0,
-                child: ColoredBox(color: table),
-              ),
-            Positioned.fill(child: this),
-          ],
-        );
+  /// sides, [left] and [right] wide from [sideTop] down (nothing under it where [table] is null). While a window is
+  /// open over its veil, [veil] is the room the phone keeps for itself, and the same veil lies over that room too: the
+  /// window's veil is inside the safe area, and the strips round it stayed bright beside it (Ahmad, 26 Dec 2026, of the
+  /// content window on a phone held sideways: «الأجزاء خارج النافذة… بلون معتم شكلها سيء جدا خصوصا عند الحواف»).
+  ///
+  /// Always the same shape, this under one key, whatever strips there are: were this now wrapped and now bare, or moved
+  /// among strips that come and go, everything in it would be made anew (its windows, its scrolling) each time a window
+  /// opened or «شكل الكتاب» was switched.
+  Widget onTable(Color? table, {required double foot, required double top, EdgeInsets? veil, double left = 0, double right = 0, double sideTop = 0}) => Stack(
+    children: [
+      if (table != null && foot > 0)
+        Positioned(
+          key: const ValueKey('table-foot'),
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: foot,
+          child: ColoredBox(color: table),
+        ),
+      if (table != null && top > 0)
+        Positioned(
+          key: const ValueKey('table-top'),
+          left: 0,
+          right: 0,
+          top: 0,
+          height: top,
+          child: ColoredBox(color: table),
+        ),
+      if (table != null && left > 0)
+        Positioned(
+          key: const ValueKey('table-left'),
+          left: 0,
+          width: left,
+          top: sideTop,
+          bottom: 0,
+          child: ColoredBox(color: table),
+        ),
+      if (table != null && right > 0)
+        Positioned(
+          key: const ValueKey('table-right'),
+          right: 0,
+          width: right,
+          top: sideTop,
+          bottom: 0,
+          child: ColoredBox(color: table),
+        ),
+      Positioned.fill(key: const ValueKey('reader-body'), child: this),
+      if (veil != null) ...[
+        // (the sides whole, the top and the foot between them: no corner is veiled twice)
+        if (veil.left > 0)
+          Positioned(
+            key: const ValueKey('veil-left'),
+            left: 0,
+            width: veil.left,
+            top: 0,
+            bottom: 0,
+            child: const IgnorePointer(child: ColoredBox(color: _veilColor)),
+          ),
+        if (veil.right > 0)
+          Positioned(
+            key: const ValueKey('veil-right'),
+            right: 0,
+            width: veil.right,
+            top: 0,
+            bottom: 0,
+            child: const IgnorePointer(child: ColoredBox(color: _veilColor)),
+          ),
+        if (veil.top > 0)
+          Positioned(
+            key: const ValueKey('veil-top'),
+            left: veil.left,
+            right: veil.right,
+            top: 0,
+            height: veil.top,
+            child: const IgnorePointer(child: ColoredBox(color: _veilColor)),
+          ),
+        if (veil.bottom > 0)
+          Positioned(
+            key: const ValueKey('veil-foot'),
+            left: veil.left,
+            right: veil.right,
+            bottom: 0,
+            height: veil.bottom,
+            child: const IgnorePointer(child: ColoredBox(color: _veilColor)),
+          ),
+      ],
+    ],
+  );
 }
+
+const _veilColor = Color.fromRGBO(0, 0, 0, .38);

@@ -692,8 +692,11 @@ class PlaceSheetState extends State<PlaceSheet> {
       Level.page => ('الصفحة ${ar(place.page)}', divisionName(meta, meta.page(place.page))),
     };
     void later() => widget.onToast(PlaceSheet.later);
-    // A phone held sideways (short and wide, as the web app's landscape and max-height 520): the window takes the whole
-    // screen, its title, levels, tabs, services and buttons in one row, the ayah beside its content.
+    // A phone held sideways (short and wide, as the web app's landscape and max-height 520): the upright window's own
+    // rows, each made lower, in a window narrower than the screen (Ahmad, 26 Dec 2026: «المفروض تكون النافذة أقل عرضا
+    // ومتوسطة الصفحتين ويكون نص الآية يختفي مع الاسكرول علشان يوسع للتابات», and, pinned on the proposal, «اجعل تابات
+    // الآية والسورة والصفحة وزر الاستماع في سطر مستقل كما هو الحال في الوضع الرأسي»). Until then it took the whole
+    // screen, with everything in one row and the ayah standing beside its content.
     final screen = MediaQuery.sizeOf(context), short = screen.width > screen.height && screen.height <= 520;
     Widget square(String sign, String label, VoidCallback? onTap, {required double size, Color? color, FontWeight weight = FontWeight.w400, Key? key, double side = 34}) => Semantics(
       button: true,
@@ -779,7 +782,7 @@ class PlaceSheetState extends State<PlaceSheet> {
           child: Opacity(
             opacity: dim ? .45 : 1,
             child: Container(
-              padding: EdgeInsets.symmetric(horizontal: short ? 9 : 12, vertical: 8),
+              padding: EdgeInsets.symmetric(horizontal: 12, vertical: short ? 5 : 8),
               decoration: BoxDecoration(
                 border: Border(bottom: BorderSide(color: on ? c.accent : const Color(0x00000000), width: 2)),
               ),
@@ -791,8 +794,8 @@ class PlaceSheetState extends State<PlaceSheet> {
                   ],
                 ),
                 style: ui.copyWith(
-                  fontSize: short ? 13 : 13.5,
-                  height: short ? 19 / 13 : 21 / 13.5,
+                  fontSize: 13.5,
+                  height: 21 / 13.5,
                   color: colour,
                   fontWeight: on ? FontWeight.w600 : FontWeight.w400,
                   decoration: dim ? TextDecoration.lineThrough : null,
@@ -901,7 +904,6 @@ class PlaceSheetState extends State<PlaceSheet> {
 
     // the body: the ayah as printed (with the reader's marks under it), then the service's entry
     final rows = <Widget>[];
-    var beside = 0; // (how many of the rows are the ayah's own: beside its content when the window is short)
     if (shown != null) {
       final at = shown.place, page = at.ayah == null ? null : widget.pageOf(at.page);
       final ink = page == null || (shown.level != Level.ayah && shown.level != Level.word) ? null : AyahInk.of(page, at.ayah!);
@@ -912,8 +914,8 @@ class PlaceSheetState extends State<PlaceSheet> {
               colors: c,
               word: shown.level == Level.word ? at.word : _picked,
               marks: widget.marks,
-              maxHeight: short ? double.infinity : screen.height * .46,
-              maxWidth: short ? double.infinity : 500,
+              maxHeight: screen.height * .46,
+              maxWidth: 500,
               onWord: shown.level == Level.word
                   ? (w) {
                       final k = w['data-word-key'];
@@ -961,7 +963,6 @@ class PlaceSheetState extends State<PlaceSheet> {
       } else if (block != null) {
         rows.add(Center(child: block));
       }
-      beside = rows.length;
       if (shown.project == null) {
         rows.add(ExactText('لا توجد مشروعات معروضة لهذا المستوى. يمكنك إظهارها من الإعدادات.', style: ui.copyWith(fontSize: 15), lineHeight: 22));
       } else if (shown.body is CardNote) {
@@ -1028,38 +1029,17 @@ class PlaceSheetState extends State<PlaceSheet> {
     );
     Widget? shortLayout;
     if (short) {
-      final ratio = MediaQuery.devicePixelRatioOf(context), content = rows.sublist(beside);
-      // a part of the body that scrolls by itself, as tall as what it holds (up to the room there is)
-      Widget column(List<Widget> items, {ScrollController? controller, Key? key}) => LayoutBuilder(
-        builder: (context, room) => SingleChildScrollView(
-          key: key,
-          controller: controller,
-          child: PointOrigin(
-            pixelRatio: ratio,
-            viewport: room.maxHeight,
-            child: RepaintBoundary(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, w) in items.indexed) ...[if (i > 0) const SizedBox(height: 10), w],
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
       shortLayout = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // (seven places in the row, 8 apart, whether or not each has something in it, as the web app's grid)
-          SizedBox(
-            height: 38,
-            child: Row(
-              children: [
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 12),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: screen.width * .34 - 12),
+          // the title with the two squares: 30 high under 5
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 5, 14, 0),
+            child: SizedBox(
+              height: 30,
+              child: Row(
+                children: [
+                  Expanded(
                     child: Text(
                       big,
                       maxLines: 1,
@@ -1068,90 +1048,110 @@ class PlaceSheetState extends State<PlaceSheet> {
                       style: level == Level.word ? TextStyle(fontFamily: 'Amiri Quran', fontSize: 20, height: 1.5, color: c.ink) : ui.copyWith(fontSize: 14, height: 1.5, fontWeight: FontWeight.w600),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                if (levels.length > 1)
-                  Row(
-                    key: const ValueKey('sheet-levels'),
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 6,
-                    children: [for (final l in levels) chip(levelNames[l]!, l == level, () => widget.onLevel(l), height: 25, side: 10, size: 12.5)],
-                  ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _groups.isEmpty
-                      ? const SizedBox()
-                      : SizedBox(
-                          key: _tabsKey,
-                          height: 37,
-                          child: SingleChildScrollView(
-                            key: const ValueKey('sheet-tabs'),
-                            controller: _tabs,
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                for (final (i, g) in _groups.indexed) ...[if (i > 0) const SizedBox(width: 2), tab(g)],
-                              ],
-                            ),
-                          ),
-                        ),
-                ),
-                const SizedBox(width: 8),
-                if (group != null && group.items.length > 1)
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: screen.width * .3),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        key: const ValueKey('sheet-subs'),
-                        spacing: 6,
-                        children: [
-                          for (final p in group.items)
-                            () {
-                              final name = Projects.subName(p, _list), dim = !identical(p, active) && _empty.contains(p);
-                              return chip(name, identical(p, active), dim ? _nothing : () => chooseSub(p), height: 25, side: 10, dim: dim, key: ValueKey('sub-${p.id}'));
-                            }(),
-                        ],
-                      ),
-                    ),
-                  ),
-                const SizedBox(width: 8),
-                if (listen) ...[
-                  listenButton,
-                  if (listenSet != null) ...[const SizedBox(width: 4), listenSet],
+                  const SizedBox(width: 10),
+                  square('؟', 'تلميحات هذا القسم', widget.onHelp == null ? later : _help, size: 17, color: c.accent, weight: FontWeight.w700, key: const ValueKey('sheet-help'), side: 30),
+                  const SizedBox(width: 10),
+                  square('×', 'إغلاق', widget.onClose, size: 18, key: const ValueKey('sheet-close'), side: 30),
                 ],
-                const SizedBox(width: 8),
-                square('؟', 'تلميحات هذا القسم', widget.onHelp == null ? later : _help, size: 17, color: c.accent, weight: FontWeight.w700, key: const ValueKey('sheet-help'), side: 30),
-                const SizedBox(width: 8),
-                square('×', 'إغلاق', widget.onClose, size: 18, key: const ValueKey('sheet-close'), side: 30),
-                const SizedBox(width: 10),
-              ],
+              ),
             ),
           ),
-          Container(height: 1, color: c.line),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: beside == 0 || content.isEmpty
-                  ? Align(
-                      alignment: Alignment.topCenter,
-                      child: column(rows, controller: _body, key: const ValueKey('sheet-body')),
-                    )
-                  : LayoutBuilder(
-                      builder: (context, box) => Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(
-                            width: box.maxWidth * .42,
-                            child: column(rows.sublist(0, beside), key: const ValueKey('sheet-ayah')),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: column(content, controller: _body, key: const ValueKey('sheet-body')),
-                          ),
+          // the levels and «استماع», in a row of their own
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+            child: levels.length > 1 || listen
+                ? SizedBox(
+                    height: 30,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: levels.length > 1
+                              ? Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Row(
+                                    key: const ValueKey('sheet-levels'),
+                                    mainAxisSize: MainAxisSize.min,
+                                    spacing: 6,
+                                    children: [for (final l in levels) chip(levelNames[l]!, l == level, () => widget.onLevel(l), height: 25, side: 10, size: 12.5)],
+                                  ),
+                                )
+                              : const SizedBox(),
+                        ),
+                        if (listen) ...[
+                          const SizedBox(width: 8),
+                          listenButton,
+                          if (listenSet != null) ...[const SizedBox(width: 4), listenSet],
                         ],
-                      ),
+                      ],
                     ),
+                  )
+                : const SizedBox(),
+          ),
+          // the content's tabs
+          if (_groups.isNotEmpty)
+            Container(
+              key: _tabsKey,
+              height: 34,
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: c.line)),
+              ),
+              child: SingleChildScrollView(
+                key: const ValueKey('sheet-tabs'),
+                controller: _tabs,
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(
+                  children: [
+                    for (final (i, g) in _groups.indexed) ...[if (i > 0) const SizedBox(width: 2), tab(g)],
+                  ],
+                ),
+              ),
+            )
+          else
+            Container(height: 1, color: c.line),
+          // the tab's sources: one line, which scrolls sideways
+          if (group != null && group.items.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    key: const ValueKey('sheet-subs'),
+                    spacing: 6,
+                    children: [
+                      for (final p in group.items)
+                        () {
+                          final name = Projects.subName(p, _list), dim = !identical(p, active) && _empty.contains(p);
+                          return chip(name, identical(p, active), dim ? _nothing : () => chooseSub(p), height: 25, side: 10, dim: dim, key: ValueKey('sub-${p.id}'));
+                        }(),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          // the body: one column that scrolls, the ayah first, so it goes up out of the way of what is read
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, room) => SingleChildScrollView(
+                key: const ValueKey('sheet-body'),
+                controller: _body,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: PointOrigin(
+                  pixelRatio: MediaQuery.devicePixelRatioOf(context),
+                  viewport: room.maxHeight - 16,
+                  child: RepaintBoundary(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final (i, w) in rows.indexed) ...[if (i > 0) const SizedBox(height: 10), w],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
           Container(height: 1, color: c.line),

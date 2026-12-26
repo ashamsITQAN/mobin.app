@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobin/app.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
+import 'package:mobin/sheet/place_sheet.dart';
 import 'package:mobin/ui/colors.dart';
 import 'package:mobin/ui/top_bar.dart';
 
@@ -96,6 +97,35 @@ void main() {
     expect(tester.getRect(key('table-left')), const Rect.fromLTWH(0, 0, 47, 390));
     expect(tester.getRect(key('table-foot')), const Rect.fromLTWH(0, 370, 844, 20));
     await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/book-side-safe-full.png'));
+  });
+
+  // Ahmad, 26 Dec 2026, of the content window on a phone held sideways: «الأجزاء خارج النافذة واللي المفروض بتظهر بقية
+  // شاشة التطبيق بلون معتم شكلها سيء جدا خصوصا عند الحواف». The window's veil is inside the safe area: the phone's own
+  // room round it stayed bright.
+  testWidgets('a window\'s veil lies over the phone\'s own room too, and the window stands over the two pages\' spine', (tester) async {
+    tester.view.padding = const FakeViewPadding(top: 48, left: 94, bottom: 40);
+    tester.view.viewPadding = const FakeViewPadding(top: 48, left: 94, bottom: 40);
+    await pumpApp(tester, page: 3, size: const Size(844, 390), more: {...book, 'iqra-mode': '2'});
+    await tester.pump(const Duration(seconds: 3));
+    expect(key('veil-top'), findsNothing);
+    reader(tester).open(const Place(page: 3, surah: 2, ayah: '2:7'), Level.ayah);
+    for (var i = 0; i < 30; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pumpAndSettle();
+    expect(tester.getRect(key('veil-left')), const Rect.fromLTWH(0, 0, 47, 390));
+    expect(tester.getRect(key('veil-top')), const Rect.fromLTWH(47, 0, 797, 24));
+    expect(tester.getRect(key('veil-foot')), const Rect.fromLTWH(47, 370, 797, 20));
+    expect(key('veil-right'), findsNothing);
+    // the window: 600 wide, in the middle of what the phone leaves (where the spine is), 6 from its top and its foot
+    final window = tester.getRect(find.byType(PlaceSheet));
+    expect(window, const Rect.fromLTWH(47 + (797 - 600) / 2, 24 + 6, 600, 346 - 12));
+    await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/sheet-land-book-safe.png'));
+    reader(tester).close();
+    await tester.pumpAndSettle();
+    expect(key('veil-top'), findsNothing);
+    expect(key('veil-left'), findsNothing);
   });
 
   testWidgets('one page on a phone held sideways has no box: the phone\'s own room round it is the book\'s paper', (tester) async {
