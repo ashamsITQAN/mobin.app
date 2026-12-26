@@ -71,6 +71,29 @@ class Breath {
   final int start, end, from, to, place;
 }
 
+/// The room a passage from [st] to [en] is played with, before its voice and after it (the web app's padRound; Ahmad,
+/// 26 Dec 2026: «أريد المشغل يحتاط ويشغل قبل بداية الصوت ب 100 ملي سكند ويقف بعد الصوت ب 100 ملي سكند… لكن انتبه لتداخل
+/// الأصوات»): 100 ms each way, for the moments lie on the voice itself and a letter is clipped where one is a little off,
+/// but never past the middle of the silence that parts the passage from the voice beside it. Where the moments run end
+/// to start nothing is added. Before a surah's first ayah lies its opening, which has no moments: 50.
+(int, int) padRound(Map<int, (int, int)>? at, Fine? fine, num st, num en) {
+  if (at == null) return (0, 0);
+  int? before, after;
+  void look(int a, int b) {
+    if (a < st && b < en && (before == null || b > before!)) before = b;
+    if (b > en && a > st && (after == null || a < after!)) after = a;
+  }
+
+  for (final (a, b) in at.values) {
+    look(a, b);
+  }
+  for (final g in fine?.groups ?? const <Breath>[]) {
+    look(g.start, g.end);
+  }
+  int room(num gap) => (gap / 2).clamp(0, 100).round();
+  return (before == null ? st.clamp(0, 50).round() : room(st - before!), after == null ? 100 : room(after! - en));
+}
+
 /// The moments of every word and of every stop of the reciter's in one surah.
 class Fine {
   Fine({required this.words, required this.groups, required this.count, this.at, this.ends = const {}});
