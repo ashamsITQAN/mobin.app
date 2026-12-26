@@ -167,6 +167,7 @@ class Hz {
     'plain' || 'none' => TikrarKind.plain,
     'cumulative' => TikrarKind.cumulative,
     'deep' => TikrarKind.deep,
+    'chained' => TikrarKind.chained,
     _ => TikrarKind.linked, // (and the names kept before Tikrar 2: prev, cum)
   };
 

@@ -548,6 +548,21 @@ void main() {
       await press(tester, 'choice-deep');
       expect(form(tester).settings.link, TikrarKind.deep);
       expect(jsonDecode(kept(tester, 'hifz'))['link'], 'deep');
+      // the fifth kind, «تراكمي بالربط» (Tikrar 2.1; Ahmad, 26 Dec 2026: «أضيف مستوى جديد من التكرار»): each new passage
+      // joined to the one before it only, then the whole; the joinings are counted, as in «بالوصل»
+      await press(tester, 'hz-link');
+      await press(tester, 'choice-chained');
+      expect(form(tester).settings.link, TikrarKind.chained);
+      expect(jsonDecode(kept(tester, 'hifz'))['link'], 'chained');
+      expect(find.textContaining('١، ٢، ١–٢، ٣، ٢–٣، ثم ١–٣', findRichText: true), findsOneWidget);
+      await expectLater(find.byType(ReaderScreen), matchesGoldenFile('goldens/hifz-chained.png'));
+      final o = form(tester).settings.tikrar;
+      expect(
+        [
+          for (final s in tikrarPlan(const [TikrarUnit(0, 1000), TikrarUnit(1000, 2500), TikrarUnit(2500, 4000)], o)) '${s.kind}:${s.from}-${s.to}',
+        ],
+        ['talqin:0-0', 'talqin:1-1', 'wasl:0-1', 'talqin:2-2', 'wasl:1-2', 'sard:0-2'],
+      );
     });
 
     testWidgets('«بالتناوب» has no timed pause (the turn ends when the learner has recited), and listening only hides nothing', (tester) async {

@@ -36,7 +36,7 @@ final welcomePages = <WelcomePage>[
     go: WelcomeTry.tafsir,
   ),
   const WelcomePage(_Icons.ear, 'استمع', [_listen], go: WelcomeTry.listen),
-  const WelcomePage(_Icons.brain, 'احفظ بالتكرار', [_hifz], list: ['اعتيادي، وتراكمي', 'بالوصل، وعميق'], go: WelcomeTry.hifz),
+  const WelcomePage(_Icons.brain, 'احفظ بالتكرار', [_hifz], list: ['اعتيادي، وتراكمي، وبالوصل', 'عميق، وتراكمي بالربط'], go: WelcomeTry.hifz),
   const WelcomePage(_Icons.mic, 'سمّع بصوتك', [_recite], go: WelcomeTry.recite),
   const WelcomePage(_Icons.pen, 'دوّن تدبراتك', [_notes], go: WelcomeTry.notes),
   const WelcomePage(_Icons.me, 'مساحتك', [_space]),
@@ -46,7 +46,7 @@ String _hello(int _) => 'مصحف المدينة كما طُبع، ومعه ما
 String _press(int _) => 'اضغط مطوّلًا على أي آية فتجد:';
 String _listen(int n) =>
     '${n > 0 ? '${ar(n)} قارئًا مزمّنة تلاواتهم' : 'قرّاء كثيرون مزمّنة تلاواتهم'} من فنار: استمع إلى آية، أو من آية إلى آخر السورة، أو السورة كلها، والصفحة تتابع القارئ وتلوّن الآية.';
-String _hifz(int _) => 'اختر المقطع والقارئ، فيُلقّنك آية آية أو جملة جملة وأنت تردّد، بأحد أربعة أنواع:';
+String _hifz(int _) => 'اختر المقطع والقارئ، فيُلقّنك آية آية أو جملة جملة وأنت تردّد، بأحد خمسة أنواع:';
 String _recite(int _) => 'اقرأ من حفظك والآيات مخفية، والتطبيق يتابعك ويُظهر الكلمات كلما قرأتها، ويشير بعد كل آية إلى مواضع تستحق المراجعة. والمرجع في التلاوة شيخك.';
 String _notes(int _) => 'اكتب على أي آية أو كلمة أو صفحة أو سورة، أو سجّل تعليقًا بصوتك حتى ٣ دقائق، ونظّمها بالوسوم، وشاركها صورةً أو فيديو.';
 String _space(int _) => 'علامات الحفظ والقراءة والمراجعة، وخططك وأهدافك، وختمتك، وجلساتك. يعمل التطبيق دون اتصال بعد تنزيل ما تريد، ويحفظ بياناتك في Google Drive إن ربطته.';

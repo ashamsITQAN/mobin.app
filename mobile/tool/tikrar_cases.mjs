@@ -10,7 +10,7 @@ const lines = [];
 for (let n = 0; n < 150; n++) {
   const units = []; let at = pick([0, 0, 1370, 25411]);
   for (let i = 0, k = int(1, 6); i < k; i++) { const len = int(900, 31000); units.push({ start: at, end: at + len }); at += len + pick([0, 0, 40, 310]); }
-  const options = { talqin: int(0, 4), wasl: int(0, 3), sard: int(0, 3), kind: pick(['plain', 'cumulative', 'linked', 'deep']), mode: pick(['repeat', 'repeat', 'listen']), gap: pick(['manual', 0, 0.5, 1, 1, 1.5, 2]), speed: pick([0.75, 1, 1, 1.25, 1.5, 2]) };
+  const options = { talqin: int(0, 4), wasl: int(0, 3), sard: int(0, 3), kind: pick(['plain', 'cumulative', 'linked', 'deep', 'chained']), mode: pick(['repeat', 'repeat', 'listen']), gap: pick(['manual', 0, 0.5, 1, 1, 1.5, 2]), speed: pick([0.75, 1, 1, 1.25, 1.5, 2]) };
   const steps = T.plan(units, options), s = new T.Session(units, options), run = [];
   const say = (what, arg) => { const a = arg === undefined ? s[what]() : s[what](arg); run.push([what, arg === undefined ? null : arg, T.actionText(a), s.step, s.rep, s.phase, s.progress.remainingMs]); };
   if (rnd() < 0.1) say(pick(['ended', 'resume', 'next']));   // before it starts: nothing happens

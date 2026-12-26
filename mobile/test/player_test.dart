@@ -86,9 +86,9 @@ void main() {
     test('the names kept before the four kinds of repetition, and taking turns when it was a pause, are still read', () {
       expect(
         [
-          for (final v in ['plain', 'cumulative', 'linked', 'deep', 'none', 'prev', 'cum', 'x', null]) Hz.kindOf(v).name,
+          for (final v in ['plain', 'cumulative', 'linked', 'deep', 'chained', 'none', 'prev', 'cum', 'x', null]) Hz.kindOf(v).name,
         ],
-        ['plain', 'cumulative', 'linked', 'deep', 'plain', 'linked', 'linked', 'linked', 'linked'],
+        ['plain', 'cumulative', 'linked', 'deep', 'chained', 'plain', 'linked', 'linked', 'linked', 'linked'],
       );
       final c = Hz.parse('{"gap":"ql","link":"prev"}');
       expect([c.mode, c.gap, c.link, c.manual], ['turns', '1', TikrarKind.linked, true]);
