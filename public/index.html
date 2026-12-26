@@ -3949,12 +3949,30 @@ function lkFlush() {
   saveMine(); mePaint();
 }
 document.addEventListener("visibilitychange", lkFlush); addEventListener("pagehide", lkFlush);
+/* The room round a passage (Ahmad, 26 Dec 2026: «أريد المشغل يحتاط ويشغل قبل بداية الصوت ب 100 ملي سكند ويقف بعد الصوت ب 100
+   ملي سكند… لكن انتبه لتداخل الأصوات»): the timings lie on the voice itself, and where one is a little off a letter is clipped.
+   So a passage is played from 100 ms before its voice to 100 ms after it, but never past the middle of the silence that
+   parts it from the voice beside it (an ayah, or a breath group where they are known). Where the timings run end to start
+   nothing is added: there the end already lies in the silence, or the reciter joins the two and any more would be the other's
+   voice (measured on an-Naba, all the timed reciters). Before a surah's first ayah lies its opening, which has no timing: 50 ms.
+   Only what is played is wider: the words lit, the counts and the learner's pause keep to the voice's own moments. */
+const PAD = 100, PAD_OPENING = 50;
+function padRound(t, fine, st, en) {
+  if (!t.at) return [0, 0];
+  let before = -Infinity, after = Infinity;
+  const look = ([a, b]) => { if (a < st && b < en) before = Math.max(before, b); if (b > en && a > st) after = Math.min(after, a); };
+  Object.values(t.at).forEach(look); if (fine) fine.groups.forEach(look);
+  const room = (gap) => Math.max(0, Math.min(PAD, gap / 2));
+  return [before === -Infinity ? Math.min(PAD_OPENING, st) : room(st - before), room(after - en)];
+}
+// Where the passage being played stops (looked at every 40 ms, so 30 ms early).
+const segStop = (s) => (s.en ? s.en + (S.pad ? S.pad[1] : 0) - 30 : Infinity);
 function lisEnd() {
   if (!S || !S.c.listen || S.paused || S.phase !== "play") return;
   const s = S.steps[S.i], ms = audio.currentTime * 1000;
-  if (audio.ended || (s.en && ms >= s.en - 30)) { audio.pause(); act(S.tk.ended()); }
+  if (audio.ended || ms >= segStop(s)) { audio.pause(); act(S.tk.ended()); }
 }
-audio.addEventListener("timeupdate", lisEnd); audio.addEventListener("ended", lisEnd);
+audio.addEventListener("timeupdate", lisEnd);
 function stopSession() {
   lkFlush(); qtStop(); qtClose();
   clearInterval(ticker); ticker = null;
@@ -4061,7 +4079,8 @@ async function playSeg() {
     // ayah starts at its own beginning (Ahmad, 22 Dec 2026: «يفترض أن تقال البسملة مرة واحدة في المرة الأولى فقط»)
     const basm = s.st === 0 && S.t.at && S.t.at[s.a] && withBasmala(S.c.surah, s.a);
     S.from = basm && S.basm ? S.t.at[s.a][0] : s.st;
-    audio.currentTime = S.from / 1000;   // Fanar's files and timings as they are: the app shows what any app would (see HANDOFF)
+    S.pad = padRound(S.t, S.fine, S.from, s.en);
+    audio.currentTime = (S.from - S.pad[0]) / 1000;   // Fanar's files and timings as they are, with a little room round the passage (padRound)
     await audio.play();
     if (basm && S === me) S.basm = true;
   } catch (e) {
@@ -4081,10 +4100,11 @@ function tick() {
   if (!S || S.paused) return;
   const s = S.steps[S.i];
   if (S.phase === "play") {
-    const ms = audio.currentTime * 1000, st = S.from ?? s.st, en = s.en || Infinity;
+    const real = audio.currentTime * 1000, st = S.from ?? s.st, en = s.en || Infinity;
+    const ms = S.t.at ? Math.max(st, Math.min(en - 1, real)) : real;   // in the room round the passage, the page still shows the passage and not its neighbour
     if (!S.t.at) {
       if (s.en) { $("#pl-fill").style.width = Math.min(100, (ms / s.en) * 100) + "%"; const left = Math.ceil((s.en - ms) / 60000); if (left !== S.leftMin) { S.leftMin = left; $("#pl-left").textContent = `تلاوة غير مزمّنة · الباقي ${clock(s.en - ms)}`; } }
-      if (audio.ended || (s.en && ms >= s.en - 30)) { audio.pause(); act(S.tk.ended()); }
+      if (audio.ended || real >= segStop(s)) { audio.pause(); act(S.tk.ended()); }
       return;
     }
     let now = s.a;
@@ -4101,14 +4121,15 @@ function tick() {
       }
     }
     $("#pl-fill").style.width = Math.max(0, Math.min(100, ((ms - st) / (en - st)) * 100)) + "%";
-    if (ms >= en - 30 || audio.ended) { audio.pause(); act(S.tk.ended()); }
+    if (real >= segStop(s) || audio.ended) { audio.pause(); act(S.tk.ended()); }
   } else if (S.phase === "gap") {
     const t = performance.now(); S.gapLeft -= t - S.last; S.last = t;
     $("#pl-fill").style.width = Math.max(0, (S.gapLeft / S.gapAll) * 100) + "%";
     if (S.gapLeft <= 0) act(S.tk.resume());
   }
 }
-audio.addEventListener("ended", () => { if (S && S.phase === "play" && !S.paused) { clearInterval(ticker); ticker = null; act(S.tk.ended()); } });
+// (audio.ended is asked again: when the look above has already gone on to the next hearing, the file is no longer at its end)
+audio.addEventListener("ended", () => { if (S && audio.ended && S.phase === "play" && !S.paused) { clearInterval(ticker); ticker = null; act(S.tk.ended()); } });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S && !S.paused) tick(); });   // a locked screen may have slept through the end of a passage
 function jumpStep(d) { if (!S) return; audio.pause(); act(d > 0 ? S.tk.next() : d < 0 ? S.tk.previous() : S.tk.restart()); }
 function togglePlay() {
@@ -6478,11 +6499,12 @@ async function fvPrompt(pos) {
   const [f, t] = await Promise.all([loadFine(id, su), loadTrack(id, su)]);
   const wd = f && (f.ayahs[ay] || []).find((x) => x[0] === w); if (!wd || !t || !t.url) return;
   const grp = f.groups.find((x) => wd[1] >= x[0] && wd[1] < x[1]), st = wd[1], en = grp ? grp[1] : (f.ayahs[ay][f.ayahs[ay].length - 1] || wd)[2];
+  const pad = padRound(t, f, st, en), from = st - (grp && grp[0] === st ? pad[0] : 0);   // (a prompt from the middle of a phrase starts on its word: the word before is right against it)
   if (!imam || !FOL.on || FOL.pos !== pos || !mic) return;   // (the reading went on while the files were read)
   const a = FV.audio || (FV.audio = new Audio()); a.preload = "auto";
   if (a.dataset.url !== t.url) { a.src = t.url; a.dataset.url = t.url; await once(a, "loadedmetadata"); }
-  a.currentTime = st / 1000; const m = mic; m.mute = true;
-  try { await a.play(); await new Promise((res) => { const h = setInterval(() => { if (a.paused || a.currentTime * 1000 >= en || !FOL.on) { clearInterval(h); res(); } }, 40); }); }
+  a.currentTime = from / 1000; const m = mic; m.mute = true;
+  try { await a.play(); await new Promise((res) => { const h = setInterval(() => { if (a.paused || a.currentTime * 1000 >= en + pad[1] || !FOL.on) { clearInterval(h); res(); } }, 40); }); }
   finally { a.pause(); m.mute = false; m.loudAt = performance.now(); }
 }
 setInterval(() => {
@@ -7156,6 +7178,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 55, d: "٢٦ ديسمبر ٢٠٢٦", items: [
+    ["صوت الآية والجملة كاملًا", "في الاستماع والحفظ بالتكرار صار المشغّل يبدأ قبل صوت الآية أو الجملة بقليل ويقف بعده بقليل، فلا يُبتر أولها ولا آخرها، ولا يدخل فيها صوت ما قبلها أو بعدها."],
+  ] },
   { n: 54, d: "٢٦ ديسمبر ٢٠٢٦", items: [
     ["صوت الآية كاملًا في الفيديو", "في «فيديو بصوت القارئ» صار الصوت يبدأ قبل الآية بقليل وينتهي بعدها بقليل، فلا يُبتر أول الكلمة الأولى ولا آخر الكلمة الأخيرة."],
   ] },
