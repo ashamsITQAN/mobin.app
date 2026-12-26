@@ -5506,12 +5506,18 @@ async function mp4Plan(W, H) {
 // What is being recited: the ayah, the sentence in it, the word in that (deeper each). The first ayah tint (#e9f4ee) could
 // hardly be seen on a phone, and a reciter timed by the ayah alone has only that layer (Ahmad, 6 Dec 2026: no tracking seen).
 const RV_TINT = ["#d8ede1", "#bfe2cf", "#9ed2b6"], RV_AYAH_ONLY = "#c4e4d2";
+// Where the sound of the ayat is cut. Fanar's timings begin and end an ayah on the voice itself, and a cut there clips a letter
+// wherever the timing is a little off (Ahmad, 26 Dec 2026: «القص يكون قبل بدء الصوت ب 200 ملي سكند وبعد نهاية الصوت ب 200 أو 100»):
+// 200 ms before, and after it 200, or 100 where the next ayah begins sooner than that (measured on ar-Rahman: where a
+// recitation's ayat are timed end to start, the next one's voice is heard within 200 ms in up to 4 of 5, within 100 far less).
+const RV_LEAD = 200, RV_TAIL = 200, RV_TAIL_NEAR = 100;
+const rvCut = (at, st, to) => [Math.max(0, st - RV_LEAD), at[to][1] + (at[to + 1] && at[to + 1][0] - at[to][1] < RV_TAIL ? RV_TAIL_NEAR : RV_TAIL)];
 async function reciteVideo(d, reciter, onTick) {
   const { su, from, to } = d.range, tr = await loadTrack(reciter, su);
   if (!tr.at || !tr.at[from] || !tr.at[to]) throw Object.assign(new Error("untimed"), { say: "تلاوة هذا القارئ غير مزمّنة لهذه الآيات في فنار، فلا يمكن قصّها." });
   const fine = await loadFine(reciter, su).catch(() => null);
   // from the first ayah of a surah, the opening (and the basmala the card shows) comes too
-  const st = ayahStart(tr, su, from), en = tr.at[to][1];
+  const first = ayahStart(tr, su, from), [st, en] = rvCut(tr.at, first, to);
   // Three layers, as Ahmad asked: the ayah being recited, the reciter's sentence (breath group) within it, the word within that.
   // Without word timings, the ayah alone.
   const words = [], groups = [];
@@ -5544,7 +5550,7 @@ async function reciteVideo(d, reciter, onTick) {
     let ay = 0; for (let a = from; a <= to; a++) if (tr.at[a] && t >= tr.at[a][0] && t < tr.at[a][1]) ay = a;
     const gr = groups.find((x) => t >= x.s && t < x.e), wd = words.find((x) => t >= x.s && t < x.e);
     g.save(); g.globalCompositeOperation = "multiply";   // laid under the ink, which stays dark; each layer deepens the one beneath
-    if (!ay && st < tr.at[from][0] && t < tr.at[from][0]) band((b) => b.ayah === 0, RV_AYAH_ONLY);   // the opening: the basmala the card shows
+    if (!ay && first < tr.at[from][0] && t < tr.at[from][0]) band((b) => b.ayah === 0, RV_AYAH_ONLY);   // the opening: the basmala the card shows
     if (ay) band((b) => b.ayah === ay, words.length ? RV_TINT[0] : RV_AYAH_ONLY);
     if (gr) band((b) => gr.keys.has(b.key), RV_TINT[1]);
     if (wd) band((b) => b.key === wd.key, RV_TINT[2]);
@@ -5583,7 +5589,7 @@ async function mp4Video({ au, st, en, paint, cv, W, H, plan, onTick }) {
   on = true; await au.play();
   await new Promise((res) => { const tick = setInterval(() => { const t = au.currentTime * 1000; onTick && onTick(Math.max(0, t - st), en - st); if (t >= en || au.ended) { clearInterval(tick); res(); } }, 100); });
   on = false; au.pause(); await ac.close().catch(() => {});
-  // the sound, cut at the last ayah's end, as two channels
+  // the sound, cut at the stretch's end, as two channels
   const n = Math.min(bits.reduce((k, b) => k + b[0].length, 0), Math.round(((en - st) / 1000) * sr));
   const L = new Float32Array(n), R = new Float32Array(n); let at = 0;
   for (const b of bits) { const m = Math.min(b[0].length, n - at); if (m <= 0) break; L.set(b[0].subarray(0, m), at); R.set((b[1] || b[0]).subarray(0, m), at); at += m; }
@@ -7150,6 +7156,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 54, d: "٢٦ ديسمبر ٢٠٢٦", items: [
+    ["صوت الآية كاملًا في الفيديو", "في «فيديو بصوت القارئ» صار الصوت يبدأ قبل الآية بقليل وينتهي بعدها بقليل، فلا يُبتر أول الكلمة الأولى ولا آخر الكلمة الأخيرة."],
+  ] },
   { n: 53, d: "٢٦ ديسمبر ٢٠٢٦", items: [
     ["نوع جديد من التكرار في الحفظ", "في إعدادات «احفظ بالتكرار» نوع خامس: «تراكمي بالربط». تسمع كل مقطع جديد وحده، ثم موصولًا بالمقطع الذي قبله فقط، ثم المقاطع كلها مجموعةً في الآخر."],
     ["شكل الكتاب", "المشغّل وشريط التسميع يقفان على لون الطاولة نفسه في «شكل الكتاب»، ولا سهم بجانب رقم الصفحة في الصفحتين المتقابلتين."],
