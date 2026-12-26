@@ -1376,7 +1376,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
       <label for="hz-r1">تلقين المقطع منفردًا</label><input id="hz-r1" type="text" inputmode="numeric" pattern="[0-9٠-٩۰-۹]*" autocomplete="off" class="num" dir="ltr" min="0" max="50">
       <label for="hz-r2">وصله بما قبله</label><input id="hz-r2" type="text" inputmode="numeric" pattern="[0-9٠-٩۰-۹]*" autocomplete="off" class="num" dir="ltr" min="0" max="50">
       <label for="hz-r3">سرد الكل في الختام</label><input id="hz-r3" type="text" inputmode="numeric" pattern="[0-9٠-٩۰-۹]*" autocomplete="off" class="num" dir="ltr" min="0" max="50">
-      <label for="hz-link">نوع التكرار</label><select id="hz-link"><option value="plain">اعتيادي: كل مقطع وحده ثم التالي</option><option value="cumulative">تراكمي: كل مقطع وحده ثم جمع الكل</option><option value="linked">بالوصل: يوصل الجديد من أول المقطع</option><option value="deep">عميق: يوصل الجديد بما قبله خطوة خطوة</option></select>
+      <label for="hz-link">نوع التكرار</label><select id="hz-link"><option value="plain">اعتيادي: كل مقطع وحده ثم التالي</option><option value="cumulative">تراكمي: كل مقطع وحده ثم جمع الكل</option><option value="linked">بالوصل: يوصل الجديد من أول المقطع</option><option value="deep">عميق: يوصل الجديد بما قبله خطوة خطوة</option><option value="chained">تراكمي بالربط: يوصل الجديد بالذي قبله فقط ثم جمع الكل</option></select>
       <p class="hz-eg" id="hz-kind-eg" aria-live="polite"></p>
     </fieldset>
     <fieldset><legend>الترديد</legend>
@@ -1496,7 +1496,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
       <li><b>اختر المقطع:</b> السورة، ومن أي آية إلى أي آية، والقارئ.</li>
       <li><b>حدّد مقدار التلقين:</b> آية آية للمبتدئ أو للآيات الطويلة، وآيتان أو أكثر للآيات القصيرة.</li>
       <li><b>اضبط عدد المرات</b> لكل مرحلة: التلقين منفردًا، الوصل بما قبله، سرد الكل. زدها إن كان الحفظ جديدًا عليك، وضع صفرًا لمرحلة لا تريدها.</li>
-      <li><b>اختر نوع التكرار:</b> «اعتيادي» يكرّر كل مقطع ثم ينتقل إلى التالي دون عودة. «تراكمي» يفعل ذلك ثم يجمع المقاطع كلها في الختام. «بالوصل» يوصل كل مقطع جديد من أول المقطع (١، ٢، ١–٢، ٣، ١–٣). «عميق» يوصل الجديد بما قبله خطوة خطوة حتى أول المقطع (٣، ثم ٢–٣، ثم ١–٣): أطولها وقتًا وأمتنها ربطًا. ويظهر تحت القائمة مثال لما يختار.</li>
+      <li><b>اختر نوع التكرار:</b> «اعتيادي» يكرّر كل مقطع ثم ينتقل إلى التالي دون عودة. «تراكمي» يفعل ذلك ثم يجمع المقاطع كلها في الختام. «بالوصل» يوصل كل مقطع جديد من أول المقطع (١، ٢، ١–٢، ٣، ١–٣). «عميق» يوصل الجديد بما قبله خطوة خطوة حتى أول المقطع (٣، ثم ٢–٣، ثم ١–٣): أطولها وقتًا وأمتنها ربطًا. «تراكمي بالربط» يوصل كل مقطع جديد بالمقطع الذي قبله فقط (١–٢، ثم ٢–٣) ثم يجمع المقاطع كلها في الختام. ويظهر تحت القائمة مثال لما يختار.</li>
       <li><b>اختر «أستمع ثم أردّد»:</b> يتلو القارئ ثم يترك لك مهلة لتردّد بصوتك. وإن اخترت في «الطريقة» «بالتناوب» سمعك التطبيق بنموذج قرآن لاب على جهازك، فإذا قرأت المقطع وسكتّ أكمل الشيخ، فتتناوبان القراءة. فعّل «إخفاء الآيات وقت الترديد» لتختبر نفسك من غير نظر.</li>
       <li><b>اضغط «ابدأ الحفظ»</b> وتابع؛ المدة التقديرية للجلسة تظهر بجانب الزر.</li>
     </ol>
@@ -3529,8 +3529,9 @@ const HZ_DEFAULT = { surah: 1, from: 1, to: 7, reciter: "", unit: 1, r1: 5, r2: 
 let hz = { ...HZ_DEFAULT };
 try { hz = { ...HZ_DEFAULT, ...JSON.parse(store.get("hifz", "{}")) }; } catch (e) {}
 if (hz.gap === "ql") { hz.mode = "turns"; hz.gap = "1"; }   // (taking turns was first a choice of the pause, for a few hours on 17 Dec 2026; it is now a way of its own, in «الطريقة»)
-// The four kinds of repetition, in Ahmad's order (Tikrar 2: plain, cumulative, linked, deep), with what each does to three passages
-const HZ_KINDS = { plain: "١، ٢، ٣", cumulative: "١، ٢، ٣، ثم ١–٣", linked: "١، ٢، ١–٢، ٣، ١–٣، ثم ١–٣", deep: "١، ٢، ١–٢، ٣، ٢–٣، ١–٣، ثم ١–٣" };   // (commas: a middle dot looks like the Arabic zero)
+// The five kinds of repetition, in Ahmad's order (Tikrar 2: plain, cumulative, linked, deep; Tikrar 2.1 added chained,
+// «تراكمي بالربط», last: Ahmad, 26 Dec 2026, «أضيف مستوى جديد من التكرار»), with what each does to three passages
+const HZ_KINDS = { plain: "١، ٢، ٣", cumulative: "١، ٢، ٣، ثم ١–٣", linked: "١، ٢، ١–٢، ٣، ١–٣، ثم ١–٣", deep: "١، ٢، ١–٢، ٣، ٢–٣، ١–٣، ثم ١–٣", chained: "١، ٢، ١–٢، ٣، ٢–٣، ثم ١–٣" };   // (commas: a middle dot looks like the Arabic zero)
 const hzKind = (v) => (HZ_KINDS[v] ? v : { none: "plain", prev: "linked", cum: "linked" }[v] || "linked");   // the names saved before Tikrar 2
 hz.link = hzKind(hz.link);
 const saveHz = () => store.set("hifz", JSON.stringify(hz));
@@ -7108,7 +7109,7 @@ const WELCOME = [
   { i: "book", t: "أهلًا بك في «مبين»", p: ["مصحف المدينة كما طُبع، ومعه ما يعينك على القراءة والفهم والاستماع والحفظ. في دقيقة نريك ما تستطيع أن تفعله."] },
   { i: "lens", t: "اقرأ وتدبّر", p: [(f) => (f ? "اضغط مطوّلًا" : "انقر") + " على أي آية فتجد:"], ul: ["سبعة تفاسير، من المختصر إلى الطبري", "معاني الكلمات وإعرابها وصرفها", "التجويد والقراءات والمتشابهات"], p2: ["واضغط اسم السورة لمقدمتها: أسماؤها وفضائلها ومقاصدها."], go: () => wlOpen("tafsir", { page: 42, surah: 2, ayah: "2:255" }) },
   { i: "ear", t: "استمع", p: [(f, n) => `${n ? ar(n) + " قارئًا مزمّنة تلاواتهم" : "قرّاء كثيرون مزمّنة تلاواتهم"} من فنار: استمع إلى آية، أو من آية إلى آخر السورة، أو السورة كلها، والصفحة تتابع القارئ وتلوّن الآية.`], go: () => wlOpen("ayah-audio") },
-  { i: "brain", t: "احفظ بالتكرار", p: ["اختر المقطع والقارئ، فيُلقّنك آية آية أو جملة جملة وأنت تردّد، بأحد أربعة أنواع:"], ul: ["اعتيادي، وتراكمي", "بالوصل، وعميق"], go: () => openHifz() },
+  { i: "brain", t: "احفظ بالتكرار", p: ["اختر المقطع والقارئ، فيُلقّنك آية آية أو جملة جملة وأنت تردّد، بأحد خمسة أنواع:"], ul: ["اعتيادي، وتراكمي، وبالوصل", "عميق، وتراكمي بالربط"], go: () => openHifz() },
   { i: "mic", t: "سمّع بصوتك", p: ["اقرأ من حفظك والآيات مخفية، والتطبيق يتابعك ويُظهر الكلمات كلما قرأتها، ويشير بعد كل آية إلى مواضع تستحق المراجعة. والمرجع في التلاوة شيخك."], go: () => folStart() },
   { i: "pen", t: "دوّن تدبراتك", p: ["اكتب على أي آية أو كلمة أو صفحة أو سورة، أو سجّل تعليقًا بصوتك حتى ٣ دقائق، ونظّمها بالوسوم، وشاركها صورةً أو فيديو."], go: () => wlOpen("my-notes-ayah") },
   { i: "me", t: "مساحتك", p: ["علامات الحفظ والقراءة والمراجعة، وخططك وأهدافك، وختمتك، وجلساتك. يعمل التطبيق دون اتصال بعد تنزيل ما تريد، ويحفظ بياناتك في Google Drive إن ربطته."] },
@@ -7149,6 +7150,10 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 53, d: "٢٦ ديسمبر ٢٠٢٦", items: [
+    ["نوع جديد من التكرار في الحفظ", "في إعدادات «احفظ بالتكرار» نوع خامس: «تراكمي بالربط». تسمع كل مقطع جديد وحده، ثم موصولًا بالمقطع الذي قبله فقط، ثم المقاطع كلها مجموعةً في الآخر."],
+    ["شكل الكتاب", "المشغّل وشريط التسميع يقفان على لون الطاولة نفسه في «شكل الكتاب»، ولا سهم بجانب رقم الصفحة في الصفحتين المتقابلتين."],
+  ] },
   { n: 52, d: "٢٦ ديسمبر ٢٠٢٦", items: [
     ["نافذة المحتوى والجوال على جنبه", "إذا فتحت نافذة آية والجوال على جنبه، صارت النافذة أضيق وفي وسط الصفحتين، ولكل نوع من التبويبات سطره كما في الوضع القائم، ونص الآية يصعد مع التمرير ليتسع المكان لما تقرؤه."],
   ] },
