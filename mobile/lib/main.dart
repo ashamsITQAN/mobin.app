@@ -57,7 +57,7 @@ Future<void> main() async {
   }
   // the reader's own sound: voice comments and recorded sessions, kept in the app's folder
   final sounds = PhoneSounds(), soundFiles = SoundFiles(own);
-  final ear = QuranLabEar(), mic = PhoneMic(), reminders = PhoneReminders(), files = PhoneFiles(), sender = PhoneSender(), google = PhoneGoogle();
+  final ear = QuranLabEar(), mic = PhoneMic(), reminders = PhoneReminders(), files = PhoneFiles(), sender = PhoneSender(), google = PhoneGoogle(lastEmail: () => store.get('gmail', ''));
 
   // Started again when the mushaf chosen is another print (the web app reloads its page).
   // the app's own number, as the phone reports it (for «حول التطبيق»)
