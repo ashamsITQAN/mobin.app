@@ -142,8 +142,15 @@ jobs:
           plistlib.dump({"method": "app-store-connect", "destination": "upload", "teamID": os.environ["APPLE_TEAM_ID"],
                          "signingStyle": "automatic", "manageAppVersionAndBuildNumber": False}, open("build/export.plist", "wb"))
           PY
-          xcodebuild -exportArchive -archivePath build/Mobin.xcarchive -exportOptionsPlist build/export.plist \
-            -exportPath build/export "${AUTH[@]}" | tail -60
+          # (Apple's server sometimes gives no answer to the upload, as on 26 Dec 2026: only then it is tried again, twice)
+          for try in 1 2 3; do
+            if xcodebuild -exportArchive -archivePath build/Mobin.xcarchive -exportOptionsPlist build/export.plist \
+              -exportPath build/export "${AUTH[@]}" > build/export.log 2>&1; then tail -60 build/export.log; break; fi
+            tail -60 build/export.log
+            [ "$try" -lt 3 ] && grep -q 'did not return a response' build/export.log || exit 1
+            echo "::warning::Apple gave no answer to upload $try; trying again in a minute"
+            sleep 60
+          done
           echo "::notice::Sent version $BUILD_NAME ($BUILD_NUMBER). It shows in App Store Connect, TestFlight, once Apple has processed it."
 
   # The App Store page's draft, written with the same key. Nothing is sent for review from here.
