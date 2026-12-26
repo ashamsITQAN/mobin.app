@@ -1,5 +1,5 @@
 // Tikrar — التكرار الدائري المتقاطع (circular cross repetition): the method of a memorising session, as the web app's
-// component has it (public/tikrar.js 2.0.0, a copy of github.com/ashamsITQAN/tikrar; the method: Ahmad Shams,
+// component has it (public/tikrar.js 2.1.0, a copy of github.com/ashamsITQAN/tikrar; the method: Ahmad Shams,
 // https://community.itqan.dev/d/432). No audio, no timers, nothing drawn. It answers two questions:
 //   plan(units, options)       which passages are heard, in what order and how many times;
 //   TikrarSession(units, …)    what the player must do next (play a passage, wait, wait for the learner, stop).
@@ -12,7 +12,7 @@ class TikrarUnit {
   final num start, end;
 }
 
-enum TikrarKind { plain, cumulative, linked, deep }
+enum TikrarKind { plain, cumulative, linked, deep, chained }
 
 class TikrarOptions {
   const TikrarOptions({this.talqin = 5, this.wasl = 5, this.sard = 3, this.kind = TikrarKind.linked, this.listen = false, this.gap = 1, this.speed = 1});
@@ -49,9 +49,11 @@ List<TikrarStep> tikrarPlan(List<TikrarUnit> units, TikrarOptions o) {
   for (var i = 0; i < units.length; i++) {
     if (o.talqin > 0) steps.add(step('talqin', i, i, o.talqin)); // the new unit alone
     if (i > 0 && o.wasl > 0) {
-      // joined to what came before: from the first unit (linked), or every way back (deep)
+      // joined to what came before: from the first unit (linked), every way back (deep), or to the unit before only (chained)
       if (o.kind == TikrarKind.linked) {
         steps.add(step('wasl', 0, i, o.wasl));
+      } else if (o.kind == TikrarKind.chained) {
+        steps.add(step('wasl', i - 1, i, o.wasl));
       } else if (o.kind == TikrarKind.deep) {
         for (var f = i - 1; f >= 0; f--) {
           steps.add(step('wasl', f, i, o.wasl));

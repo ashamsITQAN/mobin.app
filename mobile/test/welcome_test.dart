@@ -131,16 +131,18 @@ void main() {
 
     testWidgets('one thing to a page, «تم» on the last; then counted as seen', (tester) async {
       await pumpApp(tester, page: 3, more: {...quiet, 'iqra-news': '${newsTop - 3}'});
-      expect(newsSince(newsTop - 3), hasLength(3)); // (three things since then)
+      final n = newsSince(newsTop - 3).length; // (the things of the three entries since then: an entry may hold more than one)
+      expect(n, inInclusiveRange(3, 9));
+      String digit(int v) => String.fromCharCode(0x660 + v);
       final r = reader(tester);
       r.showNews();
       await settle(tester);
-      expect(said(tester, 'news-n'), '١ من ٣');
-      await tester.tap(find.text('التالي'));
-      await settle(tester);
-      await tester.tap(find.text('التالي'));
-      await settle(tester);
-      expect(said(tester, 'news-n'), '٣ من ٣');
+      expect(said(tester, 'news-n'), '١ من ${digit(n)}');
+      for (var i = 1; i < n; i++) {
+        await tester.tap(find.text('التالي'));
+        await settle(tester);
+      }
+      expect(said(tester, 'news-n'), '${digit(n)} من ${digit(n)}');
       await tester.tap(find.text('تم'));
       await settle(tester);
       expect(r.newsOpen, isFalse);
@@ -275,7 +277,7 @@ void main() {
   });
 
   test('the news is the site\'s, word for word', () {
-    expect(newsTop, 52);
+    expect(newsTop, 53);
     expect(newsDays().first.$1, '٢٦ ديسمبر ٢٠٢٦');
     expect(welcomePages, hasLength(7));
   });

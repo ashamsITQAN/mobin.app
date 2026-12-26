@@ -22,7 +22,7 @@ void main() {
 
   test('the cases are the web app\'s component\'s of today', () {
     expect(cases, hasLength(150));
-    expect(File('../public/tikrar.js').readAsStringSync(), contains('export const VERSION = "2.0.0";'));
+    expect(File('../public/tikrar.js').readAsStringSync(), contains('export const VERSION = "2.1.0";'));
   });
 
   test('the plan and its length are the component\'s, in every case', () {
