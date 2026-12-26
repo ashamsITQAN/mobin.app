@@ -8,6 +8,7 @@ import 'package:mobin/app.dart';
 import 'package:mobin/data/place.dart';
 import 'package:mobin/mushaf/page_shell.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
+import 'package:mobin/sheet/ayah_block.dart';
 
 import 'support.dart';
 
@@ -53,8 +54,10 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  // The place window on a phone held sideways: the whole screen, one row on top, the ayah beside its content (the web
-  // app's landscape and max-height 520; its picture: mobin.app, 19 Dec 2026, a long press on 2:7).
+  // The place window on a phone held sideways: narrower than the screen and in its middle, with the upright window's own
+  // rows, each made lower, and one column that scrolls, the ayah first (Ahmad, 26 Dec 2026; until then the whole screen,
+  // one row on top, the ayah beside its content). The numbers are the web app's own, read from it at 844 x 390 (its
+  // landscape and max-height 520).
   testWidgets('sheet-land-003', (tester) async {
     debugDisableShadows = false;
     await pumpApp(tester, page: 3, size: const Size(844, 390), more: {'iqra-wmark': ''});
@@ -64,9 +67,30 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     await tester.pumpAndSettle();
-    final sheet = tester.getRect(find.byKey(const ValueKey('sheet-close')));
-    expect(sheet.top, 11); // (the row 38 high under the window's line, the button 30 in its middle)
-    expect(tester.getRect(find.byKey(const ValueKey('sheet-ayah'))).right, closeTo(823, .5));
+    Rect at(String k) => tester.getRect(find.byKey(ValueKey(k)));
+    expect(at('sheet-close'), const Rect.fromLTWH(137, 12, 30, 30));
+    expect(at('sheet-help'), const Rect.fromLTWH(177, 12, 30, 30));
+    expect(at('sheet-levels').right, 707);
+    expect(at('sheet-levels').top, 48.5);
+    expect(at('sheet-levels').height, 25);
+    expect(at('sheet-listen').topLeft, const Offset(137, 46));
+    expect(at('sheet-listen').height, 30);
+    expect(at('sheet-tabs').top, 76);
+    expect(at('sheet-subs').top, 116);
+    expect(at('sheet-subs').height, 25);
+    expect(at('sheet-body'), const Rect.fromLTWH(123, 141, 598, 206));
+    expect(at('nav-prev').top, 352);
+    expect(at('nav-prev').height, 27);
+    // the ayah is the first thing in the column, and goes up with it
+    final ayah = find.descendant(of: find.byKey(const ValueKey('sheet-body')), matching: find.byType(AyahBlock));
+    final before = tester.getRect(ayah).top;
+    expect(before, 149);
+    await tester.drag(find.byKey(const ValueKey('sheet-body')), const Offset(0, -120));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(ayah).top, lessThan(before - 80));
+    expect(at('sheet-subs').top, 116); // (the tabs and the sources stay)
+    await tester.drag(find.byKey(const ValueKey('sheet-body')), const Offset(0, 400));
+    await tester.pumpAndSettle();
     await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/sheet-land-003.png'));
     debugDisableShadows = true;
   });
