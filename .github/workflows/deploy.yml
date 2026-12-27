@@ -88,9 +88,23 @@ jobs:
       # in Fanar can be memorised in the app the next morning. Without it the app asks Fanar itself.
       # Word and sentence timings Fanar now serves (include_words, include_sentences), for each recitation it times by the
       # word and the repository has no files for: written as public/timings/<id>/NNN.json and listed in data/timings.json.
+      # Reading them all takes some 45 minutes, so they are kept between builds: read whole once a day (and when the build is
+      # started by hand), and a change to the app goes out with the kept copy in a few minutes.
+      - uses: actions/cache/restore@v4
+        with:
+          path: fanar-timings
+          key: fanar-timings-none
+          restore-keys: fanar-timings-
       - name: Word and sentence timings from Fanar
+        id: timings
         continue-on-error: true
-        run: python3 scripts/fanar_timings.py public
+        run: python3 scripts/fanar_timings.py public fanar-timings ${{ (github.event_name == 'push' || github.event_name == 'workflow_run') && '--kept' || '' }}
+      - uses: actions/cache/save@v4
+        if: steps.timings.outputs.fresh && steps.timings.outputs.fresh != '0'
+        continue-on-error: true
+        with:
+          path: fanar-timings
+          key: fanar-timings-${{ github.run_id }}
       - name: Recitations and their timings from Fanar
         continue-on-error: true
         run: python3 scripts/recitations.py public/data/recitations.json
