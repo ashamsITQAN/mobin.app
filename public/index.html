@@ -613,8 +613,8 @@ body.full .bar #full-open.bar-off{display:inline-flex !important}   /* the way o
 @keyframes tbFinger{0%,3%{opacity:0;top:105px}5%,10%{opacity:1;top:105px}23%,31%{opacity:1;top:36px}34%,52%{opacity:0;top:36px}55%,60%{opacity:1;top:36px}73%,81%{opacity:1;top:105px}84%,100%{opacity:0;top:105px}}
 @keyframes tbArrow{0%,4%{opacity:0;transform:none}6%,35%{opacity:1;transform:none}38%{opacity:0;transform:none}39%,53%{opacity:0;transform:rotate(180deg)}56%,85%{opacity:1;transform:rotate(180deg)}88%,100%{opacity:0;transform:rotate(180deg)}}
 @keyframes tbMouse{0%{transform:translate(45px,75px)}14%,17%{transform:none}19%{transform:scale(.8)}21%,28%{transform:none}42%,53%{transform:translate(45px,65px)}67%{transform:translate(18px,-6px)}77%,81%{transform:none}83%{transform:scale(.8)}85%,90%{transform:none}100%{transform:translate(45px,75px)}}
-@keyframes tbStep1{0%{border-color:var(--accent);background:var(--paper);font-weight:600}50%,100%{border-color:transparent;background:none;font-weight:400}}
-@keyframes tbStep2{0%{border-color:transparent;background:none;font-weight:400}50%,100%{border-color:var(--accent);background:var(--paper);font-weight:600}}
+@keyframes tbStep1{0%{border-color:var(--accent);background:var(--paper)}50%,100%{border-color:transparent;background:none}}
+@keyframes tbStep2{0%{border-color:transparent;background:none}50%,100%{border-color:var(--accent);background:var(--paper)}}
 @media (prefers-reduced-motion:reduce){.tb-fs *{animation:none !important}.tb-demo .tb-p{top:28px}}
 #tb-view{display:flex;justify-content:space-between;gap:4px;border:1px dashed var(--muted);border-radius:10px;padding:7px 8px;margin-top:8px;background:var(--paper)}
 #tb-view.wide{justify-content:flex-start;gap:8px;overflow:hidden}
