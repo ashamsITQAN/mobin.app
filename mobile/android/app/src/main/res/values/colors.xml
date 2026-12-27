@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The ground of the app's opening screen (lib/ui/splash.dart), shown from the first instant, before Flutter draws. -->
+    <color name="opening">#F6E3C4</color>
+</resources>
