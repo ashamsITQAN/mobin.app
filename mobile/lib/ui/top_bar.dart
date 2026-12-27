@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'bar_order.dart';
 import 'colors.dart';
 import 'icons.dart';
+import 'mobin_mark.dart';
 
 /// The bar at the top of a phone: one square size for every tool, all on one line.
 class TopBar extends StatelessWidget {
@@ -22,6 +23,7 @@ class TopBar extends StatelessWidget {
     this.onSettings,
     this.reciting = false,
     this.onFind,
+    this.onAbout,
     this.frame,
     this.order,
   });
@@ -42,16 +44,19 @@ class TopBar extends StatelessWidget {
   /// Past 700 points the bar holds the search box «بحث وتنقّل» (up to there it floats over the page).
   final VoidCallback? onFind;
 
+  /// The logo's own touch: «حول التطبيق», the sources and how the app is built.
+  final VoidCallback? onAbout;
+
   /// The width of the pages shown and 28 more (the web app's --frame): on a screen 521 high or more, the bar's tools
   /// keep within it, as wide as 600 at least (`.bar{padding-inline:max(16px,calc((100% - var(--frame)) / 2))}`).
   final double? frame;
 
-  /// A screen wider than a phone held upright (the web app's bar past 520 points): the app's name at the start, then
+  /// A screen wider than a phone held upright (the web app's bar past 520 points): the app's logo at the start, then
   /// the tools in the web app's order, the search box among them, and the full-screen button.
   static bool wideFor(Size screen) => screen.width > 520;
 
   /// The search box stands in the bar past 700 points; up to there it is the button floating over the page (the web
-  /// app's phoneTools, `(max-width:700px)`). A tablet held upright is in between: the name and the tools in the bar,
+  /// app's phoneTools, `(max-width:700px)`). A tablet held upright is in between: the logo and the tools in the bar,
   /// the search floating.
   static bool findInBar(Size screen) => screen.width > 700;
 
@@ -180,13 +185,13 @@ class TopBar extends StatelessWidget {
     );
   }
 
-  // The web app's .bar past 520 points: padding 8 16 and gaps of 10; up to 640 gaps of 6, sides of 10, the name at 15;
-  // a phone held sideways: padding 4 12, gaps of 6, the name at 14, nothing stretched between the name and the tools.
+  // The web app's .bar past 520 points: padding 8 16 and gaps of 10; up to 640 gaps of 6, sides of 10;
+  // a phone held sideways: padding 4 12, gaps of 6, the logo 32 high for 42, nothing stretched between it and the tools.
   // Past 700 the search box stands among the tools, 128 wide; up to 700 it floats over the page.
   Widget _wide(BuildContext context, Size screen, Widget Function(String id) tool) {
     final short = shortFor(screen), small = screen.width <= 640;
     final gap = short || small ? 6.0 : 10.0;
-    final ui = TextStyle(fontFamily: 'IBM Plex Sans Arabic', color: colors.ink, fontSize: short ? 14 : (small ? 15 : 17), fontWeight: FontWeight.w600);
+    final ui = TextStyle(fontFamily: 'IBM Plex Sans Arabic', color: colors.ink, fontSize: 14, fontWeight: FontWeight.w400);
     final find = Semantics(
       button: true,
       label: 'البحث والتنقل',
@@ -214,7 +219,7 @@ class TopBar extends StatelessWidget {
                     'بحث وتنقّل',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ui.copyWith(fontSize: 14, fontWeight: FontWeight.w400, color: colors.muted),
+                    style: ui.copyWith(color: colors.muted),
                   ),
                 ),
               ],
@@ -223,7 +228,18 @@ class TopBar extends StatelessWidget {
         ),
       ),
     );
-    final title = Text('تطبيق مبين', key: const ValueKey('bar-title'), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: ui);
+    // the logo in the name's place (Ahmad, 27 Dec 2026: «الشعار وحده»)
+    final title = Semantics(
+      button: true,
+      label: 'تطبيق مبين: المصادر وكيف بُني التطبيق',
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: const ValueKey('about-open'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onAbout,
+        child: MobinMark(colors: colors, height: short ? 32 : 42),
+      ),
+    );
     // (up to 700 the tools are a phone's: the index first, full screen by a swipe, the search floating)
     final inBar = findInBar(screen);
     final tools = <Widget>[for (final id in _shown(screen)) id == BarOrder.search && inBar ? SizedBox(width: 128, child: find) : tool(id)];
@@ -236,8 +252,7 @@ class TopBar extends StatelessWidget {
         horizontal: screen.height >= 521 ? math.max(16, (screen.width - math.max(600, frame ?? screen.width)) / 2) : (short ? 12 : (small ? 10 : 16)),
         vertical: short ? 4 : 8,
       ),
-      // (the name gives way only when the tools need its room, as the browser's h1 shrinks and its .grow does not;
-      // past 700 the tools stand at the far end, the room between them going to nothing)
+      // (past 700 the tools stand at the far end, the room between them and the logo going to nothing)
       child: Row(
         children: [
           if (screen.width > 700 && !short)
@@ -245,7 +260,7 @@ class TopBar extends StatelessWidget {
               child: Align(alignment: AlignmentDirectional.centerStart, child: title),
             )
           else ...[
-            if (short) Flexible(child: title) else title,
+            title,
             if (!short) const Spacer(),
           ],
           for (final t in tools) ...[SizedBox(width: gap), t],

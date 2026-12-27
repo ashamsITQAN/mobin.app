@@ -111,10 +111,10 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a tablet held upright (600 wide): the name, seven tools and no search box in the bar; the search floats', (tester) async {
+  testWidgets('a tablet held upright (600 wide): the logo, seven tools and no search box in the bar; the search floats', (tester) async {
     await pumpApp(tester, page: 3, more: kept, size: const Size(600, 1000));
     await tester.pumpAndSettle();
-    expect(find.text('تطبيق مبين'), findsOneWidget);
+    expect(key('about-open'), findsOneWidget); // (the logo, in the name's place)
     expect(find.text('نسخة تجريبية'), findsNothing);
     expect(key('bar-find'), findsNothing, reason: 'squeezed here, its lens stood off its middle (Ahmad\'s tablet)');
     final ids = ['bar-idx', 'me-open', 'hifz-open', 'ts-go', 'marks-go', 'theme-go', 'set-open'];

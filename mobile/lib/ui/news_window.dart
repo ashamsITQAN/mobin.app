@@ -39,10 +39,13 @@ List<(String, List<(String, String)>)> newsDays([List<NewsEntry> from = news]) {
 
 /// The card of one thing new (.news-one): the paper in a line rounded 14, its date (when given), title and words.
 class NewsCard extends StatelessWidget {
-  const NewsCard({super.key, required this.colors, required this.title, required this.text, this.date});
+  const NewsCard({super.key, required this.colors, required this.title, required this.text, this.date, this.more});
   final MobinColors colors;
   final String title, text;
   final String? date;
+
+  /// What a tap on the card opens, said at its foot.
+  final String? more;
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +70,15 @@ class NewsCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             ExactText(text, style: ui.copyWith(fontSize: 15.5), lineHeight: 28.675, onPoint: true),
+            if (more != null) ...[
+              const SizedBox(height: 4),
+              ExactText(
+                more!,
+                style: ui.copyWith(fontSize: 14, fontWeight: FontWeight.w600, color: c.accent),
+                lineHeight: 21,
+                onPoint: true,
+              ),
+            ],
           ],
         ),
       ),
@@ -161,7 +173,7 @@ String aboutLine(String? version) => version == null || version.isEmpty ? 'نس�
 String versionWords(String name, String build, String package) => '${ar(name)}${build.isEmpty ? '' : ' (${ar(build)})'}${package.endsWith('.preview') ? ' · نسخة تجريبية' : ''}';
 
 /// The settings' «جديد التطبيق»: about the app and its number, a word on what follows, then every day with what it added.
-List<Widget> newsSection(MobinColors c, {String? version}) {
+List<Widget> newsSection(MobinColors c, {String? version, VoidCallback? onAbout}) {
   final ui = TextStyle(fontFamily: windowFace, color: c.ink, fontWeight: FontWeight.w400);
   return [
     Padding(
@@ -177,7 +189,15 @@ List<Widget> newsSection(MobinColors c, {String? version}) {
             onPoint: true,
           ),
           const SizedBox(height: 6),
-          NewsCard(colors: c, title: 'مبين – القرآن الكريم', text: aboutLine(version)),
+          Semantics(
+            button: onAbout != null,
+            child: GestureDetector(
+              key: const ValueKey('about-more'),
+              behavior: HitTestBehavior.opaque,
+              onTap: onAbout,
+              child: NewsCard(colors: c, title: 'مبين – القرآن الكريم', text: aboutLine(version), more: onAbout == null ? null : 'المصادر وكيف بُني التطبيق ←'),
+            ),
+          ),
         ],
       ),
     ),

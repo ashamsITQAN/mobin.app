@@ -67,6 +67,7 @@ import '../ui/bar_order.dart';
 import '../ui/top_bar.dart';
 import '../ui/tips.dart';
 import '../ui/tour.dart';
+import '../ui/about_window.dart';
 import '../ui/news_window.dart';
 import '../ui/welcome.dart';
 import 'page_hits.dart';
@@ -765,7 +766,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   /// A window stands over its veil (the index, the settings, a place's window, «مساحتي», the memorising session, the
   /// recitation's windows, «مشاركة», a list, the welcome round and the news).
-  bool get _veiled => _index || _settings || _place != null || _space || _hifz || _review || _reciteGuide || _syncIntro || _sharing || _over != null || _welcome != null || _news != null;
+  bool get _veiled => _index || _settings || _place != null || _space || _hifz || _review || _reciteGuide || _syncIntro || _sharing || _over != null || _about || _welcome != null || _news != null;
 
   /// The colour of what the phone keeps for itself round the pages (its clock, its camera, its gestures' bar) in
   /// «شكل الكتاب»: the table, upright or sideways, and the book's paper round a phone's one page held sideways, which
@@ -1452,6 +1453,26 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   }
 
   void closeNews() => setState(() => _news = null);
+
+  // ---------- «حول التطبيق»: the logo's window ----------
+  bool _about = false;
+  bool get aboutOpen => _about;
+
+  void openAbout() {
+    close();
+    if (_find) setFind(false);
+    setState(() => _about = true);
+  }
+
+  void closeAbout() => setState(() => _about = false);
+
+  /// From its foot to a section of the settings.
+  void _aboutTo(SettingsTab t) {
+    closeAbout();
+    if (t == SettingsTab.news) widget.store.set('news', '$newsTop');
+    setState(() => _settingsTab = t);
+    setSettings(true);
+  }
 
   // ---------- «إبلاغ عن خطأ» ----------
   ReportPlace? _report; // what is being reported, while its window is open (over the place window)
@@ -2251,6 +2272,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       _sharing ||
       _space ||
       _find ||
+      _about ||
       _welcome != null ||
       _news != null;
 
@@ -2617,6 +2639,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       onRecite: tasmee.toggle,
       onMySpace: () => openSpace(SpaceTab.home), // always the overview: the marks have their own button (Ahmad, 24 Dec 2026)
       onMarks: () => openSpace(SpaceTab.marks),
+      onAbout: openAbout,
       reciting: _reciting,
       frame: _frame,
       order: order,
@@ -2633,6 +2656,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       onRecite: tasmee.toggle,
       onMySpace: () => openSpace(SpaceTab.home), // always the overview: the marks have their own button (Ahmad, 24 Dec 2026)
       onMarks: () => openSpace(SpaceTab.marks),
+      onAbout: openAbout,
       reciting: _reciting,
       frame: _frame,
       order: order,
@@ -2656,6 +2680,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           _report == null &&
           _welcome == null &&
           _news == null &&
+          !_about &&
           !_space, // the device's back closes an open window first
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
@@ -2666,6 +2691,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         if (_over != null) return _closeOver();
         if (_welcome != null) return endWelcome(false);
         if (_news != null) return closeNews();
+        if (_about) return closeAbout();
         if (_sharing) return closeShare();
         if (_report != null) return closeReport();
         if (_review) return setReview(false);
@@ -3104,6 +3130,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     page: _page,
                                     openLink: widget.openLink,
                                     version: widget.version,
+                                    onAbout: openAbout,
                                     projects: widget.projects,
                                     offline: widget.offline,
                                     kept: widget.kept,
@@ -3488,6 +3515,37 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                               child: ConstrainedBox(
                                 constraints: BoxConstraints(maxHeight: math.min(box.maxHeight * .84, 760)),
                                 child: SizedBox(width: math.min(520, box.maxWidth - 24), child: _over!(context)),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      // «حول التطبيق»: 760 wide at most; a touch on the veil closes it
+                      if (_about) ...[
+                        Positioned.fill(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: closeAbout,
+                            child: const ColoredBox(color: Color.fromRGBO(0, 0, 0, .38)),
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: LayoutBuilder(
+                            builder: (context, box) => Center(
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(maxHeight: box.maxHeight <= 520 ? box.maxHeight - 12 : math.min(box.maxHeight * .94, 840)),
+                                child: SizedBox(
+                                  width: math.min(760, box.maxWidth - 24),
+                                  child: AboutWindow(
+                                    colors: c,
+                                    version: widget.version,
+                                    page: () => PageSource().page(110), // (the app's own pages, whatever print is shown)
+                                    onClose: closeAbout,
+                                    onNews: () => _aboutTo(SettingsTab.news),
+                                    onContact: () => _aboutTo(SettingsTab.contact),
+                                    onPrivacy: () => widget.openLink?.call(Uri.parse('https://mobin.app/privacy.html')),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
