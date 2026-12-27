@@ -26,6 +26,8 @@ void main() {
     reader(tester).setSettings(true);
     await tester.pumpAndSettle();
     if (tab != SettingsTab.mushaf) {
+      await tester.ensureVisible(find.text(settingsTabNames[tab]!)); // (the row of sections scrolls)
+      await tester.pump();
       await tester.tap(find.text(settingsTabNames[tab]!));
       await tester.pumpAndSettle();
     }

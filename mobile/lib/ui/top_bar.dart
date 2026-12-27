@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'bar_order.dart';
 import 'colors.dart';
 import 'icons.dart';
 
@@ -22,8 +23,12 @@ class TopBar extends StatelessWidget {
     this.reciting = false,
     this.onFind,
     this.frame,
+    this.order,
   });
   final MobinColors colors;
+
+  /// The reader's own order of the tools (none: the app's).
+  final BarOrder? order;
   final VoidCallback onTheme;
   final VoidCallback? onIndex, onMySpace, onMarks, onHifz, onRecite, onSettings;
 
@@ -54,6 +59,50 @@ class TopBar extends StatelessWidget {
   /// points. On a narrower phone it floats above the search (the web app's tightBar, `(max-width:347px)`).
   static bool marksInBar(Size screen) => screen.width > 347;
 
+  /// A tool's drawing (day/night: the one it would turn to).
+  static MobinIcon iconOf(String id, {required bool dark}) => switch (id) {
+    BarOrder.full => MobinIcon.fullEnter,
+    BarOrder.index => MobinIcon.index,
+    'me-open' => MobinIcon.mySpace,
+    'hifz-open' => MobinIcon.hifz,
+    'ts-go' => MobinIcon.recite,
+    BarOrder.search => MobinIcon.search,
+    BarOrder.marks => MobinIcon.marks,
+    'theme-go' => dark ? MobinIcon.sun : MobinIcon.moon,
+    _ => MobinIcon.settings,
+  };
+
+  /// What a tool is called when it is read out.
+  static String labelOf(String id, {required bool dark}) => switch (id) {
+    'me-open' => 'مساحتي: خططي وأهدافي ونشاطي وعلاماتي وتعليقاتي',
+    BarOrder.search => 'البحث والتنقل',
+    'theme-go' => dark ? 'الوضع النهاري' : 'الوضع الليلي',
+    _ => BarOrder.names[id]!,
+  };
+
+  VoidCallback? _press(String id) => switch (id) {
+    BarOrder.full => onFull,
+    BarOrder.index => onIndex,
+    'me-open' => onMySpace,
+    'hifz-open' => onHifz,
+    'ts-go' => onRecite,
+    BarOrder.search => onFind,
+    BarOrder.marks => onMarks,
+    'theme-go' => onTheme,
+    _ => onSettings,
+  };
+
+  /// The tools shown in the bar, by the reader's order. In full screen the way out always stands in it: on a phone in the
+  /// index's place, or first; on a wide screen in its own, or last.
+  List<String> _shown(Size screen) {
+    final phone = !findInBar(screen), o = order ?? BarOrder.standard(phone: phone);
+    final shown = o.placed(tight: !marksInBar(screen)).$1;
+    if (!full) return shown;
+    if (!phone) return shown.contains(BarOrder.full) ? shown : [...shown, BarOrder.full];
+    final at = shown.indexOf(BarOrder.index);
+    return at < 0 ? [BarOrder.full, ...shown] : ([...shown]..[at] = BarOrder.full);
+  }
+
   /// A wide screen of little height (a phone held sideways): one slim bar (the web app's
   /// `(orientation:landscape) and (max-height:520px)`).
   static bool shortFor(Size screen) => screen.width > screen.height && screen.height <= 520;
@@ -65,7 +114,7 @@ class TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width <= 366;
-    Widget tool(String label, MobinIcon icon, VoidCallback? onTap, {bool pressed = false, String? id}) => Semantics(
+    Widget tool(String label, MobinIcon icon, VoidCallback? onTap, {bool pressed = false, String? id, double? width}) => Semantics(
       key: id == null ? null : ValueKey(id),
       button: true,
       toggled: pressed ? true : null,
@@ -81,15 +130,25 @@ class TopBar extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: SizedBox(
-            width: narrow ? 40 : 46,
+            width: width ?? (narrow ? 40 : 46),
             height: narrow ? 38 : 42,
-            child: Center(child: icon.draw(narrow ? 26 : 30, pressed ? colors.panel : colors.ink)),
+            child: Center(child: icon.draw(math.min(narrow ? 26 : 30, (width ?? 46) - 4), pressed ? colors.panel : colors.ink)),
           ),
         ),
       ),
     );
     final screen = MediaQuery.sizeOf(context);
-    if (wideFor(screen)) return _wide(context, screen, tool);
+    Widget toolOf(String id, {double? width}) => full && id == BarOrder.full
+        ? tool('الخروج من ملء الشاشة', MobinIcon.fullExit, onFull, id: id, width: width)
+        : tool(
+            labelOf(id, dark: colors.dark),
+            iconOf(id, dark: colors.dark),
+            _press(id),
+            pressed: id == 'ts-go' && reciting,
+            id: id,
+            width: width,
+          );
+    if (wideFor(screen)) return _wide(context, screen, toolOf);
     return Container(
       decoration: BoxDecoration(
         color: colors.panel,
@@ -101,18 +160,13 @@ class TopBar extends StatelessWidget {
       // sharp). The same here.
       child: LayoutBuilder(
         builder: (context, box) {
-          final tools = [
-            full ? tool('الخروج من ملء الشاشة', MobinIcon.fullExit, onFull, id: 'full-open') : tool('الفهرس', MobinIcon.index, onIndex, id: 'bar-idx'),
-            tool('مساحتي: خططي وأهدافي ونشاطي وعلاماتي وتعليقاتي', MobinIcon.mySpace, onMySpace, id: 'me-open'),
-            tool('الحفظ', MobinIcon.hifz, onHifz, id: 'hifz-open'),
-            tool('تسميع', MobinIcon.recite, onRecite, pressed: reciting, id: 'ts-go'),
-            if (marksInBar(screen)) tool('علاماتي', MobinIcon.marks, onMarks, id: 'marks-go'),
-            tool(colors.dark ? 'الوضع النهاري' : 'الوضع الليلي', colors.dark ? MobinIcon.sun : MobinIcon.moon, onTheme, id: 'theme-go'),
-            tool('الإعدادات', MobinIcon.settings, onSettings, id: 'set-open'),
-          ];
-          final wide = narrow ? 40.0 : 46.0, step = (box.maxWidth - wide) / (tools.length - 1);
+          final ids = _shown(screen), usual = narrow ? 40.0 : 46.0;
+          // (eight tools, in full screen when the index is off the bar: the squares give a little, 6 left between them)
+          final wide = math.min(usual, ((box.maxWidth - 6 * (ids.length - 1)) / ids.length).floorToDouble());
+          final tools = [for (final id in ids) toolOf(id, width: wide)];
+          final step = tools.length < 2 ? 0.0 : (box.maxWidth - wide) / (tools.length - 1), start = tools.length < 2 ? box.maxWidth - wide : 0.0;
           // (counted from the screen's left edge, 16 points before the first tool's place)
-          double place(int i) => (16 + i * step + .5).floorToDouble();
+          double place(int i) => (16 + start + i * step + .5).floorToDouble();
           // (the first of the list stands at the right; the places are counted from the left)
           return SizedBox(
             height: narrow ? 38 : 42,
@@ -129,7 +183,7 @@ class TopBar extends StatelessWidget {
   // The web app's .bar past 520 points: padding 8 16 and gaps of 10; up to 640 gaps of 6, sides of 10, the name at 15;
   // a phone held sideways: padding 4 12, gaps of 6, the name at 14, nothing stretched between the name and the tools.
   // Past 700 the search box stands among the tools, 128 wide; up to 700 it floats over the page.
-  Widget _wide(BuildContext context, Size screen, Widget Function(String, MobinIcon, VoidCallback?, {bool pressed, String? id}) tool) {
+  Widget _wide(BuildContext context, Size screen, Widget Function(String id) tool) {
     final short = shortFor(screen), small = screen.width <= 640;
     final gap = short || small ? 6.0 : 10.0;
     final ui = TextStyle(fontFamily: 'IBM Plex Sans Arabic', color: colors.ink, fontSize: short ? 14 : (small ? 15 : 17), fontWeight: FontWeight.w600);
@@ -172,22 +226,7 @@ class TopBar extends StatelessWidget {
     final title = Text('تطبيق مبين', key: const ValueKey('bar-title'), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: ui);
     // (up to 700 the tools are a phone's: the index first, full screen by a swipe, the search floating)
     final inBar = findInBar(screen);
-    final tools = <Widget>[
-      if (full)
-        tool('الخروج من ملء الشاشة', MobinIcon.fullExit, onFull, id: 'full-open')
-      else if (inBar)
-        tool('ملء الشاشة', MobinIcon.fullEnter, onFull, id: 'full-open')
-      else
-        tool('الفهرس', MobinIcon.index, onIndex, id: 'bar-idx'),
-      tool('مساحتي: خططي وأهدافي ونشاطي وعلاماتي وتعليقاتي', MobinIcon.mySpace, onMySpace, id: 'me-open'),
-      tool('الحفظ', MobinIcon.hifz, onHifz, id: 'hifz-open'),
-      tool('تسميع', MobinIcon.recite, onRecite, pressed: reciting, id: 'ts-go'),
-      if (inBar) tool('الفهرس', MobinIcon.index, onIndex, id: 'bar-idx'),
-      if (inBar) SizedBox(width: 128, child: find),
-      tool('علاماتي', MobinIcon.marks, onMarks, id: 'marks-go'),
-      tool(colors.dark ? 'الوضع النهاري' : 'الوضع الليلي', colors.dark ? MobinIcon.sun : MobinIcon.moon, onTheme, id: 'theme-go'),
-      tool('الإعدادات', MobinIcon.settings, onSettings, id: 'set-open'),
-    ];
+    final tools = <Widget>[for (final id in _shown(screen)) id == BarOrder.search && inBar ? SizedBox(width: 128, child: find) : tool(id)];
     return Container(
       decoration: BoxDecoration(
         color: colors.panel,

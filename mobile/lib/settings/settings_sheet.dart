@@ -34,6 +34,7 @@ import '../space/space_window.dart' show fmtTime, noteWhere, sortedNotes;
 import '../sync/drive.dart';
 import '../sync/files.dart';
 import '../sync/quran_id.dart';
+import 'bar_tab.dart';
 import 'contact_form.dart';
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
@@ -44,10 +45,11 @@ import '../ui/window.dart';
 part 'content_tab.dart';
 part 'tajweed_rules.dart';
 
-enum SettingsTab { mushaf, look, recite, content, mine, news, contact }
+enum SettingsTab { mushaf, bar, look, recite, content, mine, news, contact }
 
 const settingsTabNames = {
   SettingsTab.mushaf: 'عرض المصحف',
+  SettingsTab.bar: 'إعدادات الشريط العلوي',
   SettingsTab.look: 'المظهر والتلوين',
   SettingsTab.recite: 'التسميع والتلاوة',
   SettingsTab.content: 'المحتوى',
@@ -75,6 +77,7 @@ class SettingsSheet extends StatefulWidget {
     required this.onTheme,
     required this.onChanged,
     required this.onToast,
+    this.onTool,
     this.onShare,
     required this.onClose,
     required this.mine,
@@ -166,6 +169,9 @@ class SettingsSheet extends StatefulWidget {
   /// A setting was changed that the page shows at once (the unit of touch, the book's shade, the screen kept awake).
   final VoidCallback onChanged;
   final ValueChanged<String> onToast;
+
+  /// «افتح» on a tool the reader took off the top bar.
+  final ValueChanged<String>? onTool;
 
   /// «خيارات مشاركة التلاوة»: Quran Lab's own sharing settings (none: that part is not set up).
   /// Opens Quran Lab's own choices of sharing the recitation; gives the words to say under the button (none when it
@@ -697,7 +703,9 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
           'شكل الكتاب',
           on: _on('book', false),
           onTurn: (v) => _change(() => _set('book', v)),
-          info: const ['الصفحة تغمق نحو الكعب كالكتاب المفتوح، والصفحة الواحدة ورقة داخل حدّ تظهر عند طرفها حافة الأوراق. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان بخط واحد، والتقليب باللمس أو بالأسهم كتقليب ورقة حقيقية.'],
+          info: const [
+            'الصفحة تغمق نحو الكعب كالكتاب المفتوح، والصفحة الواحدة ورقة داخل حدّ تظهر عند طرفها حافة الأوراق. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان بخط واحد، والتقليب باللمس أو بالأسهم كتقليب ورقة حقيقية.',
+          ],
         ),
       ],
       _pick(
@@ -1605,6 +1613,7 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
 
     final rows = switch (widget.tab) {
       SettingsTab.mushaf => _mushaf(),
+      SettingsTab.bar => [BarTab(colors: c, store: store, onChanged: widget.onChanged, onToast: widget.onToast, onOpen: widget.onTool ?? (_) {})],
       SettingsTab.look => _look(),
       SettingsTab.recite => _recite(),
       SettingsTab.mine => _mine(),
