@@ -63,6 +63,7 @@ import '../ui/icons.dart';
 import '../sheet/name_window.dart';
 import '../sheet/place_sheet.dart';
 import '../sheet/report_window.dart';
+import '../ui/bar_order.dart';
 import '../ui/top_bar.dart';
 import '../ui/tips.dart';
 import '../ui/tour.dart';
@@ -1979,7 +1980,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final size = MediaQuery.sizeOf(context);
-      tours.start('apptour', appSteps(finger: true, phone: !TopBar.findInBar(size)));
+      tours.start('apptour', appSteps(finger: true, phone: BarOrder.read(widget.store, phone: !TopBar.findInBar(size)).placed(tight: false).$2.isNotEmpty));
     });
   }
 
@@ -2427,6 +2428,19 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     return _roomFrom + (to - _roomFrom) * _refitEase.value;
   }
 
+  /// A tool of the bar pressed where it stands outside it («افتح» in the settings, or floating over the page).
+  void _openTool(String id) => switch (id) {
+    BarOrder.full => setFull(true),
+    BarOrder.index => setIndex(true),
+    'me-open' => openSpace(SpaceTab.home),
+    'hifz-open' => openHifz(first: true),
+    'ts-go' => unawaited(Future.sync(tasmee.toggle)),
+    BarOrder.search => setFind(true),
+    BarOrder.marks => openSpace(SpaceTab.marks),
+    'theme-go' => widget.onTheme(),
+    _ => setSettings(true),
+  };
+
   double get _barHeight => TopBar.heightFor(MediaQuery.sizeOf(context));
 
   /// How far the bar stands above its place at this moment (0: in its place; its whole height: out of sight). It goes
@@ -2591,6 +2605,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _wirdWatch(); // (the page shown, or the plans, may have changed)
     });
+    final screen = MediaQuery.sizeOf(context), order = BarOrder.read(widget.store, phone: !TopBar.findInBar(screen));
     final bar = TopBar(
       colors: c,
       onTheme: widget.onTheme,
@@ -2604,6 +2619,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       onMarks: () => openSpace(SpaceTab.marks),
       reciting: _reciting,
       frame: _frame,
+      order: order,
     );
     final barInFull = TopBar(
       colors: c,
@@ -2619,10 +2635,11 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       onMarks: () => openSpace(SpaceTab.marks),
       reciting: _reciting,
       frame: _frame,
+      order: order,
     );
     final safe = MediaQuery.viewPaddingOf(context), safeBottom = safe.bottom;
-    // (past 700 points the search stands in the bar; «علاماتي» floats above it only where the bar cannot hold it)
-    final wide = TopBar.findInBar(MediaQuery.sizeOf(context)), marksFloat = !TopBar.marksInBar(MediaQuery.sizeOf(context));
+    // (past 700 points the search stands in the bar; one of the bar's tools floats above it only where the bar cannot hold it)
+    final wide = TopBar.findInBar(screen), floating = order.placed(tight: !TopBar.marksInBar(screen)).$2;
     return PopScope(
       canPop:
           !_tourOn &&
@@ -2964,8 +2981,14 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                 mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  if (marksFloat) ...[_MarksButton(key: const ValueKey('marks-go'), colors: c, onTap: () => openSpace(SpaceTab.marks)), const SizedBox(height: 8)],
-                                  _SearchButton(key: const ValueKey('find-open'), colors: c, onTap: () => setFind(true)),
+                                  for (final id in floating)
+                                    if (id == BarOrder.search)
+                                      _SearchButton(key: const ValueKey('find-open'), colors: c, onTap: () => setFind(true))
+                                    else
+                                      Padding(
+                                        padding: const EdgeInsets.only(bottom: 8),
+                                        child: _FloatingTool(key: ValueKey(id), id: id, colors: c, onTap: () => _openTool(id)),
+                                      ),
                                 ],
                               ),
                             ),
@@ -3018,67 +3041,75 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                         key: const ValueKey('settings'),
                         child: Offstage(
                           offstage: !_settings,
-                          child: LayoutBuilder(
-                            builder: (context, box) => Center(
-                              child: SizedBox(
-                                width: math.min(720, box.maxWidth - 24),
-                                height: math.min(box.maxHeight * .84, 780),
-                                child: SettingsSheet(
-                                  store: widget.store,
-                                  content: widget.content,
-                                  colors: c,
-                                  tab: _settingsTab,
-                                  rules: _rulesAsked,
-                                  onTab: (t) {
-                                    if (t == SettingsTab.news) widget.store.set('news', '$newsTop');
-                                    setState(() => _settingsTab = t);
-                                    _settingsTour(again: false);
-                                  },
-                                  onHelp: () => _settingsTour(again: true),
-                                  onTour: (n) => switch (n) {
-                                    0 => appTour(),
-                                    1 => reciteTour(),
-                                    2 => setState(() {
-                                      widget.store.set('news', '$newsTop');
-                                      _settingsTab = SettingsTab.news;
-                                    }),
-                                    _ => () {
+                          // (nothing moves in it while it is put away)
+                          child: TickerMode(
+                            enabled: _settings,
+                            child: LayoutBuilder(
+                              builder: (context, box) => Center(
+                                child: SizedBox(
+                                  width: math.min(720, box.maxWidth - 24),
+                                  height: math.min(box.maxHeight * .84, 780),
+                                  child: SettingsSheet(
+                                    store: widget.store,
+                                    content: widget.content,
+                                    colors: c,
+                                    tab: _settingsTab,
+                                    rules: _rulesAsked,
+                                    onTab: (t) {
+                                      if (t == SettingsTab.news) widget.store.set('news', '$newsTop');
+                                      setState(() => _settingsTab = t);
+                                      _settingsTour(again: false);
+                                    },
+                                    onHelp: () => _settingsTour(again: true),
+                                    onTour: (n) => switch (n) {
+                                      0 => appTour(),
+                                      1 => reciteTour(),
+                                      2 => setState(() {
+                                        widget.store.set('news', '$newsTop');
+                                        _settingsTab = SettingsTab.news;
+                                      }),
+                                      _ => () {
+                                        close();
+                                        showWelcome();
+                                      }(),
+                                    },
+                                    theme: widget.theme,
+                                    onTheme: (v) => widget.onThemeChoice?.call(v),
+                                    onChanged: () {
+                                      _wake();
+                                      setState(_reground);
+                                      _mark(_page);
+                                      tasmee.choices();
+                                    },
+                                    onShare: openSharing,
+                                    onToast: toast,
+                                    onTool: (id) {
+                                      if (id != 'theme-go') close();
+                                      _openTool(id);
+                                    },
+                                    onClose: close,
+                                    mine: mine,
+                                    meta: meta,
+                                    onJump: (page, ayah) {
                                       close();
-                                      showWelcome();
-                                    }(),
-                                  },
-                                  theme: widget.theme,
-                                  onTheme: (v) => widget.onThemeChoice?.call(v),
-                                  onChanged: () {
-                                    _wake();
-                                    setState(_reground);
-                                    _mark(_page);
-                                    tasmee.choices();
-                                  },
-                                  onShare: openSharing,
-                                  onToast: toast,
-                                  onClose: close,
-                                  mine: mine,
-                                  meta: meta,
-                                  onJump: (page, ayah) {
-                                    close();
-                                    jumpTo(page, ayah);
-                                  },
-                                  onNote: openNote,
-                                  onShareItem: shareItem,
-                                  files: widget.files,
-                                  qid: qid,
-                                  drive: drive,
-                                  onRestored: widget.onRestart,
-                                  web: _web,
-                                  page: _page,
-                                  openLink: widget.openLink,
-                                  version: widget.version,
-                                  projects: widget.projects,
-                                  offline: widget.offline,
-                                  kept: widget.kept,
-                                  recitations: recitations,
-                                  onReciters: _openReciters,
+                                      jumpTo(page, ayah);
+                                    },
+                                    onNote: openNote,
+                                    onShareItem: shareItem,
+                                    files: widget.files,
+                                    qid: qid,
+                                    drive: drive,
+                                    onRestored: widget.onRestart,
+                                    web: _web,
+                                    page: _page,
+                                    openLink: widget.openLink,
+                                    version: widget.version,
+                                    projects: widget.projects,
+                                    offline: widget.offline,
+                                    kept: widget.kept,
+                                    recitations: recitations,
+                                    onReciters: _openReciters,
+                                  ),
                                 ),
                               ),
                             ),
@@ -3782,9 +3813,11 @@ class _ReciteSide implements TasmeeScreen {
   }
 }
 
-/// «علاماتي» floating above the search, on a phone too narrow for seven tools in its bar (the web app's .dockb).
-class _MarksButton extends StatelessWidget {
-  const _MarksButton({super.key, required this.colors, required this.onTap});
+/// A tool floating above the search, on a phone too narrow for seven tools in its bar (the web app's .dockb): «علاماتي»,
+/// or the last of the reader's own order.
+class _FloatingTool extends StatelessWidget {
+  const _FloatingTool({super.key, required this.id, required this.colors, required this.onTap});
+  final String id;
   final MobinColors colors;
   final VoidCallback onTap;
 
@@ -3792,7 +3825,7 @@ class _MarksButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'علاماتي',
+      label: TopBar.labelOf(id, dark: colors.dark),
       excludeSemantics: true,
       onTap: onTap,
       child: GestureDetector(
@@ -3810,9 +3843,9 @@ class _MarksButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              MobinIcon.marks.draw(21, colors.ink),
+              TopBar.iconOf(id, dark: colors.dark).draw(21, colors.ink),
               const SizedBox(width: 7),
-              Text('علاماتي', style: TextStyle(fontSize: 14, height: 1, color: colors.ink)),
+              Text(BarOrder.names[id]!, style: TextStyle(fontSize: 14, height: 1, color: colors.ink)),
             ],
           ),
         ),

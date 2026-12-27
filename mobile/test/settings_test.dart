@@ -33,6 +33,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SettingsSheet), findsOneWidget);
     if (tab != null) {
+      await tester.ensureVisible(find.text(settingsTabNames[tab]!)); // (the row of sections scrolls)
+      await tester.pump();
       await tester.tap(find.text(settingsTabNames[tab]!));
       await tester.pumpAndSettle();
     }
@@ -91,11 +93,13 @@ void main() {
     expect(r.center.dy, closeTo(422, .01));
   });
 
-  testWidgets('seven sections, each built; the section is kept when the window comes back', (tester) async {
+  testWidgets('eight sections, each built; the section is kept when the window comes back', (tester) async {
     await open(tester);
     for (final t in SettingsTab.values) {
       expect(find.descendant(of: find.byType(SingleChildScrollView).first, matching: find.text(settingsTabNames[t]!, skipOffstage: false)), findsOneWidget);
     }
+    await tester.ensureVisible(find.text('التسميع والتلاوة'));
+    await tester.pump();
     await tester.tap(find.text('التسميع والتلاوة'));
     await tester.pumpAndSettle();
     expect(find.text('التسميع الصارم'), findsOneWidget);

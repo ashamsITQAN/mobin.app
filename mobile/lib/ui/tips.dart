@@ -41,7 +41,7 @@ List<TourStep> appSteps({required bool finger, required bool phone}) => [
 ];
 
 /// The keys whose rounds «تلميحات التطبيق» shows again.
-const appTourKeys = ['apptour', 'ghtip', 'mttip', 'qrtip', 'notetour', 'settour-mushaf', 'settour-look', 'settour-recite', 'settour-content', 'settour-mine'];
+const appTourKeys = ['apptour', 'ghtip', 'mttip', 'qrtip', 'notetour', 'settour-mushaf', 'settour-bar', 'settour-look', 'settour-recite', 'settour-content', 'settour-mine'];
 
 /// The recitation bar's round, the first time it opens (tstour).
 const reciteSteps = [
@@ -64,6 +64,11 @@ const reciteSteps = [
 
 /// The first visit to each section of the settings (SET_TOURS), by the section's name.
 const settingsSteps = {
+  'bar': [
+    TourStep('bar-view', 'شكل الشريط العلوي كما سيظهر لك، يتغيّر مع كل تعديل.'),
+    TourStep('bar-on', 'اسحب الزر من النقاط الست، أو حرّكه بالسهمين، لتغيّر ترتيبه. وأوقف مفتاحه لتخفيه.'),
+    TourStep('bar-off', 'ما أخفيته يبقى هنا: تفتحه بزر «افتح»، أو تعيده إلى الشريط بمفتاحه.'),
+  ],
   'mushaf': [
     TourStep('opt-view', 'طريقة عرض المصحف: مطابق للمطبوع صفحةً صفحة، أو نص تكبّره وتصغّره، أو آية وتحتها ما تختاره من التفاسير.'),
     TourStep('opt-touch', 'ما يفتحه اللمس في الصفحة: الآية كلها، أو الكلمة وحدها.'),
