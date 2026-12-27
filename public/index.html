@@ -581,6 +581,61 @@ body.fit:not(.ts-on):not(:has(#player:not([hidden]))) #dock{bottom:calc(46px + e
 /* a phone: the squares give a little before any is pushed off the left edge; and while the sync tool shows (eight tools, not seven) the sides and gaps close up (Ahmad's S23 Ultra, 24 Dec 2026) */
 @media (max-width:480px){.bar :is(.btn.ico:not(.findp),#sync-chip,.dockb):not([hidden]){flex:0 1 auto !important;min-width:0}body>.bar:has(#sync-chip:not([hidden])){padding-inline:8px;gap:4px}}
 @media (max-width:366px){.bar .dockb svg{width:26px;height:26px}}
+/* «إعدادات الشريط العلوي» (Ahmad, 27 Dec 2026): a tool the reader took off the bar; on a phone the search may be one of its squares */
+.bar .bar-off{display:none !important}
+body.full .bar #full-open.bar-off{display:inline-flex !important}   /* the way out of full screen always stands in the bar */
+.bar #find-open:not(.findp) span{display:none}
+#dock .dockb:not(#find-open) span:empty{display:none}
+#set-bar:not([hidden]){display:flex;flex-direction:column;gap:8px}#set-bar>*{flex:none;min-width:0}
+#set-bar h3{margin:0;font-size:14px;font-weight:600}#set-bar .note{margin:0;font-size:12.5px;line-height:1.7}
+.tb-card{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:10px 12px}
+.tb-fs{display:flex;gap:14px;align-items:center}.tb-tx{flex:1;min-width:0}
+.tb-steps{list-style:none;margin:6px 0;padding:0;font-size:13px;line-height:1.5}
+.tb-steps li{padding:5px 8px;border-radius:8px;border:1px solid transparent}
+.tb-demo{position:relative;flex:none;overflow:hidden;background:var(--paper);border:2px solid var(--ink);width:92px;height:158px;border-radius:14px}
+.tb-demo.pc{width:min(210px,44%);height:128px;border-radius:8px;direction:ltr}
+.tb-demo>*{position:absolute}
+.tb-b{top:0;left:0;right:0;height:21px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 6px;z-index:2}
+.tb-b i{width:8px;height:8px;border-radius:2px;border:1px solid var(--muted)}.tb-b i.f{width:11px;height:11px;border:2px solid var(--accent)}
+.tb-demo.pc .tb-b{justify-content:flex-start}
+.tb-p{left:8px;right:8px;bottom:8px;top:8px;border:1px solid var(--gold,#a17a22);border-radius:3px;padding:4px 6px;background:repeating-linear-gradient(to bottom,transparent 0 6px,var(--muted) 6px 7.5px,transparent 7.5px 11px) content-box}
+.tb-demo.pc .tb-p{left:14%;right:calc(50% + 1px)}.tb-demo.pc .tb-p+.tb-p{left:calc(50% + 1px);right:14%}
+.tb-finger{left:30px;top:105px;width:24px;height:24px;border-radius:50%;background:color-mix(in srgb,var(--accent) 35%,transparent);border:2px solid var(--accent);z-index:4}
+.tb-arrow{left:57px;top:60px;width:22px;height:46px;z-index:3;color:var(--accent);fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.tb-mouse{left:74px;top:9px;width:16px;height:20px;z-index:4}
+.tb-demo.pc .tb-finger{left:62px;top:-2px}
+.tb-demo .tb-b{animation:tbBar 6s infinite}.tb-demo .tb-p{animation:tbPage 6s infinite}
+.tb-demo.ph .tb-finger{animation:tbFinger 6s infinite}.tb-demo.ph .tb-arrow{animation:tbArrow 6s infinite}
+.tb-demo.pc :is(.tb-mouse,.tb-finger){animation:tbMouse 6s infinite}
+.tb-steps li:first-child{animation:tbStep1 6s step-end infinite}.tb-steps li:last-child{animation:tbStep2 6s step-end infinite}
+@keyframes tbBar{0%,21%{transform:none}30%,71%{transform:translateY(-24px)}80%,100%{transform:none}}
+@keyframes tbPage{0%,21%{top:28px}30%,71%{top:8px}80%,100%{top:28px}}
+@keyframes tbFinger{0%,3%{opacity:0;top:105px}5%,10%{opacity:1;top:105px}23%,31%{opacity:1;top:36px}34%,52%{opacity:0;top:36px}55%,60%{opacity:1;top:36px}73%,81%{opacity:1;top:105px}84%,100%{opacity:0;top:105px}}
+@keyframes tbArrow{0%,4%{opacity:0;transform:none}6%,35%{opacity:1;transform:none}38%{opacity:0;transform:none}39%,53%{opacity:0;transform:rotate(180deg)}56%,85%{opacity:1;transform:rotate(180deg)}88%,100%{opacity:0;transform:rotate(180deg)}}
+@keyframes tbMouse{0%{transform:translate(45px,75px)}14%,17%{transform:none}19%{transform:scale(.8)}21%,28%{transform:none}42%,53%{transform:translate(45px,65px)}67%{transform:translate(18px,-6px)}77%,81%{transform:none}83%{transform:scale(.8)}85%,90%{transform:none}100%{transform:translate(45px,75px)}}
+@keyframes tbStep1{0%{border-color:var(--accent);background:var(--paper);font-weight:600}50%,100%{border-color:transparent;background:none;font-weight:400}}
+@keyframes tbStep2{0%{border-color:transparent;background:none;font-weight:400}50%,100%{border-color:var(--accent);background:var(--paper);font-weight:600}}
+@media (prefers-reduced-motion:reduce){.tb-fs *{animation:none !important}.tb-demo .tb-p{top:28px}}
+#tb-view{display:flex;justify-content:space-between;gap:4px;border:1px dashed var(--muted);border-radius:10px;padding:7px 8px;margin-top:8px;background:var(--paper)}
+#tb-view.wide{justify-content:flex-start;gap:8px;overflow:hidden}
+#tb-view span{display:flex;align-items:center;justify-content:center;gap:4px;width:36px;height:34px;border:1px solid var(--line);border-radius:8px;flex:0 1 auto;min-width:0;font-size:12px;color:var(--muted);white-space:nowrap}
+#tb-view span.fnd{width:auto;padding:0 8px}#tb-view span.hot{border:2px solid var(--accent)}
+:is(#tb-view,.tb-ic) svg{width:24px;height:24px;flex:none;display:block;color:var(--ink);fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+:is(#tb-view,.tb-ic) svg *{vector-effect:non-scaling-stroke}:is(#tb-view,.tb-ic) :is(.fo-out,.sun){display:none}
+.tb-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:4px 4px 0;font-size:13px;font-weight:600}.tb-h small{font-weight:400;color:var(--muted);font-size:12px}
+.tb-list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.tb-list li{display:flex;align-items:center;gap:8px;min-height:54px;padding:4px 8px;border-top:1px solid var(--line);background:var(--panel);position:relative}
+.tb-list li:first-child{border-top-color:transparent;border-radius:12px 12px 0 0}.tb-list li:last-child{border-radius:0 0 12px 12px}.tb-list li:only-child{border-radius:12px}
+.tb-list li.lift{z-index:2;border:2px solid var(--accent);border-radius:12px;box-shadow:0 8px 20px rgba(0,0,0,.22)}
+.tb-list li.none{font-size:12.5px;color:var(--muted);padding:10px 12px}
+.tb-grip{flex:none;width:28px;height:44px;display:grid;place-items:center;color:var(--muted);cursor:grab;touch-action:none;margin-inline-start:-4px}.lift .tb-grip{cursor:grabbing}
+.tb-nm{flex:1;min-width:0;font-size:14px;font-weight:600;line-height:1.35}.tb-nm small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+.tb-mv{flex:none;width:34px;height:36px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--paper)}.tb-mv[aria-disabled="true"]{opacity:.35;cursor:default}
+.tb-mv svg,.tb-lock svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tb-lock{flex:none;width:44px;display:grid;place-items:center;color:var(--muted)}.tb-lock svg{width:20px;height:20px;stroke-width:1.6}
+.tb-list .btn{flex:none;font-size:13px;padding:6px 12px}
+@media (max-width:366px){.tb-list li{gap:5px;padding-inline:6px}.tb-mv{width:30px}.tb-nm{font-size:13px}.tb-nm small{white-space:nowrap}.tb-grip{width:22px}}
+#tb-say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media (pointer:coarse){   /* on a screen one touches they come and go with a tap; with a mouse they stay */
   #dock{opacity:0;pointer-events:none;transition:opacity .16s}
   body.dock-on #dock{opacity:1;pointer-events:auto}
@@ -1194,7 +1249,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <button class="sh-close" id="set-close" type="button" aria-label="إغلاق الإعدادات">×</button>
   </div>
   <div class="tabs" id="set-tabs" role="tablist">
-    <button type="button" role="tab" data-v="mushaf">عرض المصحف</button><button type="button" role="tab" data-v="look">المظهر والتلوين</button><button type="button" role="tab" data-v="recite">التسميع والتلاوة</button><button type="button" role="tab" data-v="content">المحتوى</button><button type="button" role="tab" data-v="mine">بياناتي</button><button type="button" role="tab" data-v="news">جديد التطبيق</button><button type="button" role="tab" data-v="contact">تواصل معنا</button>
+    <button type="button" role="tab" data-v="mushaf">عرض المصحف</button><button type="button" role="tab" data-v="bar">إعدادات الشريط العلوي</button><button type="button" role="tab" data-v="look">المظهر والتلوين</button><button type="button" role="tab" data-v="recite">التسميع والتلاوة</button><button type="button" role="tab" data-v="content">المحتوى</button><button type="button" role="tab" data-v="mine">بياناتي</button><button type="button" role="tab" data-v="news">جديد التطبيق</button><button type="button" role="tab" data-v="contact">تواصل معنا</button>
   </div>
   <div class="sh-body" id="set-mine" hidden>
     <div class="opt"><h3><label for="set-author">اسمي في التعليقات التي أنشرها</label></h3><input id="set-author" type="text" dir="auto" maxlength="60" autocomplete="name" placeholder="اكتب اسمك" style="flex:0 1 220px;min-width:0;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit"></div>
@@ -1260,6 +1315,17 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
       <div class="seg"><button type="button" id="tour-app" class="btn">تلميحات التطبيق</button><button type="button" id="tour-ts" class="btn">تلميحات التسميع</button><button type="button" id="news-open" class="btn">جديد التطبيق</button><button type="button" id="wl-open" class="btn">جولة الترحيب</button></div>
     </div>
     <p class="note" style="margin:-4px 0 0">تعيد عرض جولة التعريف بخدمات التطبيق، أو بأدوات شريط التسميع، أو ما أُضيف إلى التطبيق مؤخرًا.</p>
+  </div>
+  <div class="sh-body" id="set-bar" hidden>   <!-- the reader's own top bar: which tools show, and their order (Ahmad, 27 Dec 2026) -->
+    <div class="tb-card tb-fs"><div class="tb-demo" id="tb-demo" aria-hidden="true"></div><div class="tb-tx"><h3>ملء الشاشة</h3><ol class="tb-steps"><li id="tb-in"></li><li id="tb-out"></li></ol><p class="note" id="tb-more"></p></div></div>
+    <div class="tb-card"><h3>هكذا يظهر الشريط</h3><div id="tb-view" aria-hidden="true"></div></div>
+    <div class="tb-h"><span id="tb-on-h">الأزرار الظاهرة</span><small id="tb-count"></small></div>
+    <ul class="tb-list" id="tb-on" aria-labelledby="tb-on-h"></ul>
+    <div class="tb-h"><span id="tb-off-h"></span><small id="tb-off-n"></small></div>
+    <ul class="tb-list" id="tb-off" aria-labelledby="tb-off-h"></ul>
+    <button type="button" class="btn" id="tb-reset">إعادة الترتيب الأصلي</button>
+    <p class="note" id="tb-note"></p>
+    <div id="tb-say" role="status"></div>
   </div>
   <div class="sh-body" id="set-look" hidden>
     <div class="opt"><h3>المظهر</h3>
@@ -1605,16 +1671,39 @@ let dockOn = false, dockTimer;   // the three tools that float on a phone (setDo
 // the bar and becomes one floating button, "search and navigate", at the foot of the screen, near the thumb and the
 // keyboard, which opens the panel that rises from the foot (Ahmad, Nov 2026). On a tablet or a computer it stays in the bar.
 const phoneTools = matchMedia("(max-width:700px)"), tightBar = matchMedia("(max-width:347px)");   // seven tools of 40, six gaps of 6 and the sides of 16 need 348
+// The bar is the reader's own (Ahmad, 27 Dec 2026): «إعدادات الشريط العلوي» chooses which tools stand in it and in what order.
+// A phone's bar and a wide screen's are two orders, each kept by itself on this device. On a phone the search floats unless it
+// is put in the bar, and full screen is a swipe, so it is no tool there; the settings may move but never leave.
+const BAR_DEF = { phone: ["bar-idx", "me-open", "hifz-open", "ts-go", "marks-go", "theme-go", "set-open"], wide: ["full-open", "me-open", "hifz-open", "ts-go", "bar-idx", "find-open", "marks-go", "theme-go", "set-open"] };
+const BAR_MAX = 7;   // what a phone's bar holds
+const lastFree = (l) => l.length - 1 - (l[l.length - 1] === "set-open");   // the last tool that may leave
+const barKind = () => phoneTools.matches ? "phone" : "wide";
+function barOrder(kind) {   // { on: the tools in the bar, in order; off: the rest }
+  const def = BAR_DEF[kind], all = kind === "phone" ? [...def, "find-open"] : def; let o = null;
+  try { o = JSON.parse(store.get("bar-" + kind, "")); } catch (e) {}
+  const known = (l) => Array.isArray(l) ? [...new Set(l)].filter((i) => all.includes(i)) : [];
+  if (!o || !Array.isArray(o.on)) return { on: [...def], off: all.filter((i) => !def.includes(i)) };
+  let on = known(o.on), off = known(o.off).filter((i) => !on.includes(i));
+  if (!on.includes("set-open")) { on.push("set-open"); off = off.filter((i) => i !== "set-open"); }
+  if (kind === "phone") while (on.length > BAR_MAX) off.unshift(...on.splice(lastFree(on), 1));
+  all.forEach((i) => { if (!on.includes(i) && !off.includes(i)) off.push(i); });   // a tool added to the app later waits among those outside the bar
+  return { on, off };
+}
 function placeTools() {
-  const dock = document.getElementById("dock"), bar = document.querySelector("header.bar"), anchor = document.getElementById("sync-chip"), find = document.getElementById("find-open");
-  ["me-open", "hifz-open", "ts-go"].forEach((i) => bar.insertBefore(document.getElementById(i), anchor));
-  bar.insertBefore(document.getElementById("full-open"), document.getElementById("me-open"));   // full screen stands first, at the right end (Ahmad)
-  bar.insertBefore(document.getElementById("bar-idx"), document.getElementById("full-open"));   // on a phone the index takes that place: full screen is a swipe there
-  if (phoneTools.matches) { dock.append(find); find.className = "dockb"; }
-  else { bar.insertBefore(find, document.getElementById("theme-go")); find.className = "btn ico findp"; bar.insertBefore(document.getElementById("bar-idx"), find); }
-  const mk = document.getElementById("marks-go");   // "my marks" stands in the bar before day/night; where seven tools do not fit it floats above the search (Ahmad, Dec 2026)
-  if (tightBar.matches) { dock.insertBefore(mk, find); mk.className = "dockb"; } else { bar.insertBefore(mk, document.getElementById("theme-go")); mk.className = "btn ico"; }
-  dock.hidden = !phoneTools.matches;
+  const el = (i) => document.getElementById(i), dock = el("dock"), bar = document.querySelector("header.bar"), phone = phoneTools.matches, { on, off } = barOrder(barKind());
+  const shown = [...on], float = [];
+  // where seven tools do not fit, one floats above the search: "my marks", or the last before the settings (Ahmad, Dec 2026)
+  if (tightBar.matches && shown.length > BAR_MAX - 1) { const i = shown.includes("marks-go") ? shown.indexOf("marks-go") : lastFree(shown); float.push(...shown.splice(i, 1)); }
+  if (phone && off.includes("find-open")) float.push("find-open");
+  const out = off.filter((i) => !float.includes(i));
+  const dockShape = ["me-open", "hifz-open", "ts-go"];   // (these three are drawn as the floating tools are, in the bar too)
+  [...shown, ...out].forEach((i) => { const b = el(i); bar.append(b); const dark = b.classList.contains("dark"); b.className = dockShape.includes(i) ? "dockb" : i === "find-open" && !phone ? "btn ico findp" : "btn ico"; b.classList.toggle("bar-off", out.includes(i)); b.classList.toggle("dark", dark); });
+  float.forEach((i) => { const b = el(i), dark = b.classList.contains("dark"); dock.append(b); b.className = "dockb" + (dark ? " dark" : ""); });
+  if (phone) bar.insertBefore(el("full-open"), out.includes("bar-idx") ? el(shown[0]) : el("bar-idx"));   // in full screen the way out stands in the index's place, or first
+  // the sync tool shows by itself when it is needed: after the recitation, or before the last tool
+  bar.insertBefore(el("sync-chip"), shown.includes("ts-go") && shown[shown.length - 1] !== "ts-go" ? el(shown[shown.indexOf("ts-go") + 1]) : el(shown[shown.length - 1]));
+  if (phone) el("full-open").className = "btn ico";
+  dock.hidden = !phone;
 }
 phoneTools.addEventListener("change", placeTools); tightBar.addEventListener("change", placeTools);
 const $ = (s, r = document) => r.querySelector(s);
@@ -6788,6 +6877,7 @@ function tour(key, steps, again) {
 }
 // The first visit to each section of the settings: a short round of what it holds.
 const SET_TOURS = {
+  bar: [["#tb-view", "شكل الشريط العلوي كما سيظهر لك، يتغيّر مع كل تعديل."], ["#tb-on", "اسحب الزر من النقاط الست، أو حرّكه بالسهمين، لتغيّر ترتيبه. وأوقف مفتاحه لتخفيه."], ["#tb-off", "ما أخفيته يبقى هنا: تفتحه بزر «افتح»، أو تعيده إلى الشريط بمفتاحه."]],
   mushaf: [[".opt:has(#seg-view)", "طريقة عرض المصحف: مطابق للمطبوع صفحةً صفحة، أو نص تكبّره وتصغّره، أو آية وتحتها ما تختاره من التفاسير."], [".opt:has(#seg-touch)", "ما يفتحه اللمس في الصفحة: الآية كلها، أو الكلمة وحدها."], [".opt:has(#set-awake)", "إبقاء الشاشة مضاءة ما دام المصحف أمامك."], ["#tour-app", "تعيد من هنا عرض تلميحات التطبيق كلها، أو تلميحات التسميع."], [".opt:has(#seg-dock)", "«صفحة وصفحة»: حين تظهر صفحتان على الحاسب أو الجهاز اللوحي، يظهر محتوى الآية مكان الصفحة المقابلة، وتبقى الصفحة التي تقرأ فيها ظاهرة. واختر «نافذة منبثقة» لتعود النافذة فوق الصفحتين.", 2], ["#wtapon-row", "اللمسة السريعة على الكلمة: شغّلها لتُظهر نافذة صغيرة بمحتوى الكلمة، واختر تحتها ما يظهر فيها: المعنى أو الإعراب أو الصرف أو أكثر من واحد. والضغط المطوّل يفتح نافذة الكلمة كاملة.", 4], ["#book-row", "شكل الكتاب: تغمق الصفحة نحو الكعب كالكتاب المفتوح. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان، وتقلّب الورقة بإصبعك أو بالأسهم فتدور حول الكعب كورقة حقيقية.", 3], ["#set-mushaf .opt-i", "كل إعداد يظهر باسمه ومفتاحه فقط. اضغط «i» بجانب الاسم لتقرأ شرحه، والمفتاح الذي يُشغَّل ويُطفأ مربّع يكتب لك «مفعّل» أو «موقوف»، اضغطه في أي موضع منه.", 5]],
   look: [[".opt:has(#seg-theme)", "المظهر: نهاري أو ليلي، أو تلقائي بحسب جهازك."], [".opt:has(#seg-wmark)", "تمييز الكلمات في الصفحة: الغريب أو المتشابهات أو القراءات أو التجويد، واحد منها في كل مرة، أو «بلا»."], [".opt:has(#set-topics)", "التفصيل الموضوعي: يظلّل الآيات التي تتناول موضوعًا واحدًا. يلغي تمييز الكلمات ما دام ظاهرًا."], [".opt:has(#set-nhl)", "تمييز ما كتبت عليه تعليقًا في صفحة المصحف."], [".opt:has(#set-waqf)", "مرشد: مرشد الوقف والابتداء من وقوف المصحف المعلّم للشيخ الحصري. يظلّل جمل الآية بلونين بالتناوب بين مواضع وقفه، والغامق موضع إعادة: تقف على آخره، ثم تعود إلى أوله وتكمل حتى ينتهي اللون. وهو لمن يقرأ بعينه، فيختفي ما دامت تلاوة تُسمَع.", 2], [".opt:has(#set-topics)", "التفصيل الموضوعي ومرشد الوقف والابتداء يعملان معًا: إذا شغّلتهما صار كل موضوع خطًّا ملوّنًا تحت كلماته، ويبقى تظليل المرشد ظاهرًا.", 3]],
   recite: [[".opt:has(#set-tshide)", "إخفاء الكلمات في التسميع حتى تقرأها، لتختبر حفظك."], [".opt:has(#set-tshint)", "إذا توقفت أو أخطأت يظهر لك أول الكلمة التالية لحظة ثم يختفي."], [".opt:has(#set-tsfb)", "بعد كل آية يبيّن المواضع التي تحتاج مراجعة."], [".opt:has(#set-tsrec)", "يحفظ تسجيلًا لجلساتك على جهازك تسمعه لاحقًا. هذا التسجيل يبقى عندك (وفي Drive إن اخترت ذلك)، ولا علاقة له بالتصدّق بالتلاوة.", 2], ["#ql-share", "التصدّق بتلاوتك: بعد أن تنهي قراءة قد تسألك مكتبة Quran Lab، ثلاث مرات على الأكثر، هل تهب تسجيل تلاوتك لتحسين نماذج التسميع المفتوحة. هي وقفٌ لا يُباع، ولا يُرسل شيء قبل موافقتك، والقرار لك وحدك، ولك أن تقول «ليس الآن». ومن هنا تغيّر اختيارك متى شئت، وترى ما شاركته، وتحذفه.", 2], [".opt:has(#set-tsstrict)", "التسميع الصارم: لا تتقدّم المتابعة ولا تظهر كلمة حتى تقرأها؛ إن تجاوزت كلمة ولو واحدة بقي موضعك عندها ونبّهك لترجع إليها.", 3]],
@@ -7100,7 +7190,7 @@ function appTour(tries) {
   if (phoneTools.matches) setDock(true, true);   // the floating tools stand still while they are being shown
   tour("apptour", [
     [".art", finger ? "هذا المصحف كما طُبع. اضغط مطوّلًا على آية أو كلمة لتفتح تفسيرها ومحتواها، واسحب بإصبعك لتقليب الصفحات." : "هذا المصحف كما طُبع. انقر آية أو كلمة لتفتح تفسيرها ومحتواها."],
-    ["#find-open", (phoneTools.matches ? "هذا الزر يطفو هنا كلما لمست الصفحة لمسة سريعة، وينسحب وحده. " : "") + "من هنا البحث والتنقل جميعًا: اكتب كلمة أو جزءًا من آية أو اسم سورة أو رقم صفحة، ومعها شريط يمرّرك بين الصفحات، وزر الفهرس للسور والأجزاء والأحزاب."],
+    ["#find-open", ($("#dock").contains($("#find-open")) ? "هذا الزر يطفو هنا كلما لمست الصفحة لمسة سريعة، وينسحب وحده. " : "") + "من هنا البحث والتنقل جميعًا: اكتب كلمة أو جزءًا من آية أو اسم سورة أو رقم صفحة، ومعها شريط يمرّرك بين الصفحات، وزر الفهرس للسور والأجزاء والأحزاب."],
     ["#me-open", "مساحتي: أكمل من حيث توقفت، وخططك وأهدافك ونشاطك وعلاماتك وتعليقاتك."],
     ["#ts-go", "التسميع: اقرأ بصوتك والتطبيق يتابعك ويُظهر ما قرأت."],
     ["#hifz-open", "تلقين الحفظ بالتكرار المتقاطع: يكرّر القارئ المقطع ويصله بما قبله وأنت تردّد."],
@@ -7178,6 +7268,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 56, d: "٢٧ ديسمبر ٢٠٢٦", items: [
+    ["إعدادات الشريط العلوي", "تبويب جديد في الإعدادات تختار فيه الأزرار التي تظهر في الشريط العلوي وترتّبها بالسحب أو بالسهمين. وعلى الجوال تستطيع أن تضع «بحث وتنقّل» في الشريط بدل الزر العائم. وفيه صورة متحركة تبيّن الدخول إلى ملء الشاشة والخروج منه."],
+  ] },
   { n: 55, d: "٢٦ ديسمبر ٢٠٢٦", items: [
     ["صوت الآية والجملة كاملًا", "في الاستماع والحفظ بالتكرار صار المشغّل يبدأ قبل صوت الآية أو الجملة بقليل ويقف بعده بقليل، فلا يُبتر أولها ولا آخرها، ولا يدخل فيها صوت ما قبلها أو بعدها."],
   ] },
@@ -8237,12 +8330,84 @@ function setCompact() {
       o.insertBefore(pk, seg); show();
     }
   };
-  all("#settings .sh-body:not(#set-contact):not(#set-news) .opt").forEach(make);
+  all("#settings .sh-body:not(#set-contact):not(#set-news):not(#set-bar) .opt").forEach(make);
   Object.entries(NOTE_TO).forEach(([n, to]) => { const el = $("#" + n), c = $("#" + to), o = c && c.closest(".opt"); if (el && o && infoOf(o)) infoOf(o).append(el); });
   // the grey lines written under a row (not one that tells a state: role="status") go into its explanation
   all("#settings .opt.cc").forEach((o) => { let n = o.nextElementSibling; while (n && n.matches("p.note") && !n.getAttribute("role")) { const nx = n.nextElementSibling; infoOf(o).append(n); n = nx; } });
 }
 setCompact();
+// «إعدادات الشريط العلوي»: a moving picture of full screen, the bar as it will be, its tools (dragged by the handle, or moved
+// by the arrows) and those outside it, which open from here. Every change is seen in the bar at once.
+const BAR_NAMES = { "full-open": "ملء الشاشة", "bar-idx": "الفهرس", "me-open": "مساحتي", "hifz-open": "الحفظ", "ts-go": "تسميع", "find-open": "بحث وتنقّل", "marks-go": "علاماتي", "theme-go": "الليلي والنهاري", "set-open": "الإعدادات" };
+const TB_SVG = { up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>', down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  grip: '<svg width="14" height="20" viewBox="0 0 14 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="4" r="1.7"/><circle cx="10" cy="4" r="1.7"/><circle cx="4" cy="10" r="1.7"/><circle cx="10" cy="10" r="1.7"/><circle cx="4" cy="16" r="1.7"/><circle cx="10" cy="16" r="1.7"/></svg>' };
+function barSave(o) { store.set("bar-" + barKind(), o ? JSON.stringify(o) : ""); placeTools(); }
+const barPic = (i) => $("#" + i + " svg").outerHTML;
+function barView(hot) {
+  const wide = barKind() === "wide", { on } = barOrder(barKind()), v = $("#tb-view"); v.className = wide ? "wide" : "";
+  v.innerHTML = on.map((i) => `<span class="${wide && i === "find-open" ? "fnd" : ""}${i === hot ? " hot" : ""}">${barPic(i)}${wide && i === "find-open" ? BAR_NAMES[i] : ""}</span>`).join("");
+}
+function barDemo() {
+  const phone = phoneTools.matches, finger = matchMedia("(pointer:coarse)").matches, d = $("#tb-demo"), kind = phone ? "ph" : finger ? "pc finger" : "pc";
+  if (d.dataset.kind === kind) return; d.dataset.kind = kind; d.className = "tb-demo " + kind;   // (drawn once, so its round is not cut by a repaint)
+  d.innerHTML = phone ? '<div class="tb-b"><i></i><i></i><i></i><i></i><i></i></div><div class="tb-p"></div><div class="tb-finger"></div><svg class="tb-arrow" viewBox="0 0 22 46"><path d="M11 43V4M4 11l7-8 7 8"/></svg>'
+    : '<div class="tb-b"><i></i><i></i><i></i><i></i><i></i><i class="f"></i></div><div class="tb-p"></div><div class="tb-p"></div>' + (finger ? '<div class="tb-finger"></div>' : '<svg class="tb-mouse" viewBox="0 0 16 20"><path d="M2 1l11 11H8l3 6-3 1-3-6-3 3z" fill="#fff" stroke="#111" stroke-width="1.5"/></svg>');
+  $("#tb-in").innerHTML = "<b>للدخول:</b> " + (phone ? "اسحب الصفحة إلى أعلى" : "اضغط زر ملء الشاشة");
+  $("#tb-out").innerHTML = "<b>للخروج:</b> " + (phone ? "اسحب الصفحة إلى أسفل" : (finger ? "المس الصفحة لمسة سريعة" : "حرّك الفأرة إلى أعلى الشاشة") + "، فيظهر الشريط، واضغط الزر نفسه");
+  $("#tb-more").textContent = phone ? "أو المس الصفحة لمسة سريعة، فيظهر الشريط وفيه زر الخروج." : "وعلى الجوال بالسحب: إلى أعلى للدخول، وإلى أسفل للخروج.";
+}
+function paintBar() {
+  const kind = barKind(), phone = kind === "phone", { on, off } = barOrder(kind);
+  barDemo(); barView();
+  $("#tb-count").textContent = phone ? `${ar(on.length)} من ${ar(BAR_MAX)}` : "";
+  $("#tb-on").innerHTML = on.map((i, k) => `<li data-i="${i}"><span class="tb-grip" title="اسحب لتغيير الترتيب">${TB_SVG.grip}</span><span class="tb-ic">${barPic(i)}</span><span class="tb-nm">${BAR_NAMES[i]}<small>${i === "set-open" ? "ثابت لا يُخفى" : "ظاهر ✓"}</small></span>`
+    + `<button type="button" class="tb-mv" data-mv="-1" aria-label="تقديم ${BAR_NAMES[i]}" aria-disabled="${!k}">${TB_SVG.up}</button><button type="button" class="tb-mv" data-mv="1" aria-label="تأخير ${BAR_NAMES[i]}" aria-disabled="${k === on.length - 1}">${TB_SVG.down}</button>`
+    + (i === "set-open" ? `<span class="tb-lock">${TB_SVG.lock}</span>` : `<input type="checkbox" class="sw" checked aria-label="إظهار ${BAR_NAMES[i]} في الشريط">`) + "</li>").join("");
+  const floats = (i) => phone && i === "find-open";
+  $("#tb-off-h").textContent = phone ? "خارج الشريط" : "الأزرار المخفية"; $("#tb-off-n").textContent = off.some((i) => !floats(i)) ? "تفتحها من هنا متى احتجتها" : "";
+  $("#tb-off").innerHTML = off.map((i) => `<li data-i="${i}"><span class="tb-ic">${barPic(i)}</span><span class="tb-nm">${BAR_NAMES[i]}<small>${floats(i) ? "عائم فوق الصفحة" : "مخفي"}</small></span>${floats(i) ? "" : `<button type="button" class="btn" data-go aria-label="افتح ${BAR_NAMES[i]}">افتح</button>`}<input type="checkbox" class="sw" aria-label="إظهار ${BAR_NAMES[i]} في الشريط"></li>`).join("") || '<li class="none">لا شيء مخفي. أوقف مفتاح أي زر فينتقل إلى هنا.</li>';
+  $("#tb-note").textContent = "زر المزامنة يظهر في الشريط وحده عند الحاجة إليه." + (phone ? ` و«بحث وتنقّل» إن لم يكن في الشريط بقي عائمًا فوق الصفحة. ويتسع الشريط لسبعة أزرار.` : "") + " ولكل من الجوال والشاشة العريضة ترتيبه.";
+}
+function barMove(i, k) { const o = barOrder(barKind()), at = o.on.indexOf(i); o.on.splice(at, 1); o.on.splice(k, 0, i); barSave(o); $("#tb-say").textContent = `${BAR_NAMES[i]}: الموضع ${ar(k + 1)} من ${ar(o.on.length)}`; }
+$("#set-bar").addEventListener("click", (e) => {
+  const li = e.target.closest("li[data-i]"), mv = e.target.closest("[data-mv]"); if (!li) return; const i = li.dataset.i;
+  if (mv) {
+    if (mv.getAttribute("aria-disabled") === "true") return;
+    barMove(i, barOrder(barKind()).on.indexOf(i) + +mv.dataset.mv); paintBar(); $(`#tb-on li[data-i="${i}"] [data-mv="${mv.dataset.mv}"]`).focus({ preventScroll: true });
+  } else if (e.target.closest("[data-go]")) { if (i !== "theme-go") show(settings, false); $("#" + i).click(); }
+});
+$("#set-bar").addEventListener("change", (e) => {
+  const li = e.target.closest("li[data-i]"); if (!li) return; const i = li.dataset.i, o = barOrder(barKind());
+  if (e.target.checked) {
+    if (barKind() === "phone" && o.on.length >= BAR_MAX) { e.target.checked = false; toast("الشريط ممتلئ بسبعة أزرار. أخفِ زرًّا منها أولًا."); return; }
+    o.off = o.off.filter((x) => x !== i); const last = o.on[o.on.length - 1] === "set-open"; o.on.splice(last ? -1 : o.on.length, 0, i);   // (before the settings, when they stand last)
+  } else { o.on = o.on.filter((x) => x !== i); o.off.push(i); }
+  barSave(o); paintBar(); $("#tb-say").textContent = `${BAR_NAMES[i]}: ${e.target.checked ? "ظاهر في الشريط" : "خارج الشريط"}`;
+  const sw = $(`#set-bar li[data-i="${i}"] .sw`); if (sw) sw.focus({ preventScroll: true });
+});
+$("#tb-reset").addEventListener("click", () => { barSave(null); paintBar(); toast("عاد الشريط إلى ترتيبه الأصلي."); });
+// The handle: the row follows the finger, and the rows it passes step over it. (The row itself is never taken out of the
+// list while it is held, or the browser would let go of the finger.)
+$("#tb-on").addEventListener("pointerdown", (e) => {
+  const g = e.target.closest(".tb-grip"); if (!g || e.button) return; e.preventDefault();
+  const li = g.closest("li"), list = $("#tb-on"), pane = $("#set-bar"), i = li.dataset.i; let y = e.clientY, grab = y - li.getBoundingClientRect().top, raf = 0, shift = 0;
+  try { g.setPointerCapture(e.pointerId); } catch (err) {}
+  li.classList.add("lift"); barView(i);
+  const place = () => {
+    const base = () => li.getBoundingClientRect().top - shift, h = li.offsetHeight; let want = y - grab, moved = false;
+    for (let p; (p = li.previousElementSibling) && want < p.getBoundingClientRect().top + p.offsetHeight / 2;) { li.after(p); moved = true; }
+    for (let n; (n = li.nextElementSibling) && want + h > n.getBoundingClientRect().top + n.offsetHeight / 2;) { li.before(n); moved = true; }
+    const box = list.getBoundingClientRect(); want = Math.max(box.top - 6, Math.min(box.bottom - h + 6, want));
+    shift = want - base(); li.style.transform = `translateY(${shift}px)`;
+    if (moved) { barMove(i, [...list.children].indexOf(li)); barView(i); }
+  };
+  const roll = () => { const r = pane.getBoundingClientRect(), d = y < r.top + 40 ? -6 : y > r.bottom - 40 ? 6 : 0; if (d) { const was = pane.scrollTop; pane.scrollTop += d; if (pane.scrollTop !== was) place(); } raf = requestAnimationFrame(roll); };
+  const move = (ev) => { if (ev.pointerId === e.pointerId) { y = ev.clientY; place(); } };
+  const end = (ev) => { if (ev.pointerId !== e.pointerId) return; cancelAnimationFrame(raf); ["pointermove", "pointerup", "pointercancel"].forEach((n, k) => g.removeEventListener(n, k ? end : move)); paintBar(); };
+  g.addEventListener("pointermove", move); g.addEventListener("pointerup", end); g.addEventListener("pointercancel", end); raf = requestAnimationFrame(roll);
+});
+phoneTools.addEventListener("change", () => { if (setSec === "bar" && settings.classList.contains("open")) paintBar(); });
 function paintSettings() {
   const press = (id, v) => document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
   press("seg-view", view); press("set-sub", setTab); $("#zoom-row").hidden = view !== "flow"; $("#mode-row").hidden = view !== "print"; $("#book-row").hidden = view !== "print"; $("#set-book").checked = book; $("#tv-row").hidden = view !== "tafsir"; if (view === "tafsir") tvPaintSet(); $("#zoom").value = zoom; $("#zoom-val").textContent = ar(Math.round(zoom * 100)) + "٪";
@@ -8262,8 +8427,9 @@ function paintSettings() {
   $("#opt-tjscheme").hidden = wmark !== "tj"; $("#opt-tjrules").hidden = wmark !== "tj" || !!tjScheme; if (wmark === "tj") { tjPaintScheme(); if (!tjScheme) tjPaintTree(); }
   document.querySelectorAll("#set-tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === setSec));
   { const t = $("#set-tabs"), b = t.querySelector(`button[data-v="${setSec}"]`); if (b && t.scrollWidth > t.clientWidth) { const tr = t.getBoundingClientRect(), br = b.getBoundingClientRect(); if (br.left < tr.left || br.right > tr.right) t.scrollLeft += br.left < tr.left ? br.left - tr.left - 12 : br.right - tr.right + 12; } }   // on a phone the tab bar scrolls: keep the chosen tab in view
-  ["mushaf", "look", "recite", "content", "mine", "news", "contact"].forEach((k) => { $("#set-" + k).hidden = setSec !== k; });
+  ["mushaf", "bar", "look", "recite", "content", "mine", "news", "contact"].forEach((k) => { $("#set-" + k).hidden = setSec !== k; });
   setTimeout(() => setTour(setSec), 300);   // (the panel may still be opening: setTour looks again then)
+  if (setSec === "bar") { paintBar(); return; }
   if (setSec === "mine") { paintMine(); return; }
   if (setSec === "contact") { paintContact(); return; }
   if (setSec === "news") { paintNewsAll(); return; }
