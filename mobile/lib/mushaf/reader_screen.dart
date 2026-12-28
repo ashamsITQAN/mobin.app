@@ -14,7 +14,6 @@ import 'dart:io' show File;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -48,7 +47,7 @@ import '../data/mine.dart';
 import '../data/offline.dart';
 import '../space/space_window.dart';
 import '../index/index_sheet.dart';
-import 'leaf_turn.dart';
+import 'page_turn.dart';
 import 'margin_tabs.dart';
 import '../recite/ear.dart';
 import '../recite/engine.dart' show EngineResult;
@@ -193,10 +192,9 @@ class _Down {
   final Duration time; // the touch's own clock
   bool drag = false;
 
-  /// The book's look: the leaf the finger lifts (asked once: none when there is no page on that side), and its way.
-  bool leafAsked = false;
-  Future<Leaf?>? leaf;
-  int ldir = 0;
+  /// The turn this finger began (asked once: none where the pages are not ready).
+  bool asked = false;
+  Turn? turn;
 
   /// Where a page that scrolls up and down stood as the finger came down: at its top, at its foot (or neither).
   bool atTop = true, atFoot = true;
@@ -333,10 +331,15 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   late final _slide = AnimationController(vsync: this);
   late final _leafRun = AnimationController(vsync: this);
 
-  /// The leaf being turned over the spine (the book's look on a tablet), and each page's own picture to lift it from.
-  final leaf = ValueNotifier<Leaf?>(null);
+  /// The turn going on under a finger or by itself, the pages kept drawn beside those shown for it, and where a page
+  /// stands over the stage (by its side of the open mushaf).
+  Turn? _turnNow;
+  List<int> _beside = const [];
+  Map<bool, Rect> _slots = const {};
+  final _besideKeys = <int, GlobalKey>{};
+  Turn? get turnNow => _turnNow;
+  List<int> get beside => _beside;
   final _pageShots = <int, GlobalKey>{};
-  final _leafLayer = GlobalKey();
   GlobalKey _shotKey(int n) => _pageShots.putIfAbsent(n, GlobalKey.new);
   VoidCallback? _slideTick;
   _Down? _down;
@@ -423,8 +426,6 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     _dx.dispose();
     _gap.dispose();
     _leafRun.dispose();
-    leaf.value?.drop();
-    leaf.dispose();
     tours.dispose();
     super.dispose();
   }
@@ -743,25 +744,200 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     }
   }
 
-  /// Turns to the next page (1) or the one before (-1), as the buttons and the keys do: the new page comes in from its side.
+  /// Turns to the next page (1) or the one before (-1), as the buttons and the keys do: the facing page moves in, the
+  /// leaf folds over by itself, or the new pages come in from their side.
   Future<void> go(int dir) async {
-    if (_busy || !_canGo(dir) || leaf.value != null) return;
+    if (_busy || !_canGo(dir) || _turnNow != null) return;
     _busy = true;
     try {
-      if (_bookOn) {
-        final l = await _leafStart(dir);
-        if (l != null) await _leafEnd(l, 180);
+      if (view != 'print') return await _turn(dir);
+      // (the pages it turns to are read and drawn first: the turn then moves only what is drawn already)
+      for (final n in _turnPages(dir).where(_inBook)) {
+        try {
+          await widget.source.page(n);
+        } catch (_) {
+          // the page says so itself
+        }
+      }
+      if (!mounted) return;
+      if (_besideWanted()) {
+        setState(() {});
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+      }
+      final t = _turnOpen(dir, null);
+      if (t == null) return await _turn(dir);
+      if (t.kind == TurnKind.fold) {
+        await WidgetsBinding.instance.endOfFrame;
+        await _foldEnd(t, true);
       } else {
-        await _turn(dir);
+        await _slideEnd(t, dir);
       }
     } finally {
       _busy = false;
     }
   }
 
-  /// The book's look turns a leaf over the spine: on a tablet only (not a phone: the web app's bookOn()), and not where
-  /// the reader asked for less motion.
-  bool get _bookOn => spine && _cols > 0 && (MediaQuery.sizeOf(context).shortestSide >= 600 || _phoneTwo) && !MediaQuery.disableAnimationsOf(context) && _isBoxed;
+  /// The book's look joins two pages at the spine: on a tablet only (not a phone: the web app's bookOn()).
+  bool get _bookOn => spine && _cols > 0 && (MediaQuery.sizeOf(context).shortestSide >= 600 || _phoneTwo) && _isBoxed;
+
+  /// «التقليب في شكل الكتاب»: the leaf folds under the finger («طيّ الورقة», as it comes) or the pages move over
+  /// («انزلاق»). Ahmad, 28 Dec 2026: «واجعل خيار التقليب بالطي أحد الخيارات في طريقة محاكاة الكتاب».
+  bool get _foldOn =>
+      spine && view == 'print' && widget.store.get('bookturn', 'fold') == 'fold' && !MediaQuery.disableAnimationsOf(context) && (_bookOn || (!_isBoxed && _cols == 1));
+
+  /// How the pages turn to [dir] (the web app's turnKind): one page of the two that lie open only looks at the other.
+  TurnKind _turnKind(int dir) {
+    if (_cols == 1 && (dir > 0) == _page.isOdd) return TurnKind.side;
+    return _foldOn ? TurnKind.fold : TurnKind.gap;
+  }
+
+  /// The pages a turn to [dir] needs beside those shown: with a leaf folded, the page on its back then the one under it.
+  List<int> _turnPages(int dir) {
+    final s = _start;
+    if (_cols == 2) return dir > 0 ? [s + 2, s + 3] : [s - 1, s - 2];
+    return _turnKind(dir) == TurnKind.fold ? [s + dir, s + 2 * dir] : [s + dir];
+  }
+
+  bool _inBook(int n) => n >= widget.meta.first && n <= widget.meta.last;
+
+  /// Notes the pages to keep drawn beside those shown, and where each side's page stands; true when they changed.
+  bool _besideWanted() {
+    if (view != 'print') return false;
+    final stage = _stageKey.currentContext?.findRenderObject();
+    if (stage is! RenderBox || !stage.hasSize) return false;
+    final slots = <bool, Rect>{};
+    if (_isBoxed) {
+      for (final n in _shown) {
+        final box = _pageShots[n]?.currentContext?.findRenderObject();
+        if (box is! RenderBox || !box.hasSize) return false;
+        slots[n.isOdd] = stage.globalToLocal(box.localToGlobal(Offset.zero)) & box.size;
+      }
+    }
+    final want = <int>{
+      for (final dir in const [1, -1])
+        if (_canGo(dir)) ..._turnPages(dir).where(_inBook),
+    }.toList();
+    final same = listEquals(want, _beside) && mapEquals(slots, _slots);
+    _slots = slots;
+    _beside = want;
+    return !same;
+  }
+
+  /// Where page [n] stands over the stage when it is shown: the whole stage, or its side of the pages in their boxes.
+  Rect _slot(int n, Size stage) => !_isBoxed ? Offset.zero & stage : (_cols == 2 ? _slots[n.isOdd] : _slots.values.firstOrNull) ?? Rect.zero;
+
+  /// The leaf of page [n] inside its own box: a page that fills the screen keeps the table round its leaf.
+  RRect _leafIn(int n, Size box) {
+    if (_isBoxed) return RRect.fromRectAndRadius(Offset.zero & box, Radius.zero);
+    const r = Radius.circular(15);
+    final right = n.isOdd, rect = Rect.fromLTRB(right ? 0 : PageShell.leafOuter, _shellTop, box.width - (right ? PageShell.leafOuter : 0), box.height - _shellBottom);
+    return right ? RRect.fromRectAndCorners(rect, topRight: r, bottomRight: r) : RRect.fromRectAndCorners(rect, topLeft: r, bottomLeft: r);
+  }
+
+  /// Begins a turn to [dir] (the web app's turnOpen), by the finger that came down [at] that point of the stage or by
+  /// itself: none where the pages beside are not drawn yet (the page then turns plainly).
+  Turn? _turnOpen(int dir, Offset? at) {
+    final box = _stageKey.currentContext?.findRenderObject();
+    if (view != 'print' || box is! RenderBox || !box.hasSize || (_isBoxed && _slots.isEmpty)) return null;
+    bool ready(int d) => _canGo(d) && _turnPages(d).every((n) => !_inBook(n) || (_beside.contains(n) && widget.source.peek(n) != null));
+    if (!ready(dir)) return null;
+    final stage = box.size, kind = _turnKind(dir), pages = _turnPages(dir);
+    Turn t;
+    if (kind == TurnKind.fold && pages.every(_inBook)) {
+      final lifted = _cols == 2 ? (dir > 0 ? _start + 1 : _start) : _page;
+      final slot = _slot(lifted, stage), inBox = _leafIn(lifted, slot.size), leaf = inBox.outerRect.shift(slot.topLeft);
+      final scroll = _stageScroll.hasClients ? _stageScroll.offset : 0.0;
+      final y = at == null ? leaf.height * .7 : (at.dy - leaf.top).clamp(1.0, leaf.height - 1);
+      final from = at == null ? 0.0 : math.max(0.0, dir > 0 ? at.dx - leaf.left : leaf.right - at.dx);
+      final backSlot = _slot(pages[0], stage);
+      t = Turn.fold(dir, leaf: leaf, backBox: _leafIn(pages[0], backSlot.size), backSlot: backSlot.topLeft, back: pages[0], under: pages[1], y: y, from: from, radius: _isBoxed ? 0 : 15, scroll: scroll);
+    } else {
+      // (the pages that move over: with the book's edges between two pairs where a page stands alone on the screen, a
+      // little of the table between two leaves, nothing between two pairs in their boxes)
+      final screen = MediaQuery.sizeOf(context), bare = _isBoxed && screen.width > screen.height && screen.shortestSide < 600 && !_phoneTwo;
+      TurnSide side(int d) {
+        final k = _turnKind(d) == TurnKind.side ? TurnKind.side : TurnKind.gap;
+        final framed = bare || (!spine && !_isBoxed);
+        return TurnSide(d, k, _turnPages(d).take(_cols).where(_inBook).toList(), stage.width + (k == TurnKind.side ? 0 : (framed ? BookGap.width : (spine ? 16 : 0))), framed: framed && k == TurnKind.gap);
+      }
+
+      t = Turn.slide(dir, [
+        side(dir),
+        if (ready(-dir) && _turnKind(-dir) != TurnKind.fold) side(-dir),
+      ]);
+    }
+    setState(() => _turnNow = t);
+    return t;
+  }
+
+  void _turnClose(Turn t, [int? page]) {
+    if (!mounted) return;
+    if (page != null && _stageScroll.hasClients && _stageScroll.offset != 0) _stageScroll.jumpTo(0);
+    _dx.value = 0;
+    setState(() {
+      if (identical(_turnNow, t)) _turnNow = null;
+      _beside = const [];
+      if (page != null) {
+        _page = page;
+        _gone = const {};
+        _found = const {};
+      }
+    });
+    if (page != null) {
+      widget.store.set('page', '$_page'); // the app opens next time where the reading was
+      _warm();
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => t.dispose());
+  }
+
+  /// The pages move over to those on [dir]'s side, or back where they stood (0).
+  Future<void> _slideEnd(Turn t, int dir) async {
+    final side = dir == 0 ? null : t.side(dir);
+    t.ending = true;
+    if (side == null) {
+      await _slideTo(0, 160);
+      return _turnClose(t);
+    }
+    final to = dir * side.off;
+    await _slideTo(to, (140 + 160 * (to - _dx.value).abs() / side.off).round());
+    _turnClose(t, math.max(widget.meta.first, _start + dir * _cols));
+  }
+
+  /// The leaf goes over, the screen moving to the page on its back (the web app's turnEnd), or lies down again.
+  Future<void> _foldEnd(Turn t, bool over) async {
+    t.ending = true;
+    final w = t.leaf.width, p0 = t.px, lean0 = t.lean, self = p0 == 0 && over;
+    final ms = over ? (320 + math.min(260.0, w / 3)) * (1 - p0 / (2 * w) / 2) + 60 : 120 + 200 * p0 / (2 * w);
+    double both(double x) => x < .5 ? 2 * x * x : 1 - math.pow(-2 * x + 2, 2) / 2;
+    _leafRun
+      ..stop()
+      ..duration = Duration(milliseconds: ms.round())
+      ..value = 0;
+    void tick() {
+      final p = _leafRun.value;
+      if (!over) {
+        final e = 1 - math.pow(1 - p, 3).toDouble();
+        t.fold(p0 * (1 - e), lean0 * (1 - e));
+        return;
+      }
+      final e = both(math.min(1, p / (t.shift == 0 ? 1 : .72))), m = both(((p - .45) / .55).clamp(0.0, 1.0));
+      if (t.scroll > 0 && _stageScroll.hasClients) _stageScroll.jumpTo(t.scroll * (1 - m));
+      t.track = Offset(-t.dir * t.shift * m, t.scroll * m);
+      // (by itself the leaf rises from its lower corner: it leans as it lifts and straightens as it lands)
+      t.fold(p0 + (2 * w - p0) * e, self ? .3 * math.sin(math.pi * math.min(1, e * 1.6)) : lean0 * (1 - e));
+    }
+
+    _leafRun.addListener(tick);
+    try {
+      await _leafRun.forward().orCancel;
+    } on TickerCanceled {
+      // (the screen went away)
+    } finally {
+      _leafRun.removeListener(tick);
+    }
+    _turnClose(t, over ? math.max(widget.meta.first, _start + t.dir * _cols) : null);
+  }
 
   /// A phone held sideways with «صفحتان»: the tablet's two pages and book (the web app's phoneTwo()).
   bool get _phoneTwo {
@@ -784,99 +960,6 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     if (!spine) return null;
     final screen = MediaQuery.sizeOf(context);
     return screen.width > screen.height && screen.shortestSide < 600 && !_phoneTwo ? c.leafPaper : c.table;
-  }
-
-  /// Each page shown, where it stands over the stage, and its picture as it is now.
-  List<LeafPage> _pagesLR() {
-    final layer = _leafLayer.currentContext?.findRenderObject(), dots = MediaQuery.devicePixelRatioOf(context), out = <LeafPage>[];
-    if (layer is! RenderBox) return out;
-    for (final n in _shown) {
-      final box = _pageShots[n]?.currentContext?.findRenderObject();
-      if (box is! RenderRepaintBoundary || !box.hasSize) continue;
-      out.add(LeafPage(n, layer.globalToLocal(box.localToGlobal(Offset.zero)) & box.size, box.toImageSync(pixelRatio: dots)));
-    }
-    return out..sort((a, b) => a.rect.left.compareTo(b.rect.left));
-  }
-
-  /// Lays a leaf over the pages as they stand, and puts the new pages under it at once (the web app's leafStart): going
-  /// on, the left leaf rises and lands on the right; going back the right leaf lands on the left. With two pages the back
-  /// of the leaf is the new page it lands on; with one, plain paper.
-  Future<Leaf?> _leafStart(int dir) async {
-    final olds = _pagesLR();
-    if (olds.isEmpty) return null;
-    final fwd = dir > 0, lifted = fwd ? olds.first : olds.last;
-    final l = Leaf(dir, olds.where((o) => !identical(o, lifted)).toList(), lifted, two: olds.length > 1);
-    leaf.value = l;
-    final next = math.max(widget.meta.first, _start + dir * _cols);
-    try {
-      await widget.source.page(next);
-    } catch (_) {
-      // the page says so itself
-    }
-    if (!mounted) return null;
-    setState(() {
-      _page = next;
-      _gone = const {};
-      _found = const {};
-    });
-    widget.store.set('page', '$_page');
-    _warm();
-    if (l.two) {
-      // the page it lands on, once it is drawn
-      for (var i = 0; i < 12; i++) {
-        await WidgetsBinding.instance.endOfFrame;
-        if (!mounted) return null;
-        final news = _pagesLR(), land = news.isEmpty ? null : (fwd ? news.last : news.first);
-        if (land != null && _faceOf(land.page).hits != null) {
-          for (final o in news) {
-            if (!identical(o, land)) o.image.dispose();
-          }
-          l.back = land;
-          break;
-        }
-        for (final o in news) {
-          o.image.dispose();
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      }
-    }
-    l.set(l.angle);
-    return l;
-  }
-
-  /// The leaf goes over (to 180) or lies down again (to 0, and the old pages come back), eased as the web app's.
-  Future<void> _leafEnd(Leaf l, double to) async {
-    l.ending = true;
-    final from = l.angle, ms = math.max(160, 650 * (to - from).abs() / 180).round();
-    _leafRun
-      ..stop()
-      ..duration = Duration(milliseconds: ms)
-      ..value = 0;
-    void tick() {
-      final x = _leafRun.value;
-      l.set(from + (to - from) * (x < .5 ? 2 * x * x : 1 - math.pow(-2 * x + 2, 2) / 2));
-    }
-
-    _leafRun.addListener(tick);
-    try {
-      await _leafRun.forward().orCancel;
-    } on TickerCanceled {
-      // (the screen went away)
-    } finally {
-      _leafRun.removeListener(tick);
-    }
-    try {
-      if (to == 0 && mounted) {
-        final back = math.max(widget.meta.first, _start - l.dir * _cols);
-        setState(() => _page = back);
-        widget.store.set('page', '$_page');
-      }
-    } finally {
-      if (identical(leaf.value, l)) leaf.value = null;
-      // (its pictures are let go once the frame without it is drawn)
-      WidgetsBinding.instance.addPostFrameCallback((_) => l.drop());
-      WidgetsBinding.instance.scheduleFrame();
-    }
   }
 
   Future<void> _turn(int dir) async {
@@ -2545,6 +2628,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           ..atFoot = p.pixels >= p.maxScrollExtent - 1;
       }
       if (!_onButton) _pressStart(e.position);
+      // (the pages beside are drawn while the finger is still: a turn then moves only what is drawn already)
+      if (!_zoomed && _besideWanted()) setState(() {});
     } else {
       _pressEnd();
       _giveUp(); // a second finger: the two enlarge the page, they do not turn it
@@ -2556,33 +2641,27 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     final d = _down;
     if (d == null || _busy || _zoomed || _pointers != 1) return;
     final dx = e.position.dx - d.at.dx, dy = e.position.dy - d.at.dy;
-    final book = _bookOn;
     if (!d.drag) {
       if (dx.abs() < 10 || dx.abs() < dy.abs() * 1.2) return;
       d.drag = true;
-      if (!book) _gap.value = true;
     }
-    if (book) {
-      // the book's look: the leaf follows the finger, with the coming page under it
-      final dir = dx > 0 ? 1 : -1;
-      if (!d.leafAsked) {
-        d.leafAsked = true;
-        if (_canGo(dir) && leaf.value == null) {
-          d.ldir = dir;
-          d.leaf = _leafStart(dir);
-        }
-      }
-      if (d.leaf == null) {
-        _slideTo(dx * 0.25, 0);
-        return;
-      }
-      final a = dir == d.ldir ? math.min(178.0, dx.abs() / _stageWidth * 180) : 0.0;
-      d.leaf!.then((l) {
-        if (l != null && !l.ending && identical(leaf.value, l)) l.set(a);
-      });
-      return;
+    final dir = dx > 0 ? 1 : -1;
+    if (!d.asked) {
+      d.asked = true;
+      final stage = _stageKey.currentContext?.findRenderObject();
+      d.turn = _canGo(dir) && _turnNow == null && stage is RenderBox ? _turnOpen(dir, stage.globalToLocal(d.at)) : null;
+      // (the margin's squares stand in the book's edges, or in the strip beside a page that turns plainly)
+      final t = d.turn;
+      _gap.value = t == null || (t.kind != TurnKind.fold && t.sides.first.kind == TurnKind.gap && (t.sides.first.framed || view != 'print') && !spine);
     }
-    _slideTo(_canGo(dx > 0 ? 1 : -1) ? dx : dx * 0.25, 0); // no page on that side: the page barely gives
+    final t = d.turn;
+    if (t == null) {
+      _slideTo(_canGo(dir) ? dx : dx * 0.25, 0); // no page on that side: the page barely gives
+    } else if (t.kind == TurnKind.fold) {
+      if (!t.ending) t.follow(dx, dy);
+    } else if (!t.ending) {
+      _slideTo(t.side(dir) != null ? dx : dx * 0.25, 0);
+    }
   }
 
   Future<void> _pointerUp(PointerUpEvent e) async {
@@ -2616,19 +2695,18 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       return;
     }
     final dir = dx > 0 ? 1 : -1, quick = ms < 300 && dx.abs() > 40; // a flick turns the page
-    if (d.leaf != null) {
-      // the book's look: the leaf goes over, or lies down again
+    final t = d.turn, far = dx.abs() > math.min(110, _stageWidth * 0.25) || quick;
+    if (t != null) {
       _busy = true;
       try {
-        final l = await d.leaf!;
-        if (l != null) await _leafEnd(l, (dx.abs() > math.min(110, _stageWidth * 0.25) || quick) && dir == d.ldir ? 180 : 0);
+        if (t.kind == TurnKind.fold) {
+          await _foldEnd(t, far && dir == t.dir);
+        } else {
+          await _slideEnd(t, far ? dir : 0);
+        }
       } finally {
         _busy = false;
       }
-      return;
-    }
-    if (d.leafAsked) {
-      await _slideTo(0, 160);
       return;
     }
     if ((dx.abs() > math.min(110, _stageWidth * 0.25) || quick) && _canGo(dir)) {
@@ -2653,7 +2731,14 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     _gap.value = false;
     final d = _down;
     _down = null;
-    if (d != null && d.drag && !_busy) _slideTo(0, 120);
+    if (d == null || !d.drag || _busy) return;
+    final t = d.turn;
+    if (t == null) {
+      _slideTo(0, 120);
+      return;
+    }
+    _busy = true;
+    (t.kind == TurnKind.fold ? _foldEnd(t, false) : _slideEnd(t, 0)).whenComplete(() => _busy = false);
   }
 
   void _zoomEnd() {
@@ -2797,15 +2882,6 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                             // (the same widgets always, whatever the numbers: were one added or taken away as the page
                             // starts to move, the page under it would be made anew, and show itself loading)
                             child: AnimatedBuilder(
-                              animation: _dx,
-                              builder: (context, child) {
-                                final x = _dx.value;
-                                return Transform.translate(
-                                  offset: Offset(x, 0),
-                                  child: Opacity(opacity: x == 0 ? 1 : (_cue ? 1 - .85 * math.min(1, x.abs() / 42) : math.max(0.35, 1 - x.abs() / (_stageWidth * 1.4))), child: child),
-                                );
-                              },
-                              child: AnimatedBuilder(
                                 animation: Listenable.merge([_refitEase, _footEase, recital.following, tasmee]),
                                 builder: (context, _) {
                                   // The page reaches the edges of the screen: 4 points on each side, and 2 spare shared
@@ -2820,7 +2896,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   // browser then draws the page's boxes and its drawing on the nearest dot of the screen,
                                   // and the head's words on the nearest whole point ([PageShell.headShift]).
                                   _stageWidth = stage.maxWidth;
-                                  if (boxed) return _boxedStage(stage, c);
+                                  if (boxed) return _turnStack(stage.biggest, c, _boxedStage(stage, c), _boxedBeside);
+                                  final size = stage.biggest;
                                   final barRoom = _barRoom, foot = _foot, rest = stage.maxHeight - foot;
                                   // «شكل الكتاب»: the page is a leaf in a frame, the table showing 9 above and below it, less
                                   // what the phone already keeps there for itself (its gestures at the foot; its clock at the
@@ -2838,9 +2915,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   final bottom = atRest ? stage.maxHeight - top - headH - footHeight - room : spare + foot + frameBottom;
                                   _shellTop = top;
                                   _shellBottom = bottom;
-                                  return PageShell(
-                                    key: ValueKey(_page),
-                                    number: _page,
+                                  Widget shell(int n, bool shown) => PageShell(
+                                    key: ValueKey(n),
+                                    number: n,
                                     meta: meta,
                                     source: widget.source,
                                     colors: leafOn ? c.book : c,
@@ -2850,16 +2927,16 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     room: room,
                                     leaf: leafOn,
                                     headShift: atRest ? (barRoom + spare + frameTop + 1.5).roundToDouble() - 2 - top : 0,
-                                    lit: _lit(),
-                                    face: _face,
-                                    marked: _marked(_page),
-                                    onMark: () => pageMark(_page),
-                                    onSurah: () => open(_placeOf(_page, meta.page(_page).surahs.first), Level.surah),
-                                    onNumber: () => open(_placeOf(_page), Level.page),
+                                    lit: _lit(n),
+                                    face: shown ? _face : null,
+                                    marked: _marked(n),
+                                    onMark: () => pageMark(n),
+                                    onSurah: () => open(_placeOf(n, meta.page(n).surahs.first), Level.surah),
+                                    onNumber: () => open(_placeOf(n), Level.page),
                                     onButtonDown: () => _onButton = true,
                                   );
+                                  return _turnStack(size, c, shell(_page, true), (n) => shell(n, false));
                                 },
-                              ),
                             ),
                           ),
                         ),
@@ -2869,16 +2946,6 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                       Positioned.fill(
                         child: IgnorePointer(
                           child: AnimatedBuilder(animation: Listenable.merge([_dx, _gap]), builder: (context, _) => _gapTabs(context, stage, c)),
-                        ),
-                      ),
-                      // «شكل الكتاب» on a tablet: the leaf turned over the spine, over the pages (nothing while none turns)
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          key: _leafLayer,
-                          child: ValueListenableBuilder<Leaf?>(
-                            valueListenable: leaf,
-                            builder: (context, l, _) => l == null ? const SizedBox.shrink() : LeafLayer(leaf: l, paper: spine ? c.leafPaper : c.paper),
-                          ),
                         ),
                       ),
                       // («شكل الكتاب» on one upright page: the shade toward the spine lies on the leaf itself, in [PageShell])
@@ -3796,6 +3863,149 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   /// pages stand in the middle of the stage, which scrolls when they are taller (a phone held sideways). The stage's
   /// padding is 10 16 (6 16 on a phone held sideways, 7 9 in full screen); the two pages are 6 apart, and touch when
   /// «شكل الكتاب» is on.
+  Widget Function(int) _boxedBeside = (_) => const SizedBox.shrink();
+
+  /// The pages shown ([shown], the same widgets always) with the pages beside them: out of sight while nothing turns;
+  /// while a turn goes on, moved and cut by the turn alone, none of them drawn again (the web app's #beside).
+  Widget _turnStack(Size stage, MobinColors c, Widget shown, Widget Function(int) page) {
+    final t = _turnNow, fold = t != null && t.kind == TurnKind.fold, boxed = _isBoxed, book = spine ? c.book : c;
+    Widget beside(int n) => RepaintBoundary(key: _besideKeys.putIfAbsent(n, GlobalKey.new), child: page(n));
+    Widget at(int n, Widget Function(Widget) wrap) => Positioned.fromRect(
+      key: ValueKey('beside-$n'),
+      rect: _slot(n, stage),
+      // (drawn for the turn alone: nothing of them is touched, or read out)
+      child: IgnorePointer(child: ExcludeSemantics(child: wrap(beside(n)))),
+    );
+    final used = <int>{
+      if (fold) ...[t.under, t.back],
+      if (t != null && !fold)
+        for (final s in t.sides) ...s.pages,
+    };
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        // (the ground under pages in their boxes, where the pages shown are cut or moved away)
+        if (boxed && t != null)
+          Positioned.fill(
+            top: _barRoom,
+            bottom: _foot,
+            child: ColoredBox(color: _round(c) ?? c.bg),
+          ),
+        if (fold) ...[
+          // the page under the leaf, and the leaf's shade on it
+          at(
+            t.under,
+            (w) => AnimatedBuilder(
+              animation: t,
+              builder: (context, child) => Transform.translate(offset: t.track, child: child),
+              child: w,
+            ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: t,
+                builder: (context, child) => Transform.translate(offset: t.track, child: child),
+                child: CustomPaint(painter: FoldCast(t)),
+              ),
+            ),
+          ),
+        ],
+        // the pages shown: they move with the finger, or are cut at the fold
+        Positioned.fill(
+          key: const ValueKey('shown'),
+          child: ClipPath(
+            clipper: fold ? FoldCut(t, live: true) : null,
+            clipBehavior: fold ? Clip.antiAlias : Clip.none,
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_dx, ?t]),
+              builder: (context, child) {
+                final x = _dx.value + (fold ? t.track.dx : 0);
+                final faint = x == 0 || (t != null && !_cue) ? 1.0 : (_cue ? 1 - .85 * math.min(1, x.abs() / 42) : math.max(0.35, 1 - x.abs() / (_stageWidth * 1.4)));
+                return Transform.translate(
+                  offset: Offset(x, 0),
+                  child: Opacity(opacity: faint, child: child),
+                );
+              },
+              child: shown,
+            ),
+          ),
+        ),
+        if (fold)
+          // the leaf's back, folded over what is still down: its shade, the page on it, and its curl at the fold
+          Positioned.fill(
+            key: const ValueKey('fold'),
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: t,
+                builder: (context, child) => Transform.translate(offset: t.track, child: child),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: ClipPath(
+                        clipper: FoldCut(t),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Positioned.fill(child: CustomPaint(painter: FoldGlow(t, book.leafEdge))),
+                            Positioned.fill(
+                              child: AnimatedBuilder(
+                                animation: t,
+                                builder: (context, child) => Transform(transform: t.backMatrix, child: child),
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [at(t.back, (w) => ClipRRect(clipper: LeafCut(t.backBox), child: w))],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Positioned.fill(child: CustomPaint(painter: FoldCurl(t))),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (t != null && !fold)
+          for (final s in t.sides) ...[
+            for (final n in s.pages)
+              at(
+                n,
+                (w) => AnimatedBuilder(
+                  animation: _dx,
+                  builder: (context, child) => Transform.translate(offset: Offset(_dx.value + s.at, 0), child: child),
+                  child: w,
+                ),
+              ),
+            // between them: the book's edges, or the line where the two pages of one pair meet
+            if (s.framed || (s.kind == TurnKind.side && !spine))
+              Positioned(
+                top: boxed ? _barRoom : (s.framed ? _shellTop - 2 : 0),
+                bottom: boxed ? _foot : (s.framed ? _shellBottom - 2 : 0),
+                left: 0,
+                width: s.framed ? BookGap.width : SpineLine.width,
+                child: IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: _dx,
+                    builder: (context, child) => Transform.translate(
+                      offset: Offset(_dx.value + (s.framed ? (s.dir > 0 ? -BookGap.width : stage.width) : (s.dir > 0 ? 0 : stage.width) - SpineLine.width / 2), 0),
+                      child: child,
+                    ),
+                    child: s.framed ? BookGap(table: c.table, paper: c.book.leafPaper, edge: c.book.leafEdge, under: c.book.leafUnder) : const SpineLine(),
+                  ),
+                ),
+              ),
+          ],
+        // the pages beside, drawn and out of sight until a turn wants them
+        for (final n in _beside)
+          if (!used.contains(n)) at(n, (w) => Offstage(child: w)),
+      ],
+    );
+  }
+
   Widget _boxedStage(BoxConstraints stage, MobinColors c) {
     final screen = MediaQuery.sizeOf(context), short = TopBar.shortFor(screen);
     final sideways = screen.width > screen.height, tabletSide = sideways && screen.shortestSide >= 600;
@@ -3850,7 +4060,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       marked: _marked(n),
       onMark: () => pageMark(n),
       lit: _lit(n),
-      face: _faceOf(n),
+      face: _onSpread(n) ? _faceOf(n) : null,
       onSurah: () {
         _page = n;
         open(_placeOf(n, widget.meta.page(n).surahs.first), Level.surah);
@@ -3883,6 +4093,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
             )
           : null,
     );
+    _boxedBeside = boxedPage;
     Widget page(int n) => RepaintBoundary(key: _shotKey(n), child: boxedPage(n));
     final shown = _shown, frame = BoxedPage.widthFor(art) * shown.length + (shown.length - 1) * (spine ? 0 : 6) + 28;
     if (frame != _frame) {

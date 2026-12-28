@@ -62,7 +62,9 @@ void main() {
 
   ReaderScreenState reader(WidgetTester tester) => tester.state<ReaderScreenState>(find.byType(ReaderScreen));
   // the page's own box on the screen: from the top of its head to the bottom of its foot
-  Rect pageRect(WidgetTester tester) => tester.getRect(find.byKey(const ValueKey('page-head'))).expandToInclude(tester.getRect(find.byKey(const ValueKey('page-foot'))));
+  // (the page shown, not those drawn beside it for a turn)
+  Finder shown(Key k) => find.descendant(of: find.byKey(const ValueKey('shown')), matching: find.byKey(k));
+  Rect pageRect(WidgetTester tester) => tester.getRect(shown(const ValueKey('page-head'))).expandToInclude(tester.getRect(shown(const ValueKey('page-foot'))));
   const middle = Offset(195, 450);
 
   testWidgets('later pages lie to the left, and the app opens where the reading was', (tester) async {
@@ -110,13 +112,15 @@ void main() {
   testWidgets('a page that moves is the same page throughout: never made anew, never a word of loading', (tester) async {
     await loadFonts();
     await pumpApp(tester, page: 2);
+    // (the page shown, not those drawn beside it for a turn)
+    final shownShell = find.descendant(of: find.byKey(const ValueKey('shown')), matching: find.byType(PageShell));
     const loading = 'جارٍ تحميل الصفحة…';
-    final shell = tester.element(find.byType(PageShell)), art = tester.renderObject(find.bySemanticsLabel('صفحة المصحف 2'));
+    final shell = tester.element(shownShell), art = tester.renderObject(find.bySemanticsLabel('صفحة المصحف 2'));
     // held by a finger, let go, and through the change to full screen and back
     final g = await tester.startGesture(middle);
     await g.moveBy(const Offset(40, 0), timeStamp: const Duration(milliseconds: 400));
     await tester.pump();
-    expect(tester.element(find.byType(PageShell)), same(shell));
+    expect(tester.element(shownShell), same(shell));
     expect(find.text(loading), findsNothing);
     await g.up(timeStamp: const Duration(milliseconds: 800));
     await tester.pump();
@@ -125,16 +129,16 @@ void main() {
     reader(tester).setFull(true);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(tester.element(find.byType(PageShell)), same(shell));
+    expect(tester.element(shownShell), same(shell));
     expect(find.text(loading), findsNothing);
     await tester.pumpAndSettle();
     reader(tester).setFull(false);
     await tester.pumpAndSettle();
-    expect(tester.element(find.byType(PageShell)), same(shell));
+    expect(tester.element(shownShell), same(shell));
     expect(tester.renderObject(find.bySemanticsLabel('صفحة المصحف 2')), same(art));
     // the page turned to was read ahead: its first drawing is the page itself
     reader(tester).go(1);
-    for (var i = 0; i < 30 && reader(tester).page == 2; i++) {
+    for (var i = 0; i < 80 && reader(tester).page == 2; i++) {
       await tester.pump(const Duration(milliseconds: 10));
     }
     expect(reader(tester).page, 3);
