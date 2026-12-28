@@ -122,6 +122,25 @@ void main() {
       expect([...now(), r.asked!.span, r.asked!.next, r.view!.step], [2, 1, 286, null, true, 'استماع · سورة البقرة']);
     });
 
+    test('some of a surah\'s ayat twice, then the rest of it and the next surah, once each', () async {
+      await r.listenSpan(Span.ayat(meta, 1, 2, 4).asked(times: 2, next: true));
+      await settle();
+      expect([...now(), r.view!.step, r.view!.rep], [1, 2, 4, 'الفاتحة ٢–٤', 'المرة ١ من ٢']);
+      await end();
+      expect([...now(), r.view!.rep], [1, 2, 4, 'المرة ٢ من ٢']);
+      await end();
+      expect([...now(), r.asked!.span, r.asked!.times], [1, 5, 7, null, 1]);
+      await end();
+      expect([...now(), r.asked!.times, r.asked!.next], [2, 1, 286, 1, true]);
+    });
+
+    test('some of a surah\'s ayat without going on: heard, then it ends', () async {
+      await r.listenSpan(Span.ayat(meta, 1, 2, 4));
+      await settle();
+      await end();
+      expect([r.on, said], [false, isEmpty]);
+    });
+
     test('a surah asked for from the window goes on or not by the window\'s own word', () async {
       store.set('lnext', '1');
       await r.listenSurah(1, next: false);
@@ -215,9 +234,49 @@ void main() {
       expect([r.recital.asked!.from, r.recital.asked!.to, r.recital.asked!.times], [6, 286, 2]);
     });
 
+    testWidgets('some of the surah\'s ayat: the numbers follow the surah, are kept inside it, and are what is played', (tester) async {
+      await open(tester);
+      String field(String k) => tester.widget<TextField>(key(k)).controller!.text;
+      Future<void> write(String k, String v) async {
+        await Scrollable.ensureVisible(tester.element(key(k)), alignment: .5);
+        await tester.pumpAndSettle();
+        await tester.enterText(key(k), v);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+      }
+
+      expect([field('ln-fa'), field('ln-ta')], ['١', '٢٨٦']);
+      expect(find.text('سورة البقرة كاملة'), findsOneWidget);
+      await write('ln-fa', '255');
+      await write('ln-ta', '٢٥٧');
+      expect(sum(tester), startsWith('تُسمع سورة البقرة، الآيات ٢٥٥–٢٥٧، مرة واحدة ('));
+      expect(jsonDecode(kept(tester)), {
+        'what': 'surah',
+        'rg': [2, 255, 257],
+        'times': 1,
+        'next': false,
+      });
+      await write('ln-ta', '999');
+      expect([field('ln-fa'), field('ln-ta')], ['٢٥٥', '٢٨٦']);
+      await write('ln-ta', '100'); // (before the beginning: the beginning gives way)
+      expect([field('ln-fa'), field('ln-ta')], ['١', '١٠٠']);
+      await press(tester, 'ln-pick');
+      await tester.tap(key('choice-1'));
+      await tester.pumpAndSettle();
+      expect([field('ln-fa'), field('ln-ta'), jsonDecode(kept(tester))['rg']], ['١', '٧', null]);
+      await write('ln-fa', '3');
+      await press(tester, 'ln-more');
+      await press(tester, 'ln-next');
+      expect(find.text('للآيات المختارة وحدها'), findsOneWidget);
+      await write('ln-ta', '5');
+      expect(sum(tester), endsWith('، ثم ما بعدها.'));
+      await press(tester, 'ln-play');
+      final r = reader(tester).recital;
+      expect([r.view!.step, r.view!.rep, r.asked!.surah, r.asked!.from, r.asked!.to], ['الفاتحة ٣–٥', 'المرة ١ من ٢', 1, 3, 5]);
+    });
+
     testWidgets('another surah, from the list; and a page once with the pages after it is played as one', (tester) async {
       await open(tester);
-      await press(tester, 'ln-other');
       await press(tester, 'ln-pick');
       await tester.tap(key('choice-1'));
       await tester.pumpAndSettle();
