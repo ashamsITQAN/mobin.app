@@ -876,7 +876,27 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #settings .opt.cc > .seg,#settings .opt.cc > .opt-info,#settings .opt.cc > .zoomer.wide{flex:1 1 100%}
 #settings .opt.cc > .seg{display:flex;flex-wrap:wrap;box-sizing:border-box;margin:2px 0 4px}
 #settings .opt.cc > .seg button{flex:1 1 0;min-width:0;white-space:normal;min-height:36px;padding:6px 6px;line-height:1.3}
-#settings .opt.cc > #seg-wmark button{flex:1 1 auto}   /* five choices, one of them a long word («المتشابهات»): each as wide as its word and an equal share of what is left; in equal shares the long word was cut on a phone 360 wide */
+/* the kinds of marking: a sample of each in its colour, its name, and its switch with its state in words; the one that works
+   is told by its bar and its place's shade as well, and holds its own choices */
+#wmark-card{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:10px 12px 0;overflow:hidden}
+#wmark-card > h3{margin:0;font-size:14px;line-height:1.5}#wmark-card > p{margin:2px 0 6px;font-size:12.5px;line-height:1.7;color:var(--muted);max-width:none}
+.wm-r{border-top:1px solid var(--line);margin:0 -12px;padding:0 12px}
+.wm-h{display:flex;align-items:center;gap:10px;min-height:58px;cursor:pointer}
+.wm-s{flex:none;width:62px;height:42px;box-sizing:border-box;border-radius:9px;background:var(--paper);border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
+.wm-s svg{width:50px;height:27px;fill:var(--ink)}.wm-s.gharib svg{fill:var(--gharib)}.wm-s.mut svg{fill:var(--mut)}.wm-s.qir svg{fill:var(--qir)}
+.wm-h label{flex:1 1 0;min-width:0;cursor:pointer}.wm-h label b{display:block;font-size:14.5px;line-height:1.5}.wm-h label small{display:block;font-size:12px;line-height:1.5;color:var(--muted)}
+.wm-r.on{background:color-mix(in srgb,var(--accent) 8%,var(--panel));box-shadow:inset -4px 0 0 var(--accent);padding-bottom:10px}.wm-r:not(.on) > :not(.wm-h){display:none}
+.wm-x{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;box-sizing:border-box;min-height:46px;padding:6px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font:inherit;font-size:13px;color:var(--ink);cursor:pointer;text-align:start}
+.wm-x > span{color:var(--muted);text-align:end}.wm-x > span b{color:var(--ink)}.wm-x > b{flex:none}
+.wm-in{display:flex;flex-direction:column;gap:6px}
+#settings .wm-in .opt.cc{margin:0;border-top:1px solid var(--line);padding:6px 12px}#settings #wmark-card .wm-in .opt.cc > h3{flex:1 1 0}#settings #wmark-card .wm-in .opt.cc > #set-tjscheme{flex:0 1 auto;max-width:52%;order:0}#settings .wm-in #opt-tjscheme > h3 label{white-space:nowrap}
+#gh-books{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:0 12px 10px}
+#settings #set-projects #gh-books > label:first-child{border:0;padding:6px 0;font-weight:600}
+#gh-books p{margin:0 0 8px;font-size:12.5px;line-height:1.7;color:var(--muted);max-width:none}
+#settings #set-projects #gh-books label.gb{flex-direction:row;justify-content:flex-start;padding:8px 10px;margin-top:6px;border-radius:10px}
+#settings #set-projects #gh-books label.gb:has(input:checked){border:2px solid var(--accent);padding:7px 9px;background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
+.gb span{flex:1 1 0;min-width:0;line-height:1.5}.gb small{display:block;font-size:12px;color:var(--muted)}.gb em{flex:none;font-style:normal;font-size:12px;font-weight:600;display:none}.gb:has(input:checked) em{display:inline}
+.gh-more{display:grid;gap:8px;margin-top:18px}.gh-more button{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font:inherit;font-size:14px;color:var(--ink);cursor:pointer;text-align:start}.gh-more button:disabled{color:var(--muted);cursor:default}
 #settings .opt.cc > .zoomer{flex:0 1 220px;max-width:none;min-width:0}
 #settings .opt.cc > select{max-width:48%}
 #settings .opt.cc:has(> #set-author) > h3{flex:1 1 100%}   /* the name: its title on a line of its own, the field under it at full width (a phone broke the title word by word over the field, Ahmad 18 Dec 2026) */
@@ -1361,13 +1381,21 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
         <button type="button" data-v="auto">تلقائي</button><button type="button" data-v="light">نهاري</button><button type="button" data-v="dark">ليلي</button>
       </div></div>
     <div class="opt"><h3><label for="set-nhl">تمييز ما علّقت عليه</label><p>الآية أو الكلمة تُظلَّل، والسورة يُظلَّل اسمها في مطلعها، والصفحة يُظلَّل رقمها. واللون تختاره مع كل تعليق أو لكل وسم.</p></h3><input id="set-nhl" type="checkbox" class="sw"></div>
-    <div class="opt"><h3>تمييز الكلمات في صفحة المصحف<p id="wmark-help"></p></h3>
-      <div class="seg" id="seg-wmark" role="group" aria-label="نوع الكلمات المميزة في صفحة المصحف"><button type="button" data-v="">بلا</button><button type="button" data-v="gharib">الغريب</button><button type="button" data-v="mut">المتشابهات</button><button type="button" data-v="qir">القراءات</button><button type="button" data-v="tj">التجويد</button></div></div>
-    <div class="opt" id="opt-tjscheme" hidden><h3><label for="set-tjscheme">طريقة تلوين التجويد</label><p>«ألوان مبين» تلوّن الأحكام التي تختارها أنت، لكل حكم لون. والطرق الأخرى تلوّن كما يلوّن مصحف مطبوع معروف، بألوانه ودليله، كما أعدّها موقع quran.ws وراجعها على نسخ من تلك المصاحف. وفي كل طريقة تختار من ألوانها ما يظهر في الصفحة.</p></h3><select id="set-tjscheme"><option value="">ألوان مبين</option></select>
+    <!-- one kind of marking at a time: four switches, and the one that works shows its own choices under it (Ahmad, 28 Dec 2026) -->
+    <div id="wmark-card" role="group" aria-labelledby="wm-t"><h3 id="wm-t">التمييز في صفحة المصحف</h3>
+      <p>يعمل واحد في كل مرة: إذا شغّلت خيارًا توقّف غيره. وإذا أوقفته بقيت الصفحة بلا تلوين.</p>
+      <div class="wm-r" data-v="gharib"><div class="wm-h"><span class="wm-s gharib"><svg viewBox="0 0 24.11 14.95" aria-hidden="true"><g transform="matrix(1 0 0 -1 -0.73 328.88)"><path d="M16.81 319.44C16.78 319.31 16.85 319.25 17 319.38C18.13 320.37 19.3 319.65 21.07 319.07C20.07 318.69 19.28 318.38 18.43 318.11C17.79 317.92 17.36 317.78 16.8 317.85L16.8 316.92C16.88 316.89 16.96 316.87 17.04 316.86C17.55 316.75 18.74 317.21 19.87 317.7C21.79 318.55 22.89 318.79 24.4 318.43C24.49 318.4 24.94 319.5 24.83 319.5C23.84 319.41 22.81 319.61 21.82 319.85C20.49 320.17 19.4 320.92 18.82 320.99C17.52 321.2 16.99 320.1 16.81 319.44ZM16.8 317.85C16.78 317.85 16.76 317.86 16.74 317.86L16.49 317.05C16.59 317 16.7 316.95 16.8 316.92Z"/><path d="M20.77 328.66c-0.93-0.39-4.1-1.56-4.92-1.91-0.05-0.03-0.08-0.03-0.1-0.1-0.03-0.1-0.13-0.42-0.18-0.59-0.02-0.07 0.04-0.07 0.1-0.04 0.11 0.04 0.26 0.13 0.39 0.18 0.64 0.27 3.66 1.4 4.49 1.73 0.05 0.02 0.1 0.05 0.12 0.11 0.05 0.12 0.13 0.39 0.17 0.55 0.02 0.07-0.02 0.09-0.07 0.07"/><path d="M17.93 324.35c-0.17-0.28-0.4-0.69-0.53-0.94-0.05-0.1-0.05-0.17 0.06-0.23 0.22-0.12 0.61-0.33 0.89-0.48 0.12-0.06 0.18-0.05 0.24 0.03 0.15 0.25 0.38 0.64 0.52 0.88 0.05 0.09 0.07 0.15-0.02 0.21-0.26 0.16-0.69 0.42-0.95 0.57-0.11 0.06-0.16 0.04-0.21-0.04"/><path d="M16.74 317.86C16.51 317.9 16.24 317.97 15.93 318.1C16.07 318.51 16.1 318.56 16.16 319.04C16.17 319.29 16.03 319.25 15.95 319.13C15.69 318.77 15.32 318.46 14.85 318.2L15.33 317.45C15.41 317.52 15.49 317.58 15.57 317.65C15.8 317.49 16.12 317.23 16.49 317.05ZM14.85 318.2C14.02 317.75 12.86 317.47 11.42 317.41C10.32 317.38 9.42 317.4 8.55 317.82L8.08 316.69C9.57 316.06 13.32 315.95 15.33 317.45Z"/><path d="M14.44 328.87c-0.93-0.39-4.1-1.56-4.92-1.91-0.05-0.02-0.08-0.03-0.1-0.1-0.03-0.1-0.13-0.42-0.18-0.59-0.02-0.07 0.04-0.07 0.1-0.04 0.11 0.05 0.26 0.13 0.39 0.18 0.64 0.27 3.66 1.41 4.49 1.73 0.05 0.03 0.1 0.05 0.12 0.11 0.05 0.12 0.13 0.39 0.17 0.55 0.02 0.07-0.02 0.09-0.07 0.07"/><path d="M13.17 322.92c-0.15-0.24-0.35-0.59-0.54-0.88-0.27 0.18-0.62 0.39-0.86 0.55-0.13 0.09-0.18 0.07-0.27-0.05-0.14-0.21-0.35-0.54-0.5-0.8-0.05-0.1-0.04-0.18 0.1-0.26 0.26-0.15 0.66-0.38 0.91-0.51 0.08-0.04 0.14-0.01 0.2 0.07 0.13 0.18 0.28 0.45 0.49 0.79 0.36-0.21 0.65-0.4 0.94-0.54 0.08-0.04 0.12-0.03 0.18 0.04 0.14 0.18 0.4 0.58 0.5 0.78 0.07 0.14 0.06 0.19-0.07 0.27-0.19 0.12-0.65 0.41-0.88 0.56-0.11 0.07-0.15 0.06-0.2-0.01"/><path d="M6.27 318.99C6.46 318.78 6.63 318.28 7.16 317.46C6.24 317.6 5.05 318.05 5.2 318.32C5.33 318.51 5.99 319.26 6.27 318.99ZM8.55 317.82C8.08 318.06 7.61 318.41 7.13 318.94C6.79 319.32 6.45 319.92 6.01 319.65C5.66 319.41 5 318.73 4.96 318.35C4.78 317.15 4.85 317.2 5.23 316.78C3.94 315.58 3.01 315.05 0.9 314.08C0.6 313.97 0.76 313.92 0.95 313.93C1.94 313.95 5.2 314.74 5.57 316.59C6.24 316.29 6.74 316.22 7.81 316.14C7.9 316.14 7.9 316.18 8.08 316.69Z"/><path d="M7.67 324.65c-0.93-0.39-3.52-1.42-4.34-1.77-0.05-0.02-0.08-0.03-0.1-0.1-0.03-0.1-0.13-0.42-0.18-0.59-0.02-0.07 0.04-0.07 0.1-0.04 0.11 0.05 0.26 0.13 0.39 0.18 0.64 0.27 3.08 1.27 3.91 1.6 0.05 0.03 0.1 0.05 0.12 0.11 0.05 0.12 0.13 0.39 0.17 0.55 0.02 0.07-0.02 0.09-0.07 0.07"/></g></svg></span><label for="wm-gharib"><b>الغريب</b><small>كلمات قد تخفى</small></label><span class="tile-foot"><span class="tile-st" aria-hidden="true"></span><input id="wm-gharib" type="checkbox" class="sw" data-v="gharib"></span></div><button type="button" class="wm-x" id="wm-book"><b>الكتاب</b><span><b id="wm-bookn"></b> · غيّره من «المحتوى» <span class="chev" aria-hidden="true">‹</span></span></button></div>
+      <div class="wm-r" data-v="mut"><div class="wm-h"><span class="wm-s mut"><svg viewBox="0 0 26.68 18.44" aria-hidden="true"><g transform="matrix(1 0 0 -1 16.08 304.35)"><path d="M8.32 294.5c-0.33-0.36-0.61-1.16-0.63-1.91-0.04-0.84 0.41-1.69 1.21-1.7 0.49-0.01 0.93 0.44 1.2 1.08 0.17-1.03-0.69-2.57-1.89-3.53-1.41-1.07-2.76-1.2-4.73-1.11-0.32 0.04-0.47-0.28-0.09-0.37 1.77-0.41 4.18-0.47 5.44 0.66 1.04 0.93 1.66 2.37 1.76 4 0.05 1.02-0.27 2.19-1.12 2.93-0.46 0.4-0.8 0.36-1.16-0.04m1.4-1.78c-0.35-0.51-0.83-0.73-1.37-0.22-0.18 0.18-0.18 0.24-0.1 0.44 0.18 0.36 0.42 0.52 0.6 0.53 0.25 0.01 0.67-0.45 0.88-0.75"/><path d="M10.42 301.27c-0.93-0.39-3.52-1.42-4.34-1.77-0.05-0.02-0.08-0.03-0.1-0.1-0.03-0.1-0.13-0.42-0.18-0.59-0.02-0.07 0.04-0.07 0.1-0.04 0.11 0.05 0.26 0.13 0.38 0.18 0.64 0.27 3.09 1.27 3.91 1.6 0.05 0.03 0.1 0.05 0.12 0.11 0.05 0.12 0.13 0.39 0.17 0.55 0.02 0.07-0.02 0.09-0.07 0.07"/><path d="M2.58 300.47C2.64 300.2 2.71 299.93 3.02 299.39C3.33 297.96 3.5 296.79 3.71 295.4C3.77 294.93 4.07 292.85 4.07 292.11L4.07 290.65C4.12 290.7 4.16 290.75 4.2 290.81C4.37 291.11 4.51 291.56 4.57 292.19C4.65 293.06 4.54 294.23 4.26 295.92C4.05 297.29 3.89 298.07 3.74 299.15C4.12 299.73 4.18 299.94 4.19 300.02C4.15 300.23 3.77 300.21 3.23 301.57C3.12 301.87 2.58 300.55 2.58 300.47ZM4.07 292.11C4.07 291.96 4.06 291.86 4.03 291.84C3.05 291 1.4 290.56 0.01 290.33L0.1 289.22C1.22 289.31 3.27 289.76 4.07 290.65Z"/><path d="M5.59 304.35c-0.93-0.39-3.52-1.42-4.34-1.77-0.05-0.02-0.08-0.03-0.1-0.1-0.03-0.1-0.13-0.42-0.18-0.59-0.02-0.07 0.04-0.07 0.1-0.04 0.11 0.05 0.26 0.13 0.38 0.18 0.64 0.27 3.08 1.27 3.91 1.6 0.05 0.03 0.1 0.05 0.12 0.11 0.05 0.12 0.13 0.39 0.17 0.55 0.02 0.07-0.02 0.09-0.07 0.07"/><path d="M-0.77 292.8C-1.29 291.86 -2.49 291.32 -2.72 291.21C-2.61 291.54 -2.13 293.3 -1.6 293.61C-1.56 293.63 -1.51 293.64 -1.47 293.64C-1.08 293.65 -0.58 293.12 -0.77 292.8ZM0.05 287.77C-0.59 286.34 -2.42 288.2 -2.6 288.71C-1.79 288.81 0.25 288.41 0.05 287.77ZM0.01 290.33C-1.04 290.17 -1.95 290.13 -2.32 290.15C-1.17 291.02 -0.54 291.32 -0.25 293.01C-0.05 294.35 -1.03 295.45 -1.6 294.82C-2.23 294.1 -2.85 292.33 -3.11 291.02C-3.57 290.82 -4.08 290.67 -4.6 290.59L-4.44 289.31C-4.53 288.92 -4.53 288.91 -4.51 288.91C-4.37 288.88 -4.04 288.86 -3.2 288.8C-1.99 285.5 -0.43 285.73 0.07 286.17C0.74 286.78 0.84 288.72 0.1 289.22ZM-4.6 290.59C-5.69 290.41 -6.83 290.48 -7.67 290.72C-7.67 290.72 -7.67 290.72 -7.67 290.72L-8.21 289.58C-7.2 289.1 -4.97 289.24 -4.44 289.31Z"/><path d="M-2.61 301.07c-0.46-0.08-1-0.72-1.23-1.45-0.1-0.33-0.04-0.52 0.14-0.63 0.26-0.16 0.64-0.29 1.09-0.41-0.52-0.87-2.2-2-2.51-2.18-0.36-0.21-0.3-0.44 0.15-0.24 1.69 0.76 2.52 1.57 2.9 2.29 0.12-0.02 0.22-0.06 0.34-0.09 0.2-0.06 0.16-0.08 0.26 0.24 0.05 0.15 0.09 0.26 0.1 0.33l-0.51 0.17 0.05 0.18c0.06 0.58-0.09 1.06-0.14 1.21-0.16 0.45-0.38 0.62-0.66 0.57m0.09-0.75c0.1-0.12 0.26-0.37 0.28-0.8 0 -0.12-0.02-0.3-0.03-0.31-0.01-0.01-0.24 0.09-0.28 0.11-0.08 0.04-0.31 0.13-0.71 0.28-0.16 0.030 0.280 0.28 0.06 0.11 0.16 0.25 0.27 0.36l0.15 0.1c0.09 0.03 0.24 0.07 0.31-0.03"/><path d="M-9.44 290.44C-10.69 290.64 -11.3 290.97 -11.39 291.02C-11.48 291.08 -11 292.09 -10.53 292.04C-10.2 292.01 -10.01 291.21 -9.44 290.44ZM-7.67 290.72C-8.37 290.94 -9.18 291.54 -9.87 292.53C-10.25 293.03 -10.66 292.88 -10.9 292.68C-11.34 292.28 -11.67 291.44 -11.73 291.13C-11.8 290.85 -11.77 290.32 -11.32 289.67C-11.95 288.61 -15.86 286.67 -16.01 286.59C-16.14 286.53 -16.09 286.37 -15.82 286.4C-14.35 286.66 -11.16 287.76 -10.85 289.44C-10.25 289.29 -8.84 289.01 -8.46 288.97C-8.34 288.94 -8.36 288.99 -8.21 289.58Z"/><path d="M-11.81 297.39c-0.03-0.08-0.09-0.2-0.12-0.28-0.04-0.14 0.04-0.24 0.11-0.13 0.09 0.13 0.19 0.25 0.32 0.33 0.31 0.19 0.65 0.26 0.99 0.23 0.31-0.03 0.89-0.25 0.89-0.28-0.01 -0.07-1.35-0.73-1.56-0.87-0.09-0.06-0.2-0.16-0.18-0.27 0.02-0.08 0.15-0.1 0.25-0.06 0.53 0.19 0.72 0.18 1.15 0.36 0.58 0.25 0.75 0.55 0.85 0.58 0.04 0.01 0.09 0.01 0.14 0.05 0.17 0.15 0.3 0.57 0.32 0.71-0.02 0.11-0.41 0.15-0.52 0.17-0.38 0.09-0.75 0.29-1.14 0.32-0.61 0.04-1.18-0.24-1.5-0.88"/></g></svg></span><label for="wm-mut"><b>المتشابهات</b><small>عبارات تتكرّر</small></label><span class="tile-foot"><span class="tile-st" aria-hidden="true"></span><input id="wm-mut" type="checkbox" class="sw" data-v="mut"></span></div></div>
+      <div class="wm-r" data-v="qir"><div class="wm-h"><span class="wm-s qir"><svg viewBox="0 0 47.97 16.99" aria-hidden="true"><g transform="matrix(1 0 0 -1 102.11 248.90)"><path d="M-58.2 243.42C-58.55 242.92 -59.27 241.28 -61.74 240.04C-62.38 239.72 -63.1 239.33 -63.38 239.03L-61.41 239.03C-60.57 239.58 -59.94 240.08 -59.42 240.62C-58.79 241.28 -58.45 242.06 -57.88 242.62C-57.41 243.08 -57.31 242.88 -57.18 242.63C-56.98 242.2 -56.86 241.7 -56.73 241.15C-56.63 240.72 -56.3 241.31 -56.23 241.9C-56.12 242.96 -56.6 243.88 -56.85 244.09C-57.25 244.46 -57.97 243.73 -58.2 243.42Z"/><path d="M-55.32 235.31c-0.15-0.24-0.35-0.59-0.54-0.88-0.27 0.18-0.62 0.4-0.86 0.55-0.13 0.08-0.18 0.07-0.27-0.05-0.14-0.21-0.35-0.54-0.5-0.8-0.05-0.1-0.04-0.18 0.1-0.26 0.26-0.15 0.66-0.38 0.9-0.51 0.08-0.04 0.14-0.01 0.2 0.07 0.13 0.18 0.28 0.45 0.49 0.79 0.36-0.21 0.66-0.4 0.94-0.54 0.08-0.04 0.12-0.03 0.18 0.04 0.14 0.18 0.4 0.58 0.5 0.78 0.07 0.14 0.06 0.19-0.07 0.27-0.19 0.12-0.65 0.41-0.88 0.56-0.11 0.07-0.15 0.06-0.2-0.02"/><path d="M-55.2 248.6c-0.93-0.39-3.52-1.42-4.34-1.77-0.05-0.02-0.08-0.03-0.1-0.1-0.03-0.1-0.13-0.42-0.18-0.59-0.02-0.07 0.04-0.07 0.1-0.05 0.11 0.05 0.26 0.13 0.39 0.18 0.64 0.27 3.08 1.27 3.91 1.6 0.05 0.02 0.1 0.05 0.12 0.11 0.05 0.12 0.13 0.39 0.17 0.55 0.02 0.07-0.02 0.09-0.07 0.07"/><path d="M-63.38 239.03C-63.41 239 -63.43 238.97 -63.45 238.94C-63.7 238.6 -63.86 238.26 -63.87 238.05C-63.88 237.93 -63.79 237.85 -63.68 237.88C-62.67 238.21 -61.12 237.75 -59.25 237.65C-61.2 236.76 -62.69 236.24 -63.87 235.98L-63.87 234.77C-62.49 235.09 -60.8 235.72 -58.81 236.76C-57.83 237.26 -56.18 237.76 -54.76 237.5C-54.43 237.69 -53.96 239.04 -54.29 238.92C-55.58 238.4 -60.04 238.66 -61.41 239.03ZM-63.87 235.98C-65.71 235.58 -66.78 235.83 -67.59 236.32L-68.48 235.43C-68.26 235.21 -67.98 235.01 -67.6 234.84C-66.77 234.46 -65.54 234.39 -63.87 234.77Z"/><path d="M-64.6 246.73c-0.04-0.08-0.09-0.2-0.12-0.28-0.04-0.14 0.04-0.24 0.11-0.13 0.09 0.13 0.19 0.25 0.32 0.33 0.31 0.19 0.65 0.26 0.99 0.23 0.31-0.03 0.89-0.25 0.89-0.28-0.01 -0.07-1.35-0.73-1.56-0.87-0.09-0.06-0.2-0.16-0.18-0.27 0.02-0.08 0.15-0.1 0.25-0.06 0.53 0.19 0.72 0.18 1.15 0.36 0.58 0.25 0.75 0.55 0.85 0.58 0.04 0.01 0.09 0.01 0.14 0.05 0.17 0.16 0.3 0.57 0.32 0.71-0.02 0.11-0.41 0.15-0.52 0.17-0.38 0.09-0.75 0.29-1.14 0.32-0.61 0.04-1.18-0.24-1.5-0.88"/><path d="M-62.83 243.99c-0.17-0.28-0.4-0.69-0.53-0.94-0.05-0.1-0.05-0.17 0.06-0.23 0.22-0.12 0.61-0.33 0.89-0.48 0.12-0.06 0.18-0.05 0.24 0.03 0.15 0.25 0.38 0.64 0.52 0.88 0.05 0.09 0.07 0.15-0.02 0.21-0.26 0.16-0.69 0.42-0.95 0.57-0.11 0.06-0.16 0.04-0.21-0.04"/><path d="M-67.59 236.32C-67.74 236.41 -67.88 236.51 -68.02 236.61C-68.64 237.1 -68.95 237.97 -69.28 238.93C-69.76 240.35 -70.07 241.88 -70.11 242.38C-70.14 242.62 -70.33 242.52 -70.4 242.1C-70.45 241.78 -70.42 241.25 -70.41 240.73C-70.27 239.86 -70 239.11 -69.79 238.46C-70.36 237.15 -73.18 236.77 -73.47 237.03C-73.73 237.3 -73.84 237.34 -73.88 237.16C-73.92 237.02 -74 235.79 -73.46 235.65C-72.96 235.55 -71.08 235.73 -69.87 236.81C-69.7 236.95 -69.63 237.37 -69.53 237.66C-69.23 236.89 -69.13 236.07 -68.48 235.43Z"/><path d="M-68.66 247.56c-0.93-0.39-3.52-1.42-4.34-1.77-0.05-0.02-0.08-0.03-0.1-0.1-0.03-0.1-0.13-0.42-0.18-0.59-0.02-0.07 0.04-0.07 0.1-0.04 0.11 0.05 0.26 0.13 0.39 0.18 0.64 0.27 3.08 1.27 3.91 1.6 0.05 0.02 0.1 0.05 0.12 0.11 0.05 0.12 0.13 0.39 0.17 0.55 0.02 0.07-0.02 0.09-0.07 0.07"/><path d="M-77.84 242.75C-79.26 241.34 -79.74 239.48 -77.86 238.23L-77.41 237.19C-75.7 237.92 -73.93 238.9 -72.9 239.88C-72.65 240.32 -72.55 241.19 -72.79 241.01C-73.71 240.25 -74.91 239.54 -75.88 239.07C-77.49 239.17 -78.23 240.15 -78.4 240.92C-78.04 241.84 -75.61 243.01 -74.73 242.25C-74.35 241.94 -74.25 242.48 -74.52 242.68C-75.11 243.11 -75.72 243.3 -76.28 243.31C-76.91 243.32 -77.47 243.1 -77.84 242.75ZM-77.86 238.23C-78.48 237.95 -79.11 237.73 -79.73 237.55L-79.55 236.41C-78.89 236.6 -78.15 236.87 -77.41 237.19Z"/><path d="M-77.61 248.89c-0.46-0.08-1-0.72-1.23-1.45-0.1-0.33-0.04-0.52 0.14-0.63 0.26-0.16 0.64-0.29 1.09-0.41-0.52-0.87-2.2-2-2.51-2.18-0.36-0.21-0.3-0.44 0.15-0.24 1.69 0.76 2.52 1.57 2.9 2.29 0.12-0.03 0.22-0.06 0.34-0.09 0.2-0.06 0.16-0.08 0.27 0.24 0.05 0.15 0.09 0.26 0.1 0.33l-0.51 0.17 0.05 0.17c0.07 0.58-0.09 1.06-0.14 1.21-0.16 0.45-0.38 0.62-0.66 0.57m0.09-0.75c0.1-0.12 0.26-0.36 0.28-0.8 0 -0.12-0.02-0.3-0.03-0.31-0.01-0.01-0.23 0.09-0.28 0.11-0.08 0.04-0.31 0.13-0.71 0.28-0.16 0.030 0.280 0.28 0.06 0.11 0.16 0.25 0.27 0.36l0.15 0.1c0.09 0.03 0.24 0.07 0.31-0.03"/><path d="M-80.63 237.39C-81.38 237.36 -81.92 237.4 -82.27 237.59C-82.15 238.06 -81.94 238.41 -81.63 238.41C-81.37 238.4 -81.03 238.12 -80.63 237.39ZM-79.73 237.55C-79.99 238.28 -80.52 239.17 -81.08 239.6C-81.55 239.96 -81.91 239.83 -82.29 239.3C-82.94 238.35 -82.81 236.96 -82.53 236.52C-82.04 235.77 -80.69 236.17 -80.12 236.26C-81.53 233.42 -83.88 232.2 -87.13 232.82C-87.6 232.91 -88.08 232.7 -87.23 232.34C-86.62 232.1 -84.02 231.61 -82.46 232.16C-81.31 232.61 -79.86 234.33 -79.55 236.41Z"/><path d="M-86.02 240.9c-0.06-0.28-0.14-0.66-0.19-0.94-0.02-0.1-0.04-0.21 0.03-0.33 0.31-0.48 0.76-0.82 1.02-1.66-2.5-3.49-9-4-13.1-2.7-1.25 0.4-2.35 0.96-3.59 1.64-0.33 0.18-0.3 0.03-0.17-0.15 0.88-1.23 2-2.08 3.17-2.57 4.1-1.69 11.82-0.81 13.75 2.68 0.24 0.43 0.44 1.15 0.46 1.69 0.03 0.99-0.53 1.67-1.13 2.39-0.12 0.14-0.22 0.11-0.25-0.05"/><path d="M-89.91 244.62c-0.93-0.39-5.12-1.74-5.93-2.09-0.05-0.02-0.08-0.03-0.1-0.1-0.03-0.1-0.18-0.48-0.22-0.65-0.02-0.07 0.04-0.07 0.1-0.04 0.11 0.04 0.3 0.15 0.43 0.2 0.68 0.23 4.63 1.57 5.46 1.9 0.05 0.03 0.1 0.05 0.12 0.11 0.05 0.12 0.17 0.45 0.22 0.61 0.02 0.07-0.02 0.09-0.07 0.07"/><path d="M-91.84 241.25c-0.17-0.28-0.4-0.69-0.53-0.94-0.05-0.1-0.05-0.17 0.06-0.23 0.22-0.12 0.61-0.33 0.89-0.48 0.12-0.06 0.18-0.05 0.24 0.03 0.15 0.25 0.38 0.64 0.52 0.88 0.05 0.09 0.07 0.15-0.02 0.21-0.26 0.16-0.69 0.42-0.95 0.57-0.11 0.06-0.15 0.05-0.2-0.04"/></g></svg></span><label for="wm-qir"><b>القراءات</b><small>مواضع الخلاف</small></label><span class="tile-foot"><span class="tile-st" aria-hidden="true"></span><input id="wm-qir" type="checkbox" class="sw" data-v="qir"></span></div></div>
+      <div class="wm-r" data-v="tj"><div class="wm-h"><span class="wm-s tj"><svg viewBox="0 0 37.44 20.63" aria-hidden="true"><g transform="matrix(1 0 0 -1 160.03 253.35)"><path d="M-124.6 247.58c-0.04-0.01 -0.08-0.07-0.1-0.16l-0.2-0.99c-0.06-0.28-0.04-0.32 0 -0.55 0.11-0.66 0.27-1.31 0.39-1.95 0.32-1.55 0.85-4.26 1.13-5.69 0.2-1.07 0.34-2.16 0.38-3.12 0.01 -0.18 0.11-0.17 0.16-0.03 0.17 0.53 0.24 1.09 0.24 1.68 0 0.58-0.19 1.75-0.38 2.68-0.26 1.28-0.75 3.86-0.99 5.03-0.21 0.99-0.41 1.99-0.53 2.95-0.01 0.11-0.06 0.14-0.1 0.14"/><path d="M-126.26 249.71c-0.09-0.19-0.06-0.39 0.13-0.53 0.14-0.1 0.41-0.28 0.67-0.41-0.11-0.05-0.37-0.15-0.52-0.26-0.04-0.12-0.09-0.31-0.11-0.44-0.01 -0.04 0.03-0.09 0.07-0.06 0.46 0.27 1.84 0.62 2.44 0.76 0.04 0.01 0.23 0.44 0.26 0.51 0.04 0.08 0 0.11-0.06 0.09-0.34-0.09-0.68-0.15-1.09-0.14-0.52 0.01-1.31 0.57-1.31 0.68 0.01 0.11 0.62 0.37 0.76 0.36 0.4-0.04 0.46-0.44 0.57-0.44 0.13 0 0.33 0.48 0.33 0.6 0 0.14-0.33 0.5-0.59 0.5-0.430 -1.32-0.76-1.55-1.22"/><path d="M-122.9 253.34c-0.93-0.39-4.1-1.56-4.92-1.91-0.05-0.02-0.08-0.03-0.1-0.1-0.03-0.1-0.13-0.42-0.18-0.59-0.02-0.07 0.04-0.07 0.1-0.04 0.11 0.05 0.26 0.13 0.38 0.18 0.64 0.27 3.66 1.41 4.49 1.73 0.05 0.03 0.1 0.05 0.12 0.11 0.05 0.12 0.13 0.39 0.17 0.55 0.02 0.07-0.02 0.09-0.07 0.07"/><path style=fill:var(--tj-ikhfa-haqiqi) d="M-126.21 236.52C-125.96 236.91 -125.72 237.57 -125.76 238.51C-125.79 239.32 -126.28 240.42 -127.29 241.2C-127.5 241.37 -127.66 240.26 -127.57 239.91C-126.93 239.2 -126.39 238.62 -126.21 237.79ZM-129.5 235.78C-128.53 235.61 -127.4 235.61 -126.61 236.08C-126.5 236.15 -126.36 236.29 -126.21 236.52L-126.21 237.79C-126.63 237.08 -128.05 236.73 -129.5 237.1Z"/><path style=fill:var(--tj-ikhfa-haqiqi) d="M-128.2 244.34c-0.17-0.28-0.4-0.69-0.53-0.94-0.05-0.1-0.05-0.17 0.06-0.23 0.22-0.12 0.61-0.33 0.89-0.48 0.12-0.06 0.18-0.05 0.24 0.03 0.15 0.25 0.38 0.64 0.52 0.88 0.05 0.09 0.07 0.15-0.02 0.21-0.26 0.16-0.69 0.42-0.95 0.57-0.11 0.06-0.16 0.04-0.21-0.04"/><path d="M-129.98 238.44C-130.27 238.15 -130.87 237.84 -131.18 237.68C-131.58 237.92 -131.86 238.2 -132.11 238.52C-131.64 239.46 -131.25 239.61 -130.91 239.61C-130.35 239.61 -130.01 238.74 -129.98 238.44ZM-132.59 235.91C-132.23 236.02 -131.81 236.18 -131.34 236.39C-131.04 236.19 -130.32 235.92 -129.5 235.78L-129.5 237.1C-129.67 237.14 -129.85 237.2 -130.03 237.27C-129.54 237.56 -129.19 239.46 -129.9 240.44C-130.32 241.01 -130.72 241.08 -130.91 241C-132.25 240.46 -133.01 238.16 -132.34 237.21C-132.41 237.19 -132.5 237.17 -132.59 237.15ZM-135.23 236.69C-134.71 235.79 -134.13 235.42 -132.59 235.91L-132.59 237.15C-133.19 237.01 -134.07 236.77 -135.05 237.31Z"/><path d="M-131.57 250.5c-0.46-0.08-1-0.72-1.23-1.45-0.1-0.33-0.04-0.52 0.14-0.63 0.26-0.16 0.64-0.29 1.09-0.41-0.52-0.87-2.2-2-2.51-2.18-0.36-0.21-0.3-0.44 0.15-0.24 1.69 0.76 2.52 1.57 2.9 2.29 0.12-0.03 0.22-0.06 0.34-0.09 0.2-0.06 0.16-0.08 0.27 0.24 0.05 0.15 0.09 0.26 0.1 0.33l-0.51 0.17 0.05 0.18c0.06 0.58-0.09 1.06-0.14 1.21-0.16 0.45-0.38 0.62-0.66 0.57m0.09-0.75c0.1-0.12 0.26-0.37 0.28-0.8 0 -0.13-0.02-0.3-0.03-0.31-0.01-0.01-0.24 0.09-0.28 0.11-0.08 0.04-0.31 0.13-0.71 0.28-0.16 0.030 0.280 0.28 0.06 0.11 0.16 0.25 0.27 0.36l0.15 0.1c0.09 0.03 0.24 0.07 0.31-0.03"/><path d="M-131.65 243.94c-0.17-0.28-0.4-0.69-0.53-0.94-0.05-0.1-0.05-0.17 0.06-0.23 0.22-0.12 0.61-0.33 0.89-0.48 0.11-0.06 0.18-0.05 0.24 0.03 0.15 0.25 0.38 0.64 0.52 0.88 0.05 0.09 0.07 0.16-0.02 0.21-0.26 0.16-0.69 0.42-0.95 0.57-0.11 0.06-0.16 0.04-0.21-0.04"/><path d="M-141.88 235.26C-140.4 235.2 -138.78 234.91 -137.61 236.01C-137.62 235.6 -136.74 235.13 -136 235.17C-135.75 235.18 -135.5 235.97 -135.23 236.69L-135.05 237.31C-135 237.53 -134.96 237.75 -134.95 238.11C-134.96 238.31 -135.1 238.44 -135.19 238.21C-135.49 237.49 -135.46 237.08 -135.83 236.43C-136.23 236.51 -136.6 236.58 -137.01 236.72C-136.91 237.1 -136.8 237.48 -136.71 237.9C-136.67 238.05 -136.78 238.38 -137.02 237.95C-137.91 236.32 -138.96 236.35 -140.27 236.18C-139.93 236.56 -139.68 237.47 -139.68 237.85C-139.68 238.17 -139.83 238.16 -139.93 237.88C-140.16 237.23 -141.08 236.7 -142.23 236.39ZM-146.98 235.23C-145.93 234.69 -143.93 234.63 -141.88 235.26L-142.23 236.39C-143.37 236.08 -144.73 235.99 -145.9 236.23C-146.1 236.27 -146.28 236.33 -146.44 236.4Z"/><path d="M-135.72 244.18c-0.93-0.39-5.12-1.74-5.93-2.09-0.05-0.02-0.08-0.03-0.1-0.1-0.03-0.1-0.18-0.48-0.22-0.65-0.02-0.07 0.04-0.07 0.1-0.04 0.11 0.05 0.3 0.15 0.43 0.2 0.68 0.23 4.63 1.56 5.46 1.89 0.05 0.03 0.1 0.05 0.12 0.11 0.05 0.11 0.17 0.45 0.22 0.61 0.02 0.07-0.02 0.09-0.07 0.07"/><path d="M-149.11 240.58C-149.28 240.39 -149.55 240.22 -149.81 240.14C-150.24 240.14 -150.91 240.17 -151.16 240.36C-151.01 240.94 -150.73 241.51 -150.58 241.71C-150.53 241.77 -150.44 241.81 -150.31 241.81C-149.99 241.82 -149.48 241.54 -149.11 240.58ZM-147.09 239.67C-147.19 239.48 -147.38 239.42 -147.58 239.48C-147.93 239.57 -148.45 239.86 -148.87 239.92C-148.64 240.3 -148.73 241.19 -148.82 241.73C-148.53 241.38 -146.84 240.2 -147.09 239.67ZM-151.02 244.3C-151.72 244.28 -151.63 242.49 -151.06 242.4C-151.98 240.47 -151.5 239.84 -151.14 239.38C-151.36 239.26 -151.56 239.15 -151.73 239.06L-151.3 238.23C-150.82 238.48 -150.34 238.76 -149.84 239.03C-149.12 238.84 -148.43 238.61 -147.83 238.32C-148.07 237.31 -148.02 236.25 -147.53 235.65C-147.4 235.48 -147.22 235.34 -146.98 235.23L-146.44 236.4C-147.46 236.84 -147.7 237.67 -147.43 238.21C-146.54 238.22 -146.55 240.31 -146.81 240.91C-147.48 242.51 -150.07 244.19 -150.95 244.3C-150.97 244.3 -151 244.3 -151.02 244.3ZM-151.73 239.06C-151.95 238.95 -152.13 238.87 -152.29 238.8L-152.29 237.75C-151.96 237.89 -151.63 238.05 -151.3 238.23Z"/><path d="M-150.09 250.18c-0.46-0.08-1-0.72-1.23-1.45-0.1-0.33-0.03-0.52 0.14-0.63 0.26-0.16 0.64-0.29 1.09-0.41-0.52-0.87-2.2-2-2.51-2.18-0.36-0.21-0.3-0.44 0.16-0.24 1.69 0.76 2.52 1.57 2.9 2.29 0.12-0.03 0.22-0.06 0.34-0.09 0.2-0.05 0.16-0.08 0.26 0.24 0.05 0.15 0.09 0.26 0.1 0.33l-0.51 0.17 0.05 0.18c0.06 0.58-0.09 1.06-0.14 1.21-0.16 0.45-0.38 0.62-0.66 0.57m0.09-0.75c0.1-0.12 0.26-0.37 0.28-0.8 0 -0.12-0.02-0.3-0.03-0.31-0.01-0.01 -0.23 0.09-0.28 0.11-0.08 0.04-0.31 0.13-0.71 0.28-0.16 0.030 0.280 0.28 0.06 0.11 0.16 0.25 0.27 0.36l0.15 0.1c0.09 0.03 0.24 0.07 0.31-0.03"/><path style=fill:var(--tj-izhar-shafawi) d="M-153.02 236.37C-153.93 236.44 -155.06 236.79 -155.41 237.16C-154.99 237.64 -154.62 237.82 -154.3 237.83C-153.55 237.84 -153.09 236.84 -153.02 236.37ZM-152.29 238.8C-152.84 238.56 -153.14 238.53 -153.53 238.59C-154.03 238.64 -154.39 238.7 -154.88 238.33C-155.96 237.49 -155.85 236.56 -155.59 235.96C-156.45 234.82 -158.18 233.84 -159.75 233.1C-160.14 232.91 -160.17 232.63 -159.54 232.75C-158.48 232.99 -157.41 233.36 -156.65 233.86C-155.96 234.32 -155.52 234.85 -155.23 235.63C-154.82 235.28 -153.36 234.99 -152.9 235.03C-152.75 235.04 -152.43 235.56 -152.44 235.95C-152.5 236.86 -152.68 237.07 -152.92 237.51C-152.71 237.58 -152.5 237.66 -152.29 237.75Z"/><path style=fill:var(--tj-izhar-shafawi) d="M-156.54 241.89c-0.03-0.08-0.09-0.2-0.12-0.28-0.04-0.14 0.04-0.24 0.11-0.13 0.09 0.13 0.19 0.25 0.32 0.33 0.31 0.19 0.65 0.26 0.99 0.23 0.31-0.03 0.89-0.25 0.89-0.28-0.01 -0.07-1.35-0.73-1.56-0.87-0.09-0.06-0.2-0.16-0.18-0.27 0.02-0.08 0.15-0.1 0.25-0.06 0.53 0.19 0.72 0.18 1.15 0.36 0.58 0.25 0.75 0.55 0.85 0.58 0.04 0.01 0.09 0.01 0.14 0.05 0.17 0.16 0.3 0.57 0.32 0.71-0.02 0.11-0.41 0.15-0.52 0.17-0.38 0.09-0.75 0.29-1.14 0.32-0.61 0.04-1.18-0.24-1.5-0.88"/></g></svg></span><label for="wm-tj"><b>التجويد</b><small>الأحكام بألوانها</small></label><span class="tile-foot"><span class="tile-st" aria-hidden="true"></span><input id="wm-tj" type="checkbox" class="sw" data-v="tj"></span></div>
+<div class="wm-in">
+    <div class="opt" id="opt-tjscheme" hidden><h3><label for="set-tjscheme">طريقة التلوين</label><p>«ألوان مبين» تلوّن الأحكام التي تختارها أنت، لكل حكم لون. والطرق الأخرى تلوّن كما يلوّن مصحف مطبوع معروف، بألوانه ودليله، كما أعدّها موقع quran.ws وراجعها على نسخ من تلك المصاحف. وفي كل طريقة تختار من ألوانها ما يظهر في الصفحة.</p></h3><select id="set-tjscheme"><option value="">ألوان مبين</option></select>
       <div id="tjs-legend" hidden></div></div>
-    <div class="opt" id="opt-tjrules" hidden><h3>أحكام التجويد الملوّنة<p>اختر ما يُلوَّن من الأحكام، أو حكمًا واحدًا كالقلقلة لتتدرّب على تتبّعه. وأسماء الألوان في نافذة الآية ← تبويب «التجويد» ← «ألوان التجويد».</p></h3>
-      <div class="tj-quick"><button type="button" class="btn" data-q="def">المقترح</button><button type="button" class="btn" data-q="all">كل الأحكام</button><button type="button" class="btn" data-q="none">لا شيء</button></div>
-      <div id="tj-tree"><p class="note">جارٍ تحميل الأحكام…</p></div></div>
+    <div class="opt" id="opt-tjrules" hidden><h3>الأحكام الملوّنة<p>اختر ما يُلوَّن من الأحكام، أو حكمًا واحدًا كالقلقلة لتتدرّب على تتبّعه. وأسماء الألوان في نافذة الآية ← تبويب «التجويد» ← «ألوان التجويد».</p></h3>
+      <button type="button" class="opt-pick" id="tj-open" aria-expanded="false" aria-controls="tj-tree" aria-label="الأحكام الملوّنة"><span class="v" id="tj-now"></span><span class="chev" aria-hidden="true">›</span></button>
+      <div class="tj-quick" hidden><button type="button" class="btn" data-q="def">المقترح</button><button type="button" class="btn" data-q="all">كل الأحكام</button><button type="button" class="btn" data-q="none">لا شيء</button></div>
+      <div id="tj-tree" hidden><p class="note">جارٍ تحميل الأحكام…</p></div></div></div></div>
+    </div>
     <div class="opt" id="opt-ruku" hidden><h3><label for="set-ruku">مواضع الركوع: حرف «ع» فوق الآية التي ينتهي عندها الركوع</label></h3><input id="set-ruku" type="checkbox" class="sw"></div>
     <div class="opt" id="opt-waqf" hidden><h3><label for="set-waqf">مرشد</label><p id="wq-desc">مرشد الوقف والابتداء بناءً على وقوف المصحف المعلّم للشيخ محمود خليل الحصري رحمه الله.</p><p>تأخذ كل جملة لونًا، فاقرأ حتى ينتهي اللون. وحيث يغمق اللون فذلك موضع إعادة: تقف على آخر الكلمات الغامقة، ثم تعود إلى أولها وتكمل حتى ينتهي اللون. وفي التسميع تبقى كلمتك تُظلَّل فوقها بصوتك. ويختفي ما دمت تستمع إلى تلاوة، ويبقى إذا كنت تقرأ بعينك أو تسمّع للتطبيق. إرشاد من تلاوته، لا حكم.</p></h3><input id="set-waqf" type="checkbox" class="sw"></div>
     <div class="opt"><h3><label for="set-topics">التفصيل الموضوعي</label></h3><input id="set-topics" type="checkbox" class="sw"></div>
@@ -2218,13 +2246,19 @@ function topicLines(svg, topics) {
 
 /* Colour the words explained in the gharib project. Its "الكلمات" field lists, one line per entry,
    the position of the word (or words) in the ayah. */
+/* Several books explain the rare words (Ahmad, 28 Dec 2026: another may come soon, «لذلك لا نريد إعادة تصميم الجزء هذا مرة
+   أخرى»): any project with `marksWords` is one of them, and data/projects.json is all a new book needs. The one the reader
+   chose in «المحتوى» marks the page and opens first in the window; the others stand under it. The first is the default. */
+const gharibBooks = () => projects.filter((p) => p.marksWords && p.file);
+const gharibBook = () => { const l = gharibBooks(), id = store.get("gharibbook", ""); return l.find((p) => p.id === id) || l[0]; };
+let gharibShow = "";   // another book opened in the window, for as long as it stays open
 async function markGharib(n, svg) {
-  const gp = projects.find((p) => p.marksWords && p.file);
+  const gp = gharibBook();
   svg.querySelectorAll("g.word.gh").forEach((g) => g.classList.remove("gh"));
   if (!gp || !showGharib || hidden.has(gp.id)) return;
   let data;
   try { data = Object.assign({}, ...(await Promise.all(cpRange(n).map((c) => getJSON(gp.file.replace("{page}", pad(c))).catch(() => ({})))))); } catch (e) { return; }
-  if (!svg.isConnected) return;
+  if (!svg.isConnected || !showGharib || gharibBook() !== gp) return;   // (another book was chosen meanwhile)
   for (const [ayah, entry] of Object.entries(data)) {
     String(entry["الكلمات"] || "").split(/\n+/).forEach((line) => {
       const range = /^\s*(\d+)\s*[-–]\s*(\d+)\s*$/.exec(line);
@@ -2245,7 +2279,7 @@ function markTip(svg, cls) {
   if (store.get(key, "0") === "1" || !+store.get("apptour", "0") || !svg.querySelector("g.word." + cls)) return;
   setTimeout(() => {
     const tap = matchMedia("(pointer:coarse)").matches ? "اضغط مطوّلًا" : "انقر";
-    tour(key, [["g.word." + cls, text(tap) + " وتستطيع إيقاف هذا التلوين أو اختيار غيره (الغريب أو المتشابهات أو القراءات أو التجويد) من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات»."]]);
+    tour(key, [["g.word." + cls, text(tap) + " وتستطيع إيقاف هذا التلوين أو اختيار غيره (الغريب أو المتشابهات أو القراءات أو التجويد) من الإعدادات ← المظهر والتلوين ← «التمييز في صفحة المصحف»."]]);
   }, 700);
 }
 /* Similar phrases (mutashabihat): phrases that recur in other ayahs, from the QUL export converted at build time. */
@@ -2520,8 +2554,8 @@ function reflow(svg, art) {
 /* "Ayah and tafsir": the page as one long column, each ayah as printed with the short content chosen under it. */
 const TV_ALL = ["al-mokhtasar", "tafseer-muyassar", "tafsir-alsaadi", "al-jami-al-wajeez", "ghareeb", "word-meanings", "irab-word", "irab-nahj", "sarf-word", "qiraat-word"];
 let tvSet = (() => { try { const a = JSON.parse(store.get("tvset", "")); return Array.isArray(a) ? a : null; } catch (e) { return null; } })() || ["al-mokhtasar", "tafseer-muyassar", "ghareeb"];
-const tvProj = (id) => (id === "al-mokhtasar" && projects.find((p) => p.group === "mokhtasar" && p.lang === store.get("lang", "ar"))) || projects.find((p) => p.id === id);
-const tvName = (p) => (p.group === "mokhtasar" ? "المختصر في التفسير" : { "tafseer-muyassar": "التفسير الميسر", "tafsir-alsaadi": "تفسير السعدي", "al-jami-al-wajeez": "الجامع الوجيز", ghareeb: "غريب القرآن", "word-meanings": "معاني المفردات", "irab-word": "الإعراب", "irab-nahj": "إعراب النهج القويم", "sarf-word": "الصرف", "qiraat-word": "القراءات" }[p.id] || p.short || p.name);
+const tvProj = (id) => (id === "al-mokhtasar" && projects.find((p) => p.group === "mokhtasar" && p.lang === store.get("lang", "ar"))) || (id === "ghareeb" && gharibBook()) || projects.find((p) => p.id === id);
+const tvName = (p) => (p.group === "mokhtasar" ? "المختصر في التفسير" : p.marksWords ? p.book || p.name : { "tafseer-muyassar": "التفسير الميسر", "tafsir-alsaadi": "تفسير السعدي", "al-jami-al-wajeez": "الجامع الوجيز", "word-meanings": "معاني المفردات", "irab-word": "الإعراب", "irab-nahj": "إعراب النهج القويم", "sarf-word": "الصرف", "qiraat-word": "القراءات" }[p.id] || p.short || p.name);
 function tvPaintSet() {
   const box = $("#tv-list"); box.replaceChildren();
   TV_ALL.forEach((id) => { const p = tvProj(id); if (!p) return; const lb = document.createElement("label"), cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = tvSet.includes(id);
@@ -2716,7 +2750,7 @@ async function wordPop(w) {
   const parts = await Promise.all(want.map(async ([id, label]) => {
     try {
       if (id === "gharib") {
-        const gp = projects.find((p) => p.marksWords && p.file && !hidden.has(p.id)); if (!gp) return null;
+        const gp = gharibBook(); if (!gp || hidden.has(gp.id)) return null;
         const e = (await withCtx(c, () => entriesOf(gp)))[a]; const t = e && String(e["النص"] || "").trim(); if (!t) return null;
         // the entry holds the ayah's rare words one line each, and «الكلمات» says which word each line is for: only this word's line
         const lines = t.split(/\n+/), at = String(e["الكلمات"] || "").split(/\n+/), wn = +k.split(":")[2];
@@ -2778,7 +2812,7 @@ function tapAt(target) {
     if (showQir && w.classList.contains("qr")) { activeTab.word = "qiraat-word"; return open({ page, surah: +k.split(":")[0], ayah: a, word: k, text: w.dataset.rasmUthmani }, "word"); }
     if (showMut && w.classList.contains("mt")) { mutFocus = k; activeTab.ayah = "mutashabihat"; return open({ page, surah: +k.split(":")[0], ayah: a }, "ayah"); }
     if (showGharib && w.classList.contains("gh")) {   // a coloured rare word opens the gharib entry of its ayah, whatever tab was open last (Ahmad)
-      const gp = projects.find((p) => p.marksWords && p.file);
+      const gp = gharibBook();
       if (gp) { activeTab.ayah = gp.group || gp.id; if (gp.group) activeSub[gp.group] = gp.id; return open({ page, surah: +k.split(":")[0], ayah: a }, "ayah"); }
     }
     if (touch === "ayah") return open({ page, surah: +k.split(":")[0], ayah: a }, "ayah");
@@ -2903,7 +2937,7 @@ spread.addEventListener("pointerover", (e) => {
   hoverAyah(g ? g.dataset.ayahKey : "");
 });
 spread.addEventListener("pointerleave", () => hoverAyah(""));
-function open(c, lv) { ctx = c; level = lv; show(settings, false); show(indexBox, false); show(sheet, true); paintSheet(); applySelection(); }
+function open(c, lv) { gharibShow = ""; ctx = c; level = lv; show(settings, false); show(indexBox, false); show(sheet, true); paintSheet(); applySelection(); }
 function close() { found = []; ctx = null; show($("#lisbox"), false); show(sheet, false); show($("#news"), false); show($("#about"), false); show(settings, false); show(indexBox, false); show(hifzBox, false); show(reportBox, false); show(shareBox, false); show($("#activity"), false); show($("#fb"), false); show($("#tsguide"), false); show($("#hzguide"), false); applySelection(); }
 veil.addEventListener("click", () => ($("#lisbox").classList.contains("open") ? show($("#lisbox"), false) : close()));
 /* The phone's back gesture (or button) closes what is open, a window or the search panel, instead of leaving the app
@@ -2993,6 +3027,14 @@ async function paintSheet() {
   // The Mukhtasar sits first among the tafsirs (Ahmad), in the language chosen for it in the settings: only that one is kept here
   const inTafsir = (p) => p.group === "mokhtasar" && p.level === "ayah";
   if (list.some((p) => p.group === "tafsir")) { const lang = store.get("lang", "ar"), mine = list.find((p) => inTafsir(p) && p.lang === lang) || list.find(inTafsir); list = list.filter((p) => !inTafsir(p) || p === mine); }
+  // the books of rare words are one tab: the one opened, or the reader's own, or (when it has nothing here) the first that has
+  const books = list.filter((p) => p.marksWords && p.file); let bookHas = [];
+  if (books.length > 1) {
+    bookHas = await Promise.all(books.map((p) => hasHere(p, key).catch(() => true)));
+    if (paintSheet.token !== token) return;
+    const has = (p) => p && bookHas[books.indexOf(p)], mine = gharibBook(), now = [books.find((p) => p.id === gharibShow), mine].find(has) || books.find(has) || mine;
+    list = list.filter((p) => !books.includes(p) || p === now);
+  }
   // A service with nothing for this ayah or word keeps its tab, dimmed: a tap on it says there is nothing here (Ahmad, 12 Dec 2026,
   // in place of hiding it). The chosen tab moves to the first that has content, and the choice is kept for the next place.
   const empty = new Set();
@@ -3028,7 +3070,7 @@ async function paintSheet() {
   const byLang = group.items.every((p) => p.lang);
   const active = [(byLang ? group.items.find((p) => p.lang === store.get("lang", "ar")) : group.items.find((p) => p.id === (activeSub[group.id] || store.get("sub-" + group.id, ""))))].find((p) => p && !empty.has(p)) || group.items.find((p) => !empty.has(p)) || group.items[0];
   const choose = (id) => { const p = group.items.find((x) => x.id === id); if (byLang) store.set("lang", p.lang); else { activeSub[group.id] = id; store.set("sub-" + group.id, id); } paintSheet(); };
-  const subName = (p) => (groupOf(p) !== (p.group || p.id) ? "المختصر" : p.short || p.name);
+  const subName = (p) => (groupOf(p) !== (p.group || p.id) ? "المختصر" : p.marksWords ? "الغريب" : p.short || p.name);
   const mk = (label, on, role, fn) => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", role); b.textContent = label; b.setAttribute("aria-selected", on); b.addEventListener("click", fn); return b; };
   tabs.hidden = false;
   tabs.replaceChildren(...groups.map((g) => (g !== group && !full(g) ? dim(mk(g.name, false, "tab", nothing)) : mk(g.name + (g.items[0].notes && notes[level + ":" + key] ? " ●" : ""), g === group, "tab", () => { activeTab[level] = g.id; paintSheet(); }))));
@@ -3046,6 +3088,12 @@ async function paintSheet() {
   const el = active.level === "word" && level === "ayah" ? await wordsCard(active, quote) : await card(active, key);
   if (paintSheet.token !== token) return;
   el.classList.add("solo");
+  if (active.marksWords && books.length > 1) {
+    const mine = gharibBook(), more = document.createElement("div"); more.className = "gh-more"; more.setAttribute("role", "group"); more.setAttribute("aria-label", "كتب الغريب الأخرى");
+    if (active !== mine && !bookHas[books.indexOf(mine)]) { const n = para(`لا غريب لهذه الآية في «${mine.book || mine.name}»، وهذا من «${active.book || active.name}».`); n.className = "note"; el.prepend(n); }
+    books.filter((p) => p !== active).forEach((p) => { const b = document.createElement("button"), t = document.createElement("span"), e = document.createElement("span"), ok = bookHas[books.indexOf(p)]; b.type = "button"; t.textContent = p.book || p.name; e.textContent = ok ? "‹" : "لا شيء هنا"; if (ok) e.setAttribute("aria-hidden", "true"); b.disabled = !ok; b.append(t, e); b.addEventListener("click", () => { gharibShow = p.id; activeSub[group.id] = p.id; paintSheet(); }); more.append(b); });
+    el.append(more);
+  }
   body.replaceChildren(...(quote ? [quote, el] : [el]));
   body.scrollTop = 0; statView(active);
   const hot = quote && quote.querySelector("g.word.sel");
@@ -3328,7 +3376,7 @@ async function tajweedCard(p, key, el) {
       const rows2 = sc.legend.filter(([, , cs]) => cs.some((c) => used.has(c)));
       if (!rows2.length) el.append(para(`هذه الطريقة لا تلوّن شيئًا في هذه ${what}.`));
       else { const off = tjsOffOf(sc), ul = document.createElement("ul"); ul.className = "tj-rl"; rows2.forEach(([label, , cs]) => { const li = document.createElement("li"), i = document.createElement("i"), b = document.createElement("b"); i.className = "tj-sw" + (off.has(label) ? " off" : ""); i.style.setProperty("--c", `var(--tjx-${cs[0]})`); b.textContent = label + (off.has(label) ? " (غير ملوّن الآن)" : ""); li.append(i, b); ul.append(li); }); el.append(ul); }
-      if (wmark !== "tj") { const n0 = para("تلوين التجويد في صفحة المصحف مطفأ الآن. شغّله من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات» ← «التجويد»."); n0.className = "note"; el.append(n0); }
+      if (wmark !== "tj") { const n0 = para("تلوين التجويد في صفحة المصحف مطفأ الآن. شغّله من الإعدادات ← المظهر والتلوين ← «التجويد»."); n0.className = "note"; el.append(n0); }
     }
   } catch (e) {}
   Object.entries(rows).filter(([wk]) => p.level === "word" ? wk === key : wk.startsWith(key + ":")).forEach(([, chars]) => chars.forEach(([, ...hs]) => hs.forEach((x) => {
@@ -3348,16 +3396,16 @@ async function tajweedCard(p, key, el) {
     const h = document.createElement("h4"); h.className = "tj-h"; h.textContent = sc ? `كل أحكام التجويد في ${what}` : `أحكام التجويد في ${what}، بألوانها في صفحة المصحف`;
     if (sc) h.style.marginTop = "12px";
     el.append(h, ul);
-    const note = sc ? para(`«${sc.name}» يلوّن بعض هذه الأحكام لا كلها، وقد يجمع عدة أحكام في لون واحد.`) : para(wmark === "tj" ? "الحرف الذي يجتمع عليه أكثر من حكم يأخذ لون أولها في هذا الترتيب: المد، ثم القلقلة، ثم النون الساكنة والتنوين، ثم الميم الساكنة، ثم المشددتان. وإذا اجتمع على الحرف المد الطبيعي ومدّ آخر أخذ لون الآخر." : "تلوين التجويد في صفحة المصحف مطفأ الآن. شغّله من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات» ← «التجويد».");
+    const note = sc ? para(`«${sc.name}» يلوّن بعض هذه الأحكام لا كلها، وقد يجمع عدة أحكام في لون واحد.`) : para(wmark === "tj" ? "الحرف الذي يجتمع عليه أكثر من حكم يأخذ لون أولها في هذا الترتيب: المد، ثم القلقلة، ثم النون الساكنة والتنوين، ثم الميم الساكنة، ثم المشددتان. وإذا اجتمع على الحرف المد الطبيعي ومدّ آخر أخذ لون الآخر." : "تلوين التجويد في صفحة المصحف مطفأ الآن. شغّله من الإعدادات ← المظهر والتلوين ← «التجويد».");
     note.className = "note"; el.append(note);
   }
   const go = document.createElement("button"); go.type = "button"; go.className = "btn"; go.style.cssText = "width:auto;margin-top:8px"; go.textContent = sc ? "اختيار طريقة التلوين وألوانها" : "اختيار الأحكام الملوّنة";
-  go.addEventListener("click", () => { ctx = null; show(sheet, false); applySelection(); setSec = "look"; paintSettings(); show(settings, true); setTimeout(() => $(sc ? "#opt-tjscheme" : "#opt-tjrules").scrollIntoView({ block: "start" }), 60); });
+  go.addEventListener("click", () => { ctx = null; show(sheet, false); applySelection(); setSec = "look"; paintSettings(); if (!sc) tjOpen(true); show(settings, true); setTimeout(() => $(wmark !== "tj" ? "#wmark-card" : sc ? "#opt-tjscheme" : "#opt-tjrules").scrollIntoView({ block: "start" }), 60); });
   el.append(go);
   return el;
 }
 // the service whose words the chosen colouring marks (the readings, the rare words), if it is one that can be switched off
-function wmarkService() { return wmark === "qir" ? projects.find((x) => x.qiraat) : wmark === "gharib" ? projects.find((x) => x.marksWords && x.file) : null; }
+function wmarkService() { return wmark === "qir" ? projects.find((x) => x.qiraat) : wmark === "gharib" ? gharibBook() : null; }
 async function markQir(svg) {
   svg.querySelectorAll("g.word.qr").forEach((g) => g.classList.remove("qr"));
   svg.querySelectorAll(".qru").forEach((n) => n.remove());
@@ -6931,7 +6979,7 @@ function tour(key, steps, again) {
 const SET_TOURS = {
   bar: [["#tb-view", "شكل الشريط العلوي كما سيظهر لك، يتغيّر مع كل تعديل."], ["#tb-on", "اسحب الزر من النقاط الست، أو حرّكه بالسهمين، لتغيّر ترتيبه. وأوقف مفتاحه لتخفيه."], ["#tb-off", "ما أخفيته يبقى هنا: تفتحه بزر «افتح»، أو تعيده إلى الشريط بمفتاحه."]],
   mushaf: [[".opt:has(#seg-view)", "طريقة عرض المصحف: مطابق للمطبوع صفحةً صفحة، أو نص تكبّره وتصغّره، أو آية وتحتها ما تختاره من التفاسير."], [".opt:has(#seg-touch)", "ما يفتحه اللمس في الصفحة: الآية كلها، أو الكلمة وحدها."], [".opt:has(#set-awake)", "إبقاء الشاشة مضاءة ما دام المصحف أمامك."], ["#tour-app", "تعيد من هنا عرض تلميحات التطبيق كلها، أو تلميحات التسميع."], [".opt:has(#seg-dock)", "«صفحة وصفحة»: حين تظهر صفحتان على الحاسب أو الجهاز اللوحي، يظهر محتوى الآية مكان الصفحة المقابلة، وتبقى الصفحة التي تقرأ فيها ظاهرة. واختر «نافذة منبثقة» لتعود النافذة فوق الصفحتين.", 2], ["#wtapon-row", "اللمسة السريعة على الكلمة: شغّلها لتُظهر نافذة صغيرة بمحتوى الكلمة، واختر تحتها ما يظهر فيها: المعنى أو الإعراب أو الصرف أو أكثر من واحد. والضغط المطوّل يفتح نافذة الكلمة كاملة.", 4], ["#book-row", "شكل الكتاب: تغمق الصفحة نحو الكعب كالكتاب المفتوح. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان، وتقلّب الورقة بإصبعك أو بالأسهم فتدور حول الكعب كورقة حقيقية.", 3], ["#set-mushaf .opt-i", "كل إعداد يظهر باسمه ومفتاحه فقط. اضغط «i» بجانب الاسم لتقرأ شرحه، والمفتاح الذي يُشغَّل ويُطفأ مربّع يكتب لك «مفعّل» أو «موقوف»، اضغطه في أي موضع منه.", 5]],
-  look: [[".opt:has(#seg-theme)", "المظهر: نهاري أو ليلي، أو تلقائي بحسب جهازك."], [".opt:has(#seg-wmark)", "تمييز الكلمات في الصفحة: الغريب أو المتشابهات أو القراءات أو التجويد، واحد منها في كل مرة، أو «بلا»."], [".opt:has(#set-topics)", "التفصيل الموضوعي: يظلّل الآيات التي تتناول موضوعًا واحدًا. يلغي تمييز الكلمات ما دام ظاهرًا."], [".opt:has(#set-nhl)", "تمييز ما كتبت عليه تعليقًا في صفحة المصحف."], [".opt:has(#set-waqf)", "مرشد: مرشد الوقف والابتداء من وقوف المصحف المعلّم للشيخ الحصري. يظلّل جمل الآية بلونين بالتناوب بين مواضع وقفه، والغامق موضع إعادة: تقف على آخره، ثم تعود إلى أوله وتكمل حتى ينتهي اللون. وهو لمن يقرأ بعينه، فيختفي ما دامت تلاوة تُسمَع.", 2], [".opt:has(#set-topics)", "التفصيل الموضوعي ومرشد الوقف والابتداء يعملان معًا: إذا شغّلتهما صار كل موضوع خطًّا ملوّنًا تحت كلماته، ويبقى تظليل المرشد ظاهرًا.", 3]],
+  look: [[".opt:has(#seg-theme)", "المظهر: نهاري أو ليلي، أو تلقائي بحسب جهازك."], ["#wmark-card", "التمييز في صفحة المصحف: الغريب أو المتشابهات أو القراءات أو التجويد. يعمل واحد في كل مرة، وإذا أوقفته بقيت الصفحة بلا تلوين."], [".opt:has(#set-topics)", "التفصيل الموضوعي: يظلّل الآيات التي تتناول موضوعًا واحدًا. يلغي تمييز الكلمات ما دام ظاهرًا."], [".opt:has(#set-nhl)", "تمييز ما كتبت عليه تعليقًا في صفحة المصحف."], [".opt:has(#set-waqf)", "مرشد: مرشد الوقف والابتداء من وقوف المصحف المعلّم للشيخ الحصري. يظلّل جمل الآية بلونين بالتناوب بين مواضع وقفه، والغامق موضع إعادة: تقف على آخره، ثم تعود إلى أوله وتكمل حتى ينتهي اللون. وهو لمن يقرأ بعينه، فيختفي ما دامت تلاوة تُسمَع.", 2], [".opt:has(#set-topics)", "التفصيل الموضوعي ومرشد الوقف والابتداء يعملان معًا: إذا شغّلتهما صار كل موضوع خطًّا ملوّنًا تحت كلماته، ويبقى تظليل المرشد ظاهرًا.", 3]],
   recite: [[".opt:has(#set-tshide)", "إخفاء الكلمات في التسميع حتى تقرأها، لتختبر حفظك."], [".opt:has(#set-tshint)", "إذا توقفت أو أخطأت يظهر لك أول الكلمة التالية لحظة ثم يختفي."], [".opt:has(#set-tsfb)", "بعد كل آية يبيّن المواضع التي تحتاج مراجعة."], [".opt:has(#set-tsrec)", "يحفظ تسجيلًا لجلساتك على جهازك تسمعه لاحقًا. هذا التسجيل يبقى عندك (وفي Drive إن اخترت ذلك)، ولا علاقة له بالتصدّق بالتلاوة.", 2], ["#ql-share", "التصدّق بتلاوتك: بعد أن تنهي قراءة قد تسألك مكتبة Quran Lab، ثلاث مرات على الأكثر، هل تهب تسجيل تلاوتك لتحسين نماذج التسميع المفتوحة. هي وقفٌ لا يُباع، ولا يُرسل شيء قبل موافقتك، والقرار لك وحدك، ولك أن تقول «ليس الآن». ومن هنا تغيّر اختيارك متى شئت، وترى ما شاركته، وتحذفه.", 2], [".opt:has(#set-tsstrict)", "التسميع الصارم: لا تتقدّم المتابعة ولا تظهر كلمة حتى تقرأها؛ إن تجاوزت كلمة ولو واحدة بقي موضعك عندها ونبّهك لترجع إليها.", 3]],
   content: [["#set-sub", "اختر نوع المحتوى: المختصر، أو ما يظهر عند لمس الكلمة أو الآية أو رقم الصفحة أو ترويسة السورة، أو «دون اتصال» لتنزيل المحتوى."], ["#set-projects", "فعّل أو أوقف كل مشروع؛ ما توقفه لا يظهر في النافذة."]],
   mine: [["#set-author", "اسمك الذي يظهر توقيعًا على تعليقاتك حين تشاركها."], ["#dr-link", "اربط حسابك في Google Drive لتُحفظ علاماتك وتعليقاتك ونشاطك، وتتزامن بين أجهزتك."], ["#mine-save", "أو احفظ نسخة احتياطية في ملف على جهازك، واسترجعها متى شئت."]],
@@ -6956,7 +7004,7 @@ const TAB_HELP = {
   tafsir: "التفسير: سبعة تفاسير للآية من الأحدث إلى الأقدم: المختصر، والميسر، والوجيز، والسعدي، وابن كثير، والبغوي، والطبري. اختر منها من تحت التبويب، ويبقى اختيارك للمرة القادمة. ولغة المختصر تُختار من الإعدادات ← المحتوى.",
   lugha: "اللغة: معاني الكلمات والغريب والإعراب والصرف، تختار بينها من تحت التبويب. تظهر كلمات الآية صفًّا صفًّا، فاضغط كلمة لتُضاء في نص الآية.",
   tajweed: "التجويد: أحكام التجويد في كلمات هذه الآية، من مصدرين تختار بينهما من تحت التبويب: «المفصّل في تجويد كلام الله المنزل» بشرح كل كلمة، والأرقام فيه هوامش للتعريفات والتنبيهات تضغطها لتراها، و«أحكام التجويد في كلمات العزيز الحميد».",
-  "tajweed-colors": "ألوان التجويد: أحكام التجويد في هذه الآية، كل حكم بلونه في صفحة المصحف واسمه. شغّل التلوين واختر الأحكام من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات» ← «التجويد».",
+  "tajweed-colors": "ألوان التجويد: أحكام التجويد في هذه الآية، كل حكم بلونه في صفحة المصحف واسمه. شغّل التلوين واختر الأحكام من الإعدادات ← المظهر والتلوين ← «التجويد».",
   "tajweed-colors-word": "ألوان التجويد: أحكام التجويد في هذه الكلمة، كل حكم بلونه في صفحة المصحف واسمه.",
   "surah-intro": "مقدمة السورة من موسوعة التفسير في موقع الدرر السنية: أسماء السورة، وفضائلها وخصائصها إن وردت فيها، والمكي والمدني، ومقاصدها، وموضوعاتها. تختار بينها من الأزرار تحت التبويب، والأرقام في النص حواشٍ تضغطها لتراها.",
   mutashabihat: "المتشابهات: عبارات من هذه الآية تتكرر بلفظ قريب في مواضع أخرى من القرآن، مع تلك المواضع والفرق بينها، لينتبه الحافظ لما قد يخلط بينه.",
@@ -7370,6 +7418,10 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 59, d: "٢٨ ديسمبر ٢٠٢٦", items: [
+    ["غريب القرآن من المختصر", "صار في مبين كتاب ثانٍ في الغريب من «المختصر في تفسير القرآن الكريم»: كلماته أقل ومعانيها قصيرة. اختر الكتاب الذي تُميَّز كلماته في المصحف من الإعدادات ← المحتوى ← «الآية». وفي نافذة الآية تجد الكتابين في تبويب «الغريب»."],
+    ["التمييز في صفحة المصحف", "صارت خيارات التمييز أربعة مفاتيح واضحة في الإعدادات ← المظهر والتلوين: الغريب والمتشابهات والقراءات والتجويد. إذا شغّلت واحدًا توقّف غيره، وإذا أوقفته بقيت الصفحة بلا تلوين."],
+  ] },
   { n: 58, d: "٢٨ ديسمبر ٢٠٢٦", items: [
     ["المصحف والبحث بلا إنترنت", "صار البحث في المصحف وفهارسه محفوظًا على جهازك من أول فتح للتطبيق، فيعمل بلا إنترنت. وإن كان مبين مثبَّتًا على جهازك فصفحات المصحف كلها تُحفظ وحدها أيضًا (نحو ١٨٠ م.ب)، وإن كنت على باقة بيانات الجوال وعرف المتصفح ذلك سألك أولًا. وتستطيع إيقافها أو حذفها من الإعدادات ← المحتوى ← «دون اتصال»."],
   ] },
@@ -7412,7 +7464,7 @@ const NEWS = [
     ["لون المدود", "الحرف الذي فيه مد متصل أو منفصل أو لازم أو عارض للسكون صار يأخذ لون مدّه هذا في «ألوان مبين»، وكان يأخذ لون المد الطبيعي."],
   ] },
   { n: 45, d: "٢٤ ديسمبر ٢٠٢٦", items: [
-    ["طرق تلوين التجويد", "صار لتلوين التجويد في صفحة المصحف أكثر من طريقة: «ألوان مبين» التي تختار أحكامها أنت، أو ألوان مصحف مطبوع معروف كمصحف التجويد لدار المعرفة، ومعها دليل ألوانه بأسمائها. اخترها من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات» ← «التجويد» ← «طريقة تلوين التجويد». والطرق من إعداد موقع quran.ws."],
+    ["طرق تلوين التجويد", "صار لتلوين التجويد في صفحة المصحف أكثر من طريقة: «ألوان مبين» التي تختار أحكامها أنت، أو ألوان مصحف مطبوع معروف كمصحف التجويد لدار المعرفة، ومعها دليل ألوانه بأسمائها. اخترها من الإعدادات ← المظهر والتلوين ← «التجويد» ← «طريقة تلوين التجويد». والطرق من إعداد موقع quran.ws."],
     ["زر «علاماتي»", "زر جديد في الشريط العلوي يفتح علاماتك مباشرة: علامة الصفحة وعلامات الحفظ والقراءة والمراجعة، وتنتقل إلى أيٍّ منها بضغطة. وفي «مساحتي» ← «نظرة عامة» زر إكمال لكل علامة."],
     ["الجهاز اللوحي", "إذا أمسكت الجهاز اللوحي طوليًا ملأت الصفحة الواحدة الشاشة كما في الجوال، وإذا أدرته أفقيًا ظهرت الصفحتان."],
   ] },
@@ -7436,7 +7488,7 @@ const NEWS = [
     ["الحفظ بالتناوب مع الشيخ", "في نافذة الحفظ ← «الترديد» ← «الطريقة» اختر «بالتناوب: أستمع ثم أقرأ والتطبيق يسمعني». يتلو الشيخ المقطع، ثم يسمعك التطبيق بنموذج قرآن لاب على جهازك وأنت تردّده، فإذا أتممته وسكتّ أكمل الشيخ. ويبقى زر «التالي» متاحًا متى شئت. لا يحكم على قراءتك في هذا الوضع؛ للمراجعة استعمل التسميع."],
   ] },
   { n: 38, d: "١٥ ديسمبر ٢٠٢٦", items: [
-    ["تلوين أحكام التجويد في صفحة المصحف", "تتلوّن حروف الأحكام نفسها في صفحة المصحف المطبوع، ولا يتغيّر شيء في رسمها. شغّله من الإعدادات ← المظهر والتلوين ← «تمييز الكلمات» ← «التجويد»، واختر تحته الأحكام الملوّنة، أو حكمًا واحدًا لتتدرّب عليه. وأسماء الألوان في نافذة الآية ← تبويب «التجويد» ← «ألوان التجويد»."],
+    ["تلوين أحكام التجويد في صفحة المصحف", "تتلوّن حروف الأحكام نفسها في صفحة المصحف المطبوع، ولا يتغيّر شيء في رسمها. شغّله من الإعدادات ← المظهر والتلوين ← «التجويد»، واختر تحته الأحكام الملوّنة، أو حكمًا واحدًا لتتدرّب عليه. وأسماء الألوان في نافذة الآية ← تبويب «التجويد» ← «ألوان التجويد»."],
   ] },
   { n: 37, d: "١٥ ديسمبر ٢٠٢٦", items: [
     ["اسم القارئ في المشغّل", "يظهر اسم القارئ في شريط الاستماع أسفل الصفحة. اضغط عليه لتختار قارئًا آخر، فتستمر التلاوة بصوته من الآية التي تسمعها، دون فتح إعدادات الاستماع."],
@@ -8547,9 +8599,7 @@ function paintSettings() {
   $("#set-nhl").checked = noteHl;
   $("#set-tshide").checked = tsHide; $("#set-tsmark").checked = tsNoMark; $("#set-tsstrict").checked = tsStrict; $("#set-ruku").checked = showRuku;
   { const ok = "wakeLock" in navigator || IOS_WAKE; $("#set-awake").checked = awake && ok; $("#set-awake").disabled = !ok; $("#awake-note").textContent = ok ? "لا تنطفئ الشاشة ما دام التطبيق ظاهرًا أمامك. قد يزيد استهلاك البطارية." : "متصفحك لا يدعم هذه الخاصية."; }
-  $("#set-waqf").checked = showWaqf; $("#opt-waqf").hidden = WAQF_HIDDEN && !WQ_PREVIEW; $("#set-topics").checked = showTopics; $("#set-ayat").checked = showAyat; press("seg-wmark", wmark);
-  const wsv = wmarkService(), offNote = wsv && hidden.has(wsv.id) ? ` لكن خدمة «${wsv.name}» مطفأة في تبويب «المحتوى»، فلا يظهر تلوينها ولا محتواها: اضغط «${{ qir: "القراءات", gharib: "الغريب" }[wmark]}» هنا مرة أخرى لتشغيلها.` : "";
-  $("#wmark-help").textContent = { "": "لا تُميَّز كلمات.", gharib: "كلمات الغريب بالأحمر.", mut: "العبارات المتشابهة بالأزرق؛ ولمسها يعرض مواضعها الأخرى.", qir: "كلمات الخلاف بين القراءات بالبنفسجي؛ ولمسها يعرض أوجه الخلاف.", tj: "حروف أحكام التجويد بألوانها، والحرف وحده يتلوّن ولا يتغيّر شيء في رسم الصفحة. وأسماء الألوان في نافذة الآية ← تبويب «التجويد»." }[wmark] + offNote;
+  $("#set-waqf").checked = showWaqf; $("#opt-waqf").hidden = WAQF_HIDDEN && !WQ_PREVIEW; $("#set-topics").checked = showTopics; $("#set-ayat").checked = showAyat; paintWmark();
   $("#opt-tjscheme").hidden = wmark !== "tj"; $("#opt-tjrules").hidden = wmark !== "tj" || !!tjScheme; if (wmark === "tj") { tjPaintScheme(); if (!tjScheme) tjPaintTree(); }
   document.querySelectorAll("#set-tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === setSec));
   { const t = $("#set-tabs"), b = t.querySelector(`button[data-v="${setSec}"]`); if (b && t.scrollWidth > t.clientWidth) { const tr = t.getBoundingClientRect(), br = b.getBoundingClientRect(); if (br.left < tr.left || br.right > tr.right) t.scrollLeft += br.left < tr.left ? br.left - tr.left - 12 : br.right - tr.right + 12; } }   // on a phone the tab bar scrolls: keep the chosen tab in view
@@ -8579,7 +8629,9 @@ function paintSettings() {
     if (!list.length) { box.append(para("لا توجد مشروعات لهذا المستوى.")); return; }
     // One switch per project; a project offered in several languages gets a single switch for all of them.
     const units = [];
-    list.forEach((p) => { if (!p.lang) { units.push({ key: p.id, name: p.name + (p.file || p.player || p.topics || p.surah || p.notes || p.act || p.mut ? "" : " (لم يُربط بعد)"), items: [p] }); return; }
+    list.forEach((p) => {
+      if (p.marksWords && p.file) { let u = units.find((x) => x.books); if (!u) units.unshift(u = { key: "gharib", name: "الغريب", items: [], books: true }); u.items.push(p); return; }
+      if (!p.lang) { units.push({ key: p.id, name: p.name + (p.file || p.player || p.tj || p.topics || p.surah || p.notes || p.act || p.mut ? "" : " (لم يُربط بعد)"), items: [p] }); return; }
       let u = units.find((x) => x.key === "g-" + p.group); if (!u) units.push(u = { key: "g-" + p.group, name: "", items: [] }); u.items.push(p); u.name = `${p.groupName} (${ar(u.items.length)} لغة)`; });
     if (fam) units.forEach((u) => { const p = u.items[0]; u.name = { mokhtasar: "تفسير المختصر", objectives: "مقاصد السور" }[p.group] || "فوائد الصفحات"; u.name += " · في نافذة " + LEVELS[p.level]; });
     units.forEach((u) => {
@@ -8594,9 +8646,19 @@ function paintSettings() {
       });
       const foot = document.createElement("span"); foot.className = "tile-foot"; foot.append(swWord(), input);
       label.append(foot, u.name);
+      if (u.books) { box.append(gharibPick(u.items, label)); return; }
       box.append(label);
     });
   });
+}
+// «المحتوى» ← «الآية»: the books of rare words in one card: its switch, and which of them marks the page.
+function gharibPick(books, head) {
+  const el = document.createElement("div"), mine = gharibBook(); el.id = "gh-books"; el.append(head);
+  const list = document.createElement("div"); list.setAttribute("role", "radiogroup"); list.setAttribute("aria-label", "الكتاب الذي تُميَّز كلماته في المصحف");
+  books.forEach((p) => { const lb = document.createElement("label"), r = document.createElement("input"), t = document.createElement("span"), sm = document.createElement("small"), em = document.createElement("em"); lb.className = "gb"; r.type = "radio"; r.name = "gharibbook"; r.value = p.id; r.checked = p === mine; sm.textContent = p.by || ""; em.textContent = "المختار ✓"; em.setAttribute("aria-hidden", "true"); t.append(p.book || p.name, sm); lb.append(r, t, em);
+    r.addEventListener("change", () => { store.set("gharibbook", p.id); remarkGharib(); paintWmark(); if (view === "tafsir") render(); }); list.append(lb); });
+  el.append(para("اختر الكتاب الذي تُميَّز كلماته في المصحف. وهو الذي يظهر أولًا في نافذة الآية، وبقية الكتب تحته."), list);
+  return el;
 }
 $("#seg-view").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; view = b.dataset.v; store.set("view", view); paintSettings(); render(); });
 const setZoom = (z) => { zoom = Math.max(1.2, Math.min(3, Math.round(z * 5) / 5)); store.set("zoom", String(zoom)); paintSettings(); render(); };
@@ -8617,26 +8679,35 @@ $("#seg-tpi").addEventListener("click", (e) => { const b = e.target.closest("but
 $("#set-waqf").addEventListener("change", (e) => { showWaqf = e.target.checked; store.set("waqf", showWaqf ? "1" : "0"); remarkWaqf(); if (showTopics) spread.querySelectorAll(".page[data-page] .art svg").forEach(markTopics); });   // (the subjects change from shading to lines and back)
 $("#set-topics").addEventListener("change", (e) => {
   showTopics = e.target.checked; store.set("topics", showTopics ? "1" : "0"); spread.querySelectorAll(".page[data-page] .art svg").forEach(markTopics);
-  if (showTopics && wmark) $('#seg-wmark button[data-v=""]').click();   // subject shading takes the page: word marking steps aside
+  if (showTopics && wmark) setWmark("");   // subject shading takes the page: word marking steps aside
 });
 // Ruku places and coloured words are not shown together: turning one on turns the other off.
 function setRuku(on) { showRuku = on; store.set("ruku", on ? "1" : "0"); spread.querySelectorAll(".page[data-page] .art svg").forEach(rukuPaint); }
 $("#set-nhl").addEventListener("change", (e) => { noteHl = e.target.checked; store.set("nhl", noteHl ? "1" : "0"); paintNoted(); });
 $("#set-ruku").addEventListener("change", (e) => {
   setRuku(e.target.checked);
-  if (showRuku) { if (wmark) $('#seg-wmark button[data-v=""]').click(); toast("مواضع الركوع تظهر حرف «ع» أزرق فوق رأس الآية التي ينتهي عندها الركوع (التي تركع عندها)."); }
+  if (showRuku) { if (wmark) setWmark(""); toast("مواضع الركوع تظهر حرف «ع» أزرق فوق رأس الآية التي ينتهي عندها الركوع (التي تركع عندها)."); }
   paintSettings();
 });
-$("#seg-wmark").addEventListener("click", (e) => {
-  const b = e.target.closest("button[data-v]"); if (!b) return;
-  wmark = b.dataset.v; store.set("wmark", wmark);
+function setWmark(v) {   // one kind of marking at a time, or none
+  wmark = v; store.set("wmark", wmark);
   if (wmark && showRuku) setRuku(false);
   // choosing a kind of word to colour is wanting its service: one switched off in «المحتوى» is switched on again (Ahmad, 21 Dec:
   // the readings were chosen here while their service was off, and neither their colour nor their text showed, with no word why)
-  const sp = wmarkService(); if (sp && hidden.has(sp.id)) { hidden.delete(sp.id); store.set("hidden", JSON.stringify([...hidden])); }
+  const sp = wmarkService(); if (sp && hidden.has(sp.id)) { (sp.marksWords ? gharibBooks() : [sp]).forEach((p) => hidden.delete(p.id)); store.set("hidden", JSON.stringify([...hidden])); }
   showGharib = wmark === "gharib"; showMut = wmark === "mut"; showQir = wmark === "qir";
   remarkGharib(); remarkMut(); remarkQir(); remarkTajweed(); paintSettings();
-});
+}
+function paintWmark() {
+  const sv = wmarkService(), off = sv && hidden.has(sv.id);   // its service was switched off in «المحتوى»: nothing is marked, so its switch says so, and turning it on brings the service back
+  document.querySelectorAll("#wmark-card .wm-r").forEach((r) => { const on = r.dataset.v === wmark && !off; r.classList.toggle("on", on); r.querySelector(".wm-h input").checked = on; });
+  const bk = gharibBook(); $("#wm-bookn").textContent = bk ? bk.book || bk.name : "";
+}
+$("#wmark-card").addEventListener("change", (e) => { const x = e.target.closest(".wm-h input"); if (x) setWmark(x.checked ? x.dataset.v : ""); });
+$("#wmark-card").addEventListener("click", (e) => { const h = e.target.closest(".wm-h"); if (h && !e.target.closest("input, label")) h.querySelector("input").click(); });
+$("#wm-book").addEventListener("click", () => { setSec = "content"; setTab = "ayah"; paintSettings(); const b = $("#gh-books"); if (b) { b.scrollIntoView({ block: "nearest" }); (b.querySelector(".gb input:checked") || b.querySelector("input")).focus({ preventScroll: true }); } });
+function tjOpen(on) { $("#tj-open").setAttribute("aria-expanded", String(on)); $("#tj-tree").hidden = !on; $("#opt-tjrules .tj-quick").hidden = !on; }
+$("#tj-open").addEventListener("click", () => tjOpen($("#tj-tree").hidden));
 
 // The settings: the way of colouring (Mobin's own, or a printed mushaf's), and under a mushaf its legend as it prints it.
 async function tjPaintScheme() {
@@ -8682,6 +8753,7 @@ async function tjPaintTree() {
           (h.length > 1 ? `<div data-of="${c.id}" hidden>${h.map((x) => `<div class="hk"><label><input type="checkbox" data-h="${x.id}">${tjEsc(x.name)}</label></div>`).join("")}</div>` : ""); }).join("") + "</details>"; }).join("");
     tree.dataset.done = "1";
   }
+  { const n = m.hukums.filter((h) => sel[h.id]).length, def = tjDefault(m), same = m.hukums.every((h) => !sel[h.id] === !def[h.id]), t = !n ? "لا شيء" : n === m.hukums.length ? "كل الأحكام" : same ? "المقترح" : "اختيارك"; $("#tj-now").textContent = t; $("#tj-open").setAttribute("aria-label", "الأحكام الملوّنة: " + t); }
   const state = (ids) => { const k = ids.filter((id) => sel[id]).length; return k === 0 ? 0 : k === ids.length ? 2 : 1; };
   tree.querySelectorAll("[data-h]").forEach((x) => { x.checked = !!sel[x.dataset.h]; });
   tree.querySelectorAll("[data-c]").forEach((x) => { const s0 = state(hs(m.byCat[x.dataset.c]).map((h) => h.id)); x.checked = s0 === 2; x.indeterminate = s0 === 1; });
@@ -9040,6 +9112,7 @@ window.addEventListener("hashchange", () => { const n = +location.hash.replace("
     // The app is in Arabic: of the projects published in several languages only the Arabic one is offered, so no list of
     // languages shows that could be taken for the language of the app itself.
     projects = projects.filter((p) => !p.lang || p.lang === "ar"); store.set("lang", "ar");
+    { const l = gharibBooks(), off = l[0] && hidden.has(l[0].id); l.forEach((p) => { if (off) hidden.add(p.id); else hidden.delete(p.id); }); }   // the books of rare words are shown or hidden together: a new one follows the first
     // (my activity is no longer a tab of the content window: it lives in «مساحتي» and behind the recitation bar)
     Object.keys(LEVELS).forEach((l) => projects.push({ id: "my-notes-" + l, level: l, name: "تعليقاتي وتدبراتي", groupName: "تعليقاتي", kind: "شخصي", source: "خاص بك", notes: true, file: null }));
     getJSON("data/surah-site.json").then((j) => { surahSite = j; }).catch(() => {}); }
