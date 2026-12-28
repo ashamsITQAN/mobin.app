@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import 'edition.dart';
+import 'fanar.dart';
 import 'place.dart';
 import 'projects.dart';
 import 'tajweed.dart';
@@ -390,14 +391,7 @@ class SiteFiles {
   /// A file of the site as it is now, not kept (a page of the 1405 print: the page itself is kept, made into the app's own).
   Future<String> fetchNow(String path) => _fetch(site + path);
 
-  Future<String> _get(String url) async {
-    final req = await _client.getUrl(Uri.parse(url)), res = await req.close().timeout(const Duration(seconds: 20));
-    if (res.statusCode != 200) {
-      await res.drain<void>();
-      throw HttpException('${res.statusCode}', uri: Uri.parse(url));
-    }
-    return res.transform(utf8.decoder).join().timeout(const Duration(seconds: 40));
-  }
+  Future<String> _get(String url) => webText(_client, url);
 
   /// Kept whole or not at all: written beside its place first, then moved into it. Only what reads as JSON is kept.
   Future<void> _keep(File at, String text) async {

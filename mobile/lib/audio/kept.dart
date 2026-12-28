@@ -9,6 +9,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../data/fanar.dart';
+
 String _ar(Object n) => '$n'.replaceAllMapped(RegExp(r'\d'), (m) => '٠١٢٣٤٥٦٧٨٩'[int.parse(m[0]!)]);
 
 /// «سورة واحدة», «سورتان», «٧ سور», «١١٤ سورة» (the web app's offrN).
@@ -35,7 +37,7 @@ class FanarTrack {
     if (url is! String || url.isEmpty || n is! num) return null;
     return FanarTrack(
       surah: n.toInt(),
-      url: url,
+      url: fanarBare(url),
       size: (r['size_bytes'] as num?)?.toInt() ?? 0,
       sha: '${r['sha256'] ?? ''}',
       duration: (r['duration_ms'] as num?)?.toInt() ?? 0,
@@ -314,17 +316,10 @@ class KeptRecitations extends ChangeNotifier {
 
   static final _web = HttpClient()..connectionTimeout = const Duration(seconds: 12);
 
-  static Future<String> _getText(String url) async {
-    final req = await _web.getUrl(Uri.parse(url)), res = await req.close().timeout(const Duration(seconds: 20));
-    if (res.statusCode != 200) {
-      await res.drain<void>();
-      throw HttpException('${res.statusCode}', uri: Uri.parse(url));
-    }
-    return res.transform(utf8.decoder).join().timeout(const Duration(seconds: 40));
-  }
+  static Future<String> _getText(String url) => webText(_web, url);
 
   static Future<({int status, Stream<List<int>> body})> _getSound(String url, int from) async {
-    final req = await _web.getUrl(Uri.parse(url));
+    final req = await _web.getUrl(Uri.parse(fanarSound(url)));
     if (from > 0) req.headers.set(HttpHeaders.rangeHeader, 'bytes=$from-');
     final res = await req.close().timeout(const Duration(seconds: 20));
     // (a connection that goes quiet is given up, so the reader can ask again)

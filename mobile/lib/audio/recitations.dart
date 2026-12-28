@@ -5,6 +5,7 @@
 import 'dart:convert';
 
 import '../data/content.dart';
+import '../data/fanar.dart';
 import '../data/store.dart';
 import 'kept.dart';
 
@@ -291,8 +292,9 @@ class Recitations {
           if (have == null) throw StateError('no track');
           return mine();
         }
+        url = fanarBare(url);
         final sha = '${t['sha256'] ?? ''}', same = have != null && have.$2.url == url && (have.$2.sha.isEmpty || sha.isEmpty || have.$2.sha == sha);
-        if (same) url = Uri.file(have.$1.path).toString();
+        url = same ? Uri.file(have.$1.path).toString() : fanarSound(url);
         final dur = (t['duration_ms'] as num?)?.toInt() ?? 0, timings = t['ayahs_timings'];
         if (timings is! List || timings.isEmpty) {
           final f = await fine(reciter, surah);
