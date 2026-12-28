@@ -577,13 +577,13 @@ body.fit:not(.ts-on):not(:has(#player:not([hidden]))) #dock{bottom:calc(46px + e
 .bar .dockb svg{width:30px;height:30px;flex:none}   /* larger symbols in the same buttons (Ahmad) */
 .bar :is(.btn.ico:not(.findp):not(#sync-chip),.dockb):not([hidden]){width:46px;height:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}   /* one square size for every tool of the bar */
 @media (max-width:366px){.bar :is(.btn.ico:not(.findp):not(#sync-chip),.dockb):not([hidden]){width:40px;height:38px}}
-.bar #marks-go span{display:none}
+.bar :is(#marks-go,#lis-go) span{display:none}
 .bar .btn.findp{height:42px}
 @media (min-width:701px){.bar .btn.findp{flex:none;width:128px}}   /* a computer: the box gave one square and its gap to the index beside it (Ahmad, Dec 2026) */   /* the search box stands as tall as the tools beside it */
 .bar #sync-chip:not([hidden]){height:42px;padding:0 10px;flex:none}   /* the sync tool keeps its word beside the symbol on a wide screen */
 @media (max-width:620px){.bar #sync-chip:not([hidden]){width:46px;padding:0;justify-content:center}}@media (max-width:366px){.bar #sync-chip:not([hidden]){width:40px;height:38px}}   /* where the word is hidden, a square like the rest */
-/* a phone: the squares give a little before any is pushed off the left edge; and while the sync tool shows (eight tools, not seven) the sides and gaps close up (Ahmad's S23 Ultra, 24 Dec 2026) */
-@media (max-width:480px){.bar :is(.btn.ico:not(.findp),#sync-chip,.dockb):not([hidden]){flex:0 1 auto !important;min-width:0}body>.bar:has(#sync-chip:not([hidden])){padding-inline:8px;gap:4px}}
+/* a phone: the squares give a little before any is pushed off the left edge; and the sides and gaps close up, for eight tools and the sync tool beside them (Ahmad's S23 Ultra, 24 Dec 2026) */
+@media (max-width:480px){.bar :is(.btn.ico:not(.findp),#sync-chip,.dockb):not([hidden]){flex:0 1 auto !important;min-width:0}body>.bar{padding-inline:8px;gap:4px}}
 @media (max-width:366px){.bar .dockb svg{width:26px;height:26px}}
 /* «إعدادات الشريط العلوي» (Ahmad, 27 Dec 2026): a tool the reader took off the bar; on a phone the search may be one of its squares */
 .bar .bar-off{display:none !important}
@@ -935,6 +935,18 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #lisbox .sh-body{overflow:auto;padding-top:4px}
 #lisbox .lis-ttl{display:flex;align-items:center;gap:8px;color:var(--accent)}#lisbox .lis-ttl svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #lisbox .proj.solo{padding:4px 0}
+#lisnow{width:min(460px,calc(100% - 24px))}#lisnow .sh-body{overflow:auto;padding-top:0;gap:0}
+#lisnow .lis-ttl{display:flex;align-items:center;gap:8px;color:var(--accent)}#lisnow .lis-ttl svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ln-lab{display:block;margin:10px 0 5px;font-size:14px;font-weight:600}
+#ln-surah{width:100%;min-height:46px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:16px;font-weight:600}
+#lisnow .ln-row{margin:12px 0 0;padding:10px 12px}#ln-say:empty{display:none}
+.ln-step{display:inline-flex;align-items:center;gap:6px;flex:none}.ln-step .btn{width:42px;height:42px;padding:0;font-size:22px;line-height:1;border-radius:10px}
+#ln-times{width:50px;height:42px;text-align:center;font:inherit;font-size:19px;font-weight:600;border:1.5px solid var(--accent);border-radius:10px;background:var(--panel);color:var(--ink)}
+.ln-step .btn[aria-disabled="true"]{opacity:.4}
+.ln-sum{margin:12px 2px 4px;font-size:14px;line-height:1.7;color:var(--muted);min-height:3.4em}
+.ln-foot{flex:none;padding:10px 16px 14px;border-top:1px solid var(--line)}
+#ln-play{width:100%;min-height:50px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:18px;font-weight:700;border-radius:12px}#ln-play svg{width:24px;height:24px;fill:currentColor}
+@media (max-height:520px){.ln-foot{padding-block:8px}#ln-play{min-height:42px}#lisnow .ln-row{margin-top:8px}.ln-sum{min-height:0}}
 .lis-grp{display:inline-flex;gap:4px;flex:none;align-items:flex-start}.lis-grp[hidden]{display:none}
 .sh-lisset{display:inline-grid;place-items:center;width:32px;height:32px;margin-bottom:10px;padding:0;border:1.5px solid var(--accent);border-radius:8px;background:none;color:var(--accent);cursor:pointer}.sh-lisset[hidden]{display:none}
 .sh-lisset svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
@@ -1228,6 +1240,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
   <button type="button" id="bar-idx" class="btn ico" aria-label="الفهرس" title="الفهرس"><svg viewBox="0.69 0.64 22.73 22.73" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h11"/><circle cx="19.5" cy="6" r=".6"/><circle cx="19.5" cy="12" r=".6"/><circle cx="19.5" cy="18" r=".6"/></svg></button>
   <button type="button" id="full-open" class="btn ico" aria-label="ملء الشاشة" title="ملء الشاشة"><svg viewBox="0.71 0.71 22.59 22.59" aria-hidden="true"><path class="fo-in" d="M4 9.5V4h5.5M20 9.5V4h-5.5M4 14.5V20h5.5M20 14.5V20h-5.5"/><path class="fo-out" d="M9.5 4v5.5H4M14.5 4v5.5H20M9.5 20v-5.5H4M14.5 20v-5.5H20"/></svg></button>
   <button type="button" id="find-open" class="btn ico findp" aria-label="البحث والتنقل" title="البحث، والتنقل بين الصفحات والسور"><svg viewBox="0.5 0.5 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span>بحث وتنقّل</span></button>
+  <button type="button" id="lis-go" class="btn ico" aria-label="استماع" title="استماع: اختر القارئ والسورة وشغّل التلاوة"><svg viewBox="0.6 0.6 22.8 22.8" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg><span>استماع</span></button>
   <button type="button" id="marks-go" class="btn ico" aria-label="علاماتي" title="علاماتي: علامة الصفحة وعلامات الحفظ والقراءة والمراجعة"><svg viewBox="1 1 22 22" aria-hidden="true"><path d="M5.5 7.5h9.5v13.5l-4.75-3.6-4.75 3.6z"/><path d="M9 4h9.5v13.5"/></svg><span>علاماتي</span></button>
   <button type="button" id="theme-go" class="btn ico" aria-label="الوضع الليلي" title="التبديل بين الوضع الليلي والنهاري"><svg viewBox="1.43 0.83 21.74 21.74" aria-hidden="true"><path class="moon" d="M20 14.500A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></g></svg></button>
   <button type="button" id="set-open" class="btn ico" aria-label="الإعدادات" title="الإعدادات"><svg viewBox="-2.4 -2.4 28.8 28.8" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.900 2.900l-.1-.1a1.7 1.7 0 0 0-1.800-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.3l-.1.1a2 2 0 1 1-2.900-2.900l.1-.1a1.700 1.700 0 0 0 .3-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.800l-.1-.1a2 2 0 1 1 2.900-2.900l.1.1a1.700 1.700 0 0 0 1.800.3h.1a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.3l.1-.1a2 2 0 1 1 2.900 2.900l-.1.1a1.700 1.700 0 0 0-.3 1.800v.1a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z"/></svg></button>
@@ -1587,6 +1600,21 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
   </div>
   <div class="sh-body" id="lis-body"></div>
 </section>
+<section id="lisnow" class="modal" role="dialog" aria-label="الاستماع إلى التلاوات" aria-hidden="true">   <!-- from the top bar: a reciter, a surah, and play (Ahmad, 28 Dec 2026) -->
+  <div class="sh-top">
+    <div class="sh-title"><p class="big plain lis-ttl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg><span>الاستماع إلى التلاوات</span></p></div>
+    <button class="sh-close" id="ln-close" type="button" aria-label="إغلاق">×</button>
+  </div>
+  <div class="sh-body">
+    <label class="ln-lab" for="ln-reciter">القارئ</label><select id="ln-reciter"></select>
+    <label class="ln-lab" for="ln-surah">السورة</label><select id="ln-surah"></select>
+    <div class="pl-cont ln-row"><label class="tx" for="ln-times"><b>مرات السماع</b><small id="ln-say"></small></label>
+      <span class="ln-step"><button type="button" class="btn" id="ln-less" aria-label="أنقص مرة">−</button><input id="ln-times" type="text" inputmode="numeric" maxlength="2" autocomplete="off"><button type="button" class="btn" id="ln-more" aria-label="زد مرة">+</button></span></div>
+    <label class="pl-cont ln-row"><span class="tx"><b>السماع المستمر</b><small>إذا انتهت السورة بدأت التي بعدها، حتى آخر المصحف.</small></span><span class="tile-st" aria-hidden="true"></span><input type="checkbox" class="sw" id="ln-next" aria-label="السماع المستمر"></label>
+    <p class="ln-sum" id="ln-sum" role="status"></p>
+  </div>
+  <div class="ln-foot"><button type="button" class="btn main" id="ln-play" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>تشغيل</span></button></div>
+</section>
 <section id="whoami" class="modal" role="dialog" aria-label="اسمك في التعليقات" aria-hidden="true">
   <div class="sh-top">
     <div class="sh-title"><p class="big plain">اسمك في تعليقاتك</p><p class="sub">يُوقَّع به ما تنشره أو تشاركه من تعليقاتك وتدبراتك</p></div>
@@ -1750,12 +1778,12 @@ let dockOn = false, dockTimer;   // the three tools that float on a phone (setDo
 // The three tools (my space, memorising, recitation) stand in the top bar everywhere. On a phone the search box leaves
 // the bar and becomes one floating button, "search and navigate", at the foot of the screen, near the thumb and the
 // keyboard, which opens the panel that rises from the foot (Ahmad, Nov 2026). On a tablet or a computer it stays in the bar.
-const phoneTools = matchMedia("(max-width:700px)"), tightBar = matchMedia("(max-width:347px)");   // seven tools of 40, six gaps of 6 and the sides of 16 need 348
+const phoneTools = matchMedia("(max-width:700px)"), tightBar = matchMedia("(max-width:351px)");   // eight tools give a little of their 40 down to 352; under it one of them floats
 // The bar is the reader's own (Ahmad, 27 Dec 2026): «إعدادات الشريط العلوي» chooses which tools stand in it and in what order.
 // A phone's bar and a wide screen's are two orders, each kept by itself on this device. On a phone the search floats unless it
 // is put in the bar, and full screen is a swipe, so it is no tool there; the settings may move but never leave.
-const BAR_DEF = { phone: ["bar-idx", "me-open", "hifz-open", "ts-go", "marks-go", "theme-go", "set-open"], wide: ["full-open", "me-open", "hifz-open", "ts-go", "bar-idx", "find-open", "marks-go", "theme-go", "set-open"] };
-const BAR_MAX = 7;   // what a phone's bar holds
+const BAR_DEF = { phone: ["bar-idx", "me-open", "hifz-open", "ts-go", "lis-go", "marks-go", "theme-go", "set-open"], wide: ["full-open", "me-open", "hifz-open", "ts-go", "lis-go", "bar-idx", "find-open", "marks-go", "theme-go", "set-open"] };
+const BAR_MAX = 8;   // what a phone's bar holds
 const lastFree = (l) => l.length - 1 - (l[l.length - 1] === "set-open");   // the last tool that may leave
 const barKind = () => phoneTools.matches ? "phone" : "wide";
 function barOrder(kind) {   // { on: the tools in the bar, in order; off: the rest }
@@ -1764,15 +1792,17 @@ function barOrder(kind) {   // { on: the tools in the bar, in order; off: the re
   const known = (l) => Array.isArray(l) ? [...new Set(l)].filter((i) => all.includes(i)) : [];
   if (!o || !Array.isArray(o.on)) return { on: [...def], off: all.filter((i) => !def.includes(i)) };
   let on = known(o.on), off = known(o.off).filter((i) => !on.includes(i));
+  // a tool the app got after this order was saved stands where the app puts it, while there is room («استماع», 28 Dec 2026)
+  def.forEach((i, k) => { if (on.includes(i) || off.includes(i) || (kind === "phone" && on.length >= BAR_MAX)) return; const at = on.indexOf(def[k - 1]); on.splice(at < 0 ? Math.max(0, lastFree(on) + 1) : at + 1, 0, i); });
   if (!on.includes("set-open")) { on.push("set-open"); off = off.filter((i) => i !== "set-open"); }
   if (kind === "phone") while (on.length > BAR_MAX) off.unshift(...on.splice(lastFree(on), 1));
-  all.forEach((i) => { if (!on.includes(i) && !off.includes(i)) off.push(i); });   // a tool added to the app later waits among those outside the bar
+  all.forEach((i) => { if (!on.includes(i) && !off.includes(i)) off.push(i); });   // what found no room waits among those outside the bar
   return { on, off };
 }
 function placeTools() {
   const el = (i) => document.getElementById(i), dock = el("dock"), bar = document.querySelector("header.bar"), phone = phoneTools.matches, { on, off } = barOrder(barKind());
   const shown = [...on], float = [];
-  // where seven tools do not fit, one floats above the search: "my marks", or the last before the settings (Ahmad, Dec 2026)
+  // where the tools do not all fit, one floats above the search: "my marks", or the last before the settings (Ahmad, Dec 2026)
   if (tightBar.matches && shown.length > BAR_MAX - 1) { const i = shown.includes("marks-go") ? shown.indexOf("marks-go") : lastFree(shown); float.push(...shown.splice(i, 1)); }
   if (phone && off.includes("find-open")) float.push("find-open");
   const out = off.filter((i) => !float.includes(i));
@@ -2938,7 +2968,7 @@ spread.addEventListener("pointerover", (e) => {
 });
 spread.addEventListener("pointerleave", () => hoverAyah(""));
 function open(c, lv) { gharibShow = ""; ctx = c; level = lv; show(settings, false); show(indexBox, false); show(sheet, true); paintSheet(); applySelection(); }
-function close() { found = []; ctx = null; show($("#lisbox"), false); show(sheet, false); show($("#news"), false); show($("#about"), false); show(settings, false); show(indexBox, false); show(hifzBox, false); show(reportBox, false); show(shareBox, false); show($("#activity"), false); show($("#fb"), false); show($("#tsguide"), false); show($("#hzguide"), false); applySelection(); }
+function close() { found = []; ctx = null; show($("#lisbox"), false); show($("#lisnow"), false); show(sheet, false); show($("#news"), false); show($("#about"), false); show(settings, false); show(indexBox, false); show(hifzBox, false); show(reportBox, false); show(shareBox, false); show($("#activity"), false); show($("#fb"), false); show($("#tsguide"), false); show($("#hzguide"), false); applySelection(); }
 veil.addEventListener("click", () => ($("#lisbox").classList.contains("open") ? show($("#lisbox"), false) : close()));
 /* The phone's back gesture (or button) closes what is open, a window or the search panel, instead of leaving the app
    (Ahmad). While something is open one extra step stands in the browser's history; the back gesture takes it, and that
@@ -4043,7 +4073,7 @@ async function startSession(c) {
   }
   for (let a = c.from; a <= c.to; a++) if (!t.at[a]) { toast("توقيت بعض هذه الآيات غير متوفر لهذا القارئ."); return; }
   let tk;
-  if (c.listen) { steps = [{ kind: "listen", a: c.from, b: c.to, st: ayahStart(t, c.surah, c.from), en: t.at[c.to][1], reps: 1, label: rangeLabel(c.from, c.to) }]; tk = listenSession(T, c, steps[0]); }
+  if (c.listen) { steps = [{ kind: "listen", a: c.from, b: c.to, st: ayahStart(t, c.surah, c.from), en: t.at[c.to][1], reps: 1, label: c.from === 1 && c.to === meta.surahs[c.surah].ayahs ? surahName(c.surah) : rangeLabel(c.from, c.to) }]; tk = listenSession(T, c, steps[0]); }
   else { const U = hzUnits(c, t, fine); tk = new T.Session(U.tk, tkOpts(c)); steps = tk.steps.map(U.step); }
   if (!steps.length) { toast("لا توجد خطوات في هذه الجلسة."); return; }
   S = { c, t, fine, steps, T, tk, ph: [], wd: "", i: 0, rep: 0, phase: "play", paused: false, gapLeft: 0, gapAll: 0, last: 0, now: 0 };
@@ -4074,7 +4104,7 @@ function act(a) {
       if (pl && !pl.done[c.wird.i]) { toast(listen ? "تمّ ورد السماع ✓" : "تمّ ورد الحفظ ✓ بارك الله في حفظك."); planMark(pl, c.wird.i, true); } else toast(listen ? "انتهت التلاوة." : "تمّت الجلسة. بارك الله في حفظك.");
       return;
     }
-    if (listen && whole && meta.surahs[c.surah + 1] && store.get("lnext", "0") === "1") { toast(`التالية: ${surahName(c.surah + 1)}`); startSession({ ...c, surah: c.surah + 1, from: 1, to: meta.surahs[c.surah + 1].ayahs, run: 1 }); return; }
+    if (listen && whole && meta.surahs[c.surah + 1] && (c.next ?? store.get("lnext", "0") === "1")) { toast(`التالية: ${surahName(c.surah + 1)}`); startSession({ ...c, surah: c.surah + 1, from: 1, to: meta.surahs[c.surah + 1].ayahs, run: 1 }); return; }
     toast(listen ? "انتهت التلاوة." : "تمّت الجلسة. بارك الله في حفظك."); return;
   }
   const lastOne = S.i === S.steps.length - 1 && S.rep === S.steps[S.i].reps - 1;   // the plan's very last hearing
@@ -4523,6 +4553,56 @@ async function lisGo() {
 $("#sh-listen").addEventListener("click", lisGo);
 $("#sh-lisset").addEventListener("click", openLis);
 $("#lis-close").addEventListener("click", () => show($("#lisbox"), false));
+
+/* «استماع» in the top bar (Ahmad, 28 Dec 2026: «زر في الشريط العلوي للاستماع للتلاوة لمن أراد أن يستمع مباشرة، تفتح له نافذة
+   يختار منها القارئ والسورة ومرات تكرار السماع والسماع المستمر ومن ثم تشغيل»): a whole surah, with no ayah to choose first. The
+   reciter is the one chosen everywhere else; the count and the going on are this window's own (lnow), so listening to one
+   ayah from its window keeps its own repeat. With both on, each surah is heard its times and then the next one. */
+const LN = { times: 1, next: false, token: null }, lnBox = $("#lisnow");
+try { const o = JSON.parse(store.get("lnow", "{}")); LN.times = timesOf(o.times || 1); LN.next = !!o.next; } catch (e) {}
+const timesWord = (n) => (n === 1 ? "مرة واحدة" : n === 2 ? "مرتين" : n <= 10 ? `${ar(n)} مرات` : `${ar(n)} مرة`);
+function lnSave() { store.set("lnow", JSON.stringify({ times: LN.times, next: LN.next })); }
+function lnPaint() {
+  $("#ln-times").value = ar(LN.times); $("#ln-next").checked = LN.next;
+  $("#ln-less").setAttribute("aria-disabled", String(LN.times <= 1)); $("#ln-more").setAttribute("aria-disabled", String(LN.times >= 99));
+  $("#ln-say").textContent = LN.next && LN.times > 1 ? "لكل سورة" : "";
+  lnSum();
+}
+async function lnSum() {   // what «تشغيل» will do, in words, with how long it takes once Fanar has said how long the surah is
+  const token = (LN.token = {}), su = +$("#ln-surah").value, id = $("#ln-reciter").value, out = $("#ln-sum"); if (!su || !id) return;
+  const next = LN.next && meta.surahs[su + 1], speed = +store.get("lspeed", "1");
+  const say = (ms) => `تُسمع ${surahName(su)} ${timesWord(LN.times)}${ms ? ` (${clock(ms)})` : ""}${next ? `، ثم ${surahName(su + 1)} وما بعدها${LN.times > 1 ? " كذلك" : ""}` : ""}.${speed !== 1 ? ` السرعة ${ar(String(speed).replace(".", "٫"))}×.` : ""}`;
+  out.textContent = say(0);
+  let t; try { t = await loadTrack(id, su); } catch (e) { return; }
+  if (LN.token === token && t.dur) out.textContent = say((t.dur * LN.times) / speed);
+}
+async function openLisNow() {
+  close(); show(lnBox, true); lnBox.querySelector(".sh-body").scrollTop = 0;
+  const su = $("#ln-surah"), sel = $("#ln-reciter"), go = $("#ln-play");
+  if (!su.options.length) su.replaceChildren(...Object.entries(meta.surahs).map(([n, s]) => new Option(`${ar(n)}. ${s.name}`, n)));
+  // the surah being listened to, or else the one on the page that is open
+  su.value = String(S && S.c.listen ? S.c.surah : Object.keys(meta.surahs).map(Number).filter((n) => meta.surahs[n].page <= cur).pop() || 1);
+  lnPaint();
+  let list;
+  try { list = await loadReciters(); } catch (e) { go.disabled = true; $("#ln-sum").textContent = "تعذّر الاتصال بفنار لجلب القرّاء. تحقق من الاتصال ثم أعد فتح النافذة."; return; }
+  if (!list.some((r) => r.id === hz.reciter)) { hz.reciter = list[0].id; saveHz(); }
+  sel.replaceChildren(...list.map((r) => new Option(recLabel(r), r.id))); sel.value = hz.reciter; recPicker(sel, list);
+  go.disabled = false; lnSum();
+}
+$("#lis-go").addEventListener("click", openLisNow);
+$("#ln-close").addEventListener("click", close);
+$("#ln-surah").addEventListener("change", lnSum);
+$("#ln-reciter").addEventListener("change", (e) => { hz.reciter = e.target.value; saveHz(); const o = F("reciter").querySelector(`option[value="${hz.reciter}"]`); if (o) F("reciter").value = hz.reciter; lnSum(); });
+const lnCount = (n) => { LN.times = Math.max(1, Math.min(99, n)); lnSave(); lnPaint(); };
+$("#ln-less").addEventListener("click", () => lnCount(LN.times - 1));
+$("#ln-more").addEventListener("click", () => lnCount(LN.times + 1));
+$("#ln-times").addEventListener("focus", (e) => e.target.select());
+$("#ln-times").addEventListener("change", (e) => lnCount(timesOf(e.target.value)));
+$("#ln-next").addEventListener("change", (e) => { LN.next = e.target.checked; lnSave(); lnPaint(); });
+$("#ln-play").addEventListener("click", () => {
+  const surah = +$("#ln-surah").value; if (FOL.on) folStop();   // one voice at a time: the microphone would hear the reciter
+  close(); startSession({ ...hz, surah, from: 1, to: meta.surahs[surah].ayahs, mode: "listen", hide: false, listen: true, times: LN.times, run: 1, next: LN.next });
+});
 
 async function recitationCard(p) {
   const el = document.createElement("div"), row = document.createElement("div"), pick = document.createElement("div");
@@ -7344,6 +7424,7 @@ function appTour(tries) {
     ["#me-open", "مساحتي: أكمل من حيث توقفت، وخططك وأهدافك ونشاطك وعلاماتك وتعليقاتك."],
     ["#ts-go", "التسميع: اقرأ بصوتك والتطبيق يتابعك ويُظهر ما قرأت."],
     ["#hifz-open", "تلقين الحفظ بالتكرار المتقاطع: يكرّر القارئ المقطع ويصله بما قبله وأنت تردّد."],
+    ["#lis-go", "استماع: اختر القارئ والسورة وعدد المرات، ثم شغّل التلاوة مباشرة."],
     ["#marks-go", "علاماتي: علامة الصفحة وعلامات الحفظ والقراءة والمراجعة، وتنتقل إلى أيٍّ منها بضغطة."],
     ["#theme-go", "الوضع الليلي والنهاري."],
     ["#full-open", "ملء الشاشة: المصحف وحده. وفيه تُظهر الشريط العلوي بلمسة على الصفحة (أو بتحريك الفأرة إلى أعلى الشاشة)، ومن الزر نفسه تخرج من ملء الشاشة."],
@@ -7418,6 +7499,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 60, d: "٢٨ ديسمبر ٢٠٢٦", items: [
+    ["زر «استماع» في الشريط العلوي", "زر جديد عليه صورة سماعة: تختار القارئ والسورة وعدد مرات السماع، ثم تضغط «تشغيل». ومعه «السماع المستمر»: إذا انتهت السورة بدأت التي بعدها. وتستطيع تغيير مكان الزر أو إخفاءه من الإعدادات ← «إعدادات الشريط العلوي»."],
+  ] },
   { n: 59, d: "٢٨ ديسمبر ٢٠٢٦", items: [
     ["غريب القرآن من المختصر", "صار في مبين كتاب ثانٍ في الغريب من «المختصر في تفسير القرآن الكريم»: كلماته أقل ومعانيها قصيرة. اختر الكتاب الذي تُميَّز كلماته في المصحف من الإعدادات ← المحتوى ← «الآية». وفي نافذة الآية تجد الكتابين في تبويب «الغريب»."],
     ["التمييز في صفحة المصحف", "صارت خيارات التمييز أربعة مفاتيح واضحة في الإعدادات ← المظهر والتلوين: الغريب والمتشابهات والقراءات والتجويد. إذا شغّلت واحدًا توقّف غيره، وإذا أوقفته بقيت الصفحة بلا تلوين."],
@@ -8516,7 +8600,7 @@ function setCompact() {
 setCompact();
 // «إعدادات الشريط العلوي»: a moving picture of full screen, the bar as it will be, its tools (dragged by the handle, or moved
 // by the arrows) and those outside it, which open from here. Every change is seen in the bar at once.
-const BAR_NAMES = { "full-open": "ملء الشاشة", "bar-idx": "الفهرس", "me-open": "مساحتي", "hifz-open": "الحفظ", "ts-go": "تسميع", "find-open": "بحث وتنقّل", "marks-go": "علاماتي", "theme-go": "الليلي والنهاري", "set-open": "الإعدادات" };
+const BAR_NAMES = { "full-open": "ملء الشاشة", "bar-idx": "الفهرس", "me-open": "مساحتي", "hifz-open": "الحفظ", "ts-go": "تسميع", "lis-go": "استماع", "find-open": "بحث وتنقّل", "marks-go": "علاماتي", "theme-go": "الليلي والنهاري", "set-open": "الإعدادات" };
 const TB_SVG = { up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>', down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
   lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   grip: '<svg width="14" height="20" viewBox="0 0 14 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="4" r="1.7"/><circle cx="10" cy="4" r="1.7"/><circle cx="4" cy="10" r="1.7"/><circle cx="10" cy="10" r="1.7"/><circle cx="4" cy="16" r="1.7"/><circle cx="10" cy="16" r="1.7"/></svg>' };
@@ -8545,7 +8629,7 @@ function paintBar() {
   const floats = (i) => phone && i === "find-open";
   $("#tb-off-h").textContent = phone ? "خارج الشريط" : "الأزرار المخفية"; $("#tb-off-n").textContent = off.some((i) => !floats(i)) ? "تفتحها من هنا متى احتجتها" : "";
   $("#tb-off").innerHTML = off.map((i) => `<li data-i="${i}"><span class="tb-ic">${barPic(i)}</span><span class="tb-nm">${BAR_NAMES[i]}<small>${floats(i) ? "عائم فوق الصفحة" : "مخفي"}</small></span>${floats(i) ? "" : `<button type="button" class="btn" data-go aria-label="افتح ${BAR_NAMES[i]}">افتح</button>`}<input type="checkbox" class="sw" aria-label="إظهار ${BAR_NAMES[i]} في الشريط"></li>`).join("") || '<li class="none">لا شيء مخفي. أوقف مفتاح أي زر فينتقل إلى هنا.</li>';
-  $("#tb-note").textContent = "زر المزامنة يظهر في الشريط وحده عند الحاجة إليه." + (phone ? ` و«بحث وتنقّل» إن لم يكن في الشريط بقي عائمًا فوق الصفحة. ويتسع الشريط لسبعة أزرار.` : "") + " ولكل من الجوال والشاشة العريضة ترتيبه.";
+  $("#tb-note").textContent = "زر المزامنة يظهر في الشريط وحده عند الحاجة إليه." + (phone ? ` و«بحث وتنقّل» إن لم يكن في الشريط بقي عائمًا فوق الصفحة. ويتسع الشريط لثمانية أزرار.` : "") + " ولكل من الجوال والشاشة العريضة ترتيبه.";
 }
 function barMove(i, k) { const o = barOrder(barKind()), at = o.on.indexOf(i); o.on.splice(at, 1); o.on.splice(k, 0, i); barSave(o); $("#tb-say").textContent = `${BAR_NAMES[i]}: الموضع ${ar(k + 1)} من ${ar(o.on.length)}`; }
 $("#set-bar").addEventListener("click", (e) => {
@@ -8558,7 +8642,7 @@ $("#set-bar").addEventListener("click", (e) => {
 $("#set-bar").addEventListener("change", (e) => {
   const li = e.target.closest("li[data-i]"); if (!li) return; const i = li.dataset.i, o = barOrder(barKind());
   if (e.target.checked) {
-    if (barKind() === "phone" && o.on.length >= BAR_MAX) { e.target.checked = false; toast("الشريط ممتلئ بسبعة أزرار. أخفِ زرًّا منها أولًا."); return; }
+    if (barKind() === "phone" && o.on.length >= BAR_MAX) { e.target.checked = false; toast("الشريط ممتلئ بثمانية أزرار. أخفِ زرًّا منها أولًا."); return; }
     o.off = o.off.filter((x) => x !== i); const last = o.on[o.on.length - 1] === "set-open"; o.on.splice(last ? -1 : o.on.length, 0, i);   // (before the settings, when they stand last)
   } else { o.on = o.on.filter((x) => x !== i); o.off.push(i); }
   barSave(o); paintBar(); $("#tb-say").textContent = `${BAR_NAMES[i]}: ${e.target.checked ? "ظاهر في الشريط" : "خارج الشريط"}`;
