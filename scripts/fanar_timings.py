@@ -29,6 +29,9 @@ pub, store, kept_only = args[0], args[1] if len(args) > 1 else "fanar-timings", 
 
 
 def get(path):
+    # Fanar's cache tells answers apart by address only, not by language: without a name of our own, Arabic asked for may
+    # come back in English, as another had asked just before (28 Dec 2026: the site went out with no reciters for it).
+    path += "&client=mobin-ar"
     # Fanar answers 429 (Too Many Requests) when asked too fast: wait as long as it says (Retry-After), or longer each time.
     for attempt in range(7):
         try:

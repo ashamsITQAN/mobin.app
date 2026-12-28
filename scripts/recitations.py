@@ -19,6 +19,9 @@ out = sys.argv[1]
 
 
 def get(path):
+    # Fanar's cache tells answers apart by address only, not by language: without a name of our own, Arabic asked for may
+    # come back in English, as another had asked just before (28 Dec 2026: the site went out with no reciters for it).
+    path += "&client=mobin-ar"
     # Fanar answers 429 (Too Many Requests) when asked too fast: wait as long as it says (Retry-After), or longer each time.
     for attempt in range(7):
         try:
@@ -55,6 +58,8 @@ def one(x):
 
 with ThreadPoolExecutor(3) as ex:
     rows = [r for r in ex.map(one, recs) if r["surahs"]]
+if not rows:   # an empty list is a fault, not an answer: without the file the app asks Fanar itself
+    sys.exit("::warning::no Hafs recitations read from Fanar; the list was not written")
 # Timings kept in the app itself (public/timings, listed in data/timings.json; Munajjam's work, as for al-Minshawi, which
 # Fanar has untimed) count as timed too: they carry each ayah's bounds as well as its words and sentences.
 try:

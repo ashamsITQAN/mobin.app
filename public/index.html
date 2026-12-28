@@ -3780,10 +3780,15 @@ audio.preload = "auto";
 // worker does not answer, Fanar is asked directly, as before. Nothing about the reader is sent.
 // The address without "c" is a file's identity (what is kept on the device is compared by it); fanarUrl() is for fetching.
 const FANAR_VIA = API === "https://api.cms.itqan.dev" && /^https:\/\/(mobin\.app|ashamsitqan\.github\.io)$/.test(location.origin) ? "https://mobin-fanar-report.a-shams.workers.dev" : "";
-let fanarApp = "mobinapp-221c";
-const fanarUrl = (u) => { if (!/^https:\/\/storage\.cms\.itqan\.dev\//.test(u || "")) return u; const x = new URL(u); x.searchParams.set("c", fanarApp); return x.href; };
-const fanarBare = (u) => { if (!/[?&]c=/.test(u || "")) return u; const x = new URL(u); fanarApp = x.searchParams.get("c") || fanarApp; x.searchParams.delete("c"); return x.href; };
+// (Fanar's answers may carry another app's name, or none: it keeps an answer made for one app and gives it to the next,
+// seen 28 Dec 2026. So the name is always this one, never the one in the answer. A new key has a new name: change it here.)
+const FANAR_APP = "mobinapp-221c";
+const fanarUrl = (u) => { if (!/^https:\/\/storage\.cms\.itqan\.dev\//.test(u || "")) return u; const x = new URL(u); x.searchParams.set("c", FANAR_APP); return x.href; };
+const fanarBare = (u) => { if (!/[?&]c=/.test(u || "")) return u; const x = new URL(u); x.searchParams.delete("c"); return x.href; };
+// Fanar's cache tells answers apart by address only, not by language or key: Arabic asked for came back in English, as another
+// had asked just before (28 Dec 2026). So Mobin's requests carry its name and language, and meet only answers of their own.
 const api = async (path, lang) => {
+  path += (path.includes("?") ? "&" : "?") + "client=mobin" + (lang ? "-ar" : "");
   const o = lang ? { headers: { "Accept-Language": "ar" } } : {};
   let r = null;
   if (FANAR_VIA && navigator.onLine !== false) {

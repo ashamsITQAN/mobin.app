@@ -17,10 +17,10 @@ const html = fs.readFileSync(path.join(__dirname, "../../public/index.html"), "u
       apis.push("worker");
       if (name === "worker down") return r.abort();
       const q = r.request(), real = globalThis.fetch;
-      globalThis.fetch = async (u, o) => {   // Fanar, as it answers a key; here with the app's name changed on its page
+      globalThis.fetch = async (u, o) => {   // Fanar, as it answers a key; here with another app's name, as its cache may give
         if (o.headers.get("X-API-Key") !== "good") return new Response('{"error_name":"invalid_api_key"}', { status: 401 });
         const res = await r.fetch({ url: u, headers: { "accept-language": o.headers.get("accept-language") || "ar" } });
-        return new Response((await res.text()).replace(/(storage\.cms\.itqan\.dev[^"]*\.mp3)"/g, '$1?c=mobin-new"'), { status: res.status(), headers: { "Content-Type": "application/json" } });
+        return new Response((await res.text()).replace(/(storage\.cms\.itqan\.dev[^"?]*\.mp3)[^"]*"/g, '$1?c=another-app"'), { status: res.status(), headers: { "Content-Type": "application/json" } });
       };
       const res = await worker.fetch(new Request(q.url(), { headers: { Origin: "https://mobin.app", "Accept-Language": "ar" } }), { FANAR_API_KEY: name === "worker" ? "good" : "bad" });
       globalThis.fetch = real;
@@ -29,7 +29,7 @@ const html = fs.readFileSync(path.join(__dirname, "../../public/index.html"), "u
     await cx.route("https://api.cms.itqan.dev/**", (r) => { apis.push("direct"); return r.continue(); });
     await cx.route("https://storage.cms.itqan.dev/**", (r) => { sounds.push(r.request().url()); return r.continue(); });
     await pg.goto("https://mobin.app/", { waitUntil: "domcontentloaded" }); await pg.waitForFunction(() => window.__t, null, { timeout: 15000 });
-    const want = name === "worker" ? "c=mobin-new" : "c=mobinapp-221c";
+    const want = "c=mobinapp-221c";   // whatever name the answer carries
     const out = await pg.evaluate(async () => {
       const { loadTrack, loadReciters, offrTracks, offrPull, offrState, offrGot, KEPT } = window.__t;
       const t = await loadTrack("199", 112), a = new Audio(); a.src = t.url;
