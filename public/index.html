@@ -3643,6 +3643,7 @@ function goNow(dir) {
   found = []; wordPopClose();
   const start = firstOfSpread(cur), next = dir > 0 ? start + cols : start - cols;
   if (next > meta.last || next + cols - 1 < meta.first) return;
+  if (dir > 0) statRead();   // turned on by the reader's own hand: the pages left behind are read, if they had their time
   cur = Math.max(meta.first, next);
   close(); return render();
 }
@@ -8144,10 +8145,16 @@ async function backupLoad(file, note) {
    Each day this device sends plain sums to a counter of the project's own on Cloudflare (tools/stats-worker). The counter
    adds them to the day's totals; nothing names the reader or the device, and no ayah, note, tag or sound is sent.
    The day's fixed sums: app opens, pages read, seconds in view, recitation sessions, their seconds and letters.
-   A page is read when it has been on the screen for a full minute, added up while nothing covers it: a content window or
-   any other window stops its clock and closing it lets the clock go on, and the clock keeps a page's time when the reader
-   turns away and comes back the same day (Ahmad). Two pages side by side share the minute's time, so each needs a minute
-   of its own. Each page counts once a day, with the letters of the ayat that begin on it (data/letters.json).
+   A page is read by the eye (Ahmad, 28 Dec 2026, in place of a full minute on the screen, which counted a device left open)
+   when these are met:
+     1. it had the time its own letters need, at STAT_PACE letters a second (a full page about 70 seconds, al-Fatiha 18), added
+        up while no window covers it and kept when the reader turns away and comes back the same day; two pages side by side
+        need the time of both together;
+     2. the reader then turned on to the next page by hand (not the reciter's voice, nor a jump from the index), or left the
+        app, so that the last page of a sitting is not lost;
+     3. the screen was not left alone: five minutes for each page shown with no touch, movement or key take its time back
+        to nothing, and it begins again at the next touch.
+   Each page counts once a day, with the letters of the ayat that begin on it (data/letters.json).
    The other counts (STAT_EV), each a plain number for the day:
      ar ayat of the pages read by the eye (those that begin on them; not while «تسميع» is on)   at ayat recited in «تسميع»,
      heard by the app (each read whole once a session)
@@ -8180,21 +8187,36 @@ function statAdd(add, ev) {
 }
 const statEv = (k, n = 1) => { if (n > 0) statAdd({}, { [k]: n }); };
 function statFlush() { if (!statOn) return; statPlayCut(); const q = statAdd({}); if (q) { statSend(q); store.set("statq", JSON.stringify(q)); } }
-// pages read: a clock for each page shown, that runs only while nothing covers the page
-var statPages = [], statMs = { d: "" };
+// pages read: a clock for each page shown, that runs only while nothing covers the page and the reader is there
+const STAT_PACE = 8, STAT_IDLE = 5 * 60000;   // letters a second; how long a page may stand with nothing moving on the screen
+var statPages = [], statMs = { d: "" }, statSum = null, statAct = Date.now(), statTick = 0;
 function statSee(pages) { statPages = pages.slice(); }
-setInterval(async () => {
+["pointerdown", "pointermove", "touchmove", "wheel", "keydown"].forEach((t) => document.addEventListener(t, () => { statAct = Date.now(); }, { passive: true, capture: true }));
+// each page's letters and ayat, from the search rows (they carry the page of the print shown)
+async function statLoad() {
+  try {
+    const [rows, L] = await Promise.all([getJSON("data/search.json"), getJSON("data/letters.json")]), m = {};
+    rows.forEach((r, g) => { const p = m[r[2]] || (m[r[2]] = { l: 0, a: 0 }); p.l += L[g] || 0; p.a++; }); statSum = m;
+  } catch (e) {}
+}
+const statNeed = (n) => (statSum && statSum[n] ? (statSum[n].l / STAT_PACE) * 1000 : 0);
+setInterval(() => {
   // (a page read in «تسميع» is recited, not read by the eye: its ayat are counted as recited, not here; Ahmad, 19 Dec 2026)
   if (!statOn || document.visibilityState !== "visible" || !statPages.length || FOL.on || sheet.classList.contains("open") || document.querySelector(".modal.open")) return;
+  if (!statSum && statTick++ % 30 === 5) statLoad();   // (not while the app is opening; asked again if it did not come)
   if (statMs.d !== statDay()) statMs = { d: statDay() };
-  const share = 1000 / statPages.length, ready = [];
-  statPages.forEach((n) => { statMs[n] = (statMs[n] || 0) + share; if (statMs[n] >= 60000 && statMs[n] - share < 60000) ready.push(n); });
-  if (!ready.length) return;
-  const q = statAdd({}); if (!q) return; q.seen = q.seen || [];
-  const fresh = ready.filter((n) => !q.seen.includes(n)); if (!fresh.length) return;
-  q.seen.push(...fresh); q.p = (q.p || 0) + fresh.length; store.set("statq", JSON.stringify(q));
-  try { const [rows, L] = await Promise.all([getJSON("data/search.json"), getJSON("data/letters.json")]); let l = 0, a = 0; rows.forEach((r, g) => { if (fresh.includes(r[2])) { l += L[g] || 0; a++; } }); statEv("pl", l); statEv("ar", a); } catch (e) {}
+  if (Date.now() - statAct >= STAT_IDLE * statPages.length) { statPages.forEach((n) => { delete statMs[n]; }); return; }
+  const all = statPages.reduce((s, n) => s + statNeed(n), 0);   // two pages share the second by their letters
+  statPages.forEach((n) => { statMs[n] = (statMs[n] || 0) + 1000 * (all ? statNeed(n) / all : 1 / statPages.length); });
 }, 1000);
+function statRead() {   // the pages shown are left behind: those that had their time are read
+  if (!statOn || !statSum || statMs.d !== statDay()) return;
+  const done = statPages.filter((n) => statNeed(n) && (statMs[n] || 0) >= statNeed(n) - 1); if (!done.length) return;
+  const q = statAdd({}); if (!q) return; q.seen = q.seen || [];
+  const fresh = done.filter((n) => !q.seen.includes(n)); if (!fresh.length) return;
+  q.seen.push(...fresh); q.p = (q.p || 0) + fresh.length; store.set("statq", JSON.stringify(q));
+  statEv("pl", fresh.reduce((s, n) => s + statSum[n].l, 0)); statEv("ar", fresh.reduce((s, n) => s + statSum[n].a, 0));
+}
 async function statSession(x) {
   if (!statOn || !x || !x.r) return;
   let l = 0, n = 0;
@@ -8212,7 +8234,8 @@ function statShare(d, kind) { statEv(kind === "rv" ? "shr" : d && d.bare ? "sha"
 function statView(p) { if (!p || p.notes || p.act || p.player || !p.id) return; statAdd({}, { cv: 1, ["c." + p.id]: 1 }); }
 let statShown = document.visibilityState === "visible" ? Date.now() : 0;
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") { statShown = Date.now(); return; }
+  if (document.visibilityState === "visible") { statShown = statAct = Date.now(); return; }
+  statRead();
   if (statShown) statAdd({ s: Math.min(3 * 3600, Math.round((Date.now() - statShown) / 1000)) });
   statShown = 0; statFlush();
 });
