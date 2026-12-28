@@ -98,6 +98,8 @@ jobs:
       - name: Word and sentence timings from Fanar
         id: timings
         continue-on-error: true
+        env:
+          ITQAN_API_KEY: ${{ secrets.ITQAN_API_KEY }}
         run: python3 scripts/fanar_timings.py public fanar-timings ${{ (github.event_name == 'push' || github.event_name == 'workflow_run') && '--kept' || '' }}
       - uses: actions/cache/save@v4
         if: steps.timings.outputs.fresh && steps.timings.outputs.fresh != '0'
@@ -107,6 +109,8 @@ jobs:
           key: fanar-timings-${{ github.run_id }}
       - name: Recitations and their timings from Fanar
         continue-on-error: true
+        env:
+          ITQAN_API_KEY: ${{ secrets.ITQAN_API_KEY }}
         run: python3 scripts/recitations.py public/data/recitations.json
       # What a reader may keep for use without a connection, with a hash per file: devices fetch only what changed.
       - name: Offline list

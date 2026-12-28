@@ -3774,7 +3774,29 @@ hz.link = hzKind(hz.link);
 const saveHz = () => store.set("hifz", JSON.stringify(hz));
 const hifzBox = $("#hifz"), playerBar = $("#player"), audio = new Audio();
 audio.preload = "auto";
-const api = (path, lang) => fetch(API + path, lang ? { headers: { "Accept-Language": "ar" } } : undefined).then((r) => { if (!r.ok) throw new Error(path); return r.json(); });
+// Fanar is told that it is Mobin asking (Ahmad, 28 Dec 2026), so that its publishers see their content used here: each
+// request goes through the small worker that sends the reports (worker/fanar-report.js), which adds the app's key, the same
+// one; and every sound file is asked for with the app's public name in Fanar (c=mobinapp, as Fanar's docs ask). When the
+// worker does not answer, Fanar is asked directly, as before. Nothing about the reader is sent.
+// The address without "c" is a file's identity (what is kept on the device is compared by it); fanarUrl() is for fetching.
+const FANAR_VIA = API === "https://api.cms.itqan.dev" && /^https:\/\/(mobin\.app|ashamsitqan\.github\.io)$/.test(location.origin) ? "https://mobin-fanar-report.a-shams.workers.dev" : "";
+let fanarApp = "mobinapp";
+const fanarUrl = (u) => { if (!/^https:\/\/storage\.cms\.itqan\.dev\//.test(u || "")) return u; const x = new URL(u); x.searchParams.set("c", fanarApp); return x.href; };
+const fanarBare = (u) => { if (!/[?&]c=/.test(u || "")) return u; const x = new URL(u); fanarApp = x.searchParams.get("c") || fanarApp; x.searchParams.delete("c"); return x.href; };
+const api = async (path, lang) => {
+  const o = lang ? { headers: { "Accept-Language": "ar" } } : {};
+  let r = null;
+  if (FANAR_VIA && navigator.onLine !== false) {
+    const ac = new AbortController(), late = setTimeout(() => ac.abort(), 6000);
+    try { r = await fetch(FANAR_VIA + path, { ...o, signal: ac.signal }); } catch (e) {}
+    clearTimeout(late);
+  }
+  if (!r || !r.ok) r = await fetch(API + path, o);
+  if (!r.ok) throw new Error(path);
+  const j = await r.json();
+  (Array.isArray(j.results) ? j.results : []).forEach((t) => { if (t && t.audio_url) t.audio_url = fanarBare(t.audio_url); });
+  return j;
+};
 
 // Every complete Hafs recitation in Fanar, each marked as timed (ayah timings present) or not.
 // Checked once, then remembered for a week.
@@ -3898,15 +3920,15 @@ function loadTrack(reciter, surah) {
       const res = await (async () => {
       if (!t.ayahs_timings || !t.ayahs_timings.length) {   // untimed in Fanar: the ayahs' bounds from the app's own timings, where it has them (al-Minshawi, Munajjam)
         const f = await loadFine(reciter, surah);
-        if (f && f.at) { const at = {}; Object.entries(f.at).forEach(([n, v]) => { at[+n] = v; }); return { url: t.audio_url, at, dur: t.duration_ms || 0, own: true }; }
-        return { url: t.audio_url, at: null, dur: t.duration_ms || 0 };
+        if (f && f.at) { const at = {}; Object.entries(f.at).forEach(([n, v]) => { at[+n] = v; }); return { url: fanarUrl(t.audio_url), at, dur: t.duration_ms || 0, own: true }; }
+        return { url: fanarUrl(t.audio_url), at: null, dur: t.duration_ms || 0 };
       }
       // The timings are taken as they are. (Dec 2026: in some recitations the last ayah "ends" after Fanar's stated duration;
       // the timings are right and the duration is short: those files' frames are all 417 bytes, so a length reckoned from size
       // at 128 kbps comes out 0.23% short. Decoded, the audio is as long as the timings say. Nothing to correct here.)
       const at = {};
       t.ayahs_timings.forEach((x) => { at[+x.ayah_key.split(":")[1]] = [x.start_ms, x.end_ms]; });
-      return { url: t.audio_url, at, dur: t.duration_ms || 0 };
+      return { url: fanarUrl(t.audio_url), at, dur: t.duration_ms || 0 };
       })();
       // (the kept sound serves only while it is the file Fanar has now; a file replaced there is played from Fanar until it is brought again)
       if (kept && kept.m.url === t.audio_url && (!t.sha256 || !kept.m.sha || kept.m.sha === t.sha256)) { offrFresh(reciter, surah, res); return mine(res); }
@@ -7345,7 +7367,7 @@ async function offrPull(rec, tracks) {   // brings the surahs one after another;
     if (job.ac.signal.aborted) break;
     const base = job.got; let seen = 0;
     try {
-      const res = await fetch(t.audio_url, { signal: job.ac.signal, cache: "no-store" }); if (!res.ok) throw new Error("fetch");
+      const res = await fetch(fanarUrl(t.audio_url), { signal: job.ac.signal, cache: "no-store" }); if (!res.ok) throw new Error("fetch");
       const body = res.body && window.TransformStream ? res.body.pipeThrough(new TransformStream({ transform(ch, ctl) { seen += ch.byteLength; job.got = base + seen; offrTick(); ctl.enqueue(ch); } })) : res.body;
       await c.put(t.audio_url, new Response(body, { headers: { "Content-Type": res.headers.get("Content-Type") || "audio/mpeg" } }));
       if (!seen) seen = t.size_bytes || 0;

@@ -11,6 +11,10 @@ import json, os, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 API = "https://api.cms.itqan.dev"
+# The app's key, where the build has it, so that Fanar knows these requests are Mobin's
+HEADERS = {"Accept-Language": "ar", "User-Agent": "iqra-build", "X-Client-Name": "mobin-build"}
+if os.environ.get("ITQAN_API_KEY"):
+    HEADERS["X-API-Key"] = os.environ["ITQAN_API_KEY"]
 out = sys.argv[1]
 
 
@@ -18,12 +22,15 @@ def get(path):
     # Fanar answers 429 (Too Many Requests) when asked too fast: wait as long as it says (Retry-After), or longer each time.
     for attempt in range(7):
         try:
-            req = urllib.request.Request(API + path, headers={"Accept-Language": "ar", "User-Agent": "iqra-build"})
+            req = urllib.request.Request(API + path, headers=HEADERS)
             with urllib.request.urlopen(req, timeout=180) as r:
                 return json.load(r)
         except Exception as e:
             if attempt == 6:
                 raise
+            if getattr(e, "code", None) == 401 and HEADERS.pop("X-API-Key", None):   # a revoked key: go on without one
+                print("::warning::Fanar refused ITQAN_API_KEY; read without it")
+                continue
             wait = 5 * 2 ** attempt
             if getattr(e, "code", None) == 429:
                 try:
