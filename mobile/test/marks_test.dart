@@ -223,7 +223,7 @@ void main() {
 
       await hold(tester, '2:7:1');
       expect(reader(tester).level, Level.ayah);
-      expect(sheet(tester).shown?.id, reader(tester).widget.projects.gharib!.id);
+      expect(sheet(tester).shown?.id, reader(tester).widget.projects.gharib()!.id);
     });
   });
 
@@ -243,13 +243,16 @@ void main() {
     testWidgets('it is there while the page is coloured by tajweed, and only then', (tester) async {
       await look(tester);
       expect(card, findsNothing);
-      await press(tester, 'opt-wmark');
-      await tester.tap(find.descendant(of: key('seg-wmark'), matching: find.text('التجويد')));
+      await press(tester, 'wm-tj');
       await tester.pumpAndSettle();
       expect(await kept('wmark'), 'tj');
       expect(card, findsOneWidget);
       expect(reader(tester).marks.kind, 'tj');
-      expect(find.text('أحكام التجويد الملوّنة'), findsOneWidget);
+      expect(find.text('الأحكام الملوّنة'), findsOneWidget);
+      // folded to its row, which says what is chosen
+      expect(find.descendant(of: card, matching: find.text('المقترح')), findsOneWidget);
+      expect(key('tj-topic-madd'), findsNothing);
+      await press(tester, 'tj-open');
       // the seven topics, closed; nothing chosen yet means the suggested
       expect([for (final t in rules.topics) key('tj-topic-${t.id}').evaluate().length], everyElement(1));
       expect(key('tj-c-madd-tabee'), findsNothing);
@@ -258,8 +261,10 @@ void main() {
 
     testWidgets('the three buttons: the suggested, all, none; the page follows at once', (tester) async {
       await look(tester, more: const {'iqra-wmark': 'tj'});
+      await press(tester, 'tj-open');
       await press(tester, 'tj-none');
       expect(await kept('tjrules'), '{}');
+      expect(find.descendant(of: key('tj-open'), matching: find.text('لا شيء')), findsOneWidget);
       expect(reader(tester).marks.letters, isEmpty);
       await press(tester, 'tj-all');
       expect(chosen(await kept('tjrules')), {for (final h in rules.hukums) h.id});
@@ -271,6 +276,7 @@ void main() {
 
     testWidgets('a topic\'s box chooses all of it, a category\'s box its kinds, a kind by itself; a box partly chosen says so', (tester) async {
       await look(tester, more: const {'iqra-wmark': 'tj', 'iqra-tjrules': '{}'});
+      await press(tester, 'tj-open');
       // the topic's row opens it; its box chooses it
       await press(tester, 'tj-topic-madd');
       expect(key('tj-c-madd-tabee'), findsOneWidget);
@@ -305,7 +311,7 @@ void main() {
       expect(words, findsNothing);
       await press(tester, 'i-tjrules');
       expect(words, findsOneWidget);
-      expect(tester.getRect(words).bottom, lessThan(tester.getRect(key('tj-def')).top));
+      expect(tester.getRect(words).bottom, lessThan(tester.getRect(card).bottom));
     });
 
     testWidgets('when the list of hukums cannot be read it says so, and asks again the next time', (tester) async {
@@ -319,6 +325,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(settingsTabNames[SettingsTab.look]!));
       await tester.pumpAndSettle();
+      await press(tester, 'tj-open');
       expect(find.text('تعذّر تحميل الأحكام.'), findsOneWidget);
       expect(reader(tester).marks.isEmpty, isTrue);
     });
@@ -402,6 +409,7 @@ void main() {
       expect(tester.widget<SettingsSheet>(find.byType(SettingsSheet)).tab, SettingsTab.look);
       final card = key('opt-tjrules'), body = find.ancestor(of: card, matching: find.byType(Scrollable)).first;
       expect(card.hitTestable(), findsOneWidget);
+      expect(key('tj-topic-madd'), findsOneWidget); // (and open)
       expect(tester.getRect(card).top, moreOrLessEquals(tester.getRect(body).top, epsilon: .5)); // brought to the top of what scrolls
     });
 

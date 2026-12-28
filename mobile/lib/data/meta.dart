@@ -44,6 +44,24 @@ class Meta {
   final List<Division> juz, hizb, rub;
 
   PageMeta page(int n) => pages.firstWhere((p) => p.page == n);
+
+  /// How many ayat come before each surah in the mushaf.
+  late final Map<int, int> _before = () {
+    var n = 0;
+    return {for (final s in surahs.keys.toList()..sort()) s: (n += surahs[s]!.ayahs) - surahs[s]!.ayahs};
+  }();
+
+  /// An ayah's place in the whole mushaf, counted from 0; and the ayah that stands at a place.
+  int placeOf(String key) {
+    final [s, a] = key.split(':').map(int.parse).toList();
+    return _before[s]! + a - 1;
+  }
+
+  (int, int) ayahAt(int place) {
+    final s = _before.keys.lastWhere((s) => _before[s]! <= place);
+    return (s, place - _before[s]! + 1);
+  }
+
   String surahName(int s) => 'سورة ${surahs[s]!.name}';
 
   /// The surah a page belongs to: the last one that begins on it or before it.

@@ -19,6 +19,7 @@ mixin _ContentTab on State<SettingsSheet> {
   MobinColors get c;
   Store get store;
   TextStyle get _ui;
+  GlobalKey get _booksKey;
   Widget _tile(String id, String name, {required bool on, required ValueChanged<bool> onTurn, required List<String> info});
   Widget _note(String text, {double above = 0, double below = 0, Key? key});
   void _change(VoidCallback write);
@@ -307,6 +308,12 @@ mixin _ContentTab on State<SettingsSheet> {
     if (list.isEmpty) return _note('لا توجد مشروعات لهذا المستوى.', key: const ValueKey('set-projects'));
     final units = <(String, String, List<Project>)>[];
     for (final p in list) {
+      if (p.marksWords && p.file != null) {
+        // (every book of the ghareeb under one switch, first of the list: they are shown or hidden together)
+        final at = units.indexWhere((u) => u.$1 == 'gharib');
+        at < 0 ? units.insert(0, ('gharib', 'الغريب', [p])) : units[at].$3.add(p);
+        continue;
+      }
       if (p.lang == null) {
         units.add((p.id, p.name + (p.linked ? '' : ' (لم يُربط بعد)'), [p]));
         continue;
@@ -325,12 +332,82 @@ mixin _ContentTab on State<SettingsSheet> {
       key: const ValueKey('set-projects'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final (n, (key, name, items)) in units.indexed) ...[if (n > 0) const SizedBox(height: 6), _show(key, name, on: items.any((p) => !hidden.contains(p.id)), items: items)],
+        for (final (n, (key, name, items)) in units.indexed) ...[
+          if (n > 0) const SizedBox(height: 6),
+          if (key == 'gharib') _books(items, on: items.any((p) => !hidden.contains(p.id))) else _show(key, name, on: items.any((p) => !hidden.contains(p.id)), items: items),
+        ],
       ],
     );
   }
 
-  Widget _show(String key, String name, {required bool on, required List<Project> items}) => Semantics(
+  /// The books of the ghareeb in one card: their switch, and which of them marks the page (the web app's #gh-books). The
+  /// chosen one has a heavier line round it and «المختار ✓» beside it: not a colour alone.
+  Widget _books(List<Project> books, {required bool on}) {
+    final mine = widget.projects?.gharib(store.gharibBook);
+    return KeyedSubtree(
+      key: _booksKey,
+      child: _card(
+        key: const ValueKey('gh-books'),
+        c,
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _show('gharib', 'الغريب', on: on, items: books, bare: true),
+            ExactText(
+              'اختر الكتاب الذي تُميَّز كلماته في المصحف. وهو الذي يظهر أولًا في نافذة الآية، وبقية الكتب تحته.',
+              style: _ui.copyWith(fontSize: 12.5, color: c.muted),
+              lineHeight: 21.25,
+              onPoint: true,
+            ),
+            const SizedBox(height: 2),
+            for (final p in books) _book(p, identical(p, mine)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _book(Project p, bool chosen) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: chosen,
+      label: '${p.bookName}، ${p.by ?? ''}',
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: ValueKey('gb-${p.id}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: chosen ? null : () => _change(() => store.set('gharibbook', p.id)),
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: chosen ? 9 : 10, vertical: chosen ? 7 : 8),
+          decoration: BoxDecoration(
+            color: chosen ? Color.alphaBlend(c.accent.withValues(alpha: .08), c.panel) : c.paper,
+            border: Border.all(color: chosen ? c.accent : c.line, width: chosen ? 2 : 1),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            children: [
+              CustomPaint(size: const Size(20, 20), painter: _RadioDot(chosen, c)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ExactText(p.bookName, style: _ui.copyWith(fontSize: 14), lineHeight: 21, onPoint: true),
+                    if (p.by != null) ExactText(p.by!, style: _ui.copyWith(fontSize: 12, color: c.muted), lineHeight: 18, onPoint: true),
+                  ],
+                ),
+              ),
+              if (chosen) ...[const SizedBox(width: 10), ExactText('المختار ✓', style: _ui.copyWith(fontSize: 12, fontWeight: FontWeight.w600), lineHeight: 18, hug: true)],
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _show(String key, String name, {required bool on, required List<Project> items, bool bare = false}) => Semantics(
     container: true,
     toggled: on,
     label: name,
@@ -345,13 +422,13 @@ mixin _ContentTab on State<SettingsSheet> {
         }
         store.set('hidden', jsonEncode([...h]));
       }),
-      child: _card(
-        c,
-        minHeight: 52,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: Row(
+      child: _framed(
+        bare,
+        Row(
           children: [
-            Expanded(child: ExactText(name, style: _ui.copyWith(fontSize: 14), lineHeight: 21)),
+            Expanded(
+              child: ExactText(name, style: _ui.copyWith(fontSize: 14, fontWeight: bare ? FontWeight.w600 : FontWeight.w400), lineHeight: 21),
+            ),
             const SizedBox(width: 10),
             SwitchWord(on: on, colors: c),
             const SizedBox(width: 11),
@@ -362,6 +439,14 @@ mixin _ContentTab on State<SettingsSheet> {
       ),
     ),
   );
+
+  /// A switch's row in a card of its own, or ([bare]) in the card it heads.
+  Widget _framed(bool bare, Widget row) => bare
+      ? ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: row),
+        )
+      : _card(c, minHeight: 52, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), child: row);
 
   /// «دون اتصال»: each part of the app that can be kept on the phone, with what of it is kept now.
   Widget _offline() {

@@ -20,6 +20,7 @@ import '../recite/mic_feed.dart';
 import '../recite/tasmee.dart' show errorWords;
 import '../ui/colors.dart' show ar;
 import 'recitations.dart';
+import 'span.dart';
 import 'tikrar.dart';
 
 /// What plays a file of a recitation.
@@ -119,6 +120,8 @@ class Hz {
     this.run = 1,
     this.swap = false,
     this.wird,
+    this.next,
+    this.span,
   });
   final int surah, from, to;
   final String reciter;
@@ -141,8 +144,18 @@ class Hz {
   /// last ayah ([end], counted from 0 in the mushaf). The session plays one surah of it at a time (not kept).
   final ({String id, int i, int end})? wird;
 
-  /// The same, playing a wird of a plan.
-  Hz forWird(({String id, int i, int end}) w) => Hz(
+  /// Whether a surah heard to its end goes on to the one after it (none: as «استمرار التلاوة» is set).
+  final bool? next;
+
+  /// The stretch of the mushaf this session plays one surah of (not kept).
+  final Span? span;
+
+  /// The same, playing a wird of a plan; a part of a stretch, or none of any.
+  Hz forWird(({String id, int i, int end}) w) => _with(w, next, null);
+  Hz forSpan(Span? span) => _with(null, next, span);
+  Hz goingOn(bool? next) => _with(wird, next, span);
+
+  Hz _with(({String id, int i, int end})? wird, bool? next, Span? span) => Hz(
     surah: surah,
     from: from,
     to: to,
@@ -160,7 +173,9 @@ class Hz {
     times: times,
     run: run,
     swap: swap,
-    wird: w,
+    wird: wird,
+    next: next,
+    span: span,
   );
 
   static TikrarKind kindOf(Object? v) => switch (v) {
@@ -262,6 +277,8 @@ class Hz {
     run: run ?? this.run,
     swap: swap ?? this.swap,
     wird: wird,
+    next: next,
+    span: span,
   );
 
   /// The method's own settings (the web app's tkOpts()).
@@ -299,7 +316,9 @@ String rangeLabel(int a, int b) => a == b ? 'الآية ${ar(a)}' : 'الآيا�
 /// A length of time in words, to the minute.
 String clockWords(num ms) {
   final m = (ms / 60000 + .5).floor();
-  return m < 1 ? 'أقل من دقيقة' : (m < 60 ? '${ar(m)} دقيقة' : '${ar(m ~/ 60)} س ${ar(m % 60)} د');
+  if (m < 1) return 'أقل من دقيقة';
+  if (m == 1) return 'دقيقة واحدة';
+  return m < 60 ? '${ar(m)} ${m >= 3 && m <= 10 ? 'دقائق' : 'دقيقة'}' : '${ar(m ~/ 60)} س ${ar(m % 60)} د';
 }
 
 /// How many times to hear: 1 to 99, written in Arabic or Latin figures.
@@ -571,8 +590,6 @@ class Recital extends ChangeNotifier {
   String get phase => _s?.phase ?? '';
   bool get paused => _s?.paused ?? false;
 
-  static const untimedHere = 'تلاوة غير مزمّنة: لا تتابع الصفحةُ القارئَ.';
-
   int _ayahs(int surah) => meta.surahs[surah]!.ayahs;
 
   TikrarSession _listenTk(Hz c, PlayStep s) => TikrarSession([TikrarUnit(s.st, s.en)], TikrarOptions(talqin: 1, wasl: 0, sard: 0, listen: true, speed: num.tryParse(c.speed) ?? 1));
@@ -621,8 +638,7 @@ class Recital extends ChangeNotifier {
       final step = PlayStep(kind: 'listen', a: 1, b: _ayahs(c.surah), st: 0, en: t.duration, reps: 1, label: '${meta.surahName(c.surah)} كاملة');
       final s = _s = _Session(c, t, null, [step], _listenTk(c, step));
       _hold(true);
-      onPage?.call(meta.surahs[c.surah]!.page);
-      say?.call(untimedHere);
+      onPage?.call(meta.surahs[c.surah]!.page); // (the player says «تلاوة غير مزمّنة»)
       _act(s.tk.start());
       return;
     }
@@ -635,7 +651,7 @@ class Recital extends ChangeNotifier {
     final List<PlayStep> steps;
     final TikrarSession tk;
     if (c.listen) {
-      final step = PlayStep(kind: 'listen', a: c.from, b: c.to, st: withBasmala(c.surah, c.from) ? 0 : at[c.from]!.$1, en: at[c.to]!.$2, reps: 1, label: rangeLabel(c.from, c.to));
+      final step = PlayStep(kind: 'listen', a: c.from, b: c.to, st: withBasmala(c.surah, c.from) ? 0 : at[c.from]!.$1, en: at[c.to]!.$2, reps: 1, label: _heardName(c));
       steps = [step];
       tk = _listenTk(c, step);
     } else {
@@ -651,6 +667,42 @@ class Recital extends ChangeNotifier {
     if (_qtOn(s)) unawaited(_qtPrep().then((_) {}, onError: (_) {})); // (a reciter changed in the player goes on with the same session)
     _hold(true);
     _act(s.tk.start());
+  }
+
+  // What the player calls what is heard: the stretch (and the surah of it now playing), the whole surah, or its ayat.
+  String _heardName(Hz c) {
+    final span = c.span;
+    if (span != null) return span.many(meta) ? '${span.name} · ${meta.surahs[c.surah]!.name}' : span.name;
+    return c.from == 1 && c.to == _ayahs(c.surah) ? meta.surahName(c.surah) : rangeLabel(c.from, c.to);
+  }
+
+  // ---------- listening to a stretch of the mushaf ----------
+
+  /// Listens to a whole surah, [times] over; with [next], then to the surahs after it.
+  Future<void> listenSurah(int surah, {int times = 1, bool? next}) =>
+      start(hz.copyWith(surah: surah, from: 1, to: _ayahs(surah), mode: 'listen', hide: false, listen: true, times: times, run: 1).forSpan(null).goingOn(next));
+
+  /// Listens to a stretch, or to what is left of it from the ayah at [from] on.
+  Future<void> listenSpan(Span span, [int? from]) {
+    final (surah, a) = meta.ayahAt(from ?? span.a);
+    final (last, b) = meta.ayahAt(span.b);
+    return start(
+      hz
+          .copyWith(surah: surah, from: a, to: surah == last ? b : _ayahs(surah), mode: 'listen', hide: false, listen: true, times: span.many(meta) ? 1 : span.times, run: 1)
+          .goingOn(false)
+          .forSpan(span),
+    );
+  }
+
+  // What follows the part of a stretch just heard: its next part, the whole of it again, or what comes after it.
+  Future<void> Function()? _afterSpan(Hz c) {
+    final span = c.span!, at = meta.placeOf('${c.surah}:${c.to}') + 1;
+    if (at <= span.b) return () => listenSpan(span, at);
+    if (span.many(meta) && span.run < span.times) return () => listenSpan(span.asked(run: span.run + 1));
+    if (!span.next) return null;
+    final page = span.page;
+    if (page != null) return page >= meta.last ? null : () => listenSpan(Span.page(meta, page + 1).asked(times: span.times, next: true));
+    return meta.surahs.containsKey(c.surah + 1) ? () => listenSurah(c.surah + 1, times: span.times, next: true) : null;
   }
 
   void _hold(bool on) {
@@ -686,15 +738,21 @@ class Recital extends ChangeNotifier {
         wirdEnded!(c);
         return;
       }
-      final goesOn = c.listen && whole && meta.surahs.containsKey(c.surah + 1) && store.get('lnext', '0') == '1';
-      s.i = s.steps.length - 1; // (what the bar goes on saying: the step just heard)
-      _stop(stay: goesOn);
-      if (goesOn) {
-        say?.call('التالية: ${meta.surahName(c.surah + 1)}');
-        _start(c.copyWith(surah: c.surah + 1, from: 1, to: _ayahs(c.surah + 1), run: 1));
-        return;
+      Future<void> Function()? after;
+      if (c.listen && c.span != null) {
+        after = _afterSpan(c);
+      } else if (c.listen && whole && meta.surahs.containsKey(c.surah + 1) && (c.next ?? store.get('lnext', '0') == '1')) {
+        after = () => start(c.copyWith(surah: c.surah + 1, from: 1, to: _ayahs(c.surah + 1), run: 1));
       }
-      say?.call(c.listen ? 'انتهت التلاوة.' : 'تمّت الجلسة. بارك الله في حفظك.');
+      s.i = s.steps.length - 1; // (what the bar goes on saying: the step just heard)
+      _stop(stay: after != null);
+      // (listening says nothing over the page when it starts, goes on or ends: the player shows it, and goes away at
+      // the end; Ahmad, 28 Dec 2026)
+      if (after != null) {
+        unawaited(after());
+      } else if (!c.listen) {
+        say?.call('تمّت الجلسة. بارك الله في حفظك.');
+      }
       return;
     }
     final lastOne = s.i == s.steps.length - 1 && s.rep == s.steps[s.i].reps - 1; // the plan's very last hearing
@@ -1234,9 +1292,8 @@ class Recital extends ChangeNotifier {
     }
     keep(hz.copyWith(reciter: id)); // the choice is kept, as in the listening settings
     final bare = c.listen && t!.at == null;
-    await start(c.copyWith(reciter: id, swap: true, from: bare ? 1 : from, to: bare ? _ayahs(c.surah) : c.to));
-    final r = _reciter(id);
-    if (_s != null && r != null && !bare) say?.call('القارئ الآن: ${r.short}، من الآية ${ar(from)}'); // (one without moments says so itself, from the surah's start)
+    final then = c.copyWith(reciter: id, swap: true, from: bare ? 1 : from, to: bare ? _ayahs(c.surah) : c.to);
+    await start(bare && c.span != null ? then.forSpan(null) : then); // (one without moments cannot play a stretch: the whole surah)
   }
 
   Reciter? _reciter(String id) {
@@ -1266,12 +1323,13 @@ class Recital extends ChangeNotifier {
     final s = _s;
     if (s == null) return _stay;
     final step = s.steps[s.i], c = s.c, reciting = s.phase != 'play', q = _qt;
+    final span = c.span, many = span != null && span.many(meta);
     final micOn = s.phase == 'wait' && q.say.isNotEmpty && (q.take != null || q.prepping);
     final left = clockWords(
       remainingMs([for (final x in s.steps) TikrarStep(x.kind, 0, 0, x.reps, x.st, x.en)], c.listen ? TikrarOptions(listen: true, speed: num.tryParse(c.speed) ?? 1) : c.tikrar, s.i, s.rep),
     );
     return PlayerView(
-      step: '${PlayStep.kinds[step.kind]} · ${step.label}',
+      step: span == null ? '${PlayStep.kinds[step.kind]} · ${step.label}' : step.label, // (a stretch's own name needs the line's whole room)
       reciter: _reciter(c.reciter)?.short ?? '',
       phase: s.paused
           ? 'متوقف مؤقتًا'
@@ -1282,13 +1340,17 @@ class Recital extends ChangeNotifier {
               _ => s.last ? 'ردّد ثم اضغط «تم»' : 'ردّد ثم اضغط «التالي»',
             },
       say: reciting && !s.paused,
-      rep: c.listen && c.times > 1 ? 'المرة ${ar(c.run)} من ${ar(c.times)}' : (step.reps > 1 ? 'المرة ${ar(s.rep + 1)} من ${ar(step.reps)}' : ''),
+      rep: many && span.times > 1
+          ? 'المرة ${ar(span.run)} من ${ar(span.times)}'
+          : c.listen && c.times > 1
+          ? 'المرة ${ar(c.run)} من ${ar(c.times)}'
+          : (step.reps > 1 ? 'المرة ${ar(s.rep + 1)} من ${ar(step.reps)}' : ''),
       // (the first download's progress stands in this line while the turn waits for the model)
       left: micOn && q.take == null && q.download != null
           ? q.download!
           : s.t.at == null
           ? (s.leftNow ?? 'تلاوة غير مزمّنة')
-          : (c.listen ? 'الباقي $left' : 'الخطوة ${ar(s.i + 1)} من ${ar(s.steps.length)} · الباقي $left'),
+          : (c.listen ? 'الباقي${many ? ' من السورة' : ''} $left' : 'الخطوة ${ar(s.i + 1)} من ${ar(s.steps.length)} · الباقي $left'),
       button: s.phase == 'wait' ? (s.last ? 'تم' : 'التالي') : (s.paused ? 'متابعة' : 'إيقاف مؤقت'),
       sign: s.phase == 'wait' ? 'go' : (s.paused ? 'play' : 'pause'),
       reciting: reciting,

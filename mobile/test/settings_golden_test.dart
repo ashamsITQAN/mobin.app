@@ -16,6 +16,7 @@ void main() {
   ReaderScreenState reader(WidgetTester tester) => tester.state<ReaderScreenState>(find.byType(ReaderScreen));
   Future<void> shot(WidgetTester tester, String name) async {
     debugDisableShadows = false;
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100))); // the marks' samples are read off the frame
     await tester.pumpAndSettle();
     await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/$name.png'));
     debugDisableShadows = true;
@@ -69,7 +70,7 @@ void main() {
     await pumpApp(tester, page: 3);
     await open(tester, SettingsTab.look);
     await press(tester, 'opt-theme');
-    await press(tester, 'opt-wmark');
+    await press(tester, 'wm-mut');
     await press(tester, 'i-nhl');
     await shot(tester, 'settings-look-open-003');
   });
@@ -107,6 +108,7 @@ void main() {
       final body = tester.state<ScrollableState>(find.ancestor(of: card, matching: find.byType(Scrollable)).first).position;
       body.jumpTo(body.pixels + tester.getRect(card).top - tester.getRect(find.ancestor(of: card, matching: find.byType(Scrollable)).first).top - 8);
       await tester.pumpAndSettle();
+      await press(tester, 'tj-open');
       await press(tester, 'tj-topic-madd');
       await press(tester, 'tj-more-madd-tabee');
       await press(tester, 'tj-h-madd-tabee-kalimi');
@@ -120,6 +122,7 @@ void main() {
     testWidgets(name, (tester) async {
       await pumpApp(tester, page: 3, brightness: brightness, more: const {'iqra-wmark': 'tj', 'iqra-tjscheme': 'dar-al-maarifa'});
       await open(tester, SettingsTab.look);
+      await press(tester, 'tjs-open');
       final card = find.byKey(const ValueKey('opt-tjscheme'));
       final body = tester.state<ScrollableState>(find.ancestor(of: card, matching: find.byType(Scrollable)).first).position;
       body.jumpTo(body.pixels + tester.getRect(card).top - tester.getRect(find.ancestor(of: card, matching: find.byType(Scrollable)).first).top - 8);

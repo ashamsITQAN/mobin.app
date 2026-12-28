@@ -22,9 +22,9 @@ PAGES = 604
 def paths(projects):
     out = ["data/waqf.json", "data/mutashabihat.json", "data/qiraat.json", "data/tajweed-rules.json", "data/tajweed-schemes.json"]
     per_page = ["content/tajweed/{page}.json", "content/tajweed-schemes/{page}.json"]
-    # the ghareeb: the service whose words the page colours (as Projects.gharib chooses it)
+    # the ghareeb: every book whose words the page may colour (Projects.gharibBooks), whichever the reader chooses
     listed = projects if isinstance(projects, list) else projects.get("projects", [])
-    per_page += [p["file"] for p in listed if isinstance(p, dict) and p.get("marksWords") and p.get("file")][:1]
+    per_page += [p["file"] for p in listed if isinstance(p, dict) and p.get("marksWords") and p.get("file")]
     for f in per_page:
         out += [f.replace("{page}", "%03d" % n) for n in range(1, PAGES + 1)]
     return out

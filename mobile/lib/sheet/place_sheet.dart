@@ -163,11 +163,15 @@ class PlaceSheet extends StatefulWidget {
 
 /// What the body shows: the place it was made for, the service and its entry.
 class _Shown {
-  _Shown(this.place, this.level, this.project, this.body);
+  _Shown(this.place, this.level, this.project, this.body, [this.books = const []]);
   final Place place;
   final Level level;
   final Project? project;
   final CardBody? body;
+
+  /// The books of the ghareeb that have an entry here, the reader's own first, each with its entry (the first is
+  /// [project] with [body]).
+  final List<(Project, CardBody)> books;
 }
 
 class PlaceSheetState extends State<PlaceSheet> {
@@ -264,7 +268,24 @@ class PlaceSheetState extends State<PlaceSheet> {
     final token = ++_token, at = widget.place, level = widget.level;
     _nameTopic();
     final lang = widget.store.get('lang', 'ar');
-    final list = widget.projects.listFor(level, byAyah: _byAyah, hidden: _hidden, lang: lang);
+    var list = widget.projects.listFor(level, byAyah: _byAyah, hidden: _hidden, lang: lang);
+    // The books of the ghareeb are one tab, all of them open one after the other, the reader's own first (their entries
+    // are short; Ahmad, 28 Dec 2026); a book with nothing for this ayah is left out.
+    final own = widget.projects.gharib(widget.store.gharibBook), all = list.where((p) => p.marksWords && p.file != null).toList();
+    var books = [...all.where((p) => identical(p, own)), ...all.where((p) => !identical(p, own))];
+    if (books.length > 1) {
+      final has = await Future.wait([for (final p in books) widget.content.hasHere(p, level, at).catchError((_) => true)]);
+      if (token != _token || !mounted) return;
+      final here = [
+        for (final (i, p) in books.indexed)
+          if (has[i]) p,
+      ];
+      books = here.isEmpty ? [books.first] : here;
+      list = [
+        for (final p in list)
+          if (!all.contains(p) || identical(p, books.first)) p,
+      ];
+    }
     // A service with nothing for this place keeps its tab, dimmed: a tap on it says there is nothing here. The chosen
     // tab moves to the first that has content.
     final empty = <Project>{};
@@ -318,9 +339,10 @@ class PlaceSheetState extends State<PlaceSheet> {
     });
     _showTab();
     final body = await _card(active, level, at);
+    final further = active.marksWords ? await Future.wait([for (final p in books.skip(1)) _card(p, level, at)]) : const <CardBody>[];
     if (token != _token || !mounted) return;
     setState(() {
-      _shown = _Shown(at, level, active, body);
+      _shown = _Shown(at, level, active, body, [if (active.marksWords) (active, body), for (final (i, b) in further.indexed) (books[i + 1], b)]);
       _picked = null;
     });
     if (_body.hasClients) _body.jumpTo(0);
@@ -501,7 +523,8 @@ class PlaceSheetState extends State<PlaceSheet> {
     }
     final b = s.body;
     if (b == null) return null;
-    final parts = <String>[], rabt = widget.store.get('rabt', '1') == '1';
+    final parts = <String>[], rabt = widget.store.get('rabt', '1') == '1', books = s.books.length > 1 ? s.books : const <(Project, CardBody)>[];
+    if (_namesBooks(s)) parts.add(p.bookName);
     switch (b) {
       case CardWord(:final words):
         parts.add(words);
@@ -525,6 +548,7 @@ class PlaceSheetState extends State<PlaceSheet> {
         }
       case CardEntry(:final entry):
         final e = plainEntry(entry, rabt: rabt), fields = <String>[];
+        // (every book of the ghareeb shown, each under its name)
         if (e.body.isNotEmpty) parts.add(e.body);
         if (e.rabt.isNotEmpty) parts.add(e.rabt);
         for (final MapEntry(:key, :value) in entry.entries) {
@@ -535,6 +559,14 @@ class PlaceSheetState extends State<PlaceSheet> {
       case CardTajweed() || CardNote():
         return null;
     }
+    for (final (q, b) in books.skip(1)) {
+      final text = switch (b) {
+        CardEntry(:final entry) => plainEntry(entry, rabt: rabt).body,
+        CardWord(:final words) => words,
+        _ => '',
+      };
+      if (text.isNotEmpty) parts.addAll([q.bookName, text]);
+    }
     final title = switch (level) {
       Level.page => 'الصفحة ${ar(at.page)}',
       Level.surah => meta.surahName(at.surah),
@@ -543,9 +575,9 @@ class PlaceSheetState extends State<PlaceSheet> {
     return ShareDoc(
       name: '$filePre${p.id}-${key.replaceAll(':', '-')}',
       title: title,
-      source: p.name,
+      source: books.isEmpty ? p.name : _allBooks,
       body: parts.join('\n'),
-      foot: p.sourceLine ?? '',
+      foot: _credit(p, books),
       page: at.page,
       ayah: level == Level.ayah || level == Level.word ? at.ayah ?? '' : '',
       mark: level == Level.word ? 'sel' : (level == Level.ayah && p.mut ? 'mt' : ''),
@@ -553,17 +585,39 @@ class PlaceSheetState extends State<PlaceSheet> {
     );
   }
 
+  /// The books of the ghareeb go under their names in the window when the app has more than one.
+  bool _namesBooks(_Shown s) => s.books.isNotEmpty && widget.projects.gharibBooks.length > 1;
+  static const _allBooks = 'غريب القرآن';
+
+  /// The line of the source at the foot of what is shared: several books shared together name each of theirs.
+  static String _credit(Project p, List<(Project, CardBody)> books) =>
+      books.isEmpty ? p.sourceLine ?? '' : [for (final (q, _) in books) ?q.sourceLine].reduce((a, b) => '$a؛ و${b.replaceFirst(RegExp(r'^المصدر:\s*'), '')}');
+
   /// Several ayat from the one open, each with the service's text for it (the web app's docMulti).
   Future<ShareDoc> _docMulti(Project p, Place at, int n) async {
     final meta = widget.meta, all = await widget.ayat.load(), a = at.ayah!.split(':'), su = int.parse(a[0]), first = int.parse(a[1]);
+    final shown = _shown?.books ?? const <(Project, CardBody)>[], books = p.marksWords && shown.length > 1 ? shown : const <(Project, CardBody)>[];
     final last = math.min(first + n - 1, meta.surahs[su]!.ayahs), rabt = widget.store.get('rabt', '1') == '1', sections = <ShareSection>[];
     for (var i = first; i <= last; i++) {
       final key = '$su:$i', page = all.row(key)?.page;
       if (page == null) break;
       Object? e;
-      try {
-        e = (await widget.content.entries(p, Place(page: page, surah: su, ayah: key)))[key];
-      } catch (_) {}
+      final here = Place(page: page, surah: su, ayah: key);
+      if (books.isEmpty) {
+        try {
+          e = (await widget.content.entries(p, here))[key];
+        } catch (_) {}
+      } else {
+        // every book of the ghareeb, as the window shows them
+        final got = <String>[];
+        for (final (q, _) in books) {
+          try {
+            final x = (await widget.content.entries(q, here))[key];
+            if (x is Map<String, dynamic> && '${x['النص'] ?? ''}'.trim().isNotEmpty) got.add('${q.bookName}\n${plainEntry(x).body}');
+          } catch (_) {}
+        }
+        if (got.isNotEmpty) e = {'النص': got.join('\n')};
+      }
       final pe = e == null ? null : plainEntry(e is Map<String, dynamic> ? e : {'النص': '$e'}, rabt: rabt);
       sections.add(ShareSection(key: key, page: page, body: pe?.body ?? 'لا يوجد محتوى لهذه الآية.', rabt: pe?.rabt ?? ''));
     }
@@ -571,9 +625,9 @@ class PlaceSheetState extends State<PlaceSheet> {
     return ShareDoc(
       name: '$filePre${p.id}-$su-$first-$to',
       title: '${meta.surahName(su)} · ${to > first ? 'الآيات ${ar(first)}–${ar(to)}' : 'الآية ${ar(first)}'}',
-      source: p.name,
+      source: books.isEmpty ? p.name : _allBooks,
       sections: sections,
-      foot: p.sourceLine ?? '',
+      foot: _credit(p, books),
     );
   }
 
@@ -657,6 +711,12 @@ class PlaceSheetState extends State<PlaceSheet> {
       ReportPlace(
         asset: asset,
         title: p.name,
+        // (several books stand in the window: the report names the one it is about)
+        books: [
+          if (_shown!.books.length > 1)
+            for (final (q, _) in _shown!.books)
+              if (q.asset case final n?) (n, q.name),
+        ],
         where: where,
         level: levelNames[p.level]!,
         context: context,
@@ -996,23 +1056,51 @@ class PlaceSheetState extends State<PlaceSheet> {
           ),
         );
       } else {
+        Widget card(Project p, CardBody body, {bool flush = false}) => ContentCard(
+          key: ValueKey('card-${p.id}-${shown.level.name}-${ContentSource.keyFor(shown.level, at)}'),
+          project: p,
+          body: body,
+          colors: c,
+          ayat: widget.store.get('ayat', '1') == '1',
+          rabt: widget.store.get('rabt', '1') == '1',
+          picked: _picked,
+          reveal: _reveal,
+          onPick: (k) => setState(() => _picked = k),
+          onJump: widget.onJump,
+          onRules: widget.onRules,
+          onShow: widget.onShow,
+          flush: flush,
+        );
+        // (each book of the ghareeb under its name, a line between one and the next)
+        Widget bookName(Project p) => Semantics(
+          header: true,
+          child: ExactText(
+            p.bookName,
+            key: ValueKey('book-${p.id}'),
+            style: ui.copyWith(fontSize: 14.5, fontWeight: FontWeight.w600),
+            lineHeight: 22,
+            onPoint: true,
+          ),
+        );
         rows.add(
           KeyedSubtree(
             key: const ValueKey('sh-proj'),
-            child: ContentCard(
-              key: ValueKey('card-${shown.project!.id}-${shown.level.name}-${ContentSource.keyFor(shown.level, at)}'),
-              project: shown.project!,
-              body: shown.body!,
-              colors: c,
-              ayat: widget.store.get('ayat', '1') == '1',
-              rabt: widget.store.get('rabt', '1') == '1',
-              picked: _picked,
-              reveal: _reveal,
-              onPick: (k) => setState(() => _picked = k),
-              onJump: widget.onJump,
-              onRules: widget.onRules,
-              onShow: widget.onShow,
-            ),
+            child: !_namesBooks(shown)
+                ? card(shown.project!, shown.body!)
+                : Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final (i, (p, body)) in shown.books.indexed) ...[
+                          if (i > 0) ...[const SizedBox(height: 16), Container(height: 1, color: c.line), const SizedBox(height: 14)],
+                          bookName(p),
+                          const SizedBox(height: 2),
+                          card(p, body, flush: true),
+                        ],
+                      ],
+                    ),
+                  ),
           ),
         );
       }

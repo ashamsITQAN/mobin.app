@@ -20,6 +20,7 @@ class TopBar extends StatelessWidget {
     this.onMarks,
     this.onHifz,
     this.onRecite,
+    this.onListen,
     this.onSettings,
     this.reciting = false,
     this.onFind,
@@ -32,7 +33,7 @@ class TopBar extends StatelessWidget {
   /// The reader's own order of the tools (none: the app's).
   final BarOrder? order;
   final VoidCallback onTheme;
-  final VoidCallback? onIndex, onMySpace, onMarks, onHifz, onRecite, onSettings;
+  final VoidCallback? onIndex, onMySpace, onMarks, onHifz, onRecite, onListen, onSettings;
 
   /// In full screen, when a tap brings the bar, the index's place holds the way out.
   final bool full;
@@ -60,9 +61,9 @@ class TopBar extends StatelessWidget {
   /// the search floating.
   static bool findInBar(Size screen) => screen.width > 700;
 
-  /// «علاماتي» stands in the bar wherever seven tools fit it: seven of 40, six gaps of 6 and the sides of 16 need 348
-  /// points. On a narrower phone it floats above the search (the web app's tightBar, `(max-width:347px)`).
-  static bool marksInBar(Size screen) => screen.width > 347;
+  /// «علاماتي» stands in the bar wherever eight tools fit it. On a narrower phone it floats above the search (the web
+  /// app's tightBar, `(max-width:351px)`).
+  static bool marksInBar(Size screen) => screen.width > 351;
 
   /// A tool's drawing (day/night: the one it would turn to).
   static MobinIcon iconOf(String id, {required bool dark}) => switch (id) {
@@ -71,6 +72,7 @@ class TopBar extends StatelessWidget {
     'me-open' => MobinIcon.mySpace,
     'hifz-open' => MobinIcon.hifz,
     'ts-go' => MobinIcon.recite,
+    BarOrder.listen => MobinIcon.listenTool,
     BarOrder.search => MobinIcon.search,
     BarOrder.marks => MobinIcon.marks,
     'theme-go' => dark ? MobinIcon.sun : MobinIcon.moon,
@@ -91,6 +93,7 @@ class TopBar extends StatelessWidget {
     'me-open' => onMySpace,
     'hifz-open' => onHifz,
     'ts-go' => onRecite,
+    BarOrder.listen => onListen,
     BarOrder.search => onFind,
     BarOrder.marks => onMarks,
     'theme-go' => onTheme,
@@ -154,30 +157,32 @@ class TopBar extends StatelessWidget {
             width: width,
           );
     if (wideFor(screen)) return _wide(context, screen, toolOf);
+    final ids = _shown(screen);
+    // (eight tools take more of the bar than seven: the sides and the gaps give a little, then the squares)
+    final many = ids.length > 7, side = many ? 8.0 : 16.0, gap = many ? 4.0 : 6.0;
     return Container(
       decoration: BoxDecoration(
         color: colors.panel,
         border: Border(bottom: BorderSide(color: colors.line)),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: side, vertical: 8),
       // The tools are spread from side to side with equal room between them; that room is seldom a whole number of
       // points, and a browser then sets each tool on the nearest whole point of its place (so every tool is drawn
       // sharp). The same here.
       child: LayoutBuilder(
         builder: (context, box) {
-          final ids = _shown(screen), usual = narrow ? 40.0 : 46.0;
-          // (eight tools, in full screen when the index is off the bar: the squares give a little, 6 left between them)
-          final wide = math.min(usual, ((box.maxWidth - 6 * (ids.length - 1)) / ids.length).floorToDouble());
+          final usual = narrow ? 40.0 : 46.0;
+          final wide = math.min(usual, ((box.maxWidth - gap * (ids.length - 1)) / ids.length).floorToDouble());
           final tools = [for (final id in ids) toolOf(id, width: wide)];
           final step = tools.length < 2 ? 0.0 : (box.maxWidth - wide) / (tools.length - 1), start = tools.length < 2 ? box.maxWidth - wide : 0.0;
-          // (counted from the screen's left edge, 16 points before the first tool's place)
-          double place(int i) => (16 + start + i * step + .5).floorToDouble();
+          // (counted from the screen's left edge, the bar's side before the first tool's place)
+          double place(int i) => (side + start + i * step + .5).floorToDouble();
           // (the first of the list stands at the right; the places are counted from the left)
           return SizedBox(
             height: narrow ? 38 : 42,
             child: Stack(
               clipBehavior: Clip.none,
-              children: [for (final (i, t) in tools.indexed) Positioned(left: place(tools.length - 1 - i) - 16, top: 0, child: t)],
+              children: [for (final (i, t) in tools.indexed) Positioned(left: place(tools.length - 1 - i) - side, top: 0, child: t)],
             ),
           );
         },
@@ -190,7 +195,11 @@ class TopBar extends StatelessWidget {
   // Past 700 the search box stands among the tools, 128 wide; up to 700 it floats over the page.
   Widget _wide(BuildContext context, Size screen, Widget Function(String id) tool) {
     final short = shortFor(screen), small = screen.width <= 640;
-    final gap = short || small ? 6.0 : 10.0;
+    final inBar = findInBar(screen), ids = _shown(screen);
+    // What the logo and the tools need, with gaps of [gap] between them: the bar is never held narrower than that, and
+    // where the screen itself has not that room the gaps give a little.
+    double need(double gap) => (short ? 32 : 42) * MobinMark.wide + ids.fold(0.0, (w, id) => w + gap + (id == BarOrder.search && inBar ? 128 : 46));
+    final gap = short || small || need(10) > screen.width - 32 ? 6.0 : 10.0;
     final ui = TextStyle(fontFamily: 'IBM Plex Sans Arabic', color: colors.ink, fontSize: 14, fontWeight: FontWeight.w400);
     final find = Semantics(
       button: true,
@@ -241,15 +250,14 @@ class TopBar extends StatelessWidget {
       ),
     );
     // (up to 700 the tools are a phone's: the index first, full screen by a swipe, the search floating)
-    final inBar = findInBar(screen);
-    final tools = <Widget>[for (final id in _shown(screen)) id == BarOrder.search && inBar ? SizedBox(width: 128, child: find) : tool(id)];
+    final tools = <Widget>[for (final id in ids) id == BarOrder.search && inBar ? SizedBox(width: 128, child: find) : tool(id)];
     return Container(
       decoration: BoxDecoration(
         color: colors.panel,
         border: Border(bottom: BorderSide(color: colors.line)),
       ),
       padding: EdgeInsets.symmetric(
-        horizontal: screen.height >= 521 ? math.max(16, (screen.width - math.max(600, frame ?? screen.width)) / 2) : (short ? 12 : (small ? 10 : 16)),
+        horizontal: screen.height >= 521 ? math.max(16, (screen.width - [600.0, need(gap).ceilToDouble(), frame ?? screen.width].reduce(math.max)) / 2) : (short ? 12 : (small ? 10 : 16)),
         vertical: short ? 4 : 8,
       ),
       // (past 700 the tools stand at the far end, the room between them and the logo going to nothing)

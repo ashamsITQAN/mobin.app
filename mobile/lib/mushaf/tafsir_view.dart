@@ -47,8 +47,9 @@ void tvChoose(Store store, String id, bool on) {
   );
 }
 
-/// The service behind an id (the mukhtasar in the reader's language).
-Project? tvProj(Projects ps, String id, [String lang = 'ar']) {
+/// The service behind an id (the mukhtasar in the reader's language; of the ghareeb, the [book] chosen).
+Project? tvProj(Projects ps, String id, {String lang = 'ar', String book = ''}) {
+  if (id == 'ghareeb') return ps.gharib(book);
   if (id == 'al-mokhtasar') {
     for (final p in ps.all) {
       if (p.group == 'mokhtasar' && p.lang == lang) return p;
@@ -66,7 +67,6 @@ const tvNames = {
   'tafseer-muyassar': 'التفسير الميسر',
   'tafsir-alsaadi': 'تفسير السعدي',
   'al-jami-al-wajeez': 'الجامع الوجيز',
-  'ghareeb': 'غريب القرآن',
   'word-meanings': 'معاني المفردات',
   'irab-word': 'الإعراب',
   'irab-nahj': 'إعراب النهج القويم',
@@ -74,7 +74,11 @@ const tvNames = {
   'qiraat-word': 'القراءات',
 };
 
-String tvName(Project p) => p.group == 'mokhtasar' ? tvNames['al-mokhtasar']! : tvNames[p.id] ?? p.short ?? p.name;
+String tvName(Project p) => p.group == 'mokhtasar'
+    ? tvNames['al-mokhtasar']!
+    : p.marksWords
+    ? p.bookName
+    : tvNames[p.id] ?? p.short ?? p.name;
 
 const _ui = 'IBM Plex Sans Arabic';
 
@@ -150,9 +154,7 @@ class _TafsirBodyState extends State<TafsirBody> {
       if (k != null && !keys.contains(k)) keys.add(k);
     }
     final words = {for (final w in page.root.byClass('word')) w['data-word-key']};
-    final chosen = [
-      for (final id in tvSetOf(widget.store)) ?tvProj(widget.projects, id),
-    ];
+    final chosen = [for (final id in tvSetOf(widget.store)) ?tvProj(widget.projects, id, book: widget.store.gharibBook)];
     final ayat = widget.store.get('ayat', '1') == '1', rabt = widget.store.get('rabt', '1') == '1';
     final list = <Widget>[];
     for (final key in keys) {

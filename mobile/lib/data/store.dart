@@ -24,7 +24,10 @@ class Store {
       if (k.startsWith('iqra-') && !skip.hasMatch(k.substring(5)) && _prefs.get(k) is String) k.substring(5): _prefs.getString(k)!,
   };
 
-  /// The words coloured on the page («تمييز الكلمات»): the reader's choice ("", "gharib", "mut", "qir", "tj"), or
+  /// The book of rare words the reader chose, by its id: its words are the ones coloured ("": the first).
+  String get gharibBook => get('gharibbook', '');
+
+  /// The words coloured on the page («التمييز في صفحة المصحف»): the reader's choice ("", "gharib", "mut", "qir", "tj"), or
   /// what the older three switches said.
   String get wordMark {
     final v = _prefs.getString('iqra-wmark');

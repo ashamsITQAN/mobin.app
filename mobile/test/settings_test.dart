@@ -3,6 +3,7 @@
 import 'dart:convert';
 
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobin/index/index_sheet.dart';
@@ -156,25 +157,34 @@ void main() {
     expect(written(words), findsNothing);
   });
 
-  testWidgets('the five kinds of words coloured: each as wide as its word and an equal share of the rest, so the long one is whole on a narrow phone', (tester) async {
+  testWidgets('«التمييز في صفحة المصحف»: four switches, one at work at a time, each with a word of the mushaf; the names whole on a narrow phone', (tester) async {
     await loadFonts();
     await pumpApp(tester, page: 3, size: const Size(360, 800));
     reader(tester).setSettings(true);
     await tester.pumpAndSettle();
     await tester.tap(find.text(settingsTabNames[SettingsTab.look]!));
     await tester.pumpAndSettle();
-    await press(tester, 'opt-wmark');
-    final names = ['بلا', 'الغريب', 'المتشابهات', 'القراءات', 'التجويد'];
-    final written = [for (final n in names) find.descendant(of: key('seg-wmark'), matching: find.text(n))];
-    final room = [for (final f in written) tester.getSize(f).width], needs = [for (final f in written) tester.renderObject<RenderParagraph>(f).getMaxIntrinsicWidth(double.infinity)];
-    for (var i = 0; i < names.length; i++) {
-      expect(room[i], greaterThanOrEqualTo(needs[i]), reason: '${names[i]} is whole');
-      // what is left of each choice's room after its word is the same for all
-      expect(room[i] - needs[i], moreOrLessEquals(room[0] - needs[0], epsilon: .01));
+    List<String> words() => [
+      for (final k in ['gharib', 'mut', 'qir', 'tj']) said(tester, 'st-wm-$k'),
+    ];
+    expect(words(), ['مفعّل', 'موقوف', 'موقوف', 'موقوف']); // (the ghareeb until the reader chooses)
+    expect(key('wm-on-gharib'), findsOneWidget); // the bar at the start of the one at work
+    final card = tester.getRect(key('opt-wmark'));
+    for (final n in ['الغريب', 'المتشابهات', 'القراءات', 'التجويد']) {
+      final name = find.descendant(of: key('opt-wmark'), matching: find.text(n)), at = tester.getRect(name);
+      expect(at.width, greaterThanOrEqualTo(tester.renderObject<RenderParagraph>(name).getMaxIntrinsicWidth(double.infinity) - .01), reason: '$n is whole');
+      expect(at.left >= card.left && at.right <= card.right, isTrue);
     }
-    expect(room[2], greaterThan(room[1])); // (in equal shares «المتشابهات» ran 7 points past its own)
-    // all five fill the frame: 2 of its line, 4 of the lines between them, 12 of room round each word
-    expect(room.reduce((a, b) => a + b) + 2 + 4 + 60, moreOrLessEquals(tester.getSize(key('seg-wmark')).width, epsilon: .01));
+    expect(find.descendant(of: key('opt-wmark'), matching: find.byType(SvgPicture)), findsNWidgets(4));
+    await press(tester, 'wm-mut');
+    expect(await kept('wmark'), 'mut');
+    expect(words(), ['موقوف', 'مفعّل', 'موقوف', 'موقوف']);
+    expect(key('wm-book'), findsNothing);
+    // the one at work turned off: the page is plain
+    await press(tester, 'wm-mut');
+    expect(await kept('wmark'), '');
+    expect(words(), everyElement('موقوف'));
+    expect(reader(tester).marks.isEmpty, isTrue);
   });
 
   testWidgets('a choice: the row shows what is chosen, a press opens the choices, and choosing keeps it and folds them away', (tester) async {
@@ -248,45 +258,54 @@ void main() {
     expect(await kept('theme'), 'auto');
   });
 
-  testWidgets('colouring the readings switches their service on again; the settings say when it is off', (tester) async {
+  testWidgets('colouring the readings switches their service on again; its switch is off while its service is', (tester) async {
     await open(tester, tab: SettingsTab.look, more: {'iqra-hidden': '["qiraat-word","ghareeb"]', 'iqra-wmark': 'qir'});
-    // (switched off since it was chosen: the colouring's own words say so, and how to switch it on)
-    await press(tester, 'i-wmark');
-    Finder off(String words) => find.byWidgetPredicate((w) => w is ExactText && w.text.endsWith(words));
-    expect(off(' لكن خدمة «بيان القراءات (على مستوى الكلمة)» مطفأة في تبويب «المحتوى»، فلا يظهر تلوينها ولا محتواها: اضغط «القراءات» هنا مرة أخرى لتشغيلها.'), findsOneWidget);
-    await press(tester, 'i-wmark'); // (the explanation is put away: the row's own press is on its head)
-    await choose(tester, 'wmark', 'القراءات');
-    await tester.pumpAndSettle();
-    expect(await kept('hidden'), '["ghareeb"]');
-    await press(tester, 'i-wmark');
-    expect(off('لتشغيلها.'), findsNothing);
-    expect(written('كلمات الخلاف بين القراءات بالبنفسجي؛ ولمسها يعرض أوجه الخلاف.'), findsOneWidget);
-    await press(tester, 'i-wmark');
-    // another colouring leaves the services as they are
-    await choose(tester, 'wmark', 'المتشابهات');
-    await tester.pumpAndSettle();
-    expect(await kept('hidden'), '["ghareeb"]');
-    await choose(tester, 'wmark', 'الغريب');
-    await tester.pumpAndSettle();
+    // (switched off since it was chosen: nothing is marked, and the switch says so)
+    expect(said(tester, 'st-wm-qir'), 'موقوف');
+    await press(tester, 'wm-qir');
+    expect(said(tester, 'st-wm-qir'), 'مفعّل');
+    // (the books of the ghareeb are hidden together: the newer one followed the first)
+    expect(jsonDecode((await kept('hidden'))!), ['ghareeb', 'ghareeb-mukhtasar']);
+    // another colouring leaves the services as they are; the ghareeb's brings back all its books
+    await press(tester, 'wm-mut');
+    expect(jsonDecode((await kept('hidden'))!), ['ghareeb', 'ghareeb-mukhtasar']);
+    await press(tester, 'wm-gharib');
     expect(await kept('hidden'), '[]');
   });
 
   testWidgets('the words coloured: the older switches are read until the reader chooses; the subjects put the colouring aside', (tester) async {
     await open(tester, tab: SettingsTab.look, more: {'iqra-gharib': '0', 'iqra-mut': '1'});
-    expect(said(tester, 'v-wmark'), 'المتشابهات');
-    await choose(tester, 'wmark', 'التجويد');
-    await tester.pumpAndSettle();
+    expect(said(tester, 'st-wm-mut'), 'مفعّل');
+    await press(tester, 'wm-tj');
     expect(await kept('wmark'), 'tj');
     await press(tester, 'opt-topics');
     expect(await kept('topics'), '1');
     expect(await kept('wmark'), '');
-    expect(said(tester, 'v-wmark'), 'بلا');
+    expect(said(tester, 'st-wm-tj'), 'موقوف');
   });
 
-  testWidgets('with nothing kept, the words coloured are the gharib ones', (tester) async {
+  testWidgets('with nothing kept, the words coloured are the gharib ones; the way to its books, where another is chosen', (tester) async {
     await open(tester, tab: SettingsTab.look);
-    expect(said(tester, 'v-wmark'), 'الغريب');
+    expect(said(tester, 'st-wm-gharib'), 'مفعّل');
     expect(sheet(tester).wordMark, 'gharib');
+    final before = {...reader(tester).marks.words};
+    expect(find.textContaining('الميسر في غريب القرآن', findRichText: true), findsOneWidget);
+    await press(tester, 'wm-book');
+    await tester.pumpAndSettle();
+    expect(tester.widget<SettingsSheet>(find.byType(SettingsSheet)).tab, SettingsTab.content);
+    expect(key('gh-books').hitTestable(), findsOneWidget);
+    expect(find.text('المختار ✓'), findsOneWidget);
+    await press(tester, 'gb-ghareeb-mukhtasar');
+    await tester.pumpAndSettle();
+    expect(await kept('gharibbook'), 'ghareeb-mukhtasar');
+    expect(find.descendant(of: key('gb-ghareeb-mukhtasar'), matching: find.text('المختار ✓')), findsOneWidget);
+    // the page wears the words of the other book at once
+    expect(reader(tester).marks.words, isNot(before));
+    expect(reader(tester).marks.words, containsAll(['2:7:1', '2:7:9', '2:14:8', '2:14:9', '2:14:10']));
+    // one switch for all the books
+    await press(tester, 'show-gharib');
+    expect(jsonDecode((await kept('hidden'))!), ['ghareeb', 'ghareeb-mukhtasar']);
+    expect(reader(tester).marks.isEmpty, isTrue);
   });
 
   testWidgets('the strict recitation hides the words: turning it on turns that on', (tester) async {

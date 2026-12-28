@@ -6,11 +6,13 @@ import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../audio/span.dart';
 import '../data/ayat.dart';
 import '../data/meta.dart';
 import '../data/store.dart';
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
+import '../ui/icons.dart';
 import '../ui/window.dart' show ChoiceBox;
 
 enum IndexTab { surah, juz, hizb }
@@ -28,6 +30,7 @@ class IndexSheet extends StatefulWidget {
     required this.onClose,
     this.store,
     this.onChoices,
+    this.onListen,
   });
   final Meta meta;
   final AyatSource ayat;
@@ -47,6 +50,9 @@ class IndexSheet extends StatefulWidget {
 
   /// Opens a list of choices (the surahs) over the window.
   final void Function(String title, List<(String, String)> choices, String chosen, ValueChanged<String> onPick)? onChoices;
+
+  /// The listening button at the end of a line: a surah, or a stretch of the mushaf.
+  final void Function(int? surah, Span? span)? onListen;
 
   @override
   State<IndexSheet> createState() => _IndexSheetState();
@@ -358,6 +364,35 @@ class _IndexSheetState extends State<IndexSheet> {
     ),
   );
 
+  /// A line of the index with the listening button at its end (Ahmad, 28 Dec 2026).
+  Widget _heard(Widget line, String key, String name, {int? surah, Span Function()? span}) => Row(
+    children: [
+      Expanded(child: line),
+      const SizedBox(width: 7),
+      Semantics(
+        button: true,
+        label: 'استمع إلى $name',
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: ValueKey('hear-$key'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => widget.onListen?.call(surah, span?.call()),
+          child: Container(
+            width: 42,
+            height: 42,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.panel,
+              border: Border.all(color: c.accent, width: 1.5),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: MobinIcon.listen.draw(22, c.accent, stroke: 2 * 22 / 24),
+          ),
+        ),
+      ),
+    ],
+  );
+
   Widget _opener(String key, {int words = 5, Color? color, double height = 1.45}) => ExactText(
     Ayat.opener(meta, widget.ayat.ready, key, words),
     style: _naskh.copyWith(fontSize: 13.5, color: color ?? c.muted),
@@ -400,17 +435,22 @@ class _IndexSheetState extends State<IndexSheet> {
           () {
             final marked = here.contains(s.number), key = marked && first ? _here : null;
             if (marked) first = false;
-            return _card(
-              key: key,
-              n: s.number,
-              title: 'سورة ${s.name}',
-              page: s.page,
-              marked: marked,
-              onTap: () => widget.onJump(s.page),
-              under: Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Wrap(spacing: 4, runSpacing: 4, children: [_pill(s.place), _pill('${ar(s.ayahs)} آية'), if (marked) _pill('أنت هنا', now: true)]),
+            return _heard(
+              _card(
+                key: key,
+                n: s.number,
+                title: 'سورة ${s.name}',
+                page: s.page,
+                marked: marked,
+                onTap: () => widget.onJump(s.page),
+                under: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Wrap(spacing: 4, runSpacing: 4, children: [_pill(s.place), _pill('${ar(s.ayahs)} آية'), if (marked) _pill('أنت هنا', now: true)]),
+                ),
               ),
+              'surah-${s.number}',
+              'سورة ${s.name}',
+              surah: s.number,
             );
           }(),
       ];
@@ -434,25 +474,26 @@ class _IndexSheetState extends State<IndexSheet> {
   List<Widget> _parts(IndexTab tab) {
     final at = meta.page(widget.page), list = tab == IndexTab.juz ? meta.juz : meta.hizb, hereN = tab == IndexTab.juz ? at.juz : at.hizb;
     final hereRub = meta.rub.lastWhere((r) => r.page <= widget.page, orElse: () => meta.rub.first);
-    const names = ['', 'مطلع الحزب', 'ربع الحزب', 'نصف الحزب', 'ثلاثة أرباع الحزب'];
+    const names = ['', 'الربع الأول', 'ربع الحزب', 'نصف الحزب', 'ثلاثة أرباع الحزب'], places = ['', 'الأول', 'الثاني', 'الثالث', 'الرابع'];
+    final rubs = [...meta.rub]..sort((a, b) => a.hizb != b.hizb ? a.hizb - b.hizb : a.n - b.n);
     final rows = <Widget>[];
-    for (final d in list) {
+    for (final (i, d) in list.indexed) {
+      final name = '${tab == IndexTab.juz ? 'الجزء' : 'الحزب'} ${ar(d.n)}';
       rows.add(
         Padding(
           padding: EdgeInsets.only(top: d == list.first ? 8 : 8),
-          child: _card(
-            key: d.n == hereN ? _here : null,
-            n: d.n,
-            title: '${tab == IndexTab.juz ? 'الجزء' : 'الحزب'} ${ar(d.n)}',
-            page: d.page,
-            onTap: () => widget.onJump(d.page, d.ayah),
-            under: _opener(d.ayah),
+          child: _heard(
+            _card(key: d.n == hereN ? _here : null, n: d.n, title: name, page: d.page, onTap: () => widget.onJump(d.page, d.ayah), under: _opener(d.ayah)),
+            '${tab.name}-${d.n}',
+            name,
+            span: () => Span.part(meta, name, list, i),
           ),
         ),
       );
       if (tab != IndexTab.hizb) continue;
-      // the quarters of this hizb, each with its opening and its place in the hizb (the first is the hizb's own opening)
-      final quarters = meta.rub.where((r) => r.hizb == d.n && r.n > 1).toList()..sort((a, b) => a.n.compareTo(b.n));
+      // the quarters of this hizb, each with its opening and its place in the hizb (the first opens as the hizb does, said
+      // above: its line is there to be heard by itself)
+      final quarters = rubs.where((r) => r.hizb == d.n).toList();
       if (quarters.isEmpty) continue;
       rows.add(
         Padding(
@@ -462,36 +503,41 @@ class _IndexSheetState extends State<IndexSheet> {
               for (final r in quarters)
                 Padding(
                   padding: EdgeInsets.only(top: r == quarters.first ? 0 : 2),
-                  child: _tap(
-                    onTap: () => widget.onJump(r.page, r.ayah),
-                    radius: 8,
-                    child: Ink(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                      decoration: BoxDecoration(color: hereRub.hizb == r.hizb && hereRub.n == r.n ? c.tint : null, borderRadius: BorderRadius.circular(8)),
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 24,
-                            child: Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: CustomPaint(size: const Size(16, 16), painter: _Pie(r.n, c.mark)),
+                  child: _heard(
+                    _tap(
+                      onTap: () => widget.onJump(r.page, r.ayah),
+                      radius: 8,
+                      child: Ink(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                        decoration: BoxDecoration(color: hereRub.hizb == r.hizb && hereRub.n == r.n ? c.tint : null, borderRadius: BorderRadius.circular(8)),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 24,
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: CustomPaint(size: const Size(16, 16), painter: _Pie(r.n, c.mark)),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                ExactText(names[r.n.clamp(0, 4)], style: _ui.copyWith(fontSize: 13, color: c.muted), lineHeight: 19.5),
-                                _opener(r.ayah, words: 4, color: c.ink, height: 1.5),
-                              ],
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  ExactText(names[r.n.clamp(0, 4)], style: _ui.copyWith(fontSize: 13, color: c.muted), lineHeight: 19.5),
+                                  if (r.n == 1) ExactText('من مطلع الحزب', style: _naskh.copyWith(fontSize: 13.5), lineHeight: 13.5 * 1.5) else _opener(r.ayah, words: 4, color: c.ink, height: 1.5),
+                                ],
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          _pageBox(r.page, boxed: false),
-                        ],
+                            const SizedBox(width: 8),
+                            _pageBox(r.page, boxed: false),
+                          ],
+                        ),
                       ),
                     ),
+                    'rub-${d.n}-${r.n}',
+                    'الربع ${places[r.n.clamp(0, 4)]} من الحزب ${ar(d.n)}',
+                    span: () => Span.part(meta, 'الربع ${ar(r.n)} من الحزب ${ar(d.n)}', rubs, rubs.indexOf(r)),
                   ),
                 ),
             ],

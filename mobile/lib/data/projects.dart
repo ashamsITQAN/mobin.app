@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import 'place.dart';
+import 'store.dart';
 
 const _levels = {'word': Level.word, 'ayah': Level.ayah, 'surah': Level.surah, 'page': Level.page};
 
@@ -26,6 +27,8 @@ class Project {
       ord = (j['ord'] ?? 0) as int,
       asset = j['asset'],
       marksWords = j['marksWords'] == true,
+      book = j['book'],
+      by = j['by'],
       qiraat = j['qiraat'] == true,
       tj = j['tj'] == true,
       mut = j['mut'] == true,
@@ -63,8 +66,11 @@ class Project {
   final int ord;
   final int? asset;
 
-  /// The ghareeb: it names the words it explains (they are coloured on the page).
+  /// A book of the ghareeb: it names the words it explains (they are coloured on the page). More than one may be
+  /// listed (Ahmad, 28 Dec 2026); each has the name it goes by ([book]) and a line of whose it is ([by]).
   final bool marksWords;
+  final String? book, by;
+  String get bookName => book ?? name;
   final bool qiraat, tj, mut, player, topics, notes, act;
 
   /// Whether the app has anything to show of it yet (the settings say «(لم يُربط بعد)» of one that has not).
@@ -98,12 +104,29 @@ class Projects {
     return Projects(all);
   }
 
-  /// The ghareeb, whose words the page colours.
-  Project? get gharib {
-    for (final p in all) {
-      if (p.marksWords && p.file != null) return p;
+  /// The books of the ghareeb, in the order of the list.
+  late final gharibBooks = [
+    for (final p in all)
+      if (p.marksWords && p.file != null) p,
+  ];
+
+  /// The book whose words the page colours: the one chosen ([Store.gharibBook]), or the first.
+  Project? gharib([String chosen = '']) => gharibBooks.where((p) => p.id == chosen).firstOrNull ?? gharibBooks.firstOrNull;
+
+  /// The books of the ghareeb are shown or hidden together: a book the app gained since follows the first.
+  void alignBooks(Store store) {
+    if (gharibBooks.length < 2) return;
+    final Set<String> kept;
+    try {
+      kept = {...(jsonDecode(store.get('hidden', '[]')) as List).cast<String>()};
+    } catch (_) {
+      return;
     }
-    return null;
+    final off = kept.contains(gharibBooks.first.id), now = {...kept};
+    for (final p in gharibBooks) {
+      off ? now.add(p.id) : now.remove(p.id);
+    }
+    if (now.length != kept.length) store.set('hidden', jsonEncode([...now]));
   }
 
   /// The recitation offered at [level] (the «استماع» button): a page plays its surah's, a word its ayah's.
@@ -150,7 +173,7 @@ class Projects {
   static String groupOf(Project p, List<Project> list) => _inTafsir(p) && list.any((q) => q.group == 'tafsir') ? 'tafsir' : p.home;
 
   /// The name of a service in the row beneath its tab.
-  static String subName(Project p, List<Project> list) => groupOf(p, list) != p.home ? 'المختصر' : (p.short ?? p.name);
+  static String subName(Project p, List<Project> list) => groupOf(p, list) != p.home ? 'المختصر' : (p.marksWords ? 'الغريب' : p.short ?? p.name);
 
   /// [list] gathered under its tabs.
   static List<ProjectGroup> groups(List<Project> list) {

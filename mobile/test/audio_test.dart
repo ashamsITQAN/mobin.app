@@ -348,7 +348,7 @@ void main() {
       await press(tester, 'sheet-listen');
       final r = reader(tester);
       expect([r.listenOpen, r.place, r.playing], [false, null, true]);
-      expect(r.toastNow, 'الاستماع بإعداداتك المحفوظة: استمع من هنا إلى آخر السورة.');
+      expect(r.toastNow, isNull); // (the player says what plays)
       expect([r.recital.asked!.from, r.recital.asked!.to], [4, 7]);
       await press(tester, 'pl-stop');
 
@@ -356,7 +356,7 @@ void main() {
       reader(tester).open(const Place(page: 1, surah: 1, ayah: '1:7'), Level.ayah);
       await tester.pumpAndSettle();
       await press(tester, 'sheet-listen');
-      expect(reader(tester).toastNow, 'الاستماع بإعداداتك المحفوظة: استمع إلى الآية.');
+      expect(reader(tester).toastNow, isNull); // (the player says what plays)
       expect([reader(tester).recital.asked!.from, reader(tester).recital.asked!.to], [7, 7]);
       await press(tester, 'pl-stop');
 
@@ -466,12 +466,18 @@ void main() {
       await press(tester, 'pl-rec');
       await press(tester, 'rp-131');
       r.recital.removeListener(look);
-      expect([stood, tester.getRect(key('player')), tester.getRect(key('foot-ground'))], [{true}, bar, foot]);
+      expect(
+        [stood, tester.getRect(key('player')), tester.getRect(key('foot-ground'))],
+        [
+          {true},
+          bar,
+          foot,
+        ],
+      );
       expect([r.listOpen, r.playing, r.recital.asked!.reciter, r.recital.asked!.from, r.recital.asked!.to], [false, true, '131', 3, 7]);
       expect(out.url, isNot(url('11', 1)));
       expect(r.recital.hz.reciter, '131');
-      expect(r.toastNow, startsWith('القارئ الآن: '));
-      expect(r.toastNow, endsWith('من الآية ٣'));
+      expect(r.toastNow, isNull); // (the player shows who reads)
     });
   });
 
