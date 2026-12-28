@@ -818,6 +818,33 @@ void main() {
   });
 
   group('another reciter, chosen in the player', () {
+    // Ahmad, 28 Dec 2026: «عند تغيير القارئ يتغير والمشغل مفتوح والصفحة لا تتحرك».
+    test('the bar never leaves: not as the voice changes, and only a stop puts it away', () async {
+      await r.start(listen(1, 7));
+      await settle();
+      final seen = <bool>{};
+      void look() => seen.add(r.on && r.view != null);
+      r.addListener(look);
+      await r.changeReciter('131');
+      await settle();
+      expect([r.asked!.reciter, seen, out.shown], ['131', {true}, isNot(contains(null))]);
+      r.removeListener(look);
+      r.stop();
+      expect([r.on, r.view, out.shown.last], [false, null, null]);
+    });
+
+    test('a stop while the next voice is being fetched is a stop', () async {
+      await r.start(listen(1, 7));
+      await settle();
+      final next = r.start(listen(1, 7).copyWith(reciter: '131'));
+      expect([r.on, r.asked], [true, null]);
+      r.stop();
+      expect([r.on, r.view], [false, null]);
+      await next;
+      await settle();
+      expect([r.on, r.asked, out.playing], [false, null, false]);
+    });
+
     test('goes on from the ayah being heard, and is kept for the next time', () async {
       await r.start(listen(1, 7));
       await settle();
