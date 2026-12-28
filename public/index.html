@@ -896,7 +896,7 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #settings #set-projects #gh-books label.gb{flex-direction:row;justify-content:flex-start;padding:8px 10px;margin-top:6px;border-radius:10px}
 #settings #set-projects #gh-books label.gb:has(input:checked){border:2px solid var(--accent);padding:7px 9px;background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
 .gb span{flex:1 1 0;min-width:0;line-height:1.5}.gb small{display:block;font-size:12px;color:var(--muted)}.gb em{flex:none;font-style:normal;font-size:12px;font-weight:600;display:none}.gb:has(input:checked) em{display:inline}
-.gh-more{display:grid;gap:8px;margin-top:18px}.gh-more button{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font:inherit;font-size:14px;color:var(--ink);cursor:pointer;text-align:start}.gh-more button:disabled{color:var(--muted);cursor:default}
+.proj h4.gh-bk{margin:0 0 2px;font-size:14.5px;font-weight:600;color:var(--ink)}.proj * + h4.gh-bk{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}#rp-proj select{max-width:100%}
 #settings .opt.cc > .zoomer{flex:0 1 220px;max-width:none;min-width:0}
 #settings .opt.cc > select{max-width:48%}
 #settings .opt.cc:has(> #set-author) > h3{flex:1 1 100%}   /* the name: its title on a line of its own, the field under it at full width (a phone broke the title word by word over the field, Ahmad 18 Dec 2026) */
@@ -1690,7 +1690,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 </section>
 
 <div id="recpick" hidden><div class="rp-panel" role="dialog" aria-modal="true" aria-labelledby="rp-title">
-  <div class="sh-top"><div class="sh-title"><p class="big plain" id="rp-title">اختر القارئ</p><p class="sub">وتحت كل قارئ مصدر التلاوة</p></div><button class="sh-close" id="rp-close" type="button" aria-label="إغلاق">×</button></div>
+  <div class="sh-top"><div class="sh-title"><p class="big plain" id="rp-title">اختر القارئ</p><p class="sub">وتحت كل قارئ مصدر التلاوة</p></div><button class="sh-close" id="rpick-close" type="button" aria-label="إغلاق">×</button></div>
   <ul id="rp-list"></ul>
 </div></div>
 <section id="share" class="modal" role="dialog" aria-label="مشاركة المحتوى" aria-hidden="true">
@@ -2251,7 +2251,7 @@ function topicLines(svg, topics) {
    chose in «المحتوى» marks the page and opens first in the window; the others stand under it. The first is the default. */
 const gharibBooks = () => projects.filter((p) => p.marksWords && p.file);
 const gharibBook = () => { const l = gharibBooks(), id = store.get("gharibbook", ""); return l.find((p) => p.id === id) || l[0]; };
-let gharibShow = "";   // another book opened in the window, for as long as it stays open
+let gharibHere = [];   // the books of rare words the window is showing, one after the other
 async function markGharib(n, svg) {
   const gp = gharibBook();
   svg.querySelectorAll("g.word.gh").forEach((g) => g.classList.remove("gh"));
@@ -2937,7 +2937,7 @@ spread.addEventListener("pointerover", (e) => {
   hoverAyah(g ? g.dataset.ayahKey : "");
 });
 spread.addEventListener("pointerleave", () => hoverAyah(""));
-function open(c, lv) { gharibShow = ""; ctx = c; level = lv; show(settings, false); show(indexBox, false); show(sheet, true); paintSheet(); applySelection(); }
+function open(c, lv) { ctx = c; level = lv; show(settings, false); show(indexBox, false); show(sheet, true); paintSheet(); applySelection(); }
 function close() { found = []; ctx = null; show($("#lisbox"), false); show(sheet, false); show($("#news"), false); show($("#about"), false); show(settings, false); show(indexBox, false); show(hifzBox, false); show(reportBox, false); show(shareBox, false); show($("#activity"), false); show($("#fb"), false); show($("#tsguide"), false); show($("#hzguide"), false); applySelection(); }
 veil.addEventListener("click", () => ($("#lisbox").classList.contains("open") ? show($("#lisbox"), false) : close()));
 /* The phone's back gesture (or button) closes what is open, a window or the search panel, instead of leaving the app
@@ -3027,13 +3027,14 @@ async function paintSheet() {
   // The Mukhtasar sits first among the tafsirs (Ahmad), in the language chosen for it in the settings: only that one is kept here
   const inTafsir = (p) => p.group === "mokhtasar" && p.level === "ayah";
   if (list.some((p) => p.group === "tafsir")) { const lang = store.get("lang", "ar"), mine = list.find((p) => inTafsir(p) && p.lang === lang) || list.find(inTafsir); list = list.filter((p) => !inTafsir(p) || p === mine); }
-  // the books of rare words are one tab: the one opened, or the reader's own, or (when it has nothing here) the first that has
-  const books = list.filter((p) => p.marksWords && p.file); let bookHas = [];
+  // The books of rare words are one tab, all of them open one after the other, the reader's own first (their entries are short,
+  // Ahmad, 28 Dec 2026); a book with nothing for this ayah is left out.
+  const mineBk = gharibBook(); let books = list.filter((p) => p.marksWords && p.file).sort((a, b) => (b === mineBk) - (a === mineBk));
   if (books.length > 1) {
-    bookHas = await Promise.all(books.map((p) => hasHere(p, key).catch(() => true)));
+    const has = await Promise.all(books.map((p) => hasHere(p, key).catch(() => true)));
     if (paintSheet.token !== token) return;
-    const has = (p) => p && bookHas[books.indexOf(p)], mine = gharibBook(), now = [books.find((p) => p.id === gharibShow), mine].find(has) || books.find(has) || mine;
-    list = list.filter((p) => !books.includes(p) || p === now);
+    const all = books; books = all.filter((p, i) => has[i]); if (!books.length) books = [all[0]];
+    list = list.filter((p) => !all.includes(p) || p === books[0]);
   }
   // A service with nothing for this ayah or word keeps its tab, dimmed: a tap on it says there is nothing here (Ahmad, 12 Dec 2026,
   // in place of hiding it). The chosen tab moves to the first that has content, and the choice is kept for the next place.
@@ -3088,11 +3089,11 @@ async function paintSheet() {
   const el = active.level === "word" && level === "ayah" ? await wordsCard(active, quote) : await card(active, key);
   if (paintSheet.token !== token) return;
   el.classList.add("solo");
-  if (active.marksWords && books.length > 1) {
-    const mine = gharibBook(), more = document.createElement("div"); more.className = "gh-more"; more.setAttribute("role", "group"); more.setAttribute("aria-label", "كتب الغريب الأخرى");
-    if (active !== mine && !bookHas[books.indexOf(mine)]) { const n = para(`لا غريب لهذه الآية في «${mine.book || mine.name}»، وهذا من «${active.book || active.name}».`); n.className = "note"; el.prepend(n); }
-    books.filter((p) => p !== active).forEach((p) => { const b = document.createElement("button"), t = document.createElement("span"), e = document.createElement("span"), ok = bookHas[books.indexOf(p)]; b.type = "button"; t.textContent = p.book || p.name; e.textContent = ok ? "‹" : "لا شيء هنا"; if (ok) e.setAttribute("aria-hidden", "true"); b.disabled = !ok; b.append(t, e); b.addEventListener("click", () => { gharibShow = p.id; activeSub[group.id] = p.id; paintSheet(); }); more.append(b); });
-    el.append(more);
+  gharibHere = active.marksWords ? books : [];
+  if (gharibHere.length && gharibBooks().length > 1) {   // each book under its name; the parts stand side by side in the card, as sharing reads them
+    const name = (p) => { const h = document.createElement("h4"); h.className = "gh-bk"; h.textContent = p.book || p.name; return h; };
+    const rest = await Promise.all(books.slice(1).map((p) => card(p, key))); if (paintSheet.token !== token) return;
+    el.prepend(name(active)); rest.forEach((c, i) => el.append(name(books[i + 1]), ...c.childNodes));
   }
   body.replaceChildren(...(quote ? [quote, el] : [el]));
   body.scrollTop = 0; statView(active);
@@ -3827,7 +3828,7 @@ function openRecPick(sel) {
   if (cur) { cur.focus({ preventScroll: true }); cur.scrollIntoView({ block: "center" }); }
 }
 function closeRecPick() { if (recPick.hidden) return; recPick.hidden = true; const s = recPick._from; if (s && s._rp) s._rp.focus(); }
-$("#rp-close").addEventListener("click", closeRecPick);
+$("#rpick-close").addEventListener("click", closeRecPick);
 recPick.addEventListener("click", (e) => { if (e.target === recPick) closeRecPick(); });   // outside the list: closes the list only
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !recPick.hidden) { e.stopImmediatePropagation(); e.preventDefault(); closeRecPick(); } }, true);
 const UNTIMED = "تلاوة هذه السورة غير مزمّنة في فنار لهذا القارئ: يتاح بها الاستماع إلى السورة كاملة فقط، ولا يتاح الحفظ ولا الاستماع إلى آية بعينها.";
@@ -4451,7 +4452,12 @@ async function openReport() {
   else { rp = { context: { surah: s, ayah } }; where = `${name} ${s}:${ayah} · الصفحة ${ctx.page}`; }
   if (p.level === "page" && !p.player && ctx.page) rp.context = { page: +ctx.page };   // a mushaf by page is placed by its page
   Object.assign(rp, { asset, title, where, byWord: !p.player && p.level === "word", level: LEVELS[p.level] || "" });
-  R("proj").textContent = title; R("where").textContent = where;
+  R("proj").textContent = title;
+  if (p.marksWords && gharibHere.length > 1) {   // several books stand in the window: the report names the one it is about
+    const pick = document.createElement("select"); pick.setAttribute("aria-label", "الكتاب الذي فيه الخطأ"); gharibHere.forEach((q) => pick.add(new Option(q.name, q.id)));
+    pick.addEventListener("change", () => { const q = gharibHere.find((x) => x.id === pick.value); rp.asset = q.asset; rp.title = q.name; }); R("proj").replaceChildren(pick);
+  }
+  R("where").textContent = where;
   const sel = R("word"), words = p.level === "word" && ayah ? [...new Map([...spread.querySelectorAll(`g.word[data-word-key^="${s}:${ayah}:"]`)].map((g) => [g.dataset.wordKey, g.dataset.rasmUthmani])).entries()] : [];
   R("word-box").hidden = !words.length;
   sel.replaceChildren(...[["", "الآية كلها"], ...words.map(([k, t]) => [k, `${k.split(":")[2]} · ${t}`])].map(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; o.selected = v === wordKey; return o; }));
@@ -5418,6 +5424,8 @@ function docOf(k) {   // one of my bookmarks or notes; its place must be open in
   if (isMark) return { name: FILE_PRE + "mark-" + k, title: `${surahName(v.key.split(":")[0])} · الآية ${ar(v.key.split(":")[1])}`, source: "", body: "علامة " + KINDS.find((x) => x[0] === k)[2], foot: "وُضعت " + fmtDate(v.t), page: v.page, ayah: v.key };
   return { name: FILE_PRE + k.replace(/:/g, "-"), title: noteWhere(k), source: v.title ? "تعليقي: " + v.title : "تعليقي", body: v.t || v.title || "تعليق صوتي", foot: signed(v), page: v.page, ayah: a[0] === "ayah" || a[0] === "word" ? a[1] + ":" + a[2] : "", voice: v.voice || null };
 }
+const joinCredit = (a, b) => (a ? a + "؛ و" + b.replace(/^المصدر:\s*/, "") : b);   // two books shared together name both sources
+const shownName = () => (gharibHere.length > 1 ? "غريب القرآن" : shown.name);
 function docShown() {   // the content the window is showing now
   if (!ctx || !shown) return null;
   const key = keyFor(level);
@@ -5429,10 +5437,10 @@ function docShown() {   // the content the window is showing now
   const parts = []; let credit = "";
   [...el.children].forEach((c) => { if (c.tagName === "H3") return;
     const rows = c.matches(".wrow") ? [c] : [...c.querySelectorAll(".wrow")];   // word rows read "word: meaning" on one line
-    const t = rows.length ? rows.map((r) => `${(r.querySelector(".ww") || {}).innerText || ""}: ${(r.querySelector(".wt") || {}).innerText || ""}`.replace(/\s*\n\s*/g, " ")).join("\n") : c.innerText.trim(); if (!t) return; if (/^المصدر:/.test(t)) credit = t; else parts.push(t); });
+    const t = rows.length ? rows.map((r) => `${(r.querySelector(".ww") || {}).innerText || ""}: ${(r.querySelector(".wt") || {}).innerText || ""}`.replace(/\s*\n\s*/g, " ")).join("\n") : c.innerText.trim(); if (!t) return; if (/^المصدر:/.test(t)) credit = joinCredit(credit, t); else parts.push(t); });
   kept.forEach(([n, t]) => { n.textContent = t; });
   const title = level === "page" ? "الصفحة " + ar(ctx.page) : level === "surah" ? surahName(ctx.surah) : `${surahName(ctx.surah)} · الآية ${ar(ctx.ayah.split(":")[1])}` + (level === "word" ? " · «" + ctx.text + "»" : "");
-  return { name: `${FILE_PRE}${shown.id}-${String(key).replace(/:/g, "-")}`, title, source: shown.name, body: parts.join("\n"), foot: credit, page: ctx.page, ayah: level === "ayah" || level === "word" ? ctx.ayah : "",
+  return { name: `${FILE_PRE}${shown.id}-${String(key).replace(/:/g, "-")}`, title, source: shownName(), body: parts.join("\n"), foot: credit, page: ctx.page, ayah: level === "ayah" || level === "word" ? ctx.ayah : "",
     mark: level === "word" ? "sel" : level === "ayah" && shown.id === "mutashabihat" ? "mt" : "" };
 }
 const plainMarks = (t) => String(t || "").replace(/\u0001([^\u0002]*)\u0002/g, "[$1]").replace(/\u0003\(?([^\u0004)]*)\)?\u0004/g, "($1)");
@@ -5981,10 +5989,14 @@ async function docMulti(n, bare) {   // bare: the ayahs alone, with no content (
     let entry = null; if (p) try { entry = (await getJSON(p.file.replace("{page}", pad(cp(key, page)))))[key]; } catch (e) {}
     const holder = document.createElement("div"), ink = ayahBlock(key, null, await rootOfPage(page));
     if (ink) { holder.append(ink); stageBox.append(holder); }
+    if (p && p.marksWords && gharibHere.length > 1) {   // every book of rare words, as the window shows them
+      const got = []; for (const q of gharibHere) try { const e = (await getJSON(q.file.replace("{page}", pad(cp(key, page)))))[key]; if (e && String(e["النص"] || "").trim()) got.push(`${q.book || q.name}\n${plainEntry(e).body}`); } catch (e) {}
+      entry = got.length ? { "النص": got.join("\n") } : null;
+    }
     sections.push({ key, page, block: ink, ...(bare ? { body: "", rabt: "" } : entry ? plainEntry(entry) : { body: "لا يوجد محتوى لهذه الآية.", rabt: "" }) });
   }
-  const to = +sections[sections.length - 1].key.split(":")[1], credit = ($("#sh-body .proj p.note") || {}).innerText || "";
-  return { name: `${FILE_PRE}${bare ? "ayah" : p.id}-${su}-${first}-${to}`, title: `${surahName(su)} · ` + (to > first ? `الآيات ${ar(first)}–${ar(to)}` : `الآية ${ar(first)}`), source: bare ? "" : p.name, sections, foot: !bare && /^المصدر:/.test(credit) ? credit : "", bare: !!bare };
+  const to = +sections[sections.length - 1].key.split(":")[1], credit = [...document.querySelectorAll("#sh-body .proj p.note")].map((n) => n.innerText.trim()).filter((t, i) => !i || (gharibHere.length > 1 && /^المصدر:/.test(t))).reduce(joinCredit, "");
+  return { name: `${FILE_PRE}${bare ? "ayah" : p.id}-${su}-${first}-${to}`, title: `${surahName(su)} · ` + (to > first ? `الآيات ${ar(first)}–${ar(to)}` : `الآية ${ar(first)}`), source: bare ? "" : shownName(), sections, foot: !bare && /^المصدر:/.test(credit) ? credit : "", bare: !!bare };
 }
 const canMulti = () => !!(ctx && shown && level === "ayah" && shown.level === "ayah" && shown.file && shown.file.includes("{page}") && !shown.notes);
 const canBare = () => !!(ctx && ((ctx.ayah && (level === "ayah" || level === "word")) || (level === "surah" && ctx.surah)));   // ayahs can be shared alone, as printed
