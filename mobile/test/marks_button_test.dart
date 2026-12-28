@@ -30,21 +30,21 @@ void main() {
   test('where the search and the marks stand', () {
     expect(TopBar.findInBar(const Size(600, 1000)), isFalse, reason: 'a tablet held upright: the search floats');
     expect(TopBar.findInBar(const Size(701, 1000)), isTrue);
-    expect(TopBar.marksInBar(const Size(348, 700)), isTrue, reason: 'seven tools of 40, six gaps of 6, sides of 16');
-    expect(TopBar.marksInBar(const Size(347, 700)), isFalse);
+    expect(TopBar.marksInBar(const Size(352, 700)), isTrue, reason: 'eight tools give a little of their 40');
+    expect(TopBar.marksInBar(const Size(351, 700)), isFalse);
   });
 
-  testWidgets('a phone: seven tools in the bar, none upon another, «علاماتي» before day/night', (tester) async {
-    for (final size in const [Size(390, 844), Size(360, 740)]) {
+  testWidgets('a phone: eight tools in the bar, none upon another, «علاماتي» before day/night', (tester) async {
+    for (final size in const [Size(390, 844), Size(360, 740), Size(352, 700)]) {
       await pumpApp(tester, page: 3, more: kept, size: size);
       await tester.pumpAndSettle();
-      final ids = ['bar-idx', 'me-open', 'hifz-open', 'ts-go', 'marks-go', 'theme-go', 'set-open'];
+      final ids = ['bar-idx', 'me-open', 'hifz-open', 'ts-go', 'lis-go', 'marks-go', 'theme-go', 'set-open'];
       final rects = [for (final id in ids) tester.getRect(key(id))];
       for (var i = 1; i < rects.length; i++) {
-        expect(rects[i].right, lessThanOrEqualTo(rects[i - 1].left - 6), reason: '${ids[i]} stands clear to the left of ${ids[i - 1]} at ${size.width}');
+        expect(rects[i].right, lessThanOrEqualTo(rects[i - 1].left - 4), reason: '${ids[i]} stands clear to the left of ${ids[i - 1]} at ${size.width}');
       }
-      expect(rects.first.right, lessThanOrEqualTo(size.width - 16));
-      expect(rects.last.left, greaterThanOrEqualTo(16));
+      expect(rects.first.right, lessThanOrEqualTo(size.width - 8));
+      expect(rects.last.left, greaterThanOrEqualTo(8));
       expect(tester.takeException(), isNull);
     }
   });
@@ -96,7 +96,7 @@ void main() {
     expect(reader(tester).page, 6, reason: 'the review mark stands on page 6');
   });
 
-  testWidgets('a phone too narrow for seven tools: «علاماتي» floats above the search', (tester) async {
+  testWidgets('a phone too narrow for eight tools: «علاماتي» floats above the search', (tester) async {
     await pumpApp(tester, page: 3, more: kept, size: const Size(320, 640));
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(TopBar), matching: key('marks-go')), findsNothing);
@@ -111,13 +111,25 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a tablet held upright (600 wide): the logo, seven tools and no search box in the bar; the search floats', (tester) async {
+  testWidgets('a wide bar holds the logo and all its tools, and none falls out of it', (tester) async {
+    for (final size in const [Size(701, 1000), Size(760, 354), Size(1000, 600), Size(1280, 800)]) {
+      await pumpApp(tester, page: 3, more: kept, size: size);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '$size');
+      expect(tester.getRect(key('about-open')).left, greaterThanOrEqualTo(tester.getRect(key('full-open')).right), reason: '$size');
+      expect(tester.getRect(key('about-open')).right, lessThanOrEqualTo(size.width));
+      expect(tester.getRect(key('set-open')).left, greaterThanOrEqualTo(0));
+      expect(key('lis-go'), findsOneWidget);
+    }
+  });
+
+  testWidgets('a tablet held upright (600 wide): the logo, eight tools and no search box in the bar; the search floats', (tester) async {
     await pumpApp(tester, page: 3, more: kept, size: const Size(600, 1000));
     await tester.pumpAndSettle();
     expect(key('about-open'), findsOneWidget); // (the logo, in the name's place)
     expect(find.text('نسخة تجريبية'), findsNothing);
     expect(key('bar-find'), findsNothing, reason: 'squeezed here, its lens stood off its middle (Ahmad\'s tablet)');
-    final ids = ['bar-idx', 'me-open', 'hifz-open', 'ts-go', 'marks-go', 'theme-go', 'set-open'];
+    final ids = ['bar-idx', 'me-open', 'hifz-open', 'ts-go', 'lis-go', 'marks-go', 'theme-go', 'set-open'];
     final rects = [for (final id in ids) tester.getRect(key(id))];
     for (var i = 1; i < rects.length; i++) {
       expect(rects[i].right, rects[i - 1].left - 6, reason: 'tools of 46 with gaps of 6, as the web app at this width');

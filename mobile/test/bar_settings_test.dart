@@ -146,7 +146,7 @@ void main() {
         'iqra-wmark': '',
         'iqra-bar-phone': jsonEncode({
           'on': ['ts-go', 'junk', 'ts-go', 'find-open'],
-          'off': ['set-open', 7],
+          'off': ['set-open', 7, 'bar-idx', 'me-open', 'hifz-open', 'lis-go', 'marks-go', 'theme-go'],
         }),
       },
     );
@@ -154,9 +154,9 @@ void main() {
     expect(bar(tester), ['ts-go', 'find-open', 'set-open']);
     final o = BarOrder.read(reader(tester).widget.store, phone: true);
     expect(o.off, containsAll(['bar-idx', 'me-open', 'hifz-open', 'marks-go', 'theme-go']));
-    // a phone too narrow for seven: one floats
-    final seven = BarOrder(true, const ['find-open', 'me-open', 'hifz-open', 'ts-go', 'bar-idx', 'theme-go', 'set-open'], const ['marks-go']);
-    expect(seven.placed(tight: true).$2, ['theme-go']);
+    // a phone too narrow for eight: one floats
+    final eight = BarOrder(true, const ['find-open', 'me-open', 'hifz-open', 'ts-go', 'lis-go', 'bar-idx', 'theme-go', 'set-open'], const ['marks-go']);
+    expect(eight.placed(tight: true).$2, ['theme-go']);
     expect(BarOrder.standard(phone: true).placed(tight: true).$2, ['marks-go', 'find-open']);
     expect(SettingsTab.values[1], SettingsTab.bar);
   });

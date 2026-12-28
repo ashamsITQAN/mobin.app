@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
@@ -26,7 +27,7 @@ import '../data/projects.dart';
 import '../data/store.dart';
 import '../data/tajweed.dart';
 import '../mushaf/page_painter.dart' show PagePainter;
-import '../mushaf/tafsir_view.dart' show tvAll, tvNames, tvSetOf, tvChoose;
+import '../mushaf/tafsir_view.dart' show tvAll, tvName, tvProj, tvSetOf, tvChoose;
 import '../recite/tasmee.dart' show tsVoiceWait;
 import '../sheet/note_card.dart' show noteDates, noteText;
 import '../sheet/tajweed_card.dart' show TjSample;
@@ -41,8 +42,10 @@ import '../ui/exact_text.dart';
 import '../ui/news_window.dart';
 import '../ui/on_point.dart';
 import '../ui/window.dart';
+import 'mark_samples.dart';
 
 part 'content_tab.dart';
+part 'marks_card.dart';
 part 'tajweed_rules.dart';
 
 enum SettingsTab { mushaf, bar, look, recite, content, mine, news, contact }
@@ -243,9 +246,10 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
     if (oldWidget.rules != widget.rules) _showRules();
   }
 
-  /// Brings «أحكام التجويد الملوّنة» to the top of what scrolls (as far as there is to scroll), once it is laid out
-  /// with its list. Nothing when the page is not coloured by tajweed: the card is not there.
-  final _rulesKey = GlobalKey();
+  /// Brings «الأحكام الملوّنة», open, to the top of what scrolls (as far as there is to scroll), once it is laid out
+  /// with its list; of a printed mushaf's way, «طريقة التلوين»; and while the page is not coloured by tajweed, the
+  /// card of the four kinds.
+  final _rulesKey = GlobalKey(), _marksKey = GlobalKey();
   Future<void> _showRules() async {
     try {
       await (_tjRules ??= widget.content.tajweedRules());
@@ -253,9 +257,11 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
       // (shown as it is, without its list)
     }
     if (!mounted) return;
-    setState(() {});
+    setState(() {
+      if (store.get('tjscheme', '').isEmpty) _picks.add('tjrules');
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final card = _rulesKey.currentContext;
+      final card = (wordMark == 'tj' ? _rulesKey : _marksKey).currentContext;
       if (card != null && mounted) Scrollable.ensureVisible(card);
     });
   }
@@ -487,7 +493,6 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
           if (open)
             _Segments(
               key: ValueKey('seg-$id'),
-              byWord: id == 'wmark',
               colors: c,
               names: [for (final x in choices) x.name],
               pressed: choices.indexWhere((x) => x.value == chosen),
@@ -580,12 +585,12 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
             runSpacing: 6,
             children: [
               for (final id in tvAll)
-                if (tvNames[id] case final name?)
+                if (tvProj(widget.projects ?? Projects(const []), id, book: store.gharibBook) case final p?)
                   SizedBox(
                     width: w,
                     child: Align(
                       alignment: AlignmentDirectional.centerStart,
-                      child: _Tick(key: ValueKey('tv-$id'), label: name, on: on.contains(id), colors: c, size: 14, accent: true, onTurn: (v) => _change(() => tvChoose(store, id, v))),
+                      child: _Tick(key: ValueKey('tv-$id'), label: tvName(p), on: on.contains(id), colors: c, size: 14, accent: true, onTurn: (v) => _change(() => tvChoose(store, id, v))),
                     ),
                   ),
             ],
@@ -787,33 +792,114 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
     ];
   }
 
-  static const _markHelp = {
-    '': 'لا تُميَّز كلمات.',
-    'gharib': 'كلمات الغريب بالأحمر.',
-    'mut': 'العبارات المتشابهة بالأزرق؛ ولمسها يعرض مواضعها الأخرى.',
-    'qir': 'كلمات الخلاف بين القراءات بالبنفسجي؛ ولمسها يعرض أوجه الخلاف.',
-    'tj': 'حروف أحكام التجويد بألوانها، والحرف وحده يتلوّن ولا يتغيّر شيء في رسم الصفحة. وأسماء الألوان في نافذة الآية ← تبويب «التجويد».',
-  };
-
   /// The service whose words the chosen colouring marks (the readings, the rare words), if it is one that can be
   /// switched off (the web app's wmarkService()).
   Project? _markService(String mark) {
     final all = widget.projects;
     if (all == null) return null;
-    if (mark == 'gharib') return all.gharib;
+    if (mark == 'gharib') return all.gharib(store.gharibBook);
     if (mark == 'qir') return all.all.where((p) => p.qiraat).firstOrNull;
     return null;
   }
 
-  // Said after the colouring's own words when its service was switched off since it was chosen.
-  String _markOff(String mark) {
-    final sp = _markService(mark);
-    if (sp == null || !_hidden.contains(sp.id)) return '';
-    return ' لكن خدمة «${sp.name}» مطفأة في تبويب «المحتوى»، فلا يظهر تلوينها ولا محتواها: اضغط «${mark == 'qir' ? 'القراءات' : 'الغريب'}» هنا مرة أخرى لتشغيلها.';
+  /// One kind of colouring turned on (the one before it stops), or the one that works turned off.
+  void _turnMark(String kind, bool on) => _change(() {
+    store.set('wmark', on ? kind : '');
+    // choosing a kind of word to colour is wanting its service: one switched off in «المحتوى» is switched on again
+    // (the readings were chosen here while their service was off, and neither their colour nor their text showed)
+    final sp = on ? _markService(kind) : null, h = _hidden;
+    if (sp != null && h.contains(sp.id)) {
+      h.removeAll([
+        for (final p in sp.marksWords ? widget.projects!.gharibBooks : [sp]) p.id,
+      ]);
+      store.set('hidden', jsonEncode([...h]));
+    }
+  });
+
+  /// «الكتاب»: to the books of the ghareeb in «المحتوى» ← «الآية».
+  @override
+  final _booksKey = GlobalKey();
+  void _toBooks() {
+    setState(() => _kind = 'ayah');
+    widget.onTab(SettingsTab.content);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final at = _booksKey.currentContext;
+      if (at != null && mounted) Scrollable.ensureVisible(at);
+    });
+  }
+
+  /// What the kind that works shows under its switch: the ghareeb its book, tajweed its ways and its hukums.
+  List<Widget> _markOwn(String mark) {
+    if (mark == 'gharib') {
+      final book = _markService(mark);
+      return [if (book != null) _BookRow(name: book.bookName, colors: c, onTap: _toBooks)];
+    }
+    if (mark != 'tj') return const [];
+    final scheme = store.get('tjscheme', '');
+    void turn(String id) => setState(() => _picks.contains(id) ? _picks.remove(id) : _picks.add(id));
+    return [
+      FutureBuilder<List<TjScheme>>(
+        future: _tjSchemes ??= widget.content.tajweedSchemes(),
+        builder: (context, schemes) {
+          // (not read: asked for again the next time the settings are painted)
+          if (schemes.hasError) _tjSchemes = null;
+          return _TajweedScheme(
+            key: scheme.isEmpty ? null : _rulesKey,
+            schemes: schemes,
+            colors: c,
+            chosen: scheme,
+            title: _name('tjscheme', 'طريقة التلوين', room: 32),
+            info: _info.contains('tjscheme') ? _TajweedScheme.explanation : null,
+            open: _picks.contains('tjscheme'),
+            onOpen: () => turn('tjscheme'),
+            onChosen: (id) {
+              _picks.remove('tjscheme');
+              _change(() => store.set('tjscheme', id));
+            },
+            off: schemes.data?.where((x) => x.id == scheme).firstOrNull?.off(store.get('tjsoff', '{}')) ?? const {},
+            onOff: (off) {
+              final sc = schemes.data?.where((x) => x.id == scheme).firstOrNull;
+              if (sc != null) _change(() => store.set('tjsoff', sc.withOff(store.get('tjsoff', '{}'), off)));
+            },
+          );
+        },
+      ),
+      // (a printed mushaf's way colours what that mushaf colours: the hukums are chosen only for the app's own colours)
+      if (scheme.isEmpty)
+        FutureBuilder<TajweedRules>(
+          key: _rulesKey,
+          future: _tjRules ??= widget.content.tajweedRules(),
+          builder: (context, rules) {
+            // (not read: asked for again the next time the settings are painted)
+            if (rules.hasError) _tjRules = null;
+            return _TajweedRules(
+              rules: rules,
+              colors: c,
+              chosen: rules.data?.chosen(store.get('tjrules', 'null')) ?? const {},
+              openTopics: {
+                for (final k in _tjOpen)
+                  if (k.startsWith('t:')) k.substring(2),
+              },
+              openKinds: {
+                for (final k in _tjOpen)
+                  if (k.startsWith('c:')) k.substring(2),
+              },
+              title: _name('tjrules', 'الأحكام الملوّنة', room: 32),
+              info: _info.contains('tjrules') ? _TajweedRules.explanation : null,
+              open: _picks.contains('tjrules'),
+              onFold: () => turn('tjrules'),
+              onChosen: (now) => _change(() => store.set('tjrules', TajweedRules.keep(now))),
+              onOpen: (k) => setState(() => _tjOpen.contains(k) ? _tjOpen.remove(k) : _tjOpen.add(k)),
+            );
+          },
+        ),
+    ];
   }
 
   List<Widget> _look() {
-    final mark = wordMark, scheme = store.get('tjscheme', '');
+    // (a kind whose service was switched off in «المحتوى» marks nothing: its switch says so, and turning it on brings the
+    // service back)
+    final sp = _markService(wordMark), mark = sp != null && _hidden.contains(sp.id) ? '' : wordMark;
     return [
       _pick(
         'theme',
@@ -834,70 +920,10 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
         onTurn: (v) => _change(() => _set('nhl', v)),
         info: const ['الآية أو الكلمة تُظلَّل، والسورة يُظلَّل اسمها في مطلعها، والصفحة يُظلَّل رقمها. واللون تختاره مع كل تعليق أو لكل وسم.'],
       ),
-      _pick(
-        'wmark',
-        'تمييز الكلمات في صفحة المصحف',
-        chosen: mark,
-        choices: const [_Choice('', 'بلا'), _Choice('gharib', 'الغريب'), _Choice('mut', 'المتشابهات'), _Choice('qir', 'القراءات'), _Choice('tj', 'التجويد')],
-        onPick: (v) => _change(() {
-          store.set('wmark', v);
-          // choosing a kind of word to colour is wanting its service: one switched off in «المحتوى» is switched on
-          // again (the readings were chosen here while their service was off, and neither their colour nor their
-          // text showed, with no word why)
-          final sp = _markService(v), h = _hidden;
-          if (sp != null && h.remove(sp.id)) store.set('hidden', jsonEncode([...h]));
-        }),
-        info: ['${_markHelp[mark] ?? ''}${_markOff(mark)}'],
+      KeyedSubtree(
+        key: _marksKey,
+        child: _MarksCard(key: const ValueKey('opt-wmark'), on: mark, colors: c, onTurn: _turnMark, under: _markOwn(mark)),
       ),
-      if (mark == 'tj')
-        FutureBuilder<List<TjScheme>>(
-          future: _tjSchemes ??= widget.content.tajweedSchemes(),
-          builder: (context, schemes) {
-            // (not read: asked for again the next time the settings are painted)
-            if (schemes.hasError) _tjSchemes = null;
-            return _TajweedScheme(
-              key: scheme.isEmpty ? null : _rulesKey,
-              schemes: schemes,
-              colors: c,
-              chosen: scheme,
-              title: _name('tjscheme', 'طريقة تلوين التجويد', room: 22, said: false),
-              info: _info.contains('tjscheme') ? _TajweedScheme.explanation : null,
-              onChosen: (id) => _change(() => store.set('tjscheme', id)),
-              off: schemes.data?.where((x) => x.id == scheme).firstOrNull?.off(store.get('tjsoff', '{}')) ?? const {},
-              onOff: (off) {
-                final sc = schemes.data?.where((x) => x.id == scheme).firstOrNull;
-                if (sc != null) _change(() => store.set('tjsoff', sc.withOff(store.get('tjsoff', '{}'), off)));
-              },
-            );
-          },
-        ),
-      // (a printed mushaf's way colours what that mushaf colours: the hukums are chosen only for the app's own colours)
-      if (mark == 'tj' && scheme.isEmpty)
-        FutureBuilder<TajweedRules>(
-          key: _rulesKey,
-          future: _tjRules ??= widget.content.tajweedRules(),
-          builder: (context, rules) {
-            // (not read: asked for again the next time the settings are painted)
-            if (rules.hasError) _tjRules = null;
-            return _TajweedRules(
-              rules: rules,
-              colors: c,
-              chosen: rules.data?.chosen(store.get('tjrules', 'null')) ?? const {},
-              openTopics: {
-                for (final k in _tjOpen)
-                  if (k.startsWith('t:')) k.substring(2),
-              },
-              openKinds: {
-                for (final k in _tjOpen)
-                  if (k.startsWith('c:')) k.substring(2),
-              },
-              title: _name('tjrules', 'أحكام التجويد الملوّنة', room: 22, said: false),
-              info: _info.contains('tjrules') ? _TajweedRules.explanation : null,
-              onChosen: (now) => _change(() => store.set('tjrules', TajweedRules.keep(now))),
-              onOpen: (k) => setState(() => _tjOpen.contains(k) ? _tjOpen.remove(k) : _tjOpen.add(k)),
-            );
-          },
-        ),
       _tile(
         'waqf',
         'مرشد',
@@ -1840,10 +1866,10 @@ class _TickBox extends CustomPainter {
   bool shouldRepaint(_TickBox old) => old.on != on || old.dark != dark || old.fill != fill;
 }
 
-/// The choices of a setting side by side in one frame, each the same width (or [byWord]); the chosen one is filled. A name too long
+/// The choices of a setting side by side in one frame, each the same width; the chosen one is filled. A name too long
 /// for its share takes a second line; a single word too long for it runs past its own edge, as in the web app.
 class _Segments extends StatelessWidget {
-  const _Segments({super.key, required this.colors, required this.names, required this.pressed, required this.onPress, this.rounded = false, this.byWord = false});
+  const _Segments({super.key, required this.colors, required this.names, required this.pressed, required this.onPress, this.rounded = false});
   final MobinColors colors;
   final List<String> names;
   final int pressed;
@@ -1851,12 +1877,6 @@ class _Segments extends StatelessWidget {
 
   /// Buttons of their own (the hints): each keeps its rounded corners inside the frame.
   final bool rounded;
-
-  /// Each choice as wide as its word, with an equal share of what is left over (the five kinds of words coloured: in
-  /// equal shares «المتشابهات» was cut on a phone 360 points wide).
-  final bool byWord;
-
-  static Widget _share(double? width, Widget child) => width == null ? Expanded(child: child) : SizedBox(width: width, child: child);
 
   @override
   Widget build(BuildContext context) {
@@ -1876,23 +1896,7 @@ class _Segments extends StatelessWidget {
             final line = 16.9 * scaler.scale(13) / 13;
             var lines = 1;
             final wide = <bool>[];
-            // (by their words: every name on one line, when all of them fit so)
-            List<double>? own;
-            if (byWord) {
-              own = [];
-              for (final name in names) {
-                final p = TextPainter(
-                  text: TextSpan(text: name, style: measured),
-                  textDirection: TextDirection.rtl,
-                  textScaler: scaler,
-                )..layout();
-                own.add(p.width + 12);
-                p.dispose();
-              }
-              final left = box.maxWidth - 2 - (n - 1) - own.fold(0.0, (a, b) => a + b);
-              own = left < 0 ? null : [for (final w in own) w + left / n];
-            }
-            for (final name in own == null ? names : const <String>[]) {
+            for (final name in names) {
               final p = TextPainter(
                 text: TextSpan(text: name, style: measured),
                 textDirection: TextDirection.rtl,
@@ -1924,9 +1928,8 @@ class _Segments extends StatelessWidget {
                 children: [
                   for (var k = 0; k < n; k++) ...[
                     if (k > 0) Container(width: 1, height: height, color: c.line),
-                    _share(
-                      k == n - 1 ? null : own?[k], // (the last takes what is left, to the last fraction)
-                      Semantics(
+                    Expanded(
+                      child: Semantics(
                         button: true,
                         selected: k == pressed,
                         label: names[k],
@@ -1939,7 +1942,7 @@ class _Segments extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 6),
                             decoration: BoxDecoration(color: k == pressed ? c.accent : c.paper, borderRadius: rounded ? BorderRadius.circular(8) : null),
                             alignment: Alignment.center,
-                            child: own == null && wide[k]
+                            child: wide[k]
                                 ? OverflowBox(
                                     maxWidth: double.infinity,
                                     alignment: AlignmentDirectional.centerStart,

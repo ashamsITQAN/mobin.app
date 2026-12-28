@@ -1,5 +1,6 @@
-// «أحكام التجويد الملوّنة»: the hukums of tajweed coloured on the page, chosen by topic, by category or one by one
-// (the web app's #opt-tjrules and tjPaintTree()). It is shown while «تمييز الكلمات» is on tajweed. Measures are the
+// «الأحكام الملوّنة»: the hukums of tajweed coloured on the page, chosen by topic, by category or one by one
+// (the web app's #opt-tjrules and tjPaintTree()). It stands under the switch of tajweed while that one works, folded to a row that says
+// what is chosen («المقترح», «كل الأحكام», «لا شيء» or «اختيارك»). Measures are the
 // web app's after its card was set right on a phone (18 Dec 2026: the title on a line of its own, the three buttons
 // and the list under it at the card's full width, the explanation under the title).
 part of 'settings_sheet.dart';
@@ -15,6 +16,8 @@ class _TajweedRules extends StatelessWidget {
     required this.info,
     required this.onChosen,
     required this.onOpen,
+    required this.open,
+    required this.onFold,
   });
 
   /// The hukums as the site names them; nothing while they are being read, and an error when they could not be.
@@ -29,6 +32,20 @@ class _TajweedRules extends StatelessWidget {
   final Widget title;
   final String? info;
   final ValueChanged<Set<String>> onChosen;
+
+  /// The list is shown, or folded to its row; and a press on the row.
+  final bool open;
+  final VoidCallback onFold;
+
+  /// What is chosen, in a word.
+  String get _now {
+    final m = rules.data;
+    if (m == null) return '';
+    if (chosen.isEmpty) return 'لا شيء';
+    if (chosen.length == m.hukums.length) return 'كل الأحكام';
+    final def = m.suggested;
+    return chosen.length == def.length && chosen.containsAll(def) ? 'المقترح' : 'اختيارك';
+  }
 
   /// A topic ("t:madd") or a category's kinds ("c:madd-tabee") was opened or closed.
   final ValueChanged<String> onOpen;
@@ -221,11 +238,11 @@ class _TajweedRules extends StatelessWidget {
     return _card(
       key: const ValueKey('opt-tjrules'),
       colors,
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          title,
+          _Folded(key: const ValueKey('tj-open'), title: title, now: _now, open: open, colors: colors, label: 'الأحكام الملوّنة', onTap: onFold),
           if (info != null) ...[
             const SizedBox(height: 4),
             Padding(
@@ -233,34 +250,36 @@ class _TajweedRules extends StatelessWidget {
               child: ExactText(info!, style: _ui.copyWith(fontSize: 12.5, color: colors.muted), lineHeight: 21.25, onPoint: true),
             ),
           ],
-          const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 2),
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                _quick('def', 'المقترح', (m) => m.suggested),
-                _quick('all', 'كل الأحكام', (m) => {for (final h in m.hukums) h.id}),
-                _quick('none', 'لا شيء', (m) => {}),
-              ],
-            ),
-          ),
-          const SizedBox(height: 4),
-          if (m == null)
+          if (open) ...[
+            const SizedBox(height: 4),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: ExactText(rules.hasError ? 'تعذّر تحميل الأحكام.' : 'جارٍ تحميل الأحكام…', style: _ui.copyWith(fontSize: 12.5, color: colors.muted), lineHeight: 21.25),
-            )
-          else
-            for (final t in m.topics) _topic(m, t),
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  _quick('def', 'المقترح', (m) => m.suggested),
+                  _quick('all', 'كل الأحكام', (m) => {for (final h in m.hukums) h.id}),
+                  _quick('none', 'لا شيء', (m) => {}),
+                ],
+              ),
+            ),
+            const SizedBox(height: 4),
+            if (m == null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: ExactText(rules.hasError ? 'تعذّر تحميل الأحكام.' : 'جارٍ تحميل الأحكام…', style: _ui.copyWith(fontSize: 12.5, color: colors.muted), lineHeight: 21.25),
+              )
+            else
+              for (final t in m.topics) _topic(m, t),
+          ],
         ],
       ),
     );
   }
 }
 
-/// «طريقة تلوين التجويد»: the app's own colours («ألوان مبين»: a colour to each hukum chosen) or the way a printed
+/// «طريقة التلوين»: the app's own colours («ألوان مبين»: a colour to each hukum chosen) or the way a printed
 /// tajweed mushaf colours, with that mushaf's legend under the choice: each of its colours beside its name, so that a
 /// colour is never the only sign (the web app's #opt-tjscheme and tjPaintScheme()). The web app's choice is a
 /// browser's own list; here the ways stand one under another, the one chosen with a full circle.
@@ -273,6 +292,8 @@ class _TajweedScheme extends StatelessWidget {
     required this.title,
     required this.info,
     required this.onChosen,
+    required this.open,
+    required this.onOpen,
     this.off = const {},
     this.onOff,
   });
@@ -286,6 +307,10 @@ class _TajweedScheme extends StatelessWidget {
   final Widget title;
   final String? info;
   final ValueChanged<String> onChosen;
+
+  /// The ways are shown, or folded to the row that names the chosen one; and a press on the row.
+  final bool open;
+  final VoidCallback onOpen;
 
   /// The names of the chosen way's legend lines that are switched off, and what is told when the reader turns one
   /// (or all of them): the page then wears only the colours left on.
@@ -327,7 +352,7 @@ class _TajweedScheme extends StatelessWidget {
     child: GestureDetector(
       key: ValueKey('tjs-$id'),
       behavior: HitTestBehavior.opaque,
-      onTap: on ? null : () => onChosen(id),
+      onTap: on ? onOpen : () => onChosen(id),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 7),
         child: Row(
@@ -351,11 +376,11 @@ class _TajweedScheme extends StatelessWidget {
     return _card(
       key: const ValueKey('opt-tjscheme'),
       colors,
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          title,
+          _Folded(key: const ValueKey('tjs-open'), title: title, now: sc?.short ?? 'ألوان مبين', open: open, colors: colors, label: 'طريقة التلوين', onTap: onOpen),
           if (info != null) ...[
             const SizedBox(height: 4),
             Padding(
@@ -363,15 +388,17 @@ class _TajweedScheme extends StatelessWidget {
               child: ExactText(info!, style: _ui.copyWith(fontSize: 12.5, color: colors.muted), lineHeight: 21.25, onPoint: true),
             ),
           ],
-          const SizedBox(height: 4),
-          _way('', 'ألوان مبين', sc == null),
-          if (list == null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: ExactText(schemes.hasError ? 'تعذّر تحميل طرق التلوين الأخرى.' : 'جارٍ تحميل طرق التلوين…', style: _ui.copyWith(fontSize: 12.5, color: colors.muted), lineHeight: 21.25),
-            )
-          else
-            for (final x in list) _way(x.id, x.short, x.id == sc?.id),
+          if (open) ...[
+            const SizedBox(height: 4),
+            _way('', 'ألوان مبين', sc == null),
+            if (list == null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: ExactText(schemes.hasError ? 'تعذّر تحميل طرق التلوين الأخرى.' : 'جارٍ تحميل طرق التلوين…', style: _ui.copyWith(fontSize: 12.5, color: colors.muted), lineHeight: 21.25),
+              )
+            else
+              for (final x in list) _way(x.id, x.short, x.id == sc?.id),
+          ],
           if (sc != null) ...[
             const SizedBox(height: 6),
             CustomPaint(

@@ -16,11 +16,11 @@ class BarOrder {
   final List<String> on, off;
 
   /// What a phone's bar holds.
-  static const most = 7;
+  static const most = 8;
 
-  static const settings = 'set-open', search = 'find-open', marks = 'marks-go', index = 'bar-idx', full = 'full-open';
-  static const _phone = [index, 'me-open', 'hifz-open', 'ts-go', marks, 'theme-go', settings];
-  static const _wide = [full, 'me-open', 'hifz-open', 'ts-go', index, search, marks, 'theme-go', settings];
+  static const settings = 'set-open', search = 'find-open', marks = 'marks-go', index = 'bar-idx', listen = 'lis-go', full = 'full-open';
+  static const _phone = [index, 'me-open', 'hifz-open', 'ts-go', listen, marks, 'theme-go', settings];
+  static const _wide = [full, 'me-open', 'hifz-open', 'ts-go', listen, index, search, marks, 'theme-go', settings];
 
   static const names = {
     full: 'ملء الشاشة',
@@ -28,6 +28,7 @@ class BarOrder {
     'me-open': 'مساحتي',
     'hifz-open': 'الحفظ',
     'ts-go': 'تسميع',
+    listen: 'استماع',
     search: 'بحث وتنقّل',
     marks: 'علاماتي',
     'theme-go': 'الليلي والنهاري',
@@ -42,7 +43,7 @@ class BarOrder {
   factory BarOrder.standard({required bool phone}) => BarOrder(phone, phone ? _phone : _wide, phone ? const [search] : const []);
 
   /// The order kept, mended: what is not known is passed over, the settings are always in, and a tool the app gained
-  /// since waits among those outside the bar.
+  /// since stands where the app puts it while there is room, or waits among those outside the bar.
   factory BarOrder.read(Store store, {required bool phone}) {
     final all = phone ? [..._phone, search] : _wide;
     Object? o;
@@ -52,6 +53,12 @@ class BarOrder {
     if (o is! Map || o['on'] is! List) return BarOrder.standard(phone: phone);
     List<String> known(Object? l) => l is List ? {...l.whereType<String>().where(all.contains)}.toList() : [];
     final on = known(o['on']), off = known(o['off'])..removeWhere(on.contains);
+    final standard = phone ? _phone : _wide;
+    for (final (i, id) in standard.indexed) {
+      if (on.contains(id) || off.contains(id) || (phone && on.length >= most)) continue;
+      final before = i == 0 ? -1 : on.indexOf(standard[i - 1]);
+      on.insert(before >= 0 ? before + 1 : (on.isEmpty ? 0 : _lastFree(on) + 1), id);
+    }
     if (!on.contains(settings)) {
       on.add(settings);
       off.remove(settings);
@@ -81,7 +88,7 @@ class BarOrder {
   BarOrder without(String id) => BarOrder(phone, [...on]..remove(id), [...off, id]);
   BarOrder having(String id) => BarOrder(phone, [...on]..insert(_lastFree(on) + 1, id), [...off]..remove(id));
 
-  /// What stands in the bar, and what floats over the page. Where seven tools do not fit ([tight]) one of them floats
+  /// What stands in the bar, and what floats over the page. Where eight tools do not fit ([tight]) one of them floats
   /// above the search: «علاماتي», or the last before the settings.
   (List<String> bar, List<String> floating) placed({required bool tight}) {
     final bar = [...on], float = <String>[];

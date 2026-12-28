@@ -103,6 +103,8 @@ void main() {
     await tester.tap(find.bySemanticsLabel('الأحزاب'));
     await tester.pumpAndSettle();
     expect(find.text('الحزب ١'), findsOneWidget);
+    expect(find.text('الربع الأول'), findsWidgets); // (to be heard by itself)
+    expect(find.text('من مطلع الحزب'), findsWidgets);
     expect(find.text('ربع الحزب'), findsWidgets);
     expect(find.text('نصف الحزب'), findsWidgets);
     expect(find.text('ثلاثة أرباع الحزب'), findsWidgets);

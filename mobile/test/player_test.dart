@@ -112,9 +112,9 @@ void main() {
     test('a length of time is said to the minute', () {
       expect(
         [
-          for (final ms in [0, 29999, 30000, 89999, 90000, 59 * 60000, 60 * 60000, 135 * 60000]) clockWords(ms),
+          for (final ms in [0, 29999, 30000, 89999, 90000, 3 * 60000, 10 * 60000, 11 * 60000, 59 * 60000, 60 * 60000, 135 * 60000]) clockWords(ms),
         ],
-        ['أقل من دقيقة', 'أقل من دقيقة', '١ دقيقة', '١ دقيقة', '٢ دقيقة', '٥٩ دقيقة', '١ س ٠ د', '٢ س ١٥ د'],
+        ['أقل من دقيقة', 'أقل من دقيقة', 'دقيقة واحدة', 'دقيقة واحدة', '٢ دقيقة', '٣ دقائق', '١٠ دقائق', '١١ دقيقة', '٥٩ دقيقة', '١ س ٠ د', '٢ س ١٥ د'],
       );
     });
   });
@@ -255,7 +255,7 @@ void main() {
       expect(r.fill.value, closeTo(1420 / 4220, .001));
       await run(2920); // to a hundred past 14720 (looked at every 40, so up to 30 early)
       expect(r.on, isFalse);
-      expect(said, ['انتهت التلاوة.']);
+      expect(said, isEmpty);
       expect(awake, [true, false]);
       expect(r.following.value.isEmpty, isTrue);
       expect(out.playing, isFalse);
@@ -294,7 +294,7 @@ void main() {
       expect(r.view!.rep, 'المرة ٣ من ٣');
       await run(4440);
       expect(r.on, isFalse);
-      expect(said, ['انتهت التلاوة.']);
+      expect(said, isEmpty);
       expect(out.log.where((l) => l.startsWith('open')).length, 1);
     });
 
@@ -325,49 +325,37 @@ void main() {
       await settle();
       await run(12700);
       await settle();
-      expect(said, ['التالية: سورة البقرة']);
-      expect([r.on, r.asked!.surah, r.asked!.from, r.asked!.to, r.view!.step], [true, 2, 1, 286, 'استماع · الآيات ١–٢٨٦']);
+      expect(said, isEmpty); // (listening says nothing: the player shows it)
+      expect([r.on, r.asked!.surah, r.asked!.from, r.asked!.to, r.view!.step], [true, 2, 1, 286, 'استماع · سورة البقرة']);
       expect(out.log.sublist(out.log.length - 3), ['open https://example.invalid/recitations/11/002.mp3', 'seek 0', 'play']);
-      expect(out.said, ('سورة البقرة', 'الآيات ١–٢٨٦'));
+      expect(out.said, ('سورة البقرة', 'سورة البقرة'));
     });
 
     test('not when it is off, nor when what was heard did not reach the surah\'s end', () async {
       await r.start(listen(7, 7));
       await settle();
       await run(12700);
-      expect(
-        [r.on, said],
-        [
-          false,
-          ['انتهت التلاوة.'],
-        ],
-      );
+      expect([r.on, said], [false, isEmpty]);
       await make({'iqra-lnext': '1'});
       await r.start(listen(2, 2));
       await settle();
       await run(4500);
-      expect(
-        [r.on, said],
-        [
-          false,
-          ['انتهت التلاوة.'],
-        ],
-      );
+      expect([r.on, said], [false, isEmpty]);
     });
 
     test('a recitation without moments: the whole surah only, the page shown, nothing followed', () async {
       await r.start(listen(3, 3, reciter: '135'));
       await settle();
-      expect(said, [Recital.untimedHere]);
+      expect(said, isEmpty);
       expect(pages, [1]);
       final v = r.view!;
-      expect([v.step, v.left, v.phase], ['استماع · سورة الفاتحة كاملة', 'تلاوة غير مزمّنة · الباقي ١ دقيقة', 'استمع']);
+      expect([v.step, v.left, v.phase], ['استماع · سورة الفاتحة كاملة', 'تلاوة غير مزمّنة · الباقي دقيقة واحدة', 'استمع']);
       expect(out.log, ['open https://example.invalid/recitations/135/001.mp3', 'seek 0', 'play']);
       await run(26000);
       expect(r.fill.value, closeTo(.5, .01));
-      expect([r.view!.left, r.following.value.isEmpty, ayat], ['تلاوة غير مزمّنة · الباقي ١ دقيقة', true, isEmpty]);
+      expect([r.view!.left, r.following.value.isEmpty, ayat], ['تلاوة غير مزمّنة · الباقي دقيقة واحدة', true, isEmpty]);
       await run(26000);
-      expect([r.on, said.last], [false, 'انتهت التلاوة.']);
+      expect([r.on, said], [false, isEmpty]);
     });
 
     test('a recitation whose moments are the app\'s own is followed like any other', () async {
@@ -383,13 +371,7 @@ void main() {
       await r.start(listen(7, 7));
       await settle();
       await run(6200);
-      expect(
-        [r.on, said],
-        [
-          false,
-          ['انتهت التلاوة.'],
-        ],
-      );
+      expect([r.on, said], [false, isEmpty]);
     });
   });
 
@@ -409,7 +391,7 @@ void main() {
       await settle();
       expect([for (final s in r.steps) '${s.kind} ${s.label} x${s.reps}'], ['talqin الآية ٢ x2', 'talqin الآية ٣ x2', 'wasl الآيات ٢–٣ x1']);
       var v = r.view!;
-      expect([v.step, v.phase, v.say, v.rep, v.left], ['تلقين · الآية ٢', 'استمع', false, 'المرة ١ من ٢', 'الخطوة ١ من ٣ · الباقي ١ دقيقة']);
+      expect([v.step, v.phase, v.say, v.rep, v.left], ['تلقين · الآية ٢', 'استمع', false, 'المرة ١ من ٢', 'الخطوة ١ من ٣ · الباقي دقيقة واحدة']);
       expect([v.first, v.last, v.reciting], [true, false, false]);
       // the passage worked on is set apart by its words (this recitation has their moments), the ayah recited is lit
       var f = r.following.value;
@@ -827,7 +809,14 @@ void main() {
       r.addListener(look);
       await r.changeReciter('131');
       await settle();
-      expect([r.asked!.reciter, seen, out.shown], ['131', {true}, isNot(contains(null))]);
+      expect(
+        [r.asked!.reciter, seen, out.shown],
+        [
+          '131',
+          {true},
+          isNot(contains(null)),
+        ],
+      );
       r.removeListener(look);
       r.stop();
       expect([r.on, r.view, out.shown.last], [false, null, null]);
@@ -853,7 +842,7 @@ void main() {
       await settle();
       expect([r.asked!.reciter, r.asked!.from, r.asked!.to, r.asked!.swap], ['131', 2, 7, true]);
       expect(out.log.sublist(out.log.length - 3), ['open https://example.invalid/recitations/131/001.mp3', 'seek 11395', 'play']);
-      expect(said, ['القارئ الآن: محمد صديق المنشاوي، من الآية ٢']);
+      expect(said, isEmpty); // (the player shows who reads)
       expect([r.hz.reciter, Hz.read(store).reciter], ['131', '131']);
       expect(r.view!.step, 'استماع · الآيات ٢–٧');
     });
@@ -887,15 +876,7 @@ void main() {
       await settle();
       await r.changeReciter('135');
       await settle();
-      expect(
-        [r.asked!.reciter, r.asked!.from, r.asked!.to, said],
-        [
-          '135',
-          1,
-          7,
-          [Recital.untimedHere],
-        ],
-      );
+      expect([r.asked!.reciter, r.asked!.from, r.asked!.to, said], ['135', 1, 7, isEmpty]);
       expect(r.view!.step, 'استماع · سورة الفاتحة كاملة');
     });
 

@@ -21,12 +21,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../audio/hifz_window.dart';
 import '../audio/kept.dart';
+import '../audio/listen_now.dart';
 import '../audio/listen_window.dart';
 import '../audio/player.dart';
 import '../media/sounds.dart';
 import '../audio/player_bar.dart';
 import '../audio/recitations.dart';
 import '../audio/reciter_list.dart';
+import '../audio/span.dart';
 import '../data/ayat.dart';
 import '../ui/window.dart';
 import '../data/content.dart';
@@ -357,6 +359,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   @override
   void initState() {
     super.initState();
+    widget.projects.alignBooks(widget.store);
     WidgetsBinding.instance.addObserver(this);
     recital.addListener(_recitalMoved);
     tasmee.addListener(_tasmeeMoved);
@@ -559,7 +562,11 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     final kind = widget.store.wordMark;
     return kind.isEmpty
         ? ''
-        : '$kind|${widget.store.get('hidden', '[]')}|${kind == 'tj' ? '${widget.store.get('tjscheme', '')}|${widget.store.get('tjsoff', '{}')}|${widget.store.get('tjrules', 'null')}' : ''}';
+        : '$kind|${widget.store.get('hidden', '[]')}|${switch (kind) {
+            'tj' => '${widget.store.get('tjscheme', '')}|${widget.store.get('tjsoff', '{}')}|${widget.store.get('tjrules', 'null')}',
+            'gharib' => widget.store.gharibBook,
+            _ => '',
+          }}';
   }
 
   /// The marks of the page shown.
@@ -606,7 +613,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   // The ghareeb's entries name, for each ayah, the words they explain («الكلمات»: one line for each entry, the place
   // of its word or words in the ayah, "3" or "3-5").
   Future<PageMarks?> _gharibOf(int page) async {
-    final gp = widget.projects.gharib;
+    final gp = widget.projects.gharib(widget.store.gharibBook);
     if (gp == null || _hiddenServices.contains(gp.id)) return null;
     // (of the 1405 print, the files of every page of the current print it spans)
     final data = <String, dynamic>{};
@@ -766,7 +773,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   /// A window stands over its veil (the index, the settings, a place's window, «مساحتي», the memorising session, the
   /// recitation's windows, «مشاركة», a list, the welcome round and the news).
-  bool get _veiled => _index || _settings || _place != null || _space || _hifz || _review || _reciteGuide || _syncIntro || _sharing || _over != null || _about || _welcome != null || _news != null;
+  bool get _veiled =>
+      _index || _listenNow || _settings || _place != null || _space || _hifz || _review || _reciteGuide || _syncIntro || _sharing || _over != null || _about || _welcome != null || _news != null;
 
   /// The colour of what the phone keeps for itself round the pages (its clock, its camera, its gestures' bar) in
   /// «شكل الكتاب»: the table, upright or sideways, and the book's paper round a phone's one page held sideways, which
@@ -1090,7 +1098,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         _sheetMemory.tab[Level.ayah] = 'mutashabihat';
         return open(ayah, Level.ayah);
       case 'gharib':
-        if (widget.projects.gharib case final gp?) {
+        if (widget.projects.gharib(widget.store.gharibBook) case final gp?) {
           _sheetMemory.tab[Level.ayah] = gp.group ?? gp.id;
           if (gp.group != null) _sheetMemory.sub[gp.group!] = gp.id;
           return open(ayah, Level.ayah);
@@ -1170,7 +1178,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         final (id, label) = x;
         try {
           if (id == 'gharib') {
-            final gp = widget.projects.gharib;
+            final gp = widget.projects.gharib(widget.store.gharibBook);
             if (gp == null || hidden.contains(gp.id)) return null;
             final e = (await widget.content.entries(gp, at))[a];
             final t = e is Map ? '${e['النص'] ?? ''}'.trim() : '';
@@ -1297,6 +1305,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         !_settings &&
         _found.isEmpty &&
         !_listen &&
+        !_listenNow &&
         _over == null &&
         !_hifz &&
         !_review &&
@@ -1316,6 +1325,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       _syncIntro = false;
       _sharing = false;
       _listen = false;
+      _listenNow = false;
       _over = null;
       _hifz = false;
       _guide = false;
@@ -1918,9 +1928,38 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     final ok = entries.where((e) => !e.off && e.kind.isNotEmpty).toList(), want = widget.store.get('lact', '');
     final e = ok.where((e) => e.kind == want).firstOrNull ?? ok.where((e) => e.main).firstOrNull;
     if (e == null) return openListen(); // nothing can play here with these settings: the window says why
-    toast('الاستماع بإعداداتك المحفوظة: ${e.label}.');
     widget.store.set('lact', e.kind);
     _play(e);
+  }
+
+  // «استماع» in the top bar: a window of its own (the web app's #lisnow).
+  bool _listenNow = false;
+  bool get listenNowOpen => _listenNow;
+
+  void openListenNow() {
+    close();
+    setFind(false);
+    setState(() => _listenNow = true);
+  }
+
+  /// The index's listening button: plays at once, once, with the last reciter chosen (Ahmad's choice, 28 Dec 2026): a
+  /// surah, or a juz, a hizb or a quarter.
+  Future<void> listenIndex(int? surah, Span? span) async {
+    if (tasmee.on) unawaited(Future.sync(tasmee.stop));
+    close();
+    try {
+      final list = await recitations.reciters();
+      if (list.isNotEmpty && !list.any((r) => r.id == recital.hz.reciter)) recital.keep(recital.hz.copyWith(reciter: list[0].id));
+      final reciter = list.where((r) => r.id == recital.hz.reciter).firstOrNull;
+      if (span != null && reciter != null && !span.timedFor(widget.meta, reciter)) {
+        if (mounted) toast('تلاوة ${reciter.short} غير مزمّنة، فتُسمع منها السورة كاملة فقط. اختر قارئًا آخر من زر «استماع».', const Duration(seconds: 7));
+        return;
+      }
+    } catch (_) {
+      // (what cannot be read is said when the recitation is asked for)
+    }
+    if (!mounted) return;
+    await (span != null ? recital.listenSpan(span) : recital.listenSurah(surah!, next: false));
   }
 
   void _play(ListenEntry e) {
@@ -2264,6 +2303,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       _index ||
       _settings ||
       _listen ||
+      _listenNow ||
       _over != null ||
       _hifz ||
       _review ||
@@ -2415,8 +2455,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       final said = mine.planMark(pl, w.i, true, now: _nowMs);
       if (said != null) toast(said);
       _plansMoved();
-    } else {
-      toast(listen ? 'انتهت التلاوة.' : 'تمّت الجلسة. بارك الله في حفظك.');
+    } else if (!listen) {
+      toast('تمّت الجلسة. بارك الله في حفظك.');
     }
   }
 
@@ -2457,6 +2497,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     'me-open' => openSpace(SpaceTab.home),
     'hifz-open' => openHifz(first: true),
     'ts-go' => unawaited(Future.sync(tasmee.toggle)),
+    BarOrder.listen => openListenNow(),
     BarOrder.search => setFind(true),
     BarOrder.marks => openSpace(SpaceTab.marks),
     'theme-go' => widget.onTheme(),
@@ -2637,6 +2678,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       onSettings: () => setSettings(true),
       onHifz: () => openHifz(first: true),
       onRecite: tasmee.toggle,
+      onListen: openListenNow,
       onMySpace: () => openSpace(SpaceTab.home), // always the overview: the marks have their own button (Ahmad, 24 Dec 2026)
       onMarks: () => openSpace(SpaceTab.marks),
       onAbout: openAbout,
@@ -2654,6 +2696,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       onSettings: () => setSettings(true),
       onHifz: () => openHifz(first: true),
       onRecite: tasmee.toggle,
+      onListen: openListenNow,
       onMySpace: () => openSpace(SpaceTab.home), // always the overview: the marks have their own button (Ahmad, 24 Dec 2026)
       onMarks: () => openSpace(SpaceTab.marks),
       onAbout: openAbout,
@@ -2668,6 +2711,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       canPop:
           !_tourOn &&
           !_index &&
+          !_listenNow &&
           !_settings &&
           _place == null &&
           !_find &&
@@ -3045,8 +3089,47 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   onTab: (t) => setState(() => _indexTab = t),
                                   onJump: jumpTo,
                                   onClose: () => setIndex(false),
+                                  onListen: listenIndex,
                                   store: widget.store,
                                   onChoices: (title, of, v, pick) => _openChoices(title, of, v, pick),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      // «استماع» from the top bar: the same veil, and a window of its own.
+                      if (_listenNow) ...[
+                        Positioned.fill(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: close,
+                            child: const ColoredBox(color: Color.fromRGBO(0, 0, 0, .38)),
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: LayoutBuilder(
+                            builder: (context, box) => _overKeyboard(
+                              context,
+                              safeBottom,
+                              (room) => ConstrainedBox(
+                                constraints: BoxConstraints(maxHeight: math.min(math.min(box.maxHeight * .84, 780), room)),
+                                child: SizedBox(
+                                  width: math.min(460, box.maxWidth - 24),
+                                  child: ListenNow(
+                                    page: _page,
+                                    meta: meta,
+                                    colors: c,
+                                    recital: recital,
+                                    onReciters: _openReciters,
+                                    onChoices: _openChoices,
+                                    onPlay: (start) {
+                                      if (tasmee.on) unawaited(Future.sync(tasmee.stop)); // one voice at a time: the microphone would hear the reciter
+                                      close();
+                                      start();
+                                    },
+                                    onClose: close,
+                                  ),
                                 ),
                               ),
                             ),
@@ -3616,24 +3699,26 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                             },
                           ),
                         ),
-                      // A short word to the reader, over everything: 150 above the foot of the screen, in its middle.
+                      // A short word to the reader, over the top bar and never over the words of the page (Ahmad, 28 Dec
+                      // 2026); under the bar while a round or a notice is open.
                       if (_toast != null)
                         Positioned(
                           key: const ValueKey('toast'),
-                          left: 16,
-                          right: 16,
-                          bottom: 150,
+                          left: 8,
+                          right: 8,
+                          top: _tourOn || _welcome != null || _news != null || _wirdQ != null ? 70 : 8,
                           child: IgnorePointer(
                             child: Center(
                               child: Semantics(
                                 liveRegion: true,
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                                  decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(999)),
+                                  constraints: const BoxConstraints(maxWidth: 560),
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                  decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(12)),
                                   child: Text(
                                     _toast!,
                                     textAlign: TextAlign.center,
-                                    style: TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 14, height: 21 / 14, color: c.paper),
+                                    style: TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 13.5, height: 1.5, color: c.paper),
                                   ),
                                 ),
                               ),

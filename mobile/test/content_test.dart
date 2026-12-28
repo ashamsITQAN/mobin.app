@@ -53,7 +53,8 @@ void main() {
       expect(tabs(Level.ayah), ['التفسير', 'اللغة', 'التجويد', 'المتشابهات', 'القراءات', 'تعليقاتي']);
       expect(under(Level.ayah, 'التفسير'), ['المختصر', 'الميسر', 'الوجيز', 'السعدي', 'ابن كثير', 'البغوي', 'الطبري']);
       // (a touch takes the whole ayah: the services of its words stand with the ayah's)
-      expect(under(Level.ayah, 'اللغة'), ['الغريب', 'المعاني', 'الإعراب', 'النهج القويم', 'الصرف']);
+      // (the two books of the ghareeb, which the window sets out as one: gharib_books_test)
+      expect(under(Level.ayah, 'اللغة'), ['الغريب', 'الغريب', 'المعاني', 'الإعراب', 'النهج القويم', 'الصرف']);
       expect(under(Level.ayah, 'التجويد'), ['أحكام التجويد', 'المفصّل', 'ألوان التجويد']);
     });
 
@@ -185,8 +186,8 @@ void main() {
     });
 
     testWidgets('a service with nothing for the place keeps its tab, dimmed, and a touch says so', (tester) async {
-      await open(tester, content: fixtureContent(empty: {'content/muyassar-of-ghareeb-al-quran/003.json'}));
-      final s = sheet(tester), gharib = s.widget.projects.gharib!;
+      await open(tester, content: fixtureContent(empty: {'content/muyassar-of-ghareeb-al-quran/003.json', 'content/tafsir-ghareeb-quran-mukhtasar/003.json'}));
+      final s = sheet(tester), gharib = s.widget.projects.gharib()!;
       expect(s.isEmpty(gharib), isTrue);
       await press(tester, 'tab-lugha');
       expect(s.shown?.id, isNot('ghareeb')); // the tab opens on the first of its services that has something

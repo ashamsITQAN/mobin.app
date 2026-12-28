@@ -177,7 +177,26 @@
     "credit": "الميسر في غريب القرآن الكريم، مجمع الملك فهد لطباعة المصحف الشريف",
     "file": "content/muyassar-of-ghareeb-al-quran/{page}.json",
     "asset": 145,
-    "ord": 1
+    "ord": 1,
+    "book": "الميسر في غريب القرآن",
+    "by": "مجمع الملك فهد · كلمات أكثر"
+  },
+  {
+    "id": "ghareeb-mukhtasar",
+    "level": "ayah",
+    "marksWords": true,
+    "group": "lugha",
+    "groupName": "اللغة",
+    "short": "غريب المختصر",
+    "name": "غريب القرآن من المختصر في التفسير",
+    "kind": "نصي",
+    "source": "فنار",
+    "credit": "غريب القرآن من كتاب المختصر في تفسير القرآن الكريم، دار المختصر",
+    "file": "content/tafsir-ghareeb-quran-mukhtasar/{page}.json",
+    "asset": 200,
+    "ord": 1,
+    "book": "غريب القرآن من المختصر",
+    "by": "دار المختصر · كلمات أقل ومعنى قصير"
   },
   {
     "id": "tajweed-colors",

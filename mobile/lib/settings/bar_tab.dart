@@ -27,7 +27,7 @@ class BarTab extends StatefulWidget {
   /// «افتح» on a tool outside the bar.
   final ValueChanged<String> onOpen;
 
-  static const fullWords = 'الشريط ممتلئ بسبعة أزرار. أخفِ زرًّا منها أولًا.';
+  static const fullWords = 'الشريط ممتلئ بثمانية أزرار. أخفِ زرًّا منها أولًا.';
   static const resetWords = 'عاد الشريط إلى ترتيبه الأصلي.';
 
   @override
@@ -441,7 +441,7 @@ class _BarTabState extends State<BarTab> with SingleTickerProviderStateMixin {
         ),
         const SizedBox(height: 8),
         Text(
-          '${o.phone ? '«بحث وتنقّل» إن لم يكن في الشريط بقي عائمًا فوق الصفحة. ويتسع الشريط لسبعة أزرار. ' : ''}لكل من الجوال والشاشة العريضة ترتيبه.',
+          '${o.phone ? '«بحث وتنقّل» إن لم يكن في الشريط بقي عائمًا فوق الصفحة. ويتسع الشريط لثمانية أزرار. ' : ''}لكل من الجوال والشاشة العريضة ترتيبه.',
           style: _ui.copyWith(fontSize: 12.5, height: 1.7, color: c.muted),
         ),
       ],

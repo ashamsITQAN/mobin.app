@@ -102,6 +102,7 @@ class ContentCard extends StatelessWidget {
     this.onRules,
     this.onShow,
     this.bare = false,
+    this.flush = false,
   });
   final Project project;
   final CardBody body;
@@ -127,6 +128,9 @@ class ContentCard extends StatelessWidget {
   /// Under an ayah in «آية وتفسير» (the web app's .tv-body): no line of the source, «الربط» 8 below the text, the
   /// rest of the entry in the face of the text.
   final bool bare;
+
+  /// One of several entries in the card (the books of the ghareeb): no room of its own above and below.
+  final bool flush;
 
   @override
   Widget build(BuildContext context) {
@@ -256,7 +260,7 @@ class ContentCard extends StatelessWidget {
       }
     }
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: bare ? 0 : 6),
+      padding: EdgeInsets.symmetric(vertical: bare || flush ? 0 : 6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
     );
   }

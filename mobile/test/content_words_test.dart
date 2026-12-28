@@ -134,6 +134,7 @@ void main() {
     'tabari': (Level.ayah, ['sub-tafsir-altabari'], 0),
     // (the whole text of al-Tabari on the ayah: 2168 words, 92 footnotes, page marks; the web app's content scrolls 8994)
     'tabari-more': (Level.ayah, ['sub-tafsir-altabari', 'more'], 8994),
+    // (taken 28 Dec 2026: the two books of the ghareeb, one after the other)
     'gharib': (Level.ayah, ['tab-lugha'], 0),
     'nahj': (Level.ayah, ['tab-lugha', 'sub-irab-nahj'], 0),
     'mufassal': (Level.ayah, ['tab-tajweed', 'sub-mufassal-tajweed'], 0),

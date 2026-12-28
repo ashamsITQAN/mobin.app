@@ -20,11 +20,24 @@ import '../ui/window.dart';
 /// What is reported on: the service's asset in Fanar, its name, the place in words and as Fanar's context, and (for
 /// a service by word) the words of the ayah to choose from.
 class ReportPlace {
-  const ReportPlace({required this.asset, required this.title, required this.where, required this.level, required this.context, this.byWord = false, this.words = const [], this.word = ''});
+  const ReportPlace({
+    required this.asset,
+    required this.title,
+    required this.where,
+    required this.level,
+    required this.context,
+    this.byWord = false,
+    this.words = const [],
+    this.word = '',
+    this.books = const [],
+  });
   final int asset;
   final String title, where, level;
   final Map<String, int> context;
   final bool byWord;
+
+  /// Several books stood in the window (the ghareeb's): each one's asset and name, for the reader to say which.
+  final List<(int, String)> books;
 
   /// The words of the ayah (key, «n · writing»), and the one pointed at.
   final List<(String, String)> words;
@@ -77,6 +90,9 @@ class ReportWindowState extends State<ReportWindow> {
   final _text = TextEditingController(), _email = TextEditingController();
   final _textFocus = FocusNode(), _emailFocus = FocusNode();
   late String _word = widget.place.word;
+
+  /// The service reported on: the one shown, or the book the reader picked.
+  late (int, String) _of = (widget.place.asset, widget.place.title);
   String _msg = '';
   bool _bad = false, _sending = false;
 
@@ -116,7 +132,7 @@ class ReportWindowState extends State<ReportWindow> {
   /// The report as words (reportText).
   String get text {
     final p = widget.place, w = _chosen == null ? '' : ' · الكلمة ${_chosen!.$2}';
-    return '[بلاغ من تطبيق مبين للقرآن الكريم]\nالمشروع: ${p.title} (الأصل ${p.asset})\nالمستوى: ${p.level}\nالموضع: ${p.where}$w\n\n${_text.text.trim()}';
+    return '[بلاغ من تطبيق مبين للقرآن الكريم]\nالمشروع: ${_of.$2} (الأصل ${_of.$1})\nالمستوى: ${p.level}\nالموضع: ${p.where}$w\n\n${_text.text.trim()}';
   }
 
   Future<void> _copy() async {
@@ -141,7 +157,7 @@ class ReportWindowState extends State<ReportWindow> {
     }
     final p = widget.place, context = {...p.context};
     if (p.byWord && _chosen != null) context['word'] = int.parse(_chosen!.$1.split(':')[2]);
-    final body = <String, dynamic>{'asset_id': p.asset, 'description': text, 'context': context, if (email.isNotEmpty) 'contact_email': email};
+    final body = <String, dynamic>{'asset_id': _of.$1, 'description': text, 'context': context, if (email.isNotEmpty) 'contact_email': email};
     setState(() => _sending = true);
     _say('جارٍ إرسال البلاغ…');
     try {
@@ -250,7 +266,41 @@ class ReportWindowState extends State<ReportWindow> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 10,
                     children: [
-                      Column(spacing: 4, children: [row('المشروع', p.title, 'rp-proj'), row('الموضع', p.where, 'rp-where')]),
+                      Column(
+                        spacing: 4,
+                        children: [
+                          if (p.books.length < 2)
+                            row('المشروع', p.title, 'rp-proj')
+                          else
+                            Row(
+                              children: [
+                                SizedBox(
+                                  width: first,
+                                  child: ExactText('المشروع', style: dt, lineHeight: 21, onPoint: true),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: ChoiceBox(
+                                    key: const ValueKey('rp-proj'),
+                                    shown: _of.$2,
+                                    label: 'الكتاب الذي فيه الخطأ',
+                                    colors: c,
+                                    size: 14,
+                                    line: 21,
+                                    height: 39,
+                                    onTap: () => widget.onChoices(
+                                      'الكتاب الذي فيه الخطأ',
+                                      [for (final (n, t) in p.books) ('$n', t)],
+                                      '${_of.$1}',
+                                      (v) => setState(() => _of = p.books.firstWhere((x) => '${x.$1}' == v)),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          row('الموضع', p.where, 'rp-where'),
+                        ],
+                      ),
                       if (p.words.isNotEmpty)
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -156,11 +156,13 @@ void main() {
     testWidgets('it is there while the page is coloured by tajweed, and only then', (tester) async {
       await look(tester);
       expect(key('opt-tjscheme'), findsNothing);
-      await press(tester, 'opt-wmark');
-      await tester.tap(find.descendant(of: key('seg-wmark'), matching: find.text('التجويد')));
+      await press(tester, 'wm-tj');
       await tester.pumpAndSettle();
       expect(key('opt-tjscheme'), findsOneWidget);
-      // the app's own colours until the reader chooses, with the hukums to choose under it
+      // the app's own colours until the reader chooses, with the hukums to choose under it; the ways folded to a row
+      expect(find.descendant(of: key('tjs-open'), matching: find.text('ألوان مبين')), findsOneWidget);
+      expect(key('tjs-qurancom'), findsNothing);
+      await press(tester, 'tjs-open');
       expect(on(tester, 'tjs-'), isTrue);
       expect([for (final s in schemes) key('tjs-${s.id}').evaluate().length], everyElement(1));
       expect(key('tjs-legend'), findsNothing);
@@ -169,8 +171,12 @@ void main() {
 
     testWidgets('a way chosen: kept, the page follows at once, its legend is written out, and the hukums to choose leave', (tester) async {
       await look(tester, more: const {'iqra-wmark': 'tj'});
+      await press(tester, 'tjs-open');
       await press(tester, 'tjs-dar-al-maarifa');
       expect(await kept('tjscheme'), 'dar-al-maarifa');
+      expect(key('tjs-qurancom'), findsNothing); // (chosen, the ways fold away)
+      expect(find.descendant(of: key('tjs-open'), matching: find.text(dar.short)), findsOneWidget);
+      await press(tester, 'tjs-open');
       expect(on(tester, 'tjs-dar-al-maarifa'), isTrue);
       expect(on(tester, 'tjs-'), isFalse);
       expect(reader(tester).marks.letters['2:7:8'], {2: '#12a8f0', 3: '#12a8f0', 6: '#e8b830'});
@@ -210,8 +216,10 @@ void main() {
       expect(reader(tester).marks.letters['2:7:8'], {2: '#12a8f0', 3: '#12a8f0'});
       expect(reader(tester).marks.letters.values.expand((w) => w.values).toSet(), {'#12a8f0'});
       // another way is as it was, and this one's choice is found again
+      await press(tester, 'tjs-open');
       await press(tester, 'tjs-qurancom');
       expect(reader(tester).marks.letters.values.expand((w) => w.values).toSet().length, greaterThan(3));
+      await press(tester, 'tjs-open');
       await press(tester, 'tjs-dar-al-maarifa');
       expect(reader(tester).marks.letters.values.expand((w) => w.values).toSet(), {'#12a8f0'});
       await press(tester, 'tjs-all');
@@ -222,6 +230,7 @@ void main() {
     testWidgets('a legend printed in another language, and one that is not printed, say so', (tester) async {
       await look(tester, more: const {'iqra-wmark': 'tj', 'iqra-tjscheme': 'lafz-e-noor'});
       expect(find.textContaining('دليله المطبوع بغير العربية'), findsOneWidget);
+      await press(tester, 'tjs-open');
       await press(tester, 'tjs-qurancom');
       expect(find.textContaining('لا دليل مطبوع له'), findsOneWidget);
     });
@@ -239,6 +248,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(settingsTabNames[SettingsTab.look]!));
       await tester.pumpAndSettle();
+      await press(tester, 'tjs-open');
       expect(find.text('تعذّر تحميل طرق التلوين الأخرى.'), findsOneWidget);
       expect(key('opt-tjrules'), findsOneWidget);
     });

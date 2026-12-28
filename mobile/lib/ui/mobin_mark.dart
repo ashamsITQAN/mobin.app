@@ -16,14 +16,14 @@ class MobinMark extends StatelessWidget {
   final MobinColors colors;
   final double height;
 
-  static const _wide = 655 / 492;
+  static const wide = 655 / 492;
 
   static String _hex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
 
   @override
   Widget build(BuildContext context) => SvgPicture.string(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 112 655 492"><path d="$mobinLetters" fill="${_hex(colors.accent)}"/><path d="$mobinDots" fill="${_hex(colors.mark)}"/></svg>',
-    width: height * _wide,
+    width: height * wide,
     height: height,
     excludeFromSemantics: true,
   );
