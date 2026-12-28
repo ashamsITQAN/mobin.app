@@ -971,6 +971,12 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 :is(#idx-list,#fi-list) li.lz{display:flex;flex-wrap:wrap;align-items:center;gap:7px}:is(#idx-list,#fi-list) li.lz>button:first-child{flex:1 1 0;min-width:0;width:auto}:is(#idx-list,#fi-list) li.lz>.rubs{flex:1 1 100%}
 :is(#idx-list,#fi-list) .lz-b.lz-b.lz-b{display:grid;place-items:center;grid-template-columns:auto;justify-content:center;flex:none;width:42px;height:42px;padding:0;gap:0;border:1.5px solid var(--accent);border-radius:11px;background:var(--panel);color:var(--accent);cursor:pointer}
 :is(#idx-list,#fi-list) .lz-b.lz-b.lz-b:hover{background:var(--tint)}.lz-b svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* a stretch from an ayah to an ayah, of one surah or more */
+.ln-what .wide{grid-column:1/-1}
+.ln-range{display:grid;grid-template-columns:auto 1fr 76px;gap:6px 8px;align-items:center;margin-top:8px;padding:8px 12px 10px;border:1px solid var(--line);border-radius:12px}.ln-range[hidden]{display:none}
+.ln-range select,.ln-range input{width:100%;min-width:0;box-sizing:border-box;height:44px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 10px;font:inherit;font-size:16px;font-weight:600}.ln-range input{text-align:center;border:1.5px solid var(--accent);font-size:18px}
+.ln-rh{font-size:12.5px;color:var(--muted);line-height:1.2}.ln-rh:nth-child(3){text-align:center}
+.ln-rfoot{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px}.ln-rfoot small{font-size:13px;color:var(--muted)}.ln-rfoot .btn{flex:none;width:auto;font-size:13.5px;padding:6px 12px;min-height:38px}
 .ln-lab{display:block;margin:7px 0 5px;font-size:14px;font-weight:600}
 #ln-surah{width:100%;min-height:46px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:16px;font-weight:600}
 #lisnow .ln-row{margin:9px 0 0;padding:8px 12px}#ln-say:empty{display:none}
@@ -1652,6 +1658,13 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <div class="ln-what" id="ln-what" role="radiogroup" aria-labelledby="ln-what-t">
       <button type="button" role="radio" data-v="page"><b>الصفحة الحالية</b><small></small></button><button type="button" role="radio" data-v="from"><b>من هذه الصفحة</b><small></small></button>
       <button type="button" role="radio" data-v="surah"><b>السورة الحالية</b><small></small></button><button type="button" role="radio" data-v="other"><b>سورة أخرى</b><small>تختارها من القائمة</small></button>
+      <button type="button" role="radio" data-v="range" class="wide"><b>نطاق من الآيات</b><small></small></button>
+    </div>
+    <div class="ln-range" id="ln-range" role="group" aria-label="نطاق الآيات" hidden>
+      <span class="ln-rh"></span><span class="ln-rh">السورة</span><span class="ln-rh">الآية</span>
+      <b id="ln-fl">من</b><select id="ln-fs" aria-label="من سورة"></select><input id="ln-fa" type="text" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="من الآية">
+      <b id="ln-tl">إلى</b><select id="ln-ts" aria-label="إلى سورة"></select><input id="ln-ta" type="text" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="إلى الآية">
+      <div class="ln-rfoot"><small id="ln-rn"></small><button type="button" class="btn" id="ln-rpage">آيات هذه الصفحة</button></div>
     </div>
     <select id="ln-surah" aria-label="السورة" hidden></select>
     <p class="note" id="ln-un" hidden>هذه التلاوة غير مزمّنة: تُسمع منها السورة كاملة فقط، ولسماع الصفحة اختر قارئًا آخر.</p>
@@ -4755,16 +4768,16 @@ $("#lis-close").addEventListener("click", () => show($("#lisbox"), false));
    يختار منها القارئ والسورة ومرات تكرار السماع والسماع المستمر ومن ثم تشغيل»): a whole surah, with no ayah to choose first. The
    reciter is the one chosen everywhere else; the count and the going on are this window's own (lnow), so listening to one
    ayah from its window keeps its own repeat. With both on, each surah is heard its times and then the next one. */
-const LN = { what: "surah", times: 1, next: false, token: null, list: null }, lnBox = $("#lisnow");
-try { const o = JSON.parse(store.get("lnow", "{}")); LN.times = timesOf(o.times || 1); LN.next = !!o.next; if (["page", "from", "surah", "other"].includes(o.what)) LN.what = o.what; } catch (e) {}
+const LN = { what: "surah", range: null, times: 1, next: false, token: null, list: null }, lnBox = $("#lisnow");
+try { const o = JSON.parse(store.get("lnow", "{}")); LN.times = timesOf(o.times || 1); LN.next = !!o.next; if (["page", "from", "surah", "other", "range"].includes(o.what)) LN.what = o.what; if (Array.isArray(o.range) && o.range.length === 2 && o.range.every((k) => /^\d+:\d+$/.test(k))) LN.range = o.range; } catch (e) {}
 const timesWord = (n) => (n === 1 ? "مرة واحدة" : n === 2 ? "مرتين" : n <= 10 ? `${ar(n)} مرات` : `${ar(n)} مرة`);
-function lnSave() { store.set("lnow", JSON.stringify({ what: LN.what, times: LN.times, next: LN.next })); }
+function lnSave() { store.set("lnow", JSON.stringify({ what: LN.what, range: LN.range || undefined, times: LN.times, next: LN.next })); }
 /* A stretch of the mushaf to listen to that is not one surah (Ahmad, 28 Dec 2026: the page, from the page on, a juz, a hizb or a
    quarter): { name, a, b } from ayah to ayah, counted over the whole mushaf (gOf). It is played surah by surah, each part a
    listening session that carries the stretch with it (c.span), as the wird of a listening plan is; `run` of `times` counts the
    whole stretch, and with `next` it goes on: a page to the next page, "from the page" to the surah after it. */
 const spanMany = (sp) => gKey(sp.a)[0] !== gKey(sp.b)[0];
-const spanLabel = (sp, su) => (spanMany(sp) ? `${sp.name} · ${meta.surahs[su].name}` : sp.name);
+const spanLabel = (sp, su) => (spanMany(sp) && !sp.range ? `${sp.name} · ${meta.surahs[su].name}` : sp.name);
 function spanPlay(sp, from) {
   const [su, a] = gKey(from == null ? sp.a : from), [sb, b] = gKey(sp.b), many = spanMany(sp);
   return startSession({ ...hz, surah: su, from: a, to: su === sb ? b : meta.surahs[su].ayahs, mode: "listen", hide: false, listen: true, times: many ? 1 : sp.times || 1, run: 1, next: false, wird: null, span: { ...sp, times: sp.times || 1, run: sp.run || 1 } });
@@ -4775,12 +4788,18 @@ function spanOn(c) {   // a part of the stretch has ended: its next part, the wh
   if (spanMany(sp) && sp.run < sp.times) { spanPlay({ ...sp, run: sp.run + 1 }); return true; }
   if (!sp.next) return false;
   if (sp.page) { if (sp.page >= meta.last) return false; spanPlay({ ...spanPage(sp.page + 1), times: sp.times, next: true }); return true; }
+  if (sp.range && c.to < meta.surahs[c.surah].ayahs) { startSession({ ...hz, surah: c.surah, from: c.to + 1, to: meta.surahs[c.surah].ayahs, mode: "listen", hide: false, listen: true, times: 1, run: 1, next: true }); return true; }   // the rest of its surah first
   const su = c.surah + 1; if (!meta.surahs[su]) return false;
-  startSession({ ...hz, surah: su, from: 1, to: meta.surahs[su].ayahs, mode: "listen", hide: false, listen: true, times: sp.times, run: 1, next: true }); return true;
+  startSession({ ...hz, surah: su, from: 1, to: meta.surahs[su].ayahs, mode: "listen", hide: false, listen: true, times: sp.range ? 1 : sp.times, run: 1, next: true }); return true;
 }
 function spanPage(p) { const m = pageMeta(p); return { name: "الصفحة " + ar(p), page: p, a: gOf(m.first), b: gOf(m.last) }; }
 // from the open page to the end of the last surah on it (a page may end one surah and begin another)
 function spanFrom(p) { const m = pageMeta(p), su = +m.last.split(":")[0]; return { name: "من ص " + ar(p), su, a: gOf(m.first), b: gOf(su + ":" + meta.surahs[su].ayahs) }; }
+// from an ayah to an ayah, as the reader chose them (Ahmad, 28 Dec 2026: «نطاق محدد من الآيات»)
+function spanRange([x, y]) {
+  const [s0, a0] = x.split(":").map(Number), [s1, a1] = y.split(":").map(Number), n = (s) => meta.surahs[s].name;
+  return { name: s0 !== s1 ? `${n(s0)} ${ar(a0)} – ${n(s1)} ${ar(a1)}` : `${n(s0)} ${ar(a0)}${a1 > a0 ? "–" + ar(a1) : ""}`, range: true, su: s1, a: gOf(x), b: gOf(y) };
+}
 // a juz, a hizb or a quarter, one of `all` in their order: up to the ayah before the next one
 function spanPart(name, all, i) { return { name, a: gOf(all[i].ayah), b: all[i + 1] ? gOf(all[i + 1].ayah) - 1 : gOf("114:6") }; }
 const spanTimed = (sp, rec) => { for (let su = gKey(sp.a)[0], e = gKey(sp.b)[0]; su <= e; su++) if (!recTimed(rec, su)) return false; return true; };
@@ -4799,27 +4818,37 @@ function lisIdxBtn(li, name, sp, surah) {   // sp is reckoned when the button is
 }
 const lnRec = () => (LN.list || []).find((x) => x.id === $("#ln-reciter").value);
 const lnHere = () => Object.keys(meta.surahs).map(Number).filter((n) => meta.surahs[n].page <= cur).pop() || 1;   // the surah of the open page: the last that has begun
+const lnRange = () => LN.range || [pageMeta(cur).first, pageMeta(cur).last];   // the last one chosen, or else the open page's ayat
+function lnRangeSet(x, y, moved) {   // each ayah kept inside its surah, and the end never before the beginning: the side not touched gives way
+  const fit = ([s, a]) => [s, Math.max(1, Math.min(meta.surahs[s].ayahs, a || 1))]; x = fit(x); y = fit(y);
+  if (gOf(x.join(":")) > gOf(y.join(":"))) { if (moved === "to") x = y[0] === x[0] ? y : [y[0], 1]; else y = [x[0], meta.surahs[x[0]].ayahs]; }
+  LN.range = [x.join(":"), y.join(":")]; lnSave(); lnPaint();
+}
 function lnPick() {   // what is chosen, as it will be played: a stretch, or a surah
-  const rec = lnRec(), can = !rec || spanTimed(spanFrom(cur), rec), what = !can && (LN.what === "page" || LN.what === "from") ? "surah" : LN.what;
-  return { what, can, sp: what === "page" ? spanPage(cur) : what === "from" ? spanFrom(cur) : null, su: what === "other" ? +$("#ln-surah").value : lnHere() };
+  const rec = lnRec(), anyT = !rec || (rec.tset ? rec.tset.length > 0 : !!rec.timed), can = !rec || spanTimed(spanFrom(cur), rec), canR = !rec || spanTimed(spanRange(lnRange()), rec), what = (!can && (LN.what === "page" || LN.what === "from")) || (!anyT && LN.what === "range") ? "surah" : LN.what;
+  return { what, can, canR, anyT, sp: what === "range" ? spanRange(lnRange()) : what === "page" ? spanPage(cur) : what === "from" ? spanFrom(cur) : null, su: what === "other" ? +$("#ln-surah").value : lnHere() };
 }
 function lnPaint() {
-  const { what, can } = lnPick(), sub = (v, t) => { $(`#ln-what [data-v="${v}"] small`).textContent = t; };
+  const { what, can, canR, anyT } = lnPick(), rg = lnRange(), rs = spanRange(rg), sub = (v, t) => { $(`#ln-what [data-v="${v}"] small`).textContent = t; };
   sub("page", "ص " + ar(cur)); sub("from", `إلى آخر ${surahName(spanFrom(cur).su)}`); sub("surah", surahName(lnHere()));
-  document.querySelectorAll("#ln-what button").forEach((b) => { const on = b.dataset.v === what; b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; b.disabled = !can && (b.dataset.v === "page" || b.dataset.v === "from"); });
-  $("#ln-surah").hidden = what !== "other"; $("#ln-un").hidden = can;
+  sub("range", LN.range ? rs.name : "من آية إلى آية تحددهما، في سورة أو أكثر");
+  $("#ln-range").hidden = what !== "range";
+  [["f", rg[0]], ["t", rg[1]]].forEach(([k, v]) => { const [s, a] = v.split(":"); $(`#ln-${k}s`).value = s; $(`#ln-${k}a`).value = ar(a); });
+  { const n = rs.b - rs.a + 1; $("#ln-rn").textContent = "النطاق: " + (n === 1 ? "آية واحدة" : n === 2 ? "آيتان" : n % 100 >= 3 && n % 100 <= 10 ? `${ar(n)} آيات` : `${ar(n)} آية`); }
+  document.querySelectorAll("#ln-what button").forEach((b) => { const on = b.dataset.v === what; b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; b.disabled = b.dataset.v === "range" ? !anyT : !can && (b.dataset.v === "page" || b.dataset.v === "from"); });
+  $("#ln-surah").hidden = what !== "other"; $("#ln-un").hidden = can && (what !== "range" || canR); $("#ln-play").disabled = !LN.list || (what === "range" && !canR);
   $("#ln-times").value = ar(LN.times); $("#ln-next").checked = LN.next;
   $("#ln-less").setAttribute("aria-disabled", String(LN.times <= 1)); $("#ln-more").setAttribute("aria-disabled", String(LN.times >= 99));
-  $("#ln-say").textContent = LN.next && LN.times > 1 ? (what === "page" ? "لكل صفحة" : "لكل سورة") : "";
-  $("#ln-next-say").textContent = `إذا انتهت ${what === "page" ? "الصفحة" : "السورة"} بدأت التي بعدها، حتى آخر المصحف.`;
+  $("#ln-say").textContent = LN.next && LN.times > 1 ? (what === "page" ? "لكل صفحة" : what === "range" ? "للنطاق وحده" : "لكل سورة") : "";
+  $("#ln-next-say").textContent = what === "range" ? "إذا انتهى النطاق استمرت التلاوة بعده، حتى آخر المصحف." : `إذا انتهت ${what === "page" ? "الصفحة" : "السورة"} بدأت التي بعدها، حتى آخر المصحف.`;
   lnSum();
 }
 async function lnSum() {   // what «تشغيل» will do, in words, with how long it takes once Fanar has said how long it is
   const token = (LN.token = {}), id = $("#ln-reciter").value, out = $("#ln-sum"), { what, sp, su } = lnPick(); if (!su || !id) return;
   const speed = +store.get("lspeed", "1"), last = sp && !sp.page ? sp.su : su, again = LN.times > 1 ? " كذلك" : "";
-  const it = !sp ? surahName(su) : sp.page ? sp.name : `التلاوة ${sp.name} إلى آخر ${surahName(sp.su)}`;
-  const next = !LN.next ? "" : what === "page" ? (cur < meta.last ? `، ثم الصفحة ${ar(cur + 1)} وما بعدها${again}` : "") : meta.surahs[last + 1] ? `، ثم ${surahName(last + 1)} وما بعدها${again}` : "";
-  const say = (ms) => `تُسمع ${it} ${timesWord(LN.times)}${ms ? ` (${clock(ms)})` : ""}${next}.${speed !== 1 ? ` السرعة ${ar(String(speed).replace(".", "٫"))}×.` : ""}`;
+  const it = !sp ? surahName(su) : sp.range ? (sp.a === sp.b ? "الآية: " : "الآيات: ") + sp.name : sp.page ? sp.name : `التلاوة ${sp.name} إلى آخر ${surahName(sp.su)}`;
+  const next = !LN.next ? "" : sp && sp.range ? (sp.b < gOf("114:6") ? "، ثم ما بعدها" : "") : what === "page" ? (cur < meta.last ? `، ثم الصفحة ${ar(cur + 1)} وما بعدها${again}` : "") : meta.surahs[last + 1] ? `، ثم ${surahName(last + 1)} وما بعدها${again}` : "";
+  const say = (ms) => `تُسمع ${it}${sp && sp.range ? "،" : ""} ${timesWord(LN.times)}${ms ? ` (${clock(ms)})` : ""}${next}.${speed !== 1 ? ` السرعة ${ar(String(speed).replace(".", "٫"))}×.` : ""}`;
   out.textContent = say(0);
   let ms = 0;
   try {
@@ -4836,17 +4865,25 @@ async function openLisNow() {
   close(); show(lnBox, true); lnBox.querySelector(".sh-body").scrollTop = 0;
   const su = $("#ln-surah"), sel = $("#ln-reciter"), go = $("#ln-play");
   if (!su.options.length) su.replaceChildren(...Object.entries(meta.surahs).map(([n, s]) => new Option(`${ar(n)}. ${s.name}`, n)));
+  if (!$("#ln-fs").options.length) ["#ln-fs", "#ln-ts"].forEach((q) => $(q).replaceChildren(...[...su.options].map((o) => new Option(o.text, o.value))));
   su.value = String(S && S.c.listen ? S.c.surah : lnHere());   // the surah being listened to, or else the open page's
   lnPaint();
   let list;
   try { list = LN.list = await loadReciters(); } catch (e) { go.disabled = true; $("#ln-sum").textContent = "تعذّر الاتصال بفنار لجلب القرّاء. تحقق من الاتصال ثم أعد فتح النافذة."; return; }
   if (!list.some((r) => r.id === hz.reciter)) { hz.reciter = list[0].id; saveHz(); }
   sel.replaceChildren(...list.map((r) => new Option(recLabel(r), r.id))); sel.value = hz.reciter; recPicker(sel, list);
-  go.disabled = false; lnPaint();
+  lnPaint();
 }
 $("#lis-go").addEventListener("click", openLisNow);
 $("#ln-close").addEventListener("click", close);
 $("#ln-surah").addEventListener("change", lnSum);
+{ const at = (k) => [+$(`#ln-${k}s`).value, num($(`#ln-${k}a`).value)];
+  $("#ln-fs").addEventListener("change", () => lnRangeSet([+$("#ln-fs").value, 1], at("t"), "from"));
+  $("#ln-ts").addEventListener("change", () => { const s = +$("#ln-ts").value; lnRangeSet(at("f"), [s, meta.surahs[s].ayahs], "to"); });
+  $("#ln-fa").addEventListener("change", () => lnRangeSet(at("f"), at("t"), "from"));
+  $("#ln-ta").addEventListener("change", () => lnRangeSet(at("f"), at("t"), "to"));
+  ["#ln-fa", "#ln-ta"].forEach((q) => { $(q).addEventListener("focus", (e) => e.target.select()); $(q).addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); }); });
+  $("#ln-rpage").addEventListener("click", () => { const m = pageMeta(cur); lnRangeSet(m.first.split(":").map(Number), m.last.split(":").map(Number)); }); }
 const lnWhat = (v) => { LN.what = v; lnSave(); lnPaint(); };
 $("#ln-what").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) lnWhat(b.dataset.v); });
 $("#ln-what").addEventListener("keydown", (e) => {   // the arrows go round the four, as in any group of choices
