@@ -16,6 +16,8 @@
 //   dashboard only (Settings, Variables and Secrets), never in this file:
 //   GET  /admin/reqs    every request, newest change first      GET /admin/req?id=   one, with its messages
 //   POST /admin/reply   {id, body, status}                       POST /admin/status   {id, status}
+//   POST /admin/archive {id, on: true|false}   out of the lists, or back; a new message from the sender brings it back
+//   POST /admin/delete  {id}                   the request and all its messages, for good
 // Reminders for the plans (Ahmad, 8 Dec 2026): Web Push sent by this worker on a schedule, a Cron Trigger every 5 minutes
 // set in the dashboard (Settings, Triggers: */5 * * * *). The VAPID key pair is made by the worker itself on first use
 // and kept in D1 (table vapid): no secret is set by hand. One row per device (its push endpoint) in table push, with the
@@ -49,6 +51,9 @@ const day = (t) => new Date(t).toISOString().slice(0, 10);
 async function ensureReq(db) {
 await db.prepare("CREATE TABLE IF NOT EXISTS req (id TEXT PRIMARY KEY, k TEXT NOT NULL, t INTEGER NOT NULL, u INTEGER NOT NULL, type TEXT NOT NULL, title TEXT NOT NULL, email TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'new', env TEXT NOT NULL DEFAULT '', na INTEGER NOT NULL DEFAULT 1, nu INTEGER NOT NULL DEFAULT 0)").run();
 await db.prepare("CREATE TABLE IF NOT EXISTS msg (n INTEGER PRIMARY KEY AUTOINCREMENT, rid TEXT NOT NULL, t INTEGER NOT NULL, who TEXT NOT NULL, body TEXT NOT NULL)").run();
+// the archive (Ahmad, 28 Dec 2026): a column added to the table that was already there
+const cols = (await db.prepare("PRAGMA table_info(req)").all()).results || [];
+if (!cols.some((c) => c.name === "arch")) await db.prepare("ALTER TABLE req ADD COLUMN arch INTEGER NOT NULL DEFAULT 0").run();
 }
 async function reqHandle(req, env, url) {
 const db = env.DB, now = Date.now(), p = url.pathname;
@@ -59,7 +64,7 @@ if (p.startsWith("/admin/")) {
 const auth = req.headers.get("Authorization") || "";
 if (!env.ADMIN_KEY) return json(req, { ok: false, why: "no-admin-key" }, 503);
 if (auth !== "Bearer " + env.ADMIN_KEY) return json(req, { ok: false, why: "auth" }, 401);
-if (p === "/admin/reqs") return json(req, { reqs: (await db.prepare("SELECT id, t, u, type, title, email, name, status, na FROM req ORDER BY u DESC LIMIT 1000").all()).results || [] });
+if (p === "/admin/reqs") return json(req, { reqs: (await db.prepare("SELECT id, t, u, type, title, email, name, status, na, arch FROM req ORDER BY u DESC LIMIT 1000").all()).results || [] });
 const id = str(url.searchParams.get("id") || body.id, 20);
 const r = await db.prepare("SELECT * FROM req WHERE id = ?").bind(id).first();
 if (!r) return json(req, { ok: false }, 404);
@@ -71,6 +76,8 @@ await db.batch([db.prepare("INSERT INTO msg (rid, t, who, body) VALUES (?, ?, 'a
 return json(req, { ok: true });
 }
 if (p === "/admin/status") { await db.prepare("UPDATE req SET status = ?, u = ? WHERE id = ?").bind(st, now, id).run(); return json(req, { ok: true }); }
+if (p === "/admin/archive" && req.method === "POST") { await db.prepare("UPDATE req SET arch = ? WHERE id = ?").bind(body.on === false ? 0 : 1, id).run(); return json(req, { ok: true }); }
+if (p === "/admin/delete" && req.method === "POST") { await db.batch([db.prepare("DELETE FROM msg WHERE rid = ?").bind(id), db.prepare("DELETE FROM req WHERE id = ?").bind(id)]); return json(req, { ok: true }); }
 return json(req, { ok: false }, 404);
 }
 if (!ORIGINS.includes(req.headers.get("Origin") || "")) return json(req, { ok: false }, 403);
@@ -95,7 +102,7 @@ if (p === "/req/msg" && req.method === "POST") {
 const text = str(body.body, 8000); if (!text) return json(req, { ok: false }, 400);
 const n = (await db.prepare("SELECT COUNT(*) AS c FROM msg WHERE rid = ?").bind(id).first()).c;
 if (n >= 100) return json(req, { ok: false, why: "busy" }, 429);
-await db.batch([db.prepare("INSERT INTO msg (rid, t, who, body) VALUES (?, ?, 'u', ?)").bind(id, now, text), db.prepare("UPDATE req SET u = ?, na = 1, status = CASE WHEN status = 'closed' THEN 'new' ELSE status END WHERE id = ?").bind(now, id)]);
+await db.batch([db.prepare("INSERT INTO msg (rid, t, who, body) VALUES (?, ?, 'u', ?)").bind(id, now, text), db.prepare("UPDATE req SET u = ?, na = 1, arch = 0, status = CASE WHEN status = 'closed' THEN 'new' ELSE status END WHERE id = ?").bind(now, id)]);
 return json(req, { ok: true });
 }
 return json(req, { ok: false }, 404);
