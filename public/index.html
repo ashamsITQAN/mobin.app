@@ -4068,18 +4068,23 @@ F("start").addEventListener("click", () => { readForm(); show(hifzBox, false); s
 F("listen").addEventListener("click", () => { readForm(); show(hifzBox, false); startSession({ ...hz, from: 1, to: meta.surahs[hz.surah].ayahs, mode: "listen", hide: false, listen: true }); });
 
 /* ----- the session ----- */
-let S = null, ticker = null, wake = null, ayahPage = null;
+let S = null, ticker = null, wake = null, ayahPage = null, starts = 0;
+// The player stands where it is from one session to the next (another reciter, the surah after this one), so the page under
+// it keeps its size (Ahmad, 28 Dec 2026: «يتغير والمشغل مفتوح والصفحة لا تتحرك»): it goes away only when nothing follows.
 async function startSession(c) {
-  stopSession();
+  stopSession(true); const mine = starts;   // (stopped, or another begun, while this one is being fetched: this one is dropped)
   if (c.listen) { c = { ...c, speed: store.get("lspeed", "1") }; audio.dataset.url = ""; }   // listening keeps its own speed, apart from memorising
   let t, fine, steps, T;
   try { [t, fine, T] = await Promise.all([loadTrack(c.reciter, c.surah), loadFine(c.reciter, c.surah), tikrar()]); if (!ayahPage) { ayahPage = {}; (await loadCorpus()).forEach((r) => { ayahPage[r.s + ":" + r.a] = r.page; }); } }
   catch (e) {
+    if (mine !== starts) return;
+    playerAway();
     const cut = navigator.onLine === false, have = cut && await offrKept(c.reciter, c.surah);   // (without a connection: say which of the two is missing, the sound or the mushaf's lists)
     toast(!cut ? "تعذّر بدء التلاوة. تحقق من الاتصال." : have ? "تعذّر بدء التلاوة بلا اتصال. نزّل أيضًا «المصحف: صفحاته وفهارسه والبحث» من الإعدادات ← المحتوى ← «دون اتصال»." : "لا يوجد اتصال، وهذه السورة غير منزَّلة لهذا القارئ. تُنزَّل من الإعدادات ← المحتوى ← «دون اتصال» ← التلاوات.", 7000); return;
   }
+  if (mine !== starts) return;
   if (!t.at) {   // untimed recitation: the whole surah, start to finish, with nothing to follow on the page
-    if (!c.listen) { toast(UNTIMED); return; }
+    if (!c.listen) { playerAway(); toast(UNTIMED); return; }
     steps = [{ kind: "listen", a: 1, b: meta.surahs[c.surah].ayahs, st: 0, en: t.dur || 0, reps: 1, label: surahName(c.surah) + " كاملة" }];
     S = { c, t, fine: null, steps, T, tk: listenSession(T, c, steps[0]), ph: [], wd: "", i: 0, rep: 0, phase: "play", paused: false, gapLeft: 0, gapAll: 0, last: 0, now: 0 };
     playerBar.hidden = false;
@@ -4088,11 +4093,11 @@ async function startSession(c) {
     await render(); if (S) act(S.tk.start());   // (the player says «تلاوة غير مزمّنة»)
     return;
   }
-  for (let a = c.from; a <= c.to; a++) if (!t.at[a]) { toast("توقيت بعض هذه الآيات غير متوفر لهذا القارئ."); return; }
+  for (let a = c.from; a <= c.to; a++) if (!t.at[a]) { playerAway(); toast("توقيت بعض هذه الآيات غير متوفر لهذا القارئ."); return; }
   let tk;
   if (c.listen) { steps = [{ kind: "listen", a: c.from, b: c.to, st: ayahStart(t, c.surah, c.from), en: t.at[c.to][1], reps: 1, label: c.span ? spanLabel(c.span, c.surah) : c.from === 1 && c.to === meta.surahs[c.surah].ayahs ? surahName(c.surah) : rangeLabel(c.from, c.to) }]; tk = listenSession(T, c, steps[0]); }
   else { const U = hzUnits(c, t, fine); tk = new T.Session(U.tk, tkOpts(c)); steps = tk.steps.map(U.step); }
-  if (!steps.length) { toast("لا توجد خطوات في هذه الجلسة."); return; }
+  if (!steps.length) { playerAway(); toast("لا توجد خطوات في هذه الجلسة."); return; }
   S = { c, t, fine, steps, T, tk, ph: [], wd: "", i: 0, rep: 0, phase: "play", paused: false, gapLeft: 0, gapAll: 0, last: 0, now: 0 };
   if (!c.listen && !c.swap) statEv("rp");
   if (qtOn(S)) qtPrep();   // (a reciter changed in the player goes on with the same session)
@@ -4114,16 +4119,18 @@ function act(a) {
   if (a.type === "done") {
     const listen = !!S.c.listen, c = S.c, whole = S.steps[0].b >= meta.surahs[c.surah].ayahs; if (!S.t.at) statEv("ah", S.steps[0].b - S.steps[0].a + 1);
     if (listen && (c.run || 1) < (c.times || 1)) { S.c = { ...c, run: c.run + 1 }; S.tk = listenSession(S.T, S.c, S.steps[0]); act(S.tk.start()); return; }   // heard again from its start, the same file
-    stopSession();
+    stopSession(true);   // (the player waits for what follows, and goes away below when nothing does)
     if (c.wird) {   // a wird of the listening or the memorising plan: on to its next surah, or done
       const pl = plansOf().find((x) => x.id === c.wird.id), next = gOf(c.surah + ":" + c.to) + 1;
       if (pl && next <= c.wird.end) { (listen ? listenWird : memWird)(pl, c.wird.i, next); return; }
+      playerAway();
       if (pl && !pl.done[c.wird.i]) { toast(listen ? "تمّ ورد السماع ✓" : "تمّ ورد الحفظ ✓ بارك الله في حفظك."); planMark(pl, c.wird.i, true); } else if (!listen) toast("تمّت الجلسة. بارك الله في حفظك.");
       return;
     }
     // (listening says nothing over the page when it starts, goes on or ends: the player shows it, and goes away at the end; Ahmad, 28 Dec 2026)
-    if (listen && c.span) { spanOn(c); return; }
+    if (listen && c.span) { if (!spanOn(c)) playerAway(); return; }
     if (listen && whole && meta.surahs[c.surah + 1] && (c.next ?? store.get("lnext", "0") === "1")) { startSession({ ...c, surah: c.surah + 1, from: 1, to: meta.surahs[c.surah + 1].ayahs, run: 1 }); return; }
+    playerAway();
     if (!listen) toast("تمّت الجلسة. بارك الله في حفظك."); return;
   }
   const lastOne = S.i === S.steps.length - 1 && S.rep === S.steps[S.i].reps - 1;   // the plan's very last hearing
@@ -4211,14 +4218,14 @@ function lisEnd() {
   if (audio.ended || ms >= segStop(s)) { audio.pause(); act(S.tk.ended()); }
 }
 audio.addEventListener("timeupdate", lisEnd);
-function stopSession() {
-  lkFlush(); qtStop(); qtClose();
+function playerAway() { if (S || playerBar.hidden) return; playerBar.hidden = true; refit(); }
+function stopSession(stay) {   // stay: another session follows at once, and the player waits for it in its place
+  starts += 1; lkFlush(); qtStop(); qtClose();
   clearInterval(ticker); ticker = null;
   audio.pause();
   if (wake) { wake = null; holdAwake(false); }
-  if (!S) return;
-  S = null; playerBar.hidden = true;
-  paintNow(); refit();
+  if (S) { S = null; paintNow(); }
+  if (!stay) playerAway();
 }
 /* Taking turns with the sheikh (Ahmad, 17 Dec 2026): «مهلة الترديد» ← «بالتناوب». After each hearing the microphone goes
    to the Quran Lab model (in the reader's browser, as in التسميع) and the learner recites the same passage; once the model has
@@ -4447,7 +4454,7 @@ plRecSel.addEventListener("change", async () => {
   const c = S.c, s = S.steps[S.i], b = $("#pl-rec");
   const from = c.listen ? (S.t.at ? (S.now || s.a) : c.from) : s.a;   // an untimed recitation does not say where it is: from where it began
   b.disabled = true;
-  let t; try { t = await loadTrack(id, c.surah); } catch (e) { t = null; }
+  let t; try { [t] = await Promise.all([loadTrack(id, c.surah), loadFine(id, c.surah).catch(() => null)]); } catch (e) { t = null; }   // (all of it before the voice changes)
   b.disabled = false;
   if (S !== me) return;
   if (!t) { plRecSel.value = c.reciter; toast("تعذّر جلب تلاوة هذا القارئ. تحقق من الاتصال أو اختر قارئًا آخر."); return; }
@@ -4462,7 +4469,7 @@ $("#pl-toggle").addEventListener("click", togglePlay);
 $("#pl-prev").addEventListener("click", () => jumpStep(-1));
 $("#pl-next").addEventListener("click", () => jumpStep(1));
 $("#pl-again").addEventListener("click", () => jumpStep(0));
-$("#pl-stop").addEventListener("click", stopSession);
+$("#pl-stop").addEventListener("click", () => stopSession());
 audio.addEventListener("error", () => { if (S && S.phase === "play") { toast("انقطع تحميل التلاوة."); stopSession(); } });
 let toastTimer;
 function toast(msg, ms) { const t = $("#toast"); t.textContent = msg; t.classList.toggle("hi", alertOpen()); t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms || 4200); }
