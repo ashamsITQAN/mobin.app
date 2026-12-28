@@ -2006,6 +2006,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     if (!on) return close();
     setState(() {
       _settings = true;
+      if (_settingsTab == SettingsTab.bar) _settingsTab = SettingsTab.look; // (a page inside it, not a place to begin at)
       _index = false; // the settings take the place of whatever window was open
       _place = null;
       _gone = const {};

@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
 import 'package:mobin/settings/bar_tab.dart';
-import 'package:mobin/settings/settings_sheet.dart';
 import 'package:mobin/ui/bar_order.dart';
 
 import 'support.dart';
@@ -36,7 +35,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(key('set-open'));
     await settle(tester);
-    await tester.tap(find.text('إعدادات الشريط العلوي'));
+    await tester.tap(find.text('المظهر والتلوين'));
+    await settle(tester);
+    await tester.tap(find.text('اختيار الأزرار'));
     await settle(tester);
     expect(find.byType(BarTab), findsOneWidget);
   }
@@ -70,6 +71,23 @@ void main() {
     await tester.tap(key('find-open'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('it is a page of «المظهر والتلوين»: no tab, a way back, and the settings never begin at it', (tester) async {
+    await open(tester);
+    expect(find.text('إعدادات الشريط العلوي'), findsOneWidget, reason: 'its title, and no tab');
+    await press(tester, 'bar-out');
+    expect(find.byType(BarTab), findsNothing);
+    final rows = [for (final id in ['theme', 'bar', 'wmark', 'ayat', 'nhl']) tester.getRect(find.byKey(ValueKey('opt-$id'))).top];
+    expect(rows, [...rows]..sort());
+    await tester.tap(find.text('اختيار الأزرار'));
+    await settle(tester);
+    await tester.tap(key('set-close'));
+    await settle(tester);
+    await tester.tap(key('set-open'));
+    await settle(tester);
+    expect(find.byType(BarTab), findsNothing);
+    expect(key('opt-bar'), findsOneWidget);
   });
 
   testWidgets('dragged by its handle, a tool takes the place it is let go at; the list does not scroll meanwhile', (tester) async {
@@ -158,6 +176,5 @@ void main() {
     final eight = BarOrder(true, const ['find-open', 'me-open', 'hifz-open', 'ts-go', 'lis-go', 'bar-idx', 'theme-go', 'set-open'], const ['marks-go']);
     expect(eight.placed(tight: true).$2, ['theme-go']);
     expect(BarOrder.standard(phone: true).placed(tight: true).$2, ['marks-go', 'find-open']);
-    expect(SettingsTab.values[1], SettingsTab.bar);
   });
 }
