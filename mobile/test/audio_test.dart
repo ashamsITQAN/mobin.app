@@ -459,8 +459,14 @@ void main() {
         await run(tester, 200, step: 200);
       }
       expect(r.recital.following.value.now, '1:3');
+      // (the player stays and the page over it does not move; Ahmad, 28 Dec 2026)
+      final bar = tester.getRect(key('player')), foot = tester.getRect(key('foot-ground')), stood = <bool>{};
+      void look() => stood.add(r.playing && r.recital.view != null);
+      r.recital.addListener(look);
       await press(tester, 'pl-rec');
       await press(tester, 'rp-131');
+      r.recital.removeListener(look);
+      expect([stood, tester.getRect(key('player')), tester.getRect(key('foot-ground'))], [{true}, bar, foot]);
       expect([r.listOpen, r.playing, r.recital.asked!.reciter, r.recital.asked!.from, r.recital.asked!.to], [false, true, '131', 3, 7]);
       expect(out.url, isNot(url('11', 1)));
       expect(r.recital.hz.reciter, '131');

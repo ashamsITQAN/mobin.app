@@ -557,7 +557,11 @@ class Recital extends ChangeNotifier {
   /// What the page lights.
   final following = ValueNotifier<Following>(Following.none);
 
-  bool get on => _s != null;
+  // The bar as it stood when one session gave way to the next (another reciter, the surah after this one): it stands so
+  // while the next is fetched, and the page over it keeps its size (Ahmad, 28 Dec 2026: «يتغير والمشغل مفتوح والصفحة لا تتحرك»).
+  PlayerView? _stay;
+
+  bool get on => _s != null || _stay != null;
 
   /// A session plays to be listened to: every one but taking turns, where the app hears the learner.
   bool get heard => _s != null && !_qtOn(_s);
@@ -576,25 +580,33 @@ class Recital extends ChangeNotifier {
   /// Starts a session: plain listening ([Hz.listen]) or memorising.
   Future<void> start(Hz c) => _start(c);
 
-  // [follows]: the surah after the one just heard to its end. The phone's own controls stay while it is fetched: a
-  // phone whose screen is locked does not let an app that put them away bring them back.
-  Future<void> _start(Hz c, {bool follows = false}) async {
-    _stop(rest: !follows);
+  // One session after another ([_stay]: another reciter, or the surah after the one just heard to its end). The bar and
+  // the phone's own controls stay while it is fetched: a phone whose screen is locked does not let an app that put
+  // them away bring them back.
+  Future<void> _start(Hz c) async {
+    if (on) _stop(stay: true);
+    final mine = ++_starts; // (of two asked for one after the other, the later is the one heard; none after a stop)
     try {
-      await _begin(c);
+      await _begin(c, mine);
     } finally {
-      if (follows && _s == null) out.shows(null);
+      if (mine == _starts) {
+        if (_s == null) {
+          _stop();
+        } else {
+          _stay = null;
+        }
+      }
     }
   }
 
-  Future<void> _begin(Hz c) async {
-    final mine = ++_starts; // (of two asked for one after the other, the later is the one heard)
+  Future<void> _begin(Hz c, int mine) async {
     if (c.listen) c = c.copyWith(speed: store.get('lspeed', '1')); // listening keeps its own speed, apart from memorising
     final Track t;
     final Fine? fine;
     try {
       (t, fine) = await (recitations.track(c.reciter, c.surah), recitations.fine(c.reciter, c.surah)).wait;
     } catch (_) {
+      if (mine != _starts) return;
       say?.call('تعذّر بدء التلاوة. تحقق من الاتصال.');
       return;
     }
@@ -675,10 +687,11 @@ class Recital extends ChangeNotifier {
         return;
       }
       final goesOn = c.listen && whole && meta.surahs.containsKey(c.surah + 1) && store.get('lnext', '0') == '1';
-      _stop(rest: !goesOn);
+      s.i = s.steps.length - 1; // (what the bar goes on saying: the step just heard)
+      _stop(stay: goesOn);
       if (goesOn) {
         say?.call('التالية: ${meta.surahName(c.surah + 1)}');
-        _start(c.copyWith(surah: c.surah + 1, from: 1, to: _ayahs(c.surah + 1), run: 1), follows: true);
+        _start(c.copyWith(surah: c.surah + 1, from: 1, to: _ayahs(c.surah + 1), run: 1));
         return;
       }
       say?.call(c.listen ? 'انتهت التلاوة.' : 'تمّت الجلسة. بارك الله في حفظك.');
@@ -1158,8 +1171,15 @@ class Recital extends ChangeNotifier {
     }
   }
 
-  void _stop({bool rest = true}) {
-    final s = _s;
+  // [stay]: another session follows at once, and the bar waits for it as it stands.
+  void _stop({bool stay = false}) {
+    final s = _s, waited = _stay != null;
+    if (!stay) {
+      _starts++;
+      _stay = null;
+    } else {
+      _stay = view;
+    }
     if (s != null) {
       _close(s);
       _count(s);
@@ -1169,9 +1189,14 @@ class Recital extends ChangeNotifier {
     _ticker?.cancel();
     _ticker = null;
     unawaited(out.pause().catchError((_) {}));
-    if (rest) out.shows(null);
-    _hold(false);
-    if (s == null) return;
+    if (!stay) {
+      out.shows(null);
+      _hold(false);
+    }
+    if (s == null) {
+      if (waited && !stay) notifyListeners();
+      return;
+    }
     _s = null;
     _turn++;
     fill.value = 0;
@@ -1190,7 +1215,7 @@ class Recital extends ChangeNotifier {
     notifyListeners();
     Track? t;
     try {
-      t = await recitations.track(id, c.surah);
+      (t, _) = await (recitations.track(id, c.surah), recitations.fine(id, c.surah).then<void>((_) {}, onError: (_) {})).wait; // (all of it before the voice changes)
     } catch (_) {}
     _busy = false;
     if (!identical(_s, me)) return notifyListeners();
@@ -1239,7 +1264,7 @@ class Recital extends ChangeNotifier {
   /// What the bar says now (nothing: no session).
   PlayerView? get view {
     final s = _s;
-    if (s == null) return null;
+    if (s == null) return _stay;
     final step = s.steps[s.i], c = s.c, reciting = s.phase != 'play', q = _qt;
     final micOn = s.phase == 'wait' && q.say.isNotEmpty && (q.take != null || q.prepping);
     final left = clockWords(
