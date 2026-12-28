@@ -702,7 +702,11 @@ class Recital extends ChangeNotifier {
     if (!span.next) return null;
     final page = span.page;
     if (page != null) return page >= meta.last ? null : () => listenSpan(Span.page(meta, page + 1).asked(times: span.times, next: true));
-    return meta.surahs.containsKey(c.surah + 1) ? () => listenSurah(c.surah + 1, times: span.times, next: true) : null;
+    if (span.ayat && c.to < _ayahs(c.surah)) {
+      // the rest of its surah, then the surahs after it
+      return () => start(hz.copyWith(surah: c.surah, from: c.to + 1, to: _ayahs(c.surah), mode: 'listen', hide: false, listen: true, times: 1, run: 1).forSpan(null).goingOn(true));
+    }
+    return meta.surahs.containsKey(c.surah + 1) ? () => listenSurah(c.surah + 1, times: span.ayat ? 1 : span.times, next: true) : null;
   }
 
   void _hold(bool on) {

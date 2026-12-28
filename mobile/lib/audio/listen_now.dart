@@ -1,5 +1,5 @@
 // «استماع» in the top bar (the web app's #lisnow; Ahmad, 28 Dec 2026): a window that chooses a reciter, what to hear
-// (the page, from the page on, the surah, or another surah), how many times and whether to go on, then «تشغيل». The
+// (the page, from the page on, or a surah: all of it or some of its ayat), how many times and whether to go on, then «تشغيل». The
 // reciter is the one chosen everywhere else; what is heard, the count and the going on are this window's own (lnow),
 // so listening to one ayah from its window keeps its own repeat.
 import 'dart:convert';
@@ -20,7 +20,7 @@ import 'recitations.dart';
 import 'reciter_list.dart';
 import 'span.dart';
 
-enum ListenWhat { page, from, surah, other }
+enum ListenWhat { page, from, surah }
 
 String _timesWord(int n) => n == 1 ? 'مرة واحدة' : (n == 2 ? 'مرتين' : (n <= 10 ? '${ar(n)} مرات' : '${ar(n)} مرة'));
 
@@ -57,10 +57,15 @@ class _ListenNowState extends State<ListenNow> {
   ListenWhat _want = ListenWhat.surah;
   int _count = 1;
   bool _next = false, _failed = false;
-  late int _other;
+  late int _surah;
+
+  /// The ayat to hear of a surah (surah, from, to), kept; none: all of it. There is no choice of its own for them: they
+  /// stand under the surah, and follow it when another is chosen (Ahmad, 28 Dec 2026).
+  (int, int, int)? _ayat;
   List<Reciter>? _list;
   Map<String, List<int>> _fine = const {};
   final _times = TextEditingController(), _timesFocus = FocusNode();
+  final _a = TextEditingController(), _b = TextEditingController(), _aFocus = FocusNode(), _bFocus = FocusNode();
 
   // how long what is chosen lasts, once the recitation has said it; and what it was asked for
   num _ms = 0;
@@ -81,9 +86,16 @@ class _ListenNowState extends State<ListenNow> {
   Span? get _span => switch (_what) {
     ListenWhat.page => Span.page(_meta, widget.page),
     ListenWhat.from => Span.from(_meta, widget.page),
-    _ => null,
+    ListenWhat.surah => _some ? Span.ayat(_meta, _surah, _from, _to) : null,
   };
-  int get _surah => _what == ListenWhat.other ? _other : _here;
+  int get _ayahs => _meta.surahs[_surah]!.ayahs;
+
+  /// Some of a surah can be heard only where its recitation has moments.
+  bool get _timedHere => _reciter == null || _reciter!.timedIn(_surah);
+  (int, int, int)? get _chosen => _ayat != null && _ayat!.$1 == _surah && _timedHere ? _ayat : null;
+  int get _from => (_chosen?.$2 ?? 1).clamp(1, _ayahs);
+  int get _to => (_chosen?.$3 ?? _ayahs).clamp(_from, _ayahs);
+  bool get _some => _from > 1 || _to < _ayahs;
 
   @override
   void initState() {
@@ -93,9 +105,10 @@ class _ListenNowState extends State<ListenNow> {
       _count = timesOf(o['times'] ?? 1);
       _next = o['next'] == true;
       _want = ListenWhat.values.where((w) => w.name == o['what']).firstOrNull ?? _want;
+      if (o['rg'] case [final int s, final int a, final int b] when s > 0 && a > 0 && b > 0) _ayat = (s, a, b);
     } catch (_) {}
     final asked = widget.recital.asked;
-    _other = asked != null && asked.listen ? asked.surah : _here; // the surah being listened to, or else the open page's
+    _surah = asked != null && asked.listen ? asked.surah : _here; // the surah being listened to, or else the open page's
     _times.text = ar(_count);
     _timesFocus.addListener(() {
       if (_timesFocus.hasFocus) {
@@ -104,6 +117,16 @@ class _ListenNowState extends State<ListenNow> {
         _written();
       }
     });
+    _numbers();
+    for (final (field, focus) in [(_a, _aFocus), (_b, _bFocus)]) {
+      focus.addListener(() {
+        if (focus.hasFocus) {
+          field.selection = TextSelection(baseOffset: 0, extentOffset: field.text.length);
+        } else if (mounted) {
+          _ayatWritten(end: focus == _bFocus);
+        }
+      });
+    }
     _read();
   }
 
@@ -111,6 +134,10 @@ class _ListenNowState extends State<ListenNow> {
   void dispose() {
     _times.dispose();
     _timesFocus.dispose();
+    _a.dispose();
+    _b.dispose();
+    _aFocus.dispose();
+    _bFocus.dispose();
     super.dispose();
   }
 
@@ -120,6 +147,7 @@ class _ListenNowState extends State<ListenNow> {
       if (!mounted) return;
       if (list.isNotEmpty && !list.any((r) => r.id == widget.recital.hz.reciter)) widget.recital.keep(widget.recital.hz.copyWith(reciter: list[0].id));
       setState(() => _list = list);
+      _numbers();
     } catch (_) {
       if (mounted) setState(() => _failed = true);
       return;
@@ -135,13 +163,32 @@ class _ListenNowState extends State<ListenNow> {
 
   void _set(VoidCallback change) {
     setState(change);
-    _store.set('lnow', jsonEncode({'what': _want.name, 'times': _count, 'next': _next}));
+    _store.set('lnow', jsonEncode({'what': _want.name, if (_ayat case (final s, final a, final b)) 'rg': [s, a, b], 'times': _count, 'next': _next}));
     _measure();
   }
 
   void _setCount(int n) {
     _set(() => _count = n.clamp(1, 99));
     _times.text = ar(_count);
+  }
+
+  void _numbers() {
+    _a.text = ar(_from);
+    _b.text = ar(_to);
+  }
+
+  /// Each number kept inside the surah, and the end never before the beginning: the one not just written gives way.
+  void _ayatWritten({required bool end}) {
+    final n = _ayahs;
+    int of(TextEditingController t, int none) {
+      final v = int.tryParse(t.text.replaceAllMapped(RegExp('[٠-٩]'), (m) => '${m[0]!.codeUnitAt(0) - 0x660}').replaceAll(RegExp('[^0-9]'), '')) ?? 0;
+      return (v == 0 ? none : v).clamp(1, n);
+    }
+
+    var a = of(_a, 1), b = of(_b, n);
+    if (a > b) end ? a = 1 : b = n;
+    if (a != _from || b != _to) _set(() => _ayat = a == 1 && b == n ? null : (_surah, a, b));
+    _numbers();
   }
 
   void _written() => _setCount(timesOf(_times.text));
@@ -179,9 +226,11 @@ class _ListenNowState extends State<ListenNow> {
     if (_reciter == null) return '';
     final span = _span, speed = _store.get('lspeed', '1'), page = _what == ListenWhat.page, again = _count > 1 ? ' كذلك' : '';
     final last = span != null && !page ? span.lastSurah(_meta) : _surah;
-    final it = span == null ? _meta.surahName(_surah) : (page ? span.name : 'التلاوة ${span.name} إلى آخر ${_meta.surahName(last)}');
+    final it = span == null ? _meta.surahName(_surah) : span.ayat ? '${_meta.surahName(_surah)}، ${rangeLabel(_from, _to)}،' : (page ? span.name : 'التلاوة ${span.name} إلى آخر ${_meta.surahName(last)}');
     final then = !_next
         ? ''
+        : (span?.ayat ?? false) && _to < _ayahs
+        ? '، ثم ما بعدها'
         : page
         ? (widget.page < _meta.last ? '، ثم الصفحة ${ar(widget.page + 1)} وما بعدها$again' : '')
         : (_meta.surahs.containsKey(last + 1) ? '، ثم ${_meta.surahName(last + 1)} وما بعدها$again' : '');
@@ -191,6 +240,7 @@ class _ListenNowState extends State<ListenNow> {
 
   void _play() {
     if (_timesFocus.hasFocus) _written();
+    if (_aFocus.hasFocus || _bFocus.hasFocus) _ayatWritten(end: _bFocus.hasFocus);
     FocusManager.instance.primaryFocus?.unfocus();
     final recital = widget.recital, span = _span, surah = _surah, times = _count, next = _next;
     // (a page heard once and then the pages after it is the recitation from the page on: played as one, with no break
@@ -207,7 +257,7 @@ class _ListenNowState extends State<ListenNow> {
     child: ExactText(words, style: _ui.copyWith(fontSize: 14, fontWeight: FontWeight.w600), lineHeight: 21),
   );
 
-  /// One of the four: the chosen one by a tick and a heavier line, not by its colour alone.
+  /// One of the three: the chosen one by a tick and a heavier line, not by its colour alone.
   Widget _choice(ListenWhat what, String name, String says) {
     final on = _what == what, off = !_can && (what == ListenWhat.page || what == ListenWhat.from);
     return Semantics(
@@ -259,6 +309,50 @@ class _ListenNowState extends State<ListenNow> {
       ),
     );
   }
+
+  Widget _word(String words) => Text(
+    words,
+    style: _ui.copyWith(fontSize: 15, height: 1.5, fontWeight: FontWeight.w600),
+  );
+
+  Widget get _all => Text(
+    'آياتها ${ar(_ayahs)}',
+    key: const ValueKey('ln-rn'),
+    textAlign: TextAlign.end,
+    maxLines: 1,
+    style: _ui.copyWith(fontSize: 13, height: 1.5, color: c.muted),
+  );
+
+  Widget _number(String key, String label, TextEditingController field, FocusNode focus) => Semantics(
+    label: label,
+    child: Opacity(
+      opacity: _timedHere ? 1 : .45,
+      child: Container(
+        width: 64,
+        height: 42,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: c.panel,
+          border: Border.all(color: c.accent, width: 1.5),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: TextField(
+          key: ValueKey(key),
+          controller: field,
+          focusNode: focus,
+          enabled: _timedHere,
+          textAlign: TextAlign.center,
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.done,
+          maxLength: 3,
+          maxLengthEnforcement: MaxLengthEnforcement.enforced,
+          cursorColor: c.ink,
+          style: _ui.copyWith(fontSize: 18, height: 1.5),
+          decoration: const InputDecoration.collapsed(hintText: null).copyWith(counterText: ''),
+        ),
+      ),
+    ),
+  );
 
   Widget _row(String name, String says, {required List<Widget> end}) => Container(
     margin: const EdgeInsets.only(top: 9),
@@ -318,7 +412,7 @@ class _ListenNowState extends State<ListenNow> {
 
   @override
   Widget build(BuildContext context) {
-    final reciter = _reciter, low = MediaQuery.sizeOf(context).height <= 520;
+    final reciter = _reciter, low = MediaQuery.sizeOf(context).height <= 520, tight = MediaQuery.sizeOf(context).width < 350;
     final page = _what == ListenWhat.page;
     return Semantics(
       scopesRoute: true,
@@ -370,7 +464,7 @@ class _ListenNowState extends State<ListenNow> {
                         colors: c,
                         onTap: () => widget.onReciters(_list!, reciter!.id, _timed, (id) {
                           widget.recital.keep(widget.recital.hz.copyWith(reciter: id));
-                          if (mounted) setState(() {});
+                          if (mounted) setState(_numbers);
                           _measure();
                         }),
                       ),
@@ -386,40 +480,51 @@ class _ListenNowState extends State<ListenNow> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(child: _choice(ListenWhat.surah, 'السورة الحالية', _meta.surahName(_here))),
-                            const SizedBox(width: 8),
-                            Expanded(child: _choice(ListenWhat.other, 'سورة أخرى', 'تختارها من القائمة')),
-                          ],
-                        ),
-                      ),
-                      if (_what == ListenWhat.other) ...[
+                      _choice(ListenWhat.surah, 'السورة', '${_meta.surahName(_surah)}${_some ? '، ${rangeLabel(_from, _to)}' : ' كاملة'}'),
+                      if (_what == ListenWhat.surah) ...[
                         const SizedBox(height: 8),
                         ChoiceBox(
                           key: const ValueKey('ln-pick'),
-                          shown: '${ar(_other)}. ${_meta.surahs[_other]!.name}',
+                          shown: '${ar(_surah)}. ${_meta.surahs[_surah]!.name}',
                           label: 'السورة',
                           colors: c,
                           height: 46,
                           size: 16,
                           line: 24,
-                          onTap: () => widget.onChoices('السورة', [for (final s in _meta.surahs.keys.toList()..sort()) ('$s', '${ar(s)}. ${_meta.surahs[s]!.name}')], '$_other', (v) {
-                            if (mounted) _set(() => _other = int.parse(v));
+                          onTap: () => widget.onChoices('السورة', [for (final s in _meta.surahs.keys.toList()..sort()) ('$s', '${ar(s)}. ${_meta.surahs[s]!.name}')], '$_surah', (v) {
+                            if (!mounted) return;
+                            // another surah: its own ayat, all of them
+                            _set(() {
+                              _surah = int.parse(v);
+                              _ayat = null;
+                            });
+                            _numbers();
                           }),
                         ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            _word('من الآية'),
+                            const SizedBox(width: 8),
+                            _number('ln-fa', 'من الآية', _a, _aFocus),
+                            const SizedBox(width: 8),
+                            _word('إلى'),
+                            const SizedBox(width: 8),
+                            _number('ln-ta', 'إلى الآية', _b, _bFocus),
+                            if (!tight) Expanded(child: _all),
+                          ],
+                        ),
+                        if (tight) _all, // (no room beside the numbers)
                       ],
-                      if (!_can)
+                      if (!_can || (_what == ListenWhat.surah && !_timedHere))
                         Padding(
                           key: const ValueKey('ln-untimed'),
                           padding: const EdgeInsets.fromLTRB(2, 8, 2, 0),
-                          child: ExactText('هذه التلاوة غير مزمّنة: تُسمع منها السورة كاملة فقط، ولسماع الصفحة اختر قارئًا آخر.', style: _ui.copyWith(fontSize: 13, color: c.muted), lineHeight: 21),
+                          child: ExactText('هذه التلاوة غير مزمّنة: تُسمع منها السورة كاملة فقط، ولسماع صفحة أو آيات منها اختر قارئًا آخر.', style: _ui.copyWith(fontSize: 13, color: c.muted), lineHeight: 21),
                         ),
                       _row(
                         'مرات السماع',
-                        _next && _count > 1 ? (page ? 'لكل صفحة' : 'لكل سورة') : '',
+                        _next && _count > 1 ? (page ? 'لكل صفحة' : (_span?.ayat ?? false) ? 'للآيات المختارة وحدها' : 'لكل سورة') : '',
                         end: [
                           _step('ln-less', '−', 'أنقص مرة', _count <= 1, -1),
                           const SizedBox(width: 6),
@@ -463,7 +568,7 @@ class _ListenNowState extends State<ListenNow> {
                           onTap: () => _set(() => _next = !_next),
                           child: _row(
                             'السماع المستمر',
-                            'إذا انتهت ${page ? 'الصفحة' : 'السورة'} بدأت التي بعدها، حتى آخر المصحف.',
+                            (_span?.ayat ?? false) ? 'إذا انتهت الآيات استمرت التلاوة بعدها، حتى آخر المصحف.' : 'إذا انتهت ${page ? 'الصفحة' : 'السورة'} بدأت التي بعدها، حتى آخر المصحف.',
                             end: [
                               SwitchWord(on: _next, colors: c, minWidth: 0),
                               const SizedBox(width: 14),
