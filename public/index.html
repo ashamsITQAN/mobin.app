@@ -1407,7 +1407,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <div class="opt" id="set-rabt-row" hidden><h3><label for="set-rabt">إظهار الربط بين الآيات</label></h3><input id="set-rabt" type="checkbox" class="sw"></div>
     <div id="set-projects"></div>
     <div id="set-offline" hidden>
-      <p class="note" style="margin:0 0 8px">نزّل ما تريد ليعمل بلا إنترنت. ما تنزّله يُحدَّث وحده عند الاتصال كلما تغيّر في مصدره، ولا يُعاد تنزيل إلا ما تغيّر.</p>
+      <p class="note" style="margin:0 0 8px">نزّل ما تريد ليعمل بلا إنترنت. البحث في المصحف وفهارسه على جهازك من أول فتح، وصفحات المصحف تنزل وحدها إن ثبّتَّ التطبيق على جهازك. وما تنزّله يُحدَّث وحده عند الاتصال كلما تغيّر في مصدره، ولا يُعاد تنزيل إلا ما تغيّر.</p>
       <p class="note" id="off-status" role="status" style="margin:0 0 8px"></p>
       <ul class="ac-list" id="off-list"></ul>
       <section id="offr" aria-labelledby="offr-h">
@@ -1850,7 +1850,7 @@ const getJSON = (url) => {
   if (!jsonCache.has(url)) jsonCache.set(url, fetch(url + VQ).then((r) => { if (!r.ok) throw new Error(url); return r.json(); }).then((j) => {
     if (url === "data/search.json" && ED === "1405" && meta && meta.edition === "1405") { let i = 0; j.forEach((r) => { while (i < meta.pages.length - 1 && gOf(r[0] + ":" + r[1]) > gOf(meta.pages[i].last)) i++; r[2] = meta.pages[i].page; }); }
     return j;
-  }));
+  }).catch((e) => { jsonCache.delete(url); throw e; }));   // (a read that failed is not kept: asked again, it is read again)
   return jsonCache.get(url);
 };
 /* Two mushafs (Ahmad, 8 Dec 2026): the current one (1439, the default) and the 1405 print as an optional view, chosen in the
@@ -5124,7 +5124,7 @@ function mergeMine(d, fromFile) {
   return n;
 }
 // The settings go into the copy too (not sign-ins, keys, caches or what belongs to one device's link with Drive).
-const PREF_SKIP = /^(marks|notes|activity|api|drive.*|fanar-token|fanar-uid|fanar-email|fanar-report-url|gcid|qlkey|reciters2|reciters3|recbk-sig|recentq|surah-api|page|apptour|tstour|ghtip|mttip|qrtip|notetour|news|welcome|swipefull|settour-.*|hzguide|presshint|author-asked|statq|moved|gmail|qid-.*)$/;
+const PREF_SKIP = /^(offauto|marks|notes|activity|api|drive.*|fanar-token|fanar-uid|fanar-email|fanar-report-url|gcid|qlkey|reciters2|reciters3|recbk-sig|recentq|surah-api|page|apptour|tstour|ghtip|mttip|qrtip|notetour|news|welcome|swipefull|settour-.*|hzguide|presshint|author-asked|statq|moved|gmail|qid-.*)$/;
 function prefsOut() { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith("iqra-") && !PREF_SKIP.test(k.slice(5))) o[k.slice(5)] = localStorage.getItem(k); } } catch (e) {} return o; }
 const exportObj = () => ({ app: "iqra-quran-app", version: 1, exported: new Date().toISOString(), marks: rawMarks, notes: rawNotes, activity: rawAct, prefs: prefsOut() });
 function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
@@ -7044,6 +7044,7 @@ const KEPT = "iqra-offline", offBusy = new Map();   // pack unit id -> [done, to
 const offFetchList = () => fetch("data/offline.json?t=" + Date.now(), { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error("list"); return r.json(); });
 const offState = async (c, id) => { const r = await c.match("__state/" + id); return r ? r.json() : null; };
 const offSave = (c, id, files) => c.put("__state/" + id, new Response(JSON.stringify({ files }), { headers: { "Content-Type": "application/json" } }));
+const offSize = (f, b) => (/\.svg$/.test(f) && window.CompressionStream ? b * (/^pages-1405/.test(f) ? .41 : .3) : b);   // the pages are kept compressed: so much is left of each print's files
 function offUnits(list) {   // what the reader sees: the mushaf with its indexes, then each content project that has files
   const out = [{ id: "mushaf", name: "المصحف: صفحاته وفهارسه والبحث", packs: [ED === "1405" ? "mushaf-1405" : "mushaf", "core"].filter((k) => list.packs[k]) }], seen = new Set();   // the pages of the mushaf chosen
   projects.forEach((p) => {
@@ -7051,13 +7052,15 @@ function offUnits(list) {   // what the reader sees: the mushaf with its indexes
     const have = p.surah && surahSite && surahSite.have[p.surah], part = have ? Math.floor((have.split("1").length - 1) / have.length * 100) : 100;   // a Surah-site project is read from its source a part at a time
     out.push({ id: dir, name: p.name + (part < 100 ? ` (اكتمل جلبه من المصدر بنسبة ${ar(part)}٪)` : ""), packs: [dir, ...(dir === "tajweed" && list.packs["tajweed-schemes"] ? ["tajweed-schemes"] : [])] });   // (with the tajweed colours, the printed mushafs' ways of colouring)
   });
-  return out.map((u) => ({ ...u, bytes: u.packs.reduce((t, k) => t + Object.entries(list.packs[k].files).reduce((x, [f, v]) => x + (/\.svg$/.test(f) && window.CompressionStream ? v[1] / 4 : v[1]), 0), 0) }));
+  return out.map((u) => ({ ...u, bytes: u.packs.reduce((t, k) => t + Object.entries(list.packs[k].files).reduce((x, [f, v]) => x + offSize(f, v[1]), 0), 0) }));
 }
 async function offPut(c, path, hash) {
   const res = await fetch(path + "?h=" + hash, { cache: "no-store" }); if (!res.ok) throw new Error(path);
   if (/\.svg$/.test(path) && window.CompressionStream && res.body) { const blob = await new Response(res.body.pipeThrough(new CompressionStream("gzip"))).blob(); await c.put(path, new Response(blob, { headers: { "Content-Type": "image/svg+xml", "x-iqra-enc": "gzip" } })); }
   else await c.put(path, res);
 }
+const offHalt = new Set();   // units whose download the reader stopped
+const offFirst = (f) => (f === "data/search.json" ? 3 : f === "data/meta.json" || f === "data/projects.json" ? 2 : /^data\//.test(f) ? 1 : 0);   // the search and the indexes come before all else
 async function offPull(list, unit, quiet) {   // bring a unit's packs in step with the list
   const c = await caches.open(KEPT); let done = 0, total = 0, failed = 0; const jobs = [];
   for (const k of unit.packs) {
@@ -7066,14 +7069,15 @@ async function offPull(list, unit, quiet) {   // bring a unit's packs in step wi
     for (const [f, v] of Object.entries(want)) if (have[f] !== v[0]) jobs.push([k, f, v[0], have]);
     jobs.states = jobs.states || {}; jobs.states[k] = have;
   }
+  jobs.sort((x, y) => offFirst(y[1]) - offFirst(x[1]));
   total = jobs.length; if (!total) { for (const k of unit.packs) await offSave(c, k, jobs.states[k]); return { total: 0, failed: 0 }; }
-  offBusy.set(unit.id, [0, total]); if (!quiet) paintOffline();
-  let next = 0; const worker = async () => { while (next < jobs.length) { const [k, f, h, have] = jobs[next++]; try { await offPut(c, f, h); have[f] = h; } catch (e) { failed += 1; } done += 1; offBusy.set(unit.id, [done, total]); if (done % 40 === 0) { for (const p of unit.packs) await offSave(c, p, jobs.states[p]); } if (done % 5 === 0 || done === total) offTick(unit.id); } };
+  offHalt.delete(unit.id); offBusy.set(unit.id, [0, total]); if (!quiet) paintOffline();
+  let next = 0, full = false; const worker = async () => { while (next < jobs.length && !full && !offHalt.has(unit.id)) { const [k, f, h, have] = jobs[next++]; try { await offPut(c, f, h); have[f] = h; } catch (e) { failed += 1; if (e && e.name === "QuotaExceededError") full = true; } done += 1; offBusy.set(unit.id, [done, total]); if (done % 40 === 0) { for (const p of unit.packs) await offSave(c, p, jobs.states[p]); } if (done % 5 === 0 || done === total) offTick(unit.id); } };
   await Promise.all([1, 2, 3, 4, 5].map(worker));
   for (const k of unit.packs) await offSave(c, k, jobs.states[k]);
-  offBusy.delete(unit.id); return { total, failed };
+  offBusy.delete(unit.id); return { total, failed, full, stopped: offHalt.delete(unit.id) };
 }
-function offTick(id) { const row = document.querySelector(`#off-list li[data-u="${id}"] small`), b = offBusy.get(id); if (row && b) row.textContent = `جارٍ التنزيل… ${ar(b[0])} من ${ar(b[1])} ملف`; }
+function offTick(id) { const row = document.querySelector(`#off-list li[data-u="${id}"] > small`), b = offBusy.get(id); if (row && b) row.textContent = `جارٍ التنزيل… ${ar(b[0])} من ${ar(b[1])} ملف`; }
 /* The recitations kept for use without a connection (Ahmad, 24 Dec 2026: «يدخل على القسم وينزل التلاوة التي يريد، مع
    تنبيه المستخدم أن هذا التنزيل سيستهلك من حجم التخزين لديه كذا وكذلك قد يكلفه من باقة الانترنت»). A recitation is one
    sound file a surah in Fanar, large: al-Baqarah alone is over a hundred megabytes, the whole mushaf more than a gigabyte.
@@ -7170,7 +7174,7 @@ async function offrPaint() {
     acts.append(del); li.append(top, acEl("small", "", ns.length >= 114 ? "منزَّلة: المصحف كاملًا ✓" : `منزَّلة: ${offrN(ns.length)} من ١١٤`), acts); have.append(li);
   }
   // (listening shows the page and finds each ayah on it: without the mushaf's pack that needs a connection)
-  try { const need = $("#offr-need"); need.hidden = !all.length || !!(await offState(await caches.open(KEPT), "core")); } catch (e) {}
+  try { const need = $("#offr-need"); const k = await caches.open(KEPT); need.hidden = !all.length || !!((await offState(k, "core")) && (await offState(k, ED === "1405" ? "mushaf-1405" : "mushaf"))); } catch (e) {}
   // the recitations to choose from
   let list = null; try { list = await loadReciters(); } catch (e) {}
   if (list && sel.options.length === 1) { list.forEach((r) => sel.add(new Option(recLabel(r), r.id))); recPicker(sel, [{ id: "", name: "اختر تلاوة…", timed: true, pub: "" }, ...list]); }
@@ -7219,22 +7223,68 @@ async function paintOffline() {
   ul.replaceChildren();
   for (const u of offUnits(list)) {
     const li = acEl("li"), top = acEl("div", "top"), acts = acEl("div", "acts"), info = acEl("small"), states = await Promise.all(u.packs.map((k) => offState(c, k))), have = states.every(Boolean);
-    const stale = have ? u.packs.reduce((t, k, i) => t + Object.entries(list.packs[k].files).filter(([f, v]) => states[i].files[f] !== v[0]).length, 0) : 0, busy = offBusy.get(u.id);
+    const files = u.packs.flatMap((k, i) => Object.entries(list.packs[k].files).map(([f, v]) => [states[i] && states[i].files[f], v[0]]));
+    const lack = files.filter(([h]) => !h).length, stale = files.filter(([h, w]) => h && h !== w).length, busy = offBusy.get(u.id), base = u.id === "mushaf" && states[u.packs.indexOf("core")];   // (the indexes and the search come by themselves, offBase)
     li.dataset.u = u.id; top.append(acEl("strong", "", u.name), acEl("small", "", "نحو " + mb(u.bytes)));
-    info.textContent = busy ? `جارٍ التنزيل… ${ar(busy[0])} من ${ar(busy[1])} ملف` : !have ? "غير منزَّل" : stale ? `منزَّل، وفيه ${ar(stale)} ملف يحتاج تحديثًا` : "منزَّل ومحدَّث ✓";
-    const get = acEl("button", "btn" + (have ? "" : " main"), have ? (stale ? "حدّث الآن" : "تحقق من التحديث") : "تنزيل"), del = acEl("button", "btn", "حذف من الجهاز"); get.type = del.type = "button"; get.disabled = !!busy;
-    get.addEventListener("click", async () => { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); get.disabled = true; const r = await offPull(list, u).catch(() => ({ failed: 1 })); paintOffline(); if (r.failed) $("#off-status").textContent = "تعذّر تنزيل بعض الملفات. اضغط «تنزيل» مرة أخرى لإكمالها."; });
-    del.addEventListener("click", async () => { for (let i = 0; i < u.packs.length; i++) { const s0 = states[i]; if (s0) for (const f of Object.keys(s0.files)) await c.delete(f); await c.delete("__state/" + u.packs[i]); } paintOffline(); });
-    acts.append(get); if (have || states.some(Boolean)) acts.append(del); li.append(top, info, acts); ul.append(li);
+    info.textContent = busy ? `جارٍ التنزيل… ${ar(busy[0])} من ${ar(busy[1])} ملف` : !have ? (base ? "الفهارس والبحث على جهازك ✓، والصفحات غير منزَّلة" : "غير منزَّل") : lack ? `لم يكتمل: نزل ${ar(files.length - lack)} من ${ar(files.length)} ملف` : stale ? `منزَّل، وفيه ${ar(stale)} ملف يحتاج تحديثًا` : "منزَّل ومحدَّث ✓";
+    const get = acEl("button", "btn" + (have && !lack ? "" : " main"), busy ? "إيقاف التنزيل" : have ? (lack ? "أكمل التنزيل" : stale ? "حدّث الآن" : "تحقق من التحديث") : "تنزيل"), del = acEl("button", "btn", "حذف من الجهاز"); get.type = del.type = "button"; del.disabled = !!busy;
+    get.addEventListener("click", async () => {
+      if (offBusy.has(u.id)) { offHalt.add(u.id); if (u.id === "mushaf") store.set("offauto", "0"); get.disabled = true; return; }   // (what has come stays)
+      if (u.id === "mushaf") store.set("offauto", "1");
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); get.disabled = true; const r = await offPull(list, u).catch(() => ({ failed: 1 })); paintOffline();
+      if (r.full) toast("امتلأ التخزين المتاح في جهازك. أفرغ مساحة ثم أكمل التنزيل."); else if (r.failed) toast("تعذّر تنزيل بعض الملفات. اضغط «أكمل التنزيل» لإكمالها."); });
+    del.addEventListener("click", async () => { if (u.id === "mushaf") store.set("offauto", "0"); for (let i = 0; i < u.packs.length; i++) { if (u.packs[i] === "core") continue; const s0 = states[i]; if (s0) for (const f of Object.keys(s0.files)) await c.delete(f); await c.delete("__state/" + u.packs[i]); } paintOffline(); });
+    acts.append(get); if (states.some((x, i) => x && u.packs[i] !== "core")) acts.append(del); li.append(top, info, acts); ul.append(li);
   }
 }
-async function offSync() {   // on start and when the connection returns: bring what is kept up to date with the sources
-  if (!("caches" in window) || navigator.onLine === false || !(await caches.has(KEPT))) return;
-  try { const c0 = await caches.open(KEPT); if ((await offrAll()).length) offrParts(c0); } catch (e) {}
-  try { const list = await offFetchList(), c = await caches.open(KEPT); for (const u of offUnits(list)) { if ((await Promise.all(u.packs.map((k) => offState(c, k)))).every(Boolean) && !offBusy.has(u.id)) await offPull(list, u, true); } if (setSec === "content" && setTab === "offline" && settings.classList.contains("open")) paintOffline(); } catch (e) {}
+/* The least the app holds without a connection (Ahmad, 28 Dec 2026: «الحد الأدنى المصحف والبحث فيه يكون متاحا مع أول
+   تنزيل للمستخدم ولا يحتاج لانترنت فيه»). The search and the indexes (a megabyte or so) are kept for everyone who opens the
+   app, in a tab too. The mushaf's pages are large, so they are kept by themselves where the app is installed; in a tab they
+   wait for the reader's «تنزيل». Installed, they come at once, and what is broken off is taken up at the next start; only
+   where the browser says that the connection is a phone's data plan (or saves data) is the reader asked first. Who stops or deletes
+   them in «دون اتصال» is not brought them again (offauto "0"). */
+const offInstalled = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches && !document.fullscreenElement;
+const offCostly = () => { const n = navigator.connection; return !!n && (n.type === "cellular" || n.saveData === true); };
+const offSay = (fn, tries = 0) => { const sp = $("#splash"); if (sp && !sp.classList.contains("out") && tries < 60) setTimeout(() => offSay(fn, tries + 1), 500); else whenFree(fn); };   // after the opening screen, and never over another notice
+async function offMushaf(list, u, c) {
+  const pack = u.packs[0], st = await offState(c, pack), auto = store.get("offauto", "");
+  if (auto === "0" || (!st && !offInstalled())) return null;
+  const have = st ? st.files : {}, left = Object.entries(list.packs[pack].files).filter(([f, v]) => have[f] !== v[0]), need = left.reduce((t, [f, v]) => t + offSize(f, v[1]), 0), first = left.some(([f]) => !have[f]);
+  if (!left.length) return null;
+  const mb = ar(Math.max(1, Math.round(need / 1048576))) + " م.ب";
+  if (need > 20 * 1048576) {
+    try { const e = await navigator.storage.estimate(); if (e.quota && e.quota - e.usage < need * 1.1) return null; } catch (e) {}
+    if (offCostly() && auto !== "1") {
+      if (store.get("offauto", "") !== "wifi") offSay(() => moveCard("نزّل المصحف ليعمل بلا إنترنت", `البحث في المصحف جاهز على جهازك. وتبقى صفحات المصحف: نحو ${mb}، وأنت الآن على باقة بيانات الجوال.`, [
+        ["نزّل الآن", () => { store.set("offauto", "1"); offSync(); }], ["انتظر الواي فاي", () => { store.set("offauto", "wifi"); }]]));
+      return null;
+    }
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    if (first && !st) setTimeout(() => offSay(() => { if (offBusy.has(u.id)) toast(`يُحفظ المصحف الآن على جهازك ليعمل بلا إنترنت (نحو ${mb}). لإيقافه: الإعدادات ← المحتوى ← دون اتصال.`, 9000); }), 800);   // (a moment later, when the download has begun)
+  }
+  const r = await offPull(list, u, true);
+  if (first && !r.failed && !r.stopped) toast("اكتمل حفظ المصحف على جهازك. القراءة والبحث يعملان الآن بلا إنترنت.", 6000);
+  return r;
 }
-window.addEventListener("online", offSync);
-setTimeout(() => { if (Array.isArray(projects)) offSync(); }, 6000);
+let offSyncing = false, offAgain = 0;
+async function offSync() {   // on start and when the connection returns: bring what is kept up to date with the sources
+  if (!("caches" in window) || navigator.onLine === false || offSyncing) return;
+  offSyncing = true; let failed = false;
+  try {
+    const list = await offFetchList(), c = await caches.open(KEPT), units = offUnits(list), shown = () => { if (setSec === "content" && setTab === "offline" && settings.classList.contains("open")) paintOffline(); };
+    if (list.packs.core && !offBusy.has("mushaf")) { const r = await offPull(list, { id: "core", packs: ["core"] }, true); failed = !!r.failed && !r.full; }
+    if ((await offrAll()).length) offrParts(c);
+    for (const u of units) if (u.id !== "mushaf" && !offBusy.has(u.id) && (await Promise.all(u.packs.map((k) => offState(c, k)))).every(Boolean)) await offPull(list, u, true);
+    shown();
+    const m = units.find((u) => u.id === "mushaf");
+    if (m && !offBusy.has("mushaf")) { const r = await offMushaf(list, m, c); if (r) { failed = failed || (!!r.failed && !r.full); shown(); } }
+  } catch (e) { failed = true; }
+  offSyncing = false;
+  if (failed && offAgain < 5) { offAgain += 1; setTimeout(offSync, 45000 * offAgain); }   // a connection that comes and goes: what is missing is asked for again
+}
+window.addEventListener("online", () => { offAgain = 0; offSync(); });
+if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener("change", () => { if (!offCostly()) offSync(); });
+(function offStart(tries) { setTimeout(() => { if (Array.isArray(projects) && spread.querySelector(".art svg")) offSync(); else if (tries < 60) offStart(tries + 1); }, 1500); })(0);   // once the first page is drawn
 // The first visit: a short round of the app's services, once the first page is drawn.
 function appTour(tries) {
   if (!spread.querySelector(".art svg g.word") || document.querySelector(".modal.open")) { if (tries < 40) setTimeout(() => appTour(tries + 1), 500); return; }
@@ -7320,6 +7370,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 58, d: "٢٨ ديسمبر ٢٠٢٦", items: [
+    ["المصحف والبحث بلا إنترنت", "صار البحث في المصحف وفهارسه محفوظًا على جهازك من أول فتح للتطبيق، فيعمل بلا إنترنت. وإن كان مبين مثبَّتًا على جهازك فصفحات المصحف كلها تُحفظ وحدها أيضًا (نحو ١٨٠ م.ب)، وإن كنت على باقة بيانات الجوال وعرف المتصفح ذلك سألك أولًا. وتستطيع إيقافها أو حذفها من الإعدادات ← المحتوى ← «دون اتصال»."],
+  ] },
   { n: 57, d: "٢٧ ديسمبر ٢٠٢٦", items: [
     ["شعار مبين وصفحة «حول التطبيق»", "على الحاسب والجهاز اللوحي صار شعار مبين في الشريط العلوي مكان الاسم، وإذا ضغطت عليه فُتحت صفحة فيها مصادر التطبيق وكيف بُني. وتجد الصفحة نفسها على الجوال في الإعدادات ← «جديد التطبيق» ← «حول التطبيق»."],
   ] },
