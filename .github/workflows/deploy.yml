@@ -46,7 +46,9 @@ jobs:
           ITQAN_NO_UPDATE_NOTICE: "1"
         run: |
           pipx install itqan-cli
-          itqan install
+          # (a key pasted with a line's end; and a key Fanar refuses must not stop the site: the assets need none)
+          export ITQAN_API_KEY="$(printf %s "$ITQAN_API_KEY" | tr -d '[:space:]')"
+          itqan install || { echo "::warning::itqan install failed with the key; tried without it"; env -u ITQAN_API_KEY itqan install; }
           python3 scripts/fanar.py fanar-assets public
       # The opening screen's line: line 7 of page 110, copied from the vector page just installed (scripts/splash_line.py)
       - name: Opening screen line

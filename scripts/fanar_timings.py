@@ -22,8 +22,8 @@ from concurrent.futures import ThreadPoolExecutor
 API = "https://api.cms.itqan.dev"
 # The app's key, where the build has it, so that Fanar knows these requests are Mobin's
 HEADERS = {"Accept-Language": "ar", "User-Agent": "iqra-build", "X-Client-Name": "mobin-build"}
-if os.environ.get("ITQAN_API_KEY"):
-    HEADERS["X-API-Key"] = os.environ["ITQAN_API_KEY"]
+if os.environ.get("ITQAN_API_KEY", "").strip():
+    HEADERS["X-API-Key"] = os.environ["ITQAN_API_KEY"].strip()
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 pub, store, kept_only = args[0], args[1] if len(args) > 1 else "fanar-timings", "--kept" in sys.argv
 
