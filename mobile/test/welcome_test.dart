@@ -12,6 +12,7 @@ import 'package:mobin/mushaf/reader_screen.dart';
 import 'package:mobin/settings/settings_sheet.dart';
 import 'package:mobin/sheet/note_card.dart';
 import 'package:mobin/ui/exact_text.dart';
+import 'package:mobin/data/news.dart';
 import 'package:mobin/ui/news_window.dart';
 import 'package:mobin/ui/welcome.dart';
 
@@ -130,8 +131,9 @@ void main() {
     });
 
     testWidgets('one thing to a page, «تم» on the last; then counted as seen', (tester) async {
-      await pumpApp(tester, page: 3, more: {...quiet, 'iqra-news': '${newsTop - 3}'});
-      final n = newsSince(newsTop - 3).length; // (the things of the three entries since then: an entry may hold more than one)
+      final since = news[3].n; // (the numbers may skip: what is new on the site alone has none here)
+      await pumpApp(tester, page: 3, more: {...quiet, 'iqra-news': '$since'});
+      final n = newsSince(since).length; // (the things of the three entries since then: an entry may hold more than one)
       expect(n, inInclusiveRange(3, 9));
       String digit(int v) => String.fromCharCode(0x660 + v);
       final r = reader(tester);
@@ -277,7 +279,7 @@ void main() {
   });
 
   test('the news is the site\'s, word for word', () {
-    expect(newsTop, 61);
+    expect(newsTop, 64);
     expect(newsDays().first.$1, '٢٨ ديسمبر ٢٠٢٦');
     expect(welcomePages, hasLength(7));
   });

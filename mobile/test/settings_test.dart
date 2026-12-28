@@ -94,9 +94,9 @@ void main() {
     expect(r.center.dy, closeTo(422, .01));
   });
 
-  testWidgets('eight sections, each built; the section is kept when the window comes back', (tester) async {
+  testWidgets('seven sections, each built; the section is kept when the window comes back', (tester) async {
     await open(tester);
-    for (final t in SettingsTab.values) {
+    for (final t in SettingsTab.values.where((t) => t != SettingsTab.bar)) {
       expect(find.descendant(of: find.byType(SingleChildScrollView).first, matching: find.text(settingsTabNames[t]!, skipOffstage: false)), findsOneWidget);
     }
     await tester.ensureVisible(find.text('التسميع والتلاوة'));

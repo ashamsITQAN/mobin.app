@@ -48,6 +48,7 @@ part 'content_tab.dart';
 part 'marks_card.dart';
 part 'tajweed_rules.dart';
 
+/// The pages of the settings: each a tab, but for [bar], which is opened from [look] and goes back to it.
 enum SettingsTab { mushaf, bar, look, recite, content, mine, news, contact }
 
 const settingsTabNames = {
@@ -290,9 +291,12 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
     super.dispose();
   }
 
+  /// The tab the page shown belongs to.
+  SettingsTab get _tabOf => widget.tab == SettingsTab.bar ? SettingsTab.look : widget.tab;
+
   /// On a phone the row of sections scrolls: the chosen one is kept in view, 12 points clear of the edge.
   void _showTab() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    final tab = _tabKeys[widget.tab]!.currentContext?.findRenderObject(), view = _tabsKey.currentContext?.findRenderObject();
+    final tab = _tabKeys[_tabOf]!.currentContext?.findRenderObject(), view = _tabsKey.currentContext?.findRenderObject();
     if (tab is! RenderBox || view is! RenderBox || !_tabs.hasClients) return;
     final left = tab.localToGlobal(Offset.zero, ancestor: view).dx, right = left + tab.size.width;
     final shift = left < 0 ? left - 12 : (right > view.size.width ? right - view.size.width + 12 : 0.0);
@@ -511,6 +515,38 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
       ),
     );
   }
+
+  /// A setting with a page of its own: a press on its row opens it.
+  Widget _way(String id, String name, String what, {required VoidCallback onTap, required List<String> info}) => Semantics(
+    container: true,
+    button: true,
+    label: name,
+    child: _frame(
+      id: id,
+      first: false,
+      onTap: onTap,
+      parts: [
+        Row(
+          children: [
+            Expanded(child: _name(id, name)),
+            const SizedBox(width: 10),
+            SizedBox(
+              height: 33,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(what, style: _ui.copyWith(fontSize: 13.5, height: 21 / 13.5, color: c.muted)),
+                  const SizedBox(width: 6),
+                  ExcludeSemantics(child: Text('›', style: _ui.copyWith(fontSize: 16, height: 1, color: c.muted))),
+                ],
+              ),
+            ),
+          ],
+        ),
+        if (_info.contains(id)) _explain(info),
+      ],
+    ),
+  );
 
   /// A group with its title set in its frame's upper line (the web app's fieldset and legend).
   Widget _group(String id, String title, List<Widget> children) => Stack(
@@ -913,12 +949,13 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
         },
         info: const ['«تلقائي» يتبع إعداد جهازك: ليلي إذا كان جهازك على الوضع الداكن، ونهاري إذا لم يكن.'],
       ),
-      _tile(
-        'nhl',
-        'تمييز ما علّقت عليه',
-        on: _on('nhl', true),
-        onTurn: (v) => _change(() => _set('nhl', v)),
-        info: const ['الآية أو الكلمة تُظلَّل، والسورة يُظلَّل اسمها في مطلعها، والصفحة يُظلَّل رقمها. واللون تختاره مع كل تعليق أو لكل وسم.'],
+      // (the top bar's own page opens from here, no longer a tab: Ahmad, 28 Dec 2026)
+      _way(
+        'bar',
+        settingsTabNames[SettingsTab.bar]!,
+        'اختيار الأزرار',
+        onTap: () => widget.onTab(SettingsTab.bar),
+        info: const ['تختار الأزرار التي تظهر في الشريط العلوي وترتيبها، وتعيد الشريط إلى أصله. وفيها صورة تبيّن الدخول إلى ملء الشاشة والخروج منه.'],
       ),
       KeyedSubtree(
         key: _marksKey,
@@ -960,6 +997,13 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
         on: _on('ayat', true),
         onTurn: (v) => _change(() => _set('ayat', v)),
         info: const ['الآيات المقتبسة داخل نصوص التفاسير وغيرها من المحتوى تُميَّز عن بقية الكلام.'],
+      ),
+      _tile(
+        'nhl',
+        'تمييز ما علّقت عليه',
+        on: _on('nhl', true),
+        onTurn: (v) => _change(() => _set('nhl', v)),
+        info: const ['الآية أو الكلمة تُظلَّل، والسورة يُظلَّل اسمها في مطلعها، والصفحة يُظلَّل رقمها. واللون تختاره مع كل تعليق أو لكل وسم.'],
       ),
     ];
   }
@@ -1617,7 +1661,7 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
       ),
     );
     Widget tab(SettingsTab t) {
-      final on = widget.tab == t, name = settingsTabNames[t]!;
+      final on = _tabOf == t, name = settingsTabNames[t]!;
       return Semantics(
         key: _tabKeys[t],
         button: true,
@@ -1643,7 +1687,18 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
 
     final rows = switch (widget.tab) {
       SettingsTab.mushaf => _mushaf(),
-      SettingsTab.bar => [BarTab(colors: c, store: store, onChanged: widget.onChanged, onToast: widget.onToast, onOpen: widget.onTool ?? (_) {})],
+      SettingsTab.bar => [
+        Row(
+          children: [
+            PlainButton('→ ${settingsTabNames[SettingsTab.look]}', key: const ValueKey('bar-out'), colors: c, height: 36, onTap: () => widget.onTab(SettingsTab.look)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(settingsTabNames[SettingsTab.bar]!, style: _ui.copyWith(fontSize: 14, height: 1.5, fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
+        BarTab(colors: c, store: store, onChanged: widget.onChanged, onToast: widget.onToast, onOpen: widget.onTool ?? (_) {}),
+      ],
       SettingsTab.look => _look(),
       SettingsTab.recite => _recite(),
       SettingsTab.mine => _mine(),
@@ -1706,7 +1761,8 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Row(
                   children: [
-                    for (final t in SettingsTab.values) ...[if (t.index > 0) const SizedBox(width: 2), tab(t)],
+                    for (final t in SettingsTab.values)
+                      if (t != SettingsTab.bar) ...[if (t.index > 0) const SizedBox(width: 2), tab(t)],
                   ],
                 ),
               ),
