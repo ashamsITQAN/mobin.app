@@ -608,6 +608,7 @@ body.full .bar #full-open.bar-off{display:inline-flex !important}   /* the way o
 #dock .dockb:not(#find-open) span:empty{display:none}
 #set-bar:not([hidden]){display:flex;flex-direction:column;gap:8px}#set-bar>*{flex:none;min-width:0}
 #set-bar h3{margin:0;font-size:14px;font-weight:600}#set-bar .note{margin:0;font-size:12.5px;line-height:1.7}
+.tb-back{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#opt-bar{cursor:pointer}
 .tb-card{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:10px 12px}
 .tb-fs{display:flex;gap:14px;align-items:center}.tb-tx{flex:1;min-width:0}
 .tb-steps{list-style:none;margin:6px 0;padding:0;font-size:13px;line-height:1.5}
@@ -1335,7 +1336,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <button class="sh-close" id="set-close" type="button" aria-label="إغلاق الإعدادات">×</button>
   </div>
   <div class="tabs" id="set-tabs" role="tablist">
-    <button type="button" role="tab" data-v="mushaf">عرض المصحف</button><button type="button" role="tab" data-v="bar">إعدادات الشريط العلوي</button><button type="button" role="tab" data-v="look">المظهر والتلوين</button><button type="button" role="tab" data-v="recite">التسميع والتلاوة</button><button type="button" role="tab" data-v="content">المحتوى</button><button type="button" role="tab" data-v="mine">بياناتي</button><button type="button" role="tab" data-v="news">جديد التطبيق</button><button type="button" role="tab" data-v="contact">تواصل معنا</button>
+    <button type="button" role="tab" data-v="mushaf">عرض المصحف</button><button type="button" role="tab" data-v="look">المظهر والتلوين</button><button type="button" role="tab" data-v="recite">التسميع والتلاوة</button><button type="button" role="tab" data-v="content">المحتوى</button><button type="button" role="tab" data-v="mine">بياناتي</button><button type="button" role="tab" data-v="news">جديد التطبيق</button><button type="button" role="tab" data-v="contact">تواصل معنا</button>
   </div>
   <div class="sh-body" id="set-mine" hidden>
     <div class="opt"><h3><label for="set-author">اسمي في التعليقات التي أنشرها</label></h3><input id="set-author" type="text" dir="auto" maxlength="60" autocomplete="name" placeholder="اكتب اسمك" style="flex:0 1 220px;min-width:0;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit"></div>
@@ -1406,6 +1407,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <p class="note" style="margin:-4px 0 0">تعيد عرض جولة التعريف بخدمات التطبيق، أو بأدوات شريط التسميع، أو ما أُضيف إلى التطبيق مؤخرًا.</p>
   </div>
   <div class="sh-body" id="set-bar" hidden>   <!-- the reader's own top bar: which tools show, and their order (Ahmad, 27 Dec 2026) -->
+    <div class="tb-back"><button type="button" class="btn" id="bar-out"><span aria-hidden="true">→</span> المظهر والتلوين</button><h3>إعدادات الشريط العلوي</h3></div>
     <div class="tb-card tb-fs"><div class="tb-demo" id="tb-demo" aria-hidden="true"></div><div class="tb-tx"><h3>ملء الشاشة</h3><ol class="tb-steps"><li id="tb-in"></li><li id="tb-out"></li></ol><p class="note" id="tb-more"></p></div></div>
     <div class="tb-card"><h3>هكذا يظهر الشريط</h3><div id="tb-view" aria-hidden="true"></div></div>
     <div class="tb-h"><span id="tb-on-h">الأزرار الظاهرة</span><small id="tb-count"></small></div>
@@ -1421,7 +1423,8 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
       <div class="seg" id="seg-theme" role="group" aria-label="المظهر">
         <button type="button" data-v="auto">تلقائي</button><button type="button" data-v="light">نهاري</button><button type="button" data-v="dark">ليلي</button>
       </div></div>
-    <div class="opt"><h3><label for="set-nhl">تمييز ما علّقت عليه</label><p>الآية أو الكلمة تُظلَّل، والسورة يُظلَّل اسمها في مطلعها، والصفحة يُظلَّل رقمها. واللون تختاره مع كل تعليق أو لكل وسم.</p></h3><input id="set-nhl" type="checkbox" class="sw"></div>
+    <!-- the top bar's own page opens from here, no longer a tab: the row of tabs was crowded (Ahmad, 28 Dec 2026) -->
+    <div class="opt" id="opt-bar"><h3>إعدادات الشريط العلوي</h3><button type="button" class="opt-pick" id="bar-in" aria-label="إعدادات الشريط العلوي: افتح"><span class="v">اختيار الأزرار</span><span class="chev" aria-hidden="true">›</span></button></div>
     <!-- one kind of marking at a time: four switches, and the one that works shows its own choices under it (Ahmad, 28 Dec 2026) -->
     <div id="wmark-card" role="group" aria-labelledby="wm-t"><h3 id="wm-t">التمييز في صفحة المصحف</h3>
       <p>يعمل واحد في كل مرة: إذا شغّلت خيارًا توقّف غيره. وإذا أوقفته بقيت الصفحة بلا تلوين.</p>
@@ -1445,6 +1448,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
         <button type="button" data-v="1">هادئ</button><button type="button" data-v="2">واضح</button><button type="button" data-v="3">قوي</button>
       </div></div>
     <div class="opt"><h3><label for="set-ayat">تمييز الآيات في التفاسير</label></h3><input id="set-ayat" type="checkbox" class="sw"></div>
+    <div class="opt"><h3><label for="set-nhl">تمييز ما علّقت عليه</label><p>الآية أو الكلمة تُظلَّل، والسورة يُظلَّل اسمها في مطلعها، والصفحة يُظلَّل رقمها. واللون تختاره مع كل تعليق أو لكل وسم.</p></h3><input id="set-nhl" type="checkbox" class="sw"></div>
   </div>
   <div class="sh-body" id="set-recite" hidden>
     <p class="note" style="margin:0 0 6px">زر «تسميع» في الشريط العلوي يشغّل اللاقط ويتابع قراءتك في المصحف.</p>
@@ -7764,6 +7768,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 64, d: "٢٨ ديسمبر ٢٠٢٦", items: [
+    ["«إعدادات الشريط العلوي» انتقلت", "صارت داخل الإعدادات ← «المظهر والتلوين»، بعد اختيار الوضع الليلي والنهاري. اضغط عليها فتفتح صفحتها كما كانت."],
+  ] },
   { n: 63, d: "٢٨ ديسمبر ٢٠٢٦", items: [
     ["اختر طريقة التقليب في «شكل الكتاب»", "في الإعدادات ← «عرض المصحف» تحت «شكل الكتاب» اختيار جديد: «طيّ الورقة» أو «انزلاق» الصفحات جنبًا إلى جنب بلا طيّ."],
     ["الورقة تنطوي في الصفحتين المتقابلتين", "في «شكل الكتاب» على الجهاز اللوحي والحاسب صارت الورقة تنطوي كالورق تحت إصبعك أو الفأرة، أو بالأسهم، بدل أن تدور قطعةً واحدة."],
@@ -7776,7 +7783,7 @@ const NEWS = [
     ["استمع إلى الصفحة والجزء والحزب والربع", "في زر «استماع» تختار الآن ما تسمع: الصفحة الحالية، أو من هذه الصفحة إلى آخر السورة، أو السورة الحالية، أو سورة أخرى. وفي الفهرس صار أمام كل سورة وجزء وحزب وربع زر سماعة يشغّله مباشرة بصوت آخر قارئ اخترته."],
   ] },
   { n: 60, d: "٢٨ ديسمبر ٢٠٢٦", items: [
-    ["زر «استماع» في الشريط العلوي", "زر جديد عليه صورة سماعة: تختار القارئ والسورة وعدد مرات السماع، ثم تضغط «تشغيل». ومعه «السماع المستمر»: إذا انتهت السورة بدأت التي بعدها. وتستطيع تغيير مكان الزر أو إخفاءه من الإعدادات ← «إعدادات الشريط العلوي»."],
+    ["زر «استماع» في الشريط العلوي", "زر جديد عليه صورة سماعة: تختار القارئ والسورة وعدد مرات السماع، ثم تضغط «تشغيل». ومعه «السماع المستمر»: إذا انتهت السورة بدأت التي بعدها. وتستطيع تغيير مكان الزر أو إخفاءه من الإعدادات ← «المظهر والتلوين» ← «إعدادات الشريط العلوي»."],
   ] },
   { n: 59, d: "٢٨ ديسمبر ٢٠٢٦", items: [
     ["غريب القرآن من المختصر", "صار في مبين كتاب ثانٍ في الغريب من «المختصر في تفسير القرآن الكريم»: كلماته أقل ومعانيها قصيرة. اختر الكتاب الذي تُميَّز كلماته في المصحف من الإعدادات ← المحتوى ← «الآية». وفي نافذة الآية تجد الكتابين في تبويب «الغريب»."],
@@ -7789,7 +7796,7 @@ const NEWS = [
     ["شعار مبين وصفحة «حول التطبيق»", "على الحاسب والجهاز اللوحي صار شعار مبين في الشريط العلوي مكان الاسم، وإذا ضغطت عليه فُتحت صفحة فيها مصادر التطبيق وكيف بُني. وتجد الصفحة نفسها على الجوال في الإعدادات ← «جديد التطبيق» ← «حول التطبيق»."],
   ] },
   { n: 56, d: "٢٧ ديسمبر ٢٠٢٦", items: [
-    ["إعدادات الشريط العلوي", "تبويب جديد في الإعدادات تختار فيه الأزرار التي تظهر في الشريط العلوي وترتّبها بالسحب أو بالسهمين. وعلى الجوال تستطيع أن تضع «بحث وتنقّل» في الشريط بدل الزر العائم. وفيه صورة متحركة تبيّن الدخول إلى ملء الشاشة والخروج منه."],
+    ["إعدادات الشريط العلوي", "صفحة في الإعدادات ← «المظهر والتلوين» تختار فيها الأزرار التي تظهر في الشريط العلوي وترتّبها بالسحب أو بالسهمين. وعلى الجوال تستطيع أن تضع «بحث وتنقّل» في الشريط بدل الزر العائم. وفيها صورة متحركة تبيّن الدخول إلى ملء الشاشة والخروج منه."],
   ] },
   { n: 55, d: "٢٦ ديسمبر ٢٠٢٦", items: [
     ["صوت الآية والجملة كاملًا", "في الاستماع والحفظ بالتكرار صار المشغّل يبدأ قبل صوت الآية أو الجملة بقليل ويقف بعده بقليل، فلا يُبتر أولها ولا آخرها، ولا يدخل فيها صوت ما قبلها أو بعدها."],
@@ -8828,6 +8835,9 @@ $("#set-tsstrict").addEventListener("change", (e) => { tsStrict = e.target.check
 $("#set-ayat").addEventListener("change", (e) => { showAyat = e.target.checked; store.set("ayat", showAyat ? "1" : "0"); });
 $("#set-rabt").addEventListener("change", (e) => { showRabt = e.target.checked; store.set("rabt", showRabt ? "1" : "0"); });
 $("#set-tabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; setSec = b.dataset.v; paintSettings(); });
+// «إعدادات الشريط العلوي» is a page of «المظهر والتلوين»: its row there opens it, and its first button goes back to the row.
+$("#opt-bar").addEventListener("click", (e) => { if (e.target.closest(".opt-i, .opt-info")) return; setSec = "bar"; paintSettings(); $("#set-bar").scrollTop = 0; $("#bar-out").focus({ preventScroll: true }); });
+$("#bar-out").addEventListener("click", () => { setSec = "look"; paintSettings(); $("#bar-in").focus({ preventScroll: true }); });
 $("#off-tip-go").addEventListener("click", () => { setTab = "offline"; paintSettings(); $("#set-sub button[data-v=offline]").focus(); });
 $("#off-tip-x").addEventListener("click", () => { store.set("offtip", "0"); $("#off-tip").hidden = true; });
 $("#set-sub").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; setTab = b.dataset.v; paintSettings(); });
@@ -8840,6 +8850,7 @@ const SET_INFO = {
   "zoom-row": "حجم الخط في عرض «تكبير وتصغير النص». الأسطر تتوزّع على عرض الشاشة.",
   "mode-row": "«تلقائي»: صفحتان متقابلتان إذا اتسعت الشاشة، وصفحة واحدة على الجوال. أو اختر صفحة أو صفحتين دائمًا. والجوال إذا أُدير أفقيًا مع «صفحتان» يعرض الصفحتين وشكل الكتاب كما في الجهاز اللوحي. والجهاز اللوحي يعرض الصفحتين إذا أُدير أفقيًا، وإذا أُمسك طوليًا عرض صفحة واحدة تملأ الشاشة.",
   "set-wtapon": "لمسة سريعة على الكلمة تُظهر نافذة صغيرة بما تختاره أدناه من محتواها، والضغط المطوّل يفتح نافذة الكلمة كاملة.",
+  "opt-bar": "تختار الأزرار التي تظهر في الشريط العلوي وترتيبها، وتعيد الشريط إلى أصله. وفيها صورة تبيّن الدخول إلى ملء الشاشة والخروج منه.",
   "seg-theme": "«تلقائي» يتبع إعداد جهازك: ليلي إذا كان جهازك على الوضع الداكن، ونهاري إذا لم يكن.",
   "set-topics": "يقسّم كل سورة إلى مقاطع بحسب موضوعها: كل مقطع يُظلَّل بلون يتناوب مع الذي بعده، وقبل أول كلمة فيه خط صغير. وإذا شغّلت «مرشد» معه صار المقطع خطًّا ملوّنًا تحت كلماته، ليبقى تظليل المرشد ظاهرًا. وعناوين المقاطع في محتوى الصفحة (اضغط رقم الصفحة).",
   "seg-tpi": "درجة وضوح ألوان التفصيل الموضوعي في الصفحة: هادئ أو واضح أو قوي.",
@@ -8984,8 +8995,9 @@ function paintSettings() {
   { const ok = "wakeLock" in navigator || IOS_WAKE; $("#set-awake").checked = awake && ok; $("#set-awake").disabled = !ok; $("#awake-note").textContent = ok ? "لا تنطفئ الشاشة ما دام التطبيق ظاهرًا أمامك. قد يزيد استهلاك البطارية." : "متصفحك لا يدعم هذه الخاصية."; }
   $("#set-waqf").checked = showWaqf; $("#opt-waqf").hidden = WAQF_HIDDEN && !WQ_PREVIEW; $("#set-topics").checked = showTopics; $("#set-ayat").checked = showAyat; paintWmark();
   $("#opt-tjscheme").hidden = wmark !== "tj"; $("#opt-tjrules").hidden = wmark !== "tj" || !!tjScheme; if (wmark === "tj") { tjPaintScheme(); if (!tjScheme) tjPaintTree(); }
-  document.querySelectorAll("#set-tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === setSec));
-  { const t = $("#set-tabs"), b = t.querySelector(`button[data-v="${setSec}"]`); if (b && t.scrollWidth > t.clientWidth) { const tr = t.getBoundingClientRect(), br = b.getBoundingClientRect(); if (br.left < tr.left || br.right > tr.right) t.scrollLeft += br.left < tr.left ? br.left - tr.left - 12 : br.right - tr.right + 12; } }   // on a phone the tab bar scrolls: keep the chosen tab in view
+  const tabOf = setSec === "bar" ? "look" : setSec;
+  document.querySelectorAll("#set-tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === tabOf));
+  { const t = $("#set-tabs"), b = t.querySelector(`button[data-v="${tabOf}"]`); if (b && t.scrollWidth > t.clientWidth) { const tr = t.getBoundingClientRect(), br = b.getBoundingClientRect(); if (br.left < tr.left || br.right > tr.right) t.scrollLeft += br.left < tr.left ? br.left - tr.left - 12 : br.right - tr.right + 12; } }   // on a phone the tab bar scrolls: keep the chosen tab in view
   ["mushaf", "bar", "look", "recite", "content", "mine", "news", "contact"].forEach((k) => { $("#set-" + k).hidden = setSec !== k; });
   setTimeout(() => setTour(setSec), 300);   // (the panel may still be opening: setTour looks again then)
   if (setSec === "bar") { paintBar(); return; }
@@ -9053,7 +9065,7 @@ $("#seg-ed").addEventListener("click", (e) => { const b = e.target.closest("butt
 $("#seg-mode").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; mode = b.dataset.v; store.set("mode", mode); paintSettings(); render(); });
 $("#theme-go").addEventListener("click", () => { theme = isDark() ? "light" : "dark"; store.set("theme", theme); applyTheme(); if (settings.classList.contains("open")) paintSettings(); });
 $("#seg-theme").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; theme = b.dataset.v; store.set("theme", theme); applyTheme(); paintSettings(); });
-$("#set-open").addEventListener("click", () => { ctx = null; show(sheet, false); show(indexBox, false); applySelection(); paintSettings(); show(settings, true); });
+$("#set-open").addEventListener("click", () => { ctx = null; show(sheet, false); show(indexBox, false); applySelection(); if (setSec === "bar") setSec = "look"; paintSettings(); show(settings, true); });
 $("#set-close").addEventListener("click", close);
 $("#set-wtapon").addEventListener("change", (e) => { wtapUse = e.target.checked; store.set("wtapon", wtapUse ? "1" : "0"); if (!wtapUse) wordPopClose(); paintSettings(); });
 $("#wtap-list").addEventListener("change", () => { wtap = WTAP_ALL.map(([id]) => id).filter((id) => { const cb = $("#wtap-" + id); return cb && cb.checked; }); store.set("wtap", JSON.stringify(wtap)); });
