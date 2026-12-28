@@ -1383,6 +1383,9 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
         <button type="button" data-v="auto">تلقائي</button><button type="button" data-v="1">صفحة</button><button type="button" data-v="2">صفحتان</button>
       </div></div>
     <div class="opt" id="book-row"><h3><label for="set-book">شكل الكتاب</label><p>الصفحة تغمق نحو الكعب كالكتاب المفتوح، والصفحة الواحدة ورقة داخل حدّ تظهر عند طرفها حافة الأوراق، وتنطوي تحت إصبعك حين تقلّبها إلى صفحتين جديدتين. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان بخط واحد، والتقليب باللمس أو بالأسهم كتقليب ورقة حقيقية.</p></h3><input id="set-book" type="checkbox" class="sw"></div>
+    <div class="opt" id="bturn-row"><h3>التقليب في شكل الكتاب<p>«طيّ الورقة»: تنطوي الورقة تحت إصبعك كورقة حقيقية. «انزلاق»: تتحرك الصفحات جنبًا إلى جنب بلا طيّ.</p></h3>
+      <div class="seg" id="seg-bturn" role="group" aria-label="التقليب في شكل الكتاب"><button type="button" data-v="fold">طيّ الورقة</button><button type="button" data-v="slide">انزلاق</button></div>
+    </div>
     <div class="opt" id="dock-row"><h3>محتوى الآية حين تظهر صفحتان</h3>
       <div class="seg" id="seg-dock" role="group" aria-label="مكان نافذة الآية">
         <button type="button" data-v="side">صفحة وصفحة</button><button type="button" data-v="pop">نافذة منبثقة</button>
@@ -3659,7 +3662,7 @@ function goNow(dir) {
 // The book look: a turn is a leaf folding over the spine. Going on (the arrow ←, a finger moving right) the left leaf rises
 // and lands on the right; going back the right leaf lands on the left. The pages under it are the new ones, and in two pages
 // the back of the leaf is the new page it lands on. (foldOpen, foldSet)
-let book = store.get("book", "0") === "1";
+let book = store.get("book", "0") === "1", bookTurn = store.get("bookturn", "fold") === "slide" ? "slide" : "fold";   // how its leaf turns: folded under the finger, or the pages moving over (Ahmad, 28 Dec 2026: «اجعل خيار التقليب بالطي أحد الخيارات في طريقة محاكاة الكتاب»)
 // The choice is offered on every device. A phone's one page held sideways has only the paper; everywhere else the leaf folds.
 const phoneDev = () => matchMedia("(pointer:coarse)").matches && Math.min(screen.width, screen.height) < 600;
 const sideways = () => innerWidth > innerHeight;
@@ -3677,7 +3680,7 @@ const spineOn = () => book && view === "print";
    that page (fold). The pages are made ready while the reader reads, so that a turn starts at once under the finger. */
 const TURN = { on: false, key: "", pages: new Map(), box: document.createElement("div"), track: document.createElement("div") };
 TURN.box.id = "beside"; TURN.box.setAttribute("aria-hidden", "true"); TURN.box.inert = true; TURN.track.className = "track"; TURN.box.append(TURN.track); document.body.append(TURN.box);
-const foldOn = () => spineOn() && !still.matches && (bookOn() || (!!render.fit && cols === 1));   // the book look: its leaf folds, of one page or of two (Ahmad, 28 Dec 2026: with two pages the leaf had swung over stiff, «كأنها لوح خشب لا ورقة»); not on a phone's one page held sideways
+const foldOn = () => spineOn() && bookTurn === "fold" && !still.matches && (bookOn() || (!!render.fit && cols === 1));   // the book look: its leaf folds, of one page or of two (Ahmad, 28 Dec 2026: with two pages the leaf had swung over stiff, «كأنها لوح خشب لا ورقة»); not on a phone's one page held sideways
 // the page on the back of the leaf a turn lifts, and the page under it
 const foldPages = (dir) => { const s = firstOfSpread(cur); return cols === 2 ? (dir > 0 ? [s + 2, s + 3] : [s - 1, s - 2]) : [cur + dir, cur + 2 * dir]; };
 const besideOn = () => view === "print" && !!meta;
@@ -7762,6 +7765,7 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
   { n: 63, d: "٢٨ ديسمبر ٢٠٢٦", items: [
+    ["اختر طريقة التقليب في «شكل الكتاب»", "في الإعدادات ← «عرض المصحف» تحت «شكل الكتاب» اختيار جديد: «طيّ الورقة» أو «انزلاق» الصفحات جنبًا إلى جنب بلا طيّ."],
     ["الورقة تنطوي في الصفحتين المتقابلتين", "في «شكل الكتاب» على الجهاز اللوحي والحاسب صارت الورقة تنطوي كالورق تحت إصبعك أو الفأرة، أو بالأسهم، بدل أن تدور قطعةً واحدة."],
   ] },
   { n: 62, d: "٢٨ ديسمبر ٢٠٢٦", items: [
@@ -8068,7 +8072,8 @@ async function keepAwake() {
 function holdAwake(on) { wakeHolds = Math.max(0, wakeHolds + (on ? 1 : -1)); keepAwake(); }
 document.addEventListener("visibilitychange", keepAwake); keepAwake();
 ["pointerup", "touchend", "keydown"].forEach((t) => document.addEventListener(t, () => { if (wakeVid && wakeVid.paused && wakeWanted()) keepAwake(); }, { passive: true, capture: true }));
-$("#set-book").addEventListener("change", (e) => { book = e.target.checked; store.set("book", book ? "1" : "0"); render(); });
+$("#set-book").addEventListener("change", (e) => { book = e.target.checked; store.set("book", book ? "1" : "0"); paintSettings(); render(); });
+$("#seg-bturn").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; bookTurn = b.dataset.v; store.set("bookturn", bookTurn); paintSettings(); besideDrop(); });
 $("#set-awake").addEventListener("change", (e) => { awake = e.target.checked; store.set("awake", awake ? "1" : "0"); keepAwake(); });
 
 /* ---------- my activity: what was recited and when. A record of reading only: it holds no marks or scores of a recitation. ---------- */
@@ -8966,7 +8971,7 @@ $("#tb-on").addEventListener("pointerdown", (e) => {
 phoneTools.addEventListener("change", () => { if (setSec === "bar" && settings.classList.contains("open")) paintBar(); });
 function paintSettings() {
   const press = (id, v) => document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
-  press("seg-view", view); press("set-sub", setTab); $("#zoom-row").hidden = view !== "flow"; $("#mode-row").hidden = view !== "print"; $("#book-row").hidden = view !== "print"; $("#set-book").checked = book; $("#tv-row").hidden = view !== "tafsir"; if (view === "tafsir") tvPaintSet(); $("#zoom").value = zoom; $("#zoom-val").textContent = ar(Math.round(zoom * 100)) + "٪";
+  press("seg-view", view); press("set-sub", setTab); $("#zoom-row").hidden = view !== "flow"; $("#mode-row").hidden = view !== "print"; $("#book-row").hidden = view !== "print"; $("#set-book").checked = book; $("#bturn-row").hidden = view !== "print" || !book; press("seg-bturn", bookTurn); $("#tv-row").hidden = view !== "tafsir"; if (view === "tafsir") tvPaintSet(); $("#zoom").value = zoom; $("#zoom-val").textContent = ar(Math.round(zoom * 100)) + "٪";
   $("#view-help").textContent = view === "tafsir" ? "صفحة طولية: كل آية برسم المصحف وتحتها ما تختاره من التفاسير المختصرة ومعاني الكلمات. لمس الآية يفتح نافذتها الكاملة." : view === "flow" ? "تُعرض كلمات الصفحة نفسها برسم المصحف في أسطر أكبر، صفحةً صفحة، وتُمرَّر الصفحة إلى أسفل. أرقام الصفحات كما في المطبوع." : "كل صفحة كما هي في المصحف المطبوع، سطرًا بسطر.";
   $("#wtapon-row").hidden = touch !== "word"; $("#set-wtapon").checked = wtapUse; $("#wtap-row").hidden = touch !== "word" || !wtapUse;
   if (!$("#wtap-list").children.length) $("#wtap-list").append(...WTAP_ALL.map(([id, label]) => { const lb = document.createElement("label"), cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "wtap-" + id; lb.append(cb, " " + label); return lb; }));
