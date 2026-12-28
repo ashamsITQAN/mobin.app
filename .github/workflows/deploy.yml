@@ -42,7 +42,7 @@ jobs:
           python3 scripts/mushaf1405.py build mushaf-1405-cache public
       - name: Install Fanar assets with itqan-cli
         env:
-          ITQAN_API_KEY: ${{ secrets.ITQAN_API_KEY }}
+          ITQAN_API_KEY: ${{ secrets.FANAR_API_KEY }}
           ITQAN_NO_UPDATE_NOTICE: "1"
         run: |
           pipx install itqan-cli
@@ -99,7 +99,7 @@ jobs:
         id: timings
         continue-on-error: true
         env:
-          ITQAN_API_KEY: ${{ secrets.ITQAN_API_KEY }}
+          ITQAN_API_KEY: ${{ secrets.FANAR_API_KEY }}
         run: python3 scripts/fanar_timings.py public fanar-timings ${{ (github.event_name == 'push' || github.event_name == 'workflow_run') && '--kept' || '' }}
       - uses: actions/cache/save@v4
         if: steps.timings.outputs.fresh && steps.timings.outputs.fresh != '0'
@@ -110,7 +110,7 @@ jobs:
       - name: Recitations and their timings from Fanar
         continue-on-error: true
         env:
-          ITQAN_API_KEY: ${{ secrets.ITQAN_API_KEY }}
+          ITQAN_API_KEY: ${{ secrets.FANAR_API_KEY }}
         run: python3 scripts/recitations.py public/data/recitations.json
       # What a reader may keep for use without a connection, with a hash per file: devices fetch only what changed.
       - name: Offline list

@@ -32,7 +32,7 @@ def get(path):
             if attempt == 6:
                 raise
             if getattr(e, "code", None) == 401 and HEADERS.pop("X-API-Key", None):   # a revoked key: go on without one
-                print("::warning::Fanar refused ITQAN_API_KEY; read without it")
+                print("::warning::Fanar refused FANAR_API_KEY; read without it")
                 continue
             wait = 5 * 2 ** attempt
             if getattr(e, "code", None) == 429:
