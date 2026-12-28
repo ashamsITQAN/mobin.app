@@ -937,13 +937,22 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #lisbox .proj.solo{padding:4px 0}
 #lisnow{width:min(460px,calc(100% - 24px))}#lisnow .sh-body{overflow:auto;padding-top:0;gap:0}
 #lisnow .lis-ttl{display:flex;align-items:center;gap:8px;color:var(--accent)}#lisnow .lis-ttl svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.ln-lab{display:block;margin:10px 0 5px;font-size:14px;font-weight:600}
+.ln-what{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ln-what button{position:relative;text-align:start;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);padding:9px 12px;font:inherit;cursor:pointer}
+.ln-what b{display:block;font-size:15px}.ln-what small{display:block;font-size:12.5px;line-height:1.5;color:var(--muted)}
+.ln-what button[aria-checked="true"]{border:2px solid var(--accent);background:var(--tint);padding:8px 11px}.ln-what button[aria-checked="true"]::after{content:"✓";position:absolute;inset-inline-end:10px;top:7px;font-weight:700;color:var(--accent)}   /* the chosen one by a tick and a heavier line, not by its colour alone */
+.ln-what button:disabled{opacity:.45;cursor:default}#ln-surah{margin-top:8px}#ln-surah[hidden],#ln-un[hidden]{display:none}#ln-un{margin:8px 2px 0;font-size:13px}
+/* the index's listening buttons, one at the end of each line (Ahmad, 28 Dec 2026) */
+:is(#idx-list,#fi-list) li.lz{display:flex;flex-wrap:wrap;align-items:center;gap:7px}:is(#idx-list,#fi-list) li.lz>button:first-child{flex:1 1 0;min-width:0;width:auto}:is(#idx-list,#fi-list) li.lz>.rubs{flex:1 1 100%}
+:is(#idx-list,#fi-list) .lz-b.lz-b.lz-b{display:grid;place-items:center;grid-template-columns:auto;justify-content:center;flex:none;width:42px;height:42px;padding:0;gap:0;border:1.5px solid var(--accent);border-radius:11px;background:var(--panel);color:var(--accent);cursor:pointer}
+:is(#idx-list,#fi-list) .lz-b.lz-b.lz-b:hover{background:var(--tint)}.lz-b svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ln-lab{display:block;margin:7px 0 5px;font-size:14px;font-weight:600}
 #ln-surah{width:100%;min-height:46px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:16px;font-weight:600}
-#lisnow .ln-row{margin:12px 0 0;padding:10px 12px}#ln-say:empty{display:none}
+#lisnow .ln-row{margin:9px 0 0;padding:8px 12px}#ln-say:empty{display:none}
 .ln-step{display:inline-flex;align-items:center;gap:6px;flex:none}.ln-step .btn{width:42px;height:42px;padding:0;font-size:22px;line-height:1;border-radius:10px}
 #ln-times{width:50px;height:42px;text-align:center;font:inherit;font-size:19px;font-weight:600;border:1.5px solid var(--accent);border-radius:10px;background:var(--panel);color:var(--ink)}
 .ln-step .btn[aria-disabled="true"]{opacity:.4}
-.ln-sum{margin:12px 2px 4px;font-size:14px;line-height:1.7;color:var(--muted);min-height:3.4em}
+.ln-sum{margin:9px 2px 4px;font-size:14px;line-height:1.7;color:var(--muted);min-height:3.4em}
 .ln-foot{flex:none;padding:10px 16px 14px;border-top:1px solid var(--line)}
 #ln-play{width:100%;min-height:50px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:18px;font-weight:700;border-radius:12px}#ln-play svg{width:24px;height:24px;fill:currentColor}
 @media (max-height:520px){.ln-foot{padding-block:8px}#ln-play{min-height:42px}#lisnow .ln-row{margin-top:8px}.ln-sum{min-height:0}}
@@ -1607,10 +1616,16 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
   </div>
   <div class="sh-body">
     <label class="ln-lab" for="ln-reciter">القارئ</label><select id="ln-reciter"></select>
-    <label class="ln-lab" for="ln-surah">السورة</label><select id="ln-surah"></select>
+    <p class="ln-lab" id="ln-what-t">ماذا تسمع؟</p>
+    <div class="ln-what" id="ln-what" role="radiogroup" aria-labelledby="ln-what-t">
+      <button type="button" role="radio" data-v="page"><b>الصفحة الحالية</b><small></small></button><button type="button" role="radio" data-v="from"><b>من هذه الصفحة</b><small></small></button>
+      <button type="button" role="radio" data-v="surah"><b>السورة الحالية</b><small></small></button><button type="button" role="radio" data-v="other"><b>سورة أخرى</b><small>تختارها من القائمة</small></button>
+    </div>
+    <select id="ln-surah" aria-label="السورة" hidden></select>
+    <p class="note" id="ln-un" hidden>هذه التلاوة غير مزمّنة: تُسمع منها السورة كاملة فقط، ولسماع الصفحة اختر قارئًا آخر.</p>
     <div class="pl-cont ln-row"><label class="tx" for="ln-times"><b>مرات السماع</b><small id="ln-say"></small></label>
       <span class="ln-step"><button type="button" class="btn" id="ln-less" aria-label="أنقص مرة">−</button><input id="ln-times" type="text" inputmode="numeric" maxlength="2" autocomplete="off"><button type="button" class="btn" id="ln-more" aria-label="زد مرة">+</button></span></div>
-    <label class="pl-cont ln-row"><span class="tx"><b>السماع المستمر</b><small>إذا انتهت السورة بدأت التي بعدها، حتى آخر المصحف.</small></span><span class="tile-st" aria-hidden="true"></span><input type="checkbox" class="sw" id="ln-next" aria-label="السماع المستمر"></label>
+    <label class="pl-cont ln-row"><span class="tx"><b>السماع المستمر</b><small id="ln-next-say"></small></span><span class="tile-st" aria-hidden="true"></span><input type="checkbox" class="sw" id="ln-next" aria-label="السماع المستمر"></label>
     <p class="ln-sum" id="ln-sum" role="status"></p>
   </div>
   <div class="ln-foot"><button type="button" class="btn main" id="ln-play" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>تشغيل</span></button></div>
@@ -3954,7 +3969,7 @@ function hzUnits(c, t, fine) {
 }
 function buildPlan(T, c, t, fine) { const U = hzUnits(c, t, fine); return T.plan(U.tk, tkOpts(c)).map(U.step); }
 function planMs(T, c, steps, fromStep = 0, fromRep = 0) { return T.remainingMs(tkSteps(steps), c.listen ? { mode: "listen", speed: +c.speed } : tkOpts(c), fromStep, fromRep); }
-const clock = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? "أقل من دقيقة" : m < 60 ? `${ar(m)} دقيقة` : `${ar(Math.floor(m / 60))} س ${ar(m % 60)} د`; };
+const clock = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? "أقل من دقيقة" : m === 1 ? "دقيقة واحدة" : m < 60 ? `${ar(m)} ${m >= 3 && m <= 10 ? "دقائق" : "دقيقة"}` : `${ar(Math.floor(m / 60))} س ${ar(m % 60)} د`; };
 const rangeLabel = (a, b) => (a === b ? `الآية ${ar(a)}` : `الآيات ${ar(a)}–${ar(b)}`);
 
 /* ----- setup window ----- */
@@ -4074,7 +4089,7 @@ async function startSession(c) {
   }
   for (let a = c.from; a <= c.to; a++) if (!t.at[a]) { toast("توقيت بعض هذه الآيات غير متوفر لهذا القارئ."); return; }
   let tk;
-  if (c.listen) { steps = [{ kind: "listen", a: c.from, b: c.to, st: ayahStart(t, c.surah, c.from), en: t.at[c.to][1], reps: 1, label: c.from === 1 && c.to === meta.surahs[c.surah].ayahs ? surahName(c.surah) : rangeLabel(c.from, c.to) }]; tk = listenSession(T, c, steps[0]); }
+  if (c.listen) { steps = [{ kind: "listen", a: c.from, b: c.to, st: ayahStart(t, c.surah, c.from), en: t.at[c.to][1], reps: 1, label: c.span ? spanLabel(c.span, c.surah) : c.from === 1 && c.to === meta.surahs[c.surah].ayahs ? surahName(c.surah) : rangeLabel(c.from, c.to) }]; tk = listenSession(T, c, steps[0]); }
   else { const U = hzUnits(c, t, fine); tk = new T.Session(U.tk, tkOpts(c)); steps = tk.steps.map(U.step); }
   if (!steps.length) { toast("لا توجد خطوات في هذه الجلسة."); return; }
   S = { c, t, fine, steps, T, tk, ph: [], wd: "", i: 0, rep: 0, phase: "play", paused: false, gapLeft: 0, gapAll: 0, last: 0, now: 0 };
@@ -4105,6 +4120,7 @@ function act(a) {
       if (pl && !pl.done[c.wird.i]) { toast(listen ? "تمّ ورد السماع ✓" : "تمّ ورد الحفظ ✓ بارك الله في حفظك."); planMark(pl, c.wird.i, true); } else toast(listen ? "انتهت التلاوة." : "تمّت الجلسة. بارك الله في حفظك.");
       return;
     }
+    if (listen && c.span) { if (!spanOn(c)) toast("انتهت التلاوة."); return; }
     if (listen && whole && meta.surahs[c.surah + 1] && (c.next ?? store.get("lnext", "0") === "1")) { toast(`التالية: ${surahName(c.surah + 1)}`); startSession({ ...c, surah: c.surah + 1, from: 1, to: meta.surahs[c.surah + 1].ayahs, run: 1 }); return; }
     toast(listen ? "انتهت التلاوة." : "تمّت الجلسة. بارك الله في حفظك."); return;
   }
@@ -4365,10 +4381,10 @@ function paintPlayer() {
   const s = S.steps[S.i], reciting = S.phase !== "play";
   $("#pl-step").textContent = `${KIND[s.kind]} · ${s.label}`;
   plRecPaint();
-  $("#pl-rep").textContent = S.c.listen && S.c.times > 1 ? `المرة ${ar(S.c.run)} من ${ar(S.c.times)}` : s.reps > 1 ? `المرة ${ar(S.rep + 1)} من ${ar(s.reps)}` : "";
+  $("#pl-rep").textContent = S.c.listen && S.c.span && S.c.span.times > 1 && spanMany(S.c.span) ? `المرة ${ar(S.c.span.run)} من ${ar(S.c.span.times)}` : S.c.listen && S.c.times > 1 ? `المرة ${ar(S.c.run)} من ${ar(S.c.times)}` : s.reps > 1 ? `المرة ${ar(S.rep + 1)} من ${ar(s.reps)}` : "";
   $("#pl-phase").textContent = S.paused ? "متوقف مؤقتًا" : S.phase === "play" ? "استمع" : S.phase === "wait" && QT.say ? (QT.ses ? "دورك" : "انتظر") : S.phase === "gap" ? (S.final ? "ردّد الآن، وهي الأخيرة" : "ردّد الآن") : S.final ? "ردّد ثم اضغط «تم»" : "ردّد ثم اضغط «التالي»";
   $("#pl-phase").classList.toggle("say", reciting && !S.paused);
-  $("#pl-left").textContent = !S.t.at ? "تلاوة غير مزمّنة" : S.c.listen ? `الباقي ${clock(planMs(S.T, S.c, S.steps, S.i, S.rep))}` : `الخطوة ${ar(S.i + 1)} من ${ar(S.steps.length)} · الباقي ${clock(planMs(S.T, S.c, S.steps, S.i, S.rep))}`;
+  $("#pl-left").textContent = !S.t.at ? "تلاوة غير مزمّنة" : S.c.listen ? `الباقي${S.c.span && spanMany(S.c.span) ? " من السورة" : ""} ${clock(planMs(S.T, S.c, S.steps, S.i, S.rep))}` : `الخطوة ${ar(S.i + 1)} من ${ar(S.steps.length)} · الباقي ${clock(planMs(S.T, S.c, S.steps, S.i, S.rep))}`;
   S.leftMin = null;
   { const t = $("#pl-toggle"), say = S.phase === "wait" ? (S.final ? "تم" : "التالي") : S.paused ? "متابعة" : "إيقاف مؤقت"; t.classList.toggle("wait", S.phase === "wait"); t.classList.toggle("paused", S.phase !== "wait" && !!S.paused); t.setAttribute("aria-label", say); t.title = say; }
   $("#pl-fill").classList.toggle("gap", reciting);
@@ -4439,7 +4455,7 @@ plRecSel.addEventListener("change", async () => {
   const opt = F("reciter").querySelector(`option[value="${id}"]`); if (opt) F("reciter").value = id;
   const cr = $("#card-reciter"); if (cr && cr.querySelector(`option[value="${id}"]`)) cr.value = id;
   const r = (plRecSel._rpList || []).find((x) => x.id === id);
-  startSession({ ...c, reciter: id, swap: true, from: c.listen && !t.at ? 1 : from, to: c.listen && !t.at ? meta.surahs[c.surah].ayahs : c.to }).then(() => { if (S && r && t.at) toast(`القارئ الآن: ${rpName(r)}، من الآية ${ar(from)}`); });   // (an untimed one says so itself, from the surah's start)
+  startSession({ ...c, ...(t.at ? {} : { span: null }), reciter: id, swap: true, from: c.listen && !t.at ? 1 : from, to: c.listen && !t.at ? meta.surahs[c.surah].ayahs : c.to }).then(() => { if (S && r && t.at) toast(`القارئ الآن: ${rpName(r)}، من الآية ${ar(from)}`); });   // (an untimed one says so itself, from the surah's start)
 });
 $("#pl-toggle").addEventListener("click", togglePlay);
 $("#pl-prev").addEventListener("click", () => jumpStep(-1));
@@ -4564,41 +4580,106 @@ $("#lis-close").addEventListener("click", () => show($("#lisbox"), false));
    يختار منها القارئ والسورة ومرات تكرار السماع والسماع المستمر ومن ثم تشغيل»): a whole surah, with no ayah to choose first. The
    reciter is the one chosen everywhere else; the count and the going on are this window's own (lnow), so listening to one
    ayah from its window keeps its own repeat. With both on, each surah is heard its times and then the next one. */
-const LN = { times: 1, next: false, token: null }, lnBox = $("#lisnow");
-try { const o = JSON.parse(store.get("lnow", "{}")); LN.times = timesOf(o.times || 1); LN.next = !!o.next; } catch (e) {}
+const LN = { what: "surah", times: 1, next: false, token: null, list: null }, lnBox = $("#lisnow");
+try { const o = JSON.parse(store.get("lnow", "{}")); LN.times = timesOf(o.times || 1); LN.next = !!o.next; if (["page", "from", "surah", "other"].includes(o.what)) LN.what = o.what; } catch (e) {}
 const timesWord = (n) => (n === 1 ? "مرة واحدة" : n === 2 ? "مرتين" : n <= 10 ? `${ar(n)} مرات` : `${ar(n)} مرة`);
-function lnSave() { store.set("lnow", JSON.stringify({ times: LN.times, next: LN.next })); }
+function lnSave() { store.set("lnow", JSON.stringify({ what: LN.what, times: LN.times, next: LN.next })); }
+/* A stretch of the mushaf to listen to that is not one surah (Ahmad, 28 Dec 2026: the page, from the page on, a juz, a hizb or a
+   quarter): { name, a, b } from ayah to ayah, counted over the whole mushaf (gOf). It is played surah by surah, each part a
+   listening session that carries the stretch with it (c.span), as the wird of a listening plan is; `run` of `times` counts the
+   whole stretch, and with `next` it goes on: a page to the next page, "from the page" to the surah after it. */
+const spanMany = (sp) => gKey(sp.a)[0] !== gKey(sp.b)[0];
+const spanLabel = (sp, su) => (spanMany(sp) ? `${sp.name} · ${meta.surahs[su].name}` : sp.name);
+function spanPlay(sp, from) {
+  const [su, a] = gKey(from == null ? sp.a : from), [sb, b] = gKey(sp.b), many = spanMany(sp);
+  return startSession({ ...hz, surah: su, from: a, to: su === sb ? b : meta.surahs[su].ayahs, mode: "listen", hide: false, listen: true, times: many ? 1 : sp.times || 1, run: 1, next: false, wird: null, span: { ...sp, times: sp.times || 1, run: sp.run || 1 } });
+}
+function spanOn(c) {   // a part of the stretch has ended: its next part, the whole again, or what comes after it; false when it is over
+  const sp = c.span, g = gOf(c.surah + ":" + c.to) + 1;
+  if (g <= sp.b) { spanPlay(sp, g); return true; }
+  if (spanMany(sp) && sp.run < sp.times) { spanPlay({ ...sp, run: sp.run + 1 }); return true; }
+  if (!sp.next) return false;
+  if (sp.page) { if (sp.page >= meta.last) return false; spanPlay({ ...spanPage(sp.page + 1), times: sp.times, next: true }); return true; }
+  const su = c.surah + 1; if (!meta.surahs[su]) return false;
+  startSession({ ...hz, surah: su, from: 1, to: meta.surahs[su].ayahs, mode: "listen", hide: false, listen: true, times: sp.times, run: 1, next: true }); return true;
+}
+function spanPage(p) { const m = pageMeta(p); return { name: "الصفحة " + ar(p), page: p, a: gOf(m.first), b: gOf(m.last) }; }
+// from the open page to the end of the last surah on it (a page may end one surah and begin another)
+function spanFrom(p) { const m = pageMeta(p), su = +m.last.split(":")[0]; return { name: "من ص " + ar(p), su, a: gOf(m.first), b: gOf(su + ":" + meta.surahs[su].ayahs) }; }
+// a juz, a hizb or a quarter, one of `all` in their order: up to the ayah before the next one
+function spanPart(name, all, i) { return { name, a: gOf(all[i].ayah), b: all[i + 1] ? gOf(all[i + 1].ayah) - 1 : gOf("114:6") }; }
+const spanTimed = (sp, rec) => { for (let su = gKey(sp.a)[0], e = gKey(sp.b)[0]; su <= e; su++) if (!recTimed(rec, su)) return false; return true; };
+// The index's listening button: plays at once, once, with the last reciter chosen (Ahmad's choice, 28 Dec 2026)
+async function lisIdx(name, sp, surah) {
+  if (FOL.on) folStop();
+  close(); await hzReciter();
+  const rec = (await loadReciters().catch(() => [])).find((x) => x.id === hz.reciter);
+  if (sp && rec && !spanTimed(sp, rec)) { toast(`تلاوة ${rpName(rec)} غير مزمّنة، فتُسمع منها السورة كاملة فقط. اختر قارئًا آخر من زر «استماع».`, 7000); return; }
+  if (sp) await spanPlay(sp); else await startSession({ ...hz, surah, from: 1, to: meta.surahs[surah].ayahs, mode: "listen", hide: false, listen: true, times: 1, run: 1, next: false });
+  if (S && rec && S.t.at) toast(`${name} بصوت ${rpName(rec)}. لتغيير القارئ اضغط اسمه في شريط التلاوة.`);
+}
+function lisIdxBtn(li, name, sp, surah) {   // sp is reckoned when the button is pressed
+  const b = document.createElement("button"); b.type = "button"; b.className = "lz-b"; b.title = "استمع إلى " + name; b.setAttribute("aria-label", b.title);
+  b.innerHTML = $("#lis-go svg").outerHTML; b.addEventListener("click", () => lisIdx(name, sp && sp(), surah));
+  li.classList.add("lz"); li.firstElementChild.after(b); return li;
+}
+const lnRec = () => (LN.list || []).find((x) => x.id === $("#ln-reciter").value);
+const lnHere = () => Object.keys(meta.surahs).map(Number).filter((n) => meta.surahs[n].page <= cur).pop() || 1;   // the surah of the open page: the last that has begun
+function lnPick() {   // what is chosen, as it will be played: a stretch, or a surah
+  const rec = lnRec(), can = !rec || spanTimed(spanFrom(cur), rec), what = !can && (LN.what === "page" || LN.what === "from") ? "surah" : LN.what;
+  return { what, can, sp: what === "page" ? spanPage(cur) : what === "from" ? spanFrom(cur) : null, su: what === "other" ? +$("#ln-surah").value : lnHere() };
+}
 function lnPaint() {
+  const { what, can } = lnPick(), sub = (v, t) => { $(`#ln-what [data-v="${v}"] small`).textContent = t; };
+  sub("page", "ص " + ar(cur)); sub("from", `إلى آخر ${surahName(spanFrom(cur).su)}`); sub("surah", surahName(lnHere()));
+  document.querySelectorAll("#ln-what button").forEach((b) => { const on = b.dataset.v === what; b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; b.disabled = !can && (b.dataset.v === "page" || b.dataset.v === "from"); });
+  $("#ln-surah").hidden = what !== "other"; $("#ln-un").hidden = can;
   $("#ln-times").value = ar(LN.times); $("#ln-next").checked = LN.next;
   $("#ln-less").setAttribute("aria-disabled", String(LN.times <= 1)); $("#ln-more").setAttribute("aria-disabled", String(LN.times >= 99));
-  $("#ln-say").textContent = LN.next && LN.times > 1 ? "لكل سورة" : "";
+  $("#ln-say").textContent = LN.next && LN.times > 1 ? (what === "page" ? "لكل صفحة" : "لكل سورة") : "";
+  $("#ln-next-say").textContent = `إذا انتهت ${what === "page" ? "الصفحة" : "السورة"} بدأت التي بعدها، حتى آخر المصحف.`;
   lnSum();
 }
-async function lnSum() {   // what «تشغيل» will do, in words, with how long it takes once Fanar has said how long the surah is
-  const token = (LN.token = {}), su = +$("#ln-surah").value, id = $("#ln-reciter").value, out = $("#ln-sum"); if (!su || !id) return;
-  const next = LN.next && meta.surahs[su + 1], speed = +store.get("lspeed", "1");
-  const say = (ms) => `تُسمع ${surahName(su)} ${timesWord(LN.times)}${ms ? ` (${clock(ms)})` : ""}${next ? `، ثم ${surahName(su + 1)} وما بعدها${LN.times > 1 ? " كذلك" : ""}` : ""}.${speed !== 1 ? ` السرعة ${ar(String(speed).replace(".", "٫"))}×.` : ""}`;
+async function lnSum() {   // what «تشغيل» will do, in words, with how long it takes once Fanar has said how long it is
+  const token = (LN.token = {}), id = $("#ln-reciter").value, out = $("#ln-sum"), { what, sp, su } = lnPick(); if (!su || !id) return;
+  const speed = +store.get("lspeed", "1"), last = sp && !sp.page ? sp.su : su, again = LN.times > 1 ? " كذلك" : "";
+  const it = !sp ? surahName(su) : sp.page ? sp.name : `التلاوة ${sp.name} إلى آخر ${surahName(sp.su)}`;
+  const next = !LN.next ? "" : what === "page" ? (cur < meta.last ? `، ثم الصفحة ${ar(cur + 1)} وما بعدها${again}` : "") : meta.surahs[last + 1] ? `، ثم ${surahName(last + 1)} وما بعدها${again}` : "";
+  const say = (ms) => `تُسمع ${it} ${timesWord(LN.times)}${ms ? ` (${clock(ms)})` : ""}${next}.${speed !== 1 ? ` السرعة ${ar(String(speed).replace(".", "٫"))}×.` : ""}`;
   out.textContent = say(0);
-  let t; try { t = await loadTrack(id, su); } catch (e) { return; }
-  if (LN.token === token && t.dur) out.textContent = say((t.dur * LN.times) / speed);
+  let ms = 0;
+  try {
+    if (!sp) ms = (await loadTrack(id, su)).dur;
+    else {
+      const [s0, a0] = gKey(sp.a), [s1, a1] = gKey(sp.b), all = [];
+      for (let n = s0; n <= s1; n++) all.push(loadTrack(id, n).then((t) => t.at[n === s1 ? a1 : meta.surahs[n].ayahs][1] - ayahStart(t, n, n === s0 ? a0 : 1)));
+      ms = (await Promise.all(all)).reduce((x, y) => x + y, 0);
+    }
+  } catch (e) { return; }
+  if (LN.token === token && ms) out.textContent = say((ms * LN.times) / speed);
 }
 async function openLisNow() {
   close(); show(lnBox, true); lnBox.querySelector(".sh-body").scrollTop = 0;
   const su = $("#ln-surah"), sel = $("#ln-reciter"), go = $("#ln-play");
   if (!su.options.length) su.replaceChildren(...Object.entries(meta.surahs).map(([n, s]) => new Option(`${ar(n)}. ${s.name}`, n)));
-  // the surah being listened to, or else the one on the page that is open
-  su.value = String(S && S.c.listen ? S.c.surah : Object.keys(meta.surahs).map(Number).filter((n) => meta.surahs[n].page <= cur).pop() || 1);
+  su.value = String(S && S.c.listen ? S.c.surah : lnHere());   // the surah being listened to, or else the open page's
   lnPaint();
   let list;
-  try { list = await loadReciters(); } catch (e) { go.disabled = true; $("#ln-sum").textContent = "تعذّر الاتصال بفنار لجلب القرّاء. تحقق من الاتصال ثم أعد فتح النافذة."; return; }
+  try { list = LN.list = await loadReciters(); } catch (e) { go.disabled = true; $("#ln-sum").textContent = "تعذّر الاتصال بفنار لجلب القرّاء. تحقق من الاتصال ثم أعد فتح النافذة."; return; }
   if (!list.some((r) => r.id === hz.reciter)) { hz.reciter = list[0].id; saveHz(); }
   sel.replaceChildren(...list.map((r) => new Option(recLabel(r), r.id))); sel.value = hz.reciter; recPicker(sel, list);
-  go.disabled = false; lnSum();
+  go.disabled = false; lnPaint();
 }
 $("#lis-go").addEventListener("click", openLisNow);
 $("#ln-close").addEventListener("click", close);
 $("#ln-surah").addEventListener("change", lnSum);
-$("#ln-reciter").addEventListener("change", (e) => { hz.reciter = e.target.value; saveHz(); const o = F("reciter").querySelector(`option[value="${hz.reciter}"]`); if (o) F("reciter").value = hz.reciter; lnSum(); });
+const lnWhat = (v) => { LN.what = v; lnSave(); lnPaint(); };
+$("#ln-what").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) lnWhat(b.dataset.v); });
+$("#ln-what").addEventListener("keydown", (e) => {   // the arrows go round the four, as in any group of choices
+  const d = { ArrowDown: 1, ArrowLeft: 1, ArrowUp: -1, ArrowRight: -1 }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation();
+  const all = [...e.currentTarget.querySelectorAll("button:not(:disabled)")], b = all[(all.indexOf(e.target.closest("button")) + d + all.length) % all.length]; lnWhat(b.dataset.v); b.focus();
+});
+$("#ln-reciter").addEventListener("change", (e) => { hz.reciter = e.target.value; saveHz(); const o = F("reciter").querySelector(`option[value="${hz.reciter}"]`); if (o) F("reciter").value = hz.reciter; lnPaint(); });
 const lnCount = (n) => { LN.times = Math.max(1, Math.min(99, n)); lnSave(); lnPaint(); };
 $("#ln-less").addEventListener("click", () => lnCount(LN.times - 1));
 $("#ln-more").addEventListener("click", () => lnCount(LN.times + 1));
@@ -4606,8 +4687,11 @@ $("#ln-times").addEventListener("focus", (e) => e.target.select());
 $("#ln-times").addEventListener("change", (e) => lnCount(timesOf(e.target.value)));
 $("#ln-next").addEventListener("change", (e) => { LN.next = e.target.checked; lnSave(); lnPaint(); });
 $("#ln-play").addEventListener("click", () => {
-  const surah = +$("#ln-surah").value; if (FOL.on) folStop();   // one voice at a time: the microphone would hear the reciter
-  close(); startSession({ ...hz, surah, from: 1, to: meta.surahs[surah].ayahs, mode: "listen", hide: false, listen: true, times: LN.times, run: 1, next: LN.next });
+  const { what, sp, su } = lnPick(); if (FOL.on) folStop();   // one voice at a time: the microphone would hear the reciter
+  close();
+  // (a page heard once and then the pages after it is the recitation from the page on: played as one, with no break at each page)
+  if (sp) spanPlay({ ...(what === "page" && LN.next && LN.times === 1 ? spanFrom(cur) : sp), times: LN.times, next: LN.next });
+  else startSession({ ...hz, surah: su, from: 1, to: meta.surahs[su].ayahs, mode: "listen", hide: false, listen: true, times: LN.times, run: 1, next: LN.next });
 });
 
 async function recitationCard(p) {
@@ -5098,7 +5182,7 @@ function paintIndex(into, tab) {   // into, tab: one of my own lists (marks, not
       Object.entries(meta.surahs).filter(([n]) => juzOf(+n) === d.n).forEach(([n, su]) => {
         const r = row(n, "سورة " + su.name, "", su.page, here.surahs.includes(+n), () => jump(su.page)), b = r.querySelector("button"), t = b.querySelector(".t"), chips = document.createElement("span");
         b.classList.add("sc"); chips.className = "chips"; chips.append(pill(su.place), pill(ar(su.ayahs) + " آية")); if (b.classList.contains("here")) chips.append(pill("أنت هنا", "pill now"));
-        t.append(chips); ol.append(r);
+        t.append(chips); ol.append(lisIdxBtn(r, "سورة " + su.name, null, +n));
       });
       if (ol.children.length) li.append(ol);
       return li;
@@ -5107,20 +5191,23 @@ function paintIndex(into, tab) {   // into, tab: one of my own lists (marks, not
   else {
     needAyat();
     const hereRub = (meta.rub || []).filter((r) => r.page <= cur).pop();
-    rows = meta[T].map((d) => {
+    const rubs = [...(meta.rub || [])].sort((a, b) => a.hizb - b.hizb || a.n - b.n), NTH = ["", "الأول", "الثاني", "الثالث", "الرابع"];
+    rows = meta[T].map((d, i) => {
       const li = row(d.n, (T === "juz" ? "الجزء " : "الحزب ") + ar(d.n), opener(d.ayah), d.page, here[T] === d.n, () => jump(d.page, d.ayah));
+      { const name = (T === "juz" ? "الجزء " : "الحزب ") + ar(d.n); lisIdxBtn(li, name, () => spanPart(name, meta[T], i)); }
       if (T !== "hizb") return li;
-      const qs = (meta.rub || []).filter((r) => r.hizb === d.n && r.n > 1).sort((a, b) => a.n - b.n);   // (the first quarter is the hizb's own opening, said above)
+      const qs = rubs.filter((r) => r.hizb === d.n);
       if (qs.length) {   // the quarters of this hizb, each with its opening and its place in the hizb
         const ul = document.createElement("ul"); ul.className = "rubs";
         qs.forEach((r) => {
           const q = document.createElement("li"), b = document.createElement("button"), t = document.createElement("span"), g = document.createElement("span");
           b.type = "button"; t.className = "t"; g.className = "pg";
-          t.textContent = ["", "مطلع الحزب", "ربع الحزب", "نصف الحزب", "ثلاثة أرباع الحزب"][r.n] || "";
-          const sm = document.createElement("small"); sm.textContent = opener(r.ayah, 4); t.append(sm);
+          t.textContent = ["", "الربع الأول", "ربع الحزب", "نصف الحزب", "ثلاثة أرباع الحزب"][r.n] || "";
+          const sm = document.createElement("small"); sm.textContent = r.n === 1 ? "من مطلع الحزب" : opener(r.ayah, 4); t.append(sm);   // (the first quarter opens as the hizb does, said above; its line is there to be heard by itself)
           g.textContent = "ص " + ar(r.page);
           if (hereRub && hereRub.hizb === r.hizb && hereRub.n === r.n) b.classList.add("here");
-          b.append(pieIcon(r.n), t, g); b.addEventListener("click", () => jump(r.page, r.ayah)); q.append(b); ul.append(q);
+          b.append(pieIcon(r.n), t, g); b.addEventListener("click", () => jump(r.page, r.ayah)); q.append(b);
+          { const name = `الربع ${NTH[r.n]} من الحزب ${ar(d.n)}`; lisIdxBtn(q, name, () => spanPart(name, rubs, rubs.indexOf(r))); } ul.append(q);
         });
         li.append(ul);
       }
@@ -7511,6 +7598,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 61, d: "٢٨ ديسمبر ٢٠٢٦", items: [
+    ["استمع إلى الصفحة والجزء والحزب والربع", "في زر «استماع» تختار الآن ما تسمع: الصفحة الحالية، أو من هذه الصفحة إلى آخر السورة، أو السورة الحالية، أو سورة أخرى. وفي الفهرس صار أمام كل سورة وجزء وحزب وربع زر سماعة يشغّله مباشرة بصوت آخر قارئ اخترته."],
+  ] },
   { n: 60, d: "٢٨ ديسمبر ٢٠٢٦", items: [
     ["زر «استماع» في الشريط العلوي", "زر جديد عليه صورة سماعة: تختار القارئ والسورة وعدد مرات السماع، ثم تضغط «تشغيل». ومعه «السماع المستمر»: إذا انتهت السورة بدأت التي بعدها. وتستطيع تغيير مكان الزر أو إخفاءه من الإعدادات ← «إعدادات الشريط العلوي»."],
   ] },
