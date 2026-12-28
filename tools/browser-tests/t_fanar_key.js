@@ -29,7 +29,7 @@ const html = fs.readFileSync(path.join(__dirname, "../../public/index.html"), "u
     await cx.route("https://api.cms.itqan.dev/**", (r) => { apis.push("direct"); return r.continue(); });
     await cx.route("https://storage.cms.itqan.dev/**", (r) => { sounds.push(r.request().url()); return r.continue(); });
     await pg.goto("https://mobin.app/", { waitUntil: "domcontentloaded" }); await pg.waitForFunction(() => window.__t, null, { timeout: 15000 });
-    const want = name === "worker" ? "c=mobin-new" : "c=mobinapp";
+    const want = name === "worker" ? "c=mobin-new" : "c=mobinapp-221c";
     const out = await pg.evaluate(async () => {
       const { loadTrack, loadReciters, offrTracks, offrPull, offrState, offrGot, KEPT } = window.__t;
       const t = await loadTrack("199", 112), a = new Audio(); a.src = t.url;

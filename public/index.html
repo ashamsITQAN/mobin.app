@@ -3776,11 +3776,11 @@ const hifzBox = $("#hifz"), playerBar = $("#player"), audio = new Audio();
 audio.preload = "auto";
 // Fanar is told that it is Mobin asking (Ahmad, 28 Dec 2026), so that its publishers see their content used here: each
 // request goes through the small worker that sends the reports (worker/fanar-report.js), which adds the app's key, the same
-// one; and every sound file is asked for with the app's public name in Fanar (c=mobinapp, as Fanar's docs ask). When the
+// one; and every sound file is asked for with the app's public name in Fanar (c=mobinapp-221c, as Fanar's docs ask). When the
 // worker does not answer, Fanar is asked directly, as before. Nothing about the reader is sent.
 // The address without "c" is a file's identity (what is kept on the device is compared by it); fanarUrl() is for fetching.
 const FANAR_VIA = API === "https://api.cms.itqan.dev" && /^https:\/\/(mobin\.app|ashamsitqan\.github\.io)$/.test(location.origin) ? "https://mobin-fanar-report.a-shams.workers.dev" : "";
-let fanarApp = "mobinapp";
+let fanarApp = "mobinapp-221c";
 const fanarUrl = (u) => { if (!/^https:\/\/storage\.cms\.itqan\.dev\//.test(u || "")) return u; const x = new URL(u); x.searchParams.set("c", fanarApp); return x.href; };
 const fanarBare = (u) => { if (!/[?&]c=/.test(u || "")) return u; const x = new URL(u); fanarApp = x.searchParams.get("c") || fanarApp; x.searchParams.delete("c"); return x.href; };
 const api = async (path, lang) => {
