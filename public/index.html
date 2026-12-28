@@ -712,6 +712,14 @@ body.full .bar #full-open.bar-off{display:inline-flex !important}   /* the way o
 /* the news section of the settings (Ahmad): every addition, grouped by its date, newest first */
 button.news-one{width:100%;font:inherit;color:inherit;text-align:start;cursor:pointer}
 .news-one .ab-go{color:var(--accent);font-size:14px;font-weight:600}
+/* the stores (Ahmad, 28 Dec 2026): Apple's own Arabic badge, and beside it Android's, no link and marked «قريبًا» until the app is published there (STORES) */
+.stores{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.stores a,.stores span.st-soon{box-sizing:border-box;width:144px;height:48px;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:9px;text-decoration:none;line-height:1.25}
+.stores a{background:#000;color:#fff;font:600 15px var(--ui);direction:rtl}.stores a img{width:144px;height:48px;display:block}
+.stores .st-soon{border:1.5px dashed var(--muted);color:var(--muted);font:600 15px var(--ui);cursor:default}
+.stores .st-soon small{display:block;font-size:12.5px;font-weight:400}.stores .st-soon svg{width:26px;height:26px;fill:currentColor;flex:none}
+.ab-top .stores{margin-inline:-50px}
+#news-about .stores{justify-content:flex-start;margin:10px 0 0}
 /* «حول التطبيق»: the logo, the sources, and how the app is built */
 #about{width:min(760px,calc(100% - 24px));max-height:min(94%,840px)}
 .ab-top{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px 60px 12px;border-bottom:1px solid var(--line)}
@@ -731,7 +739,7 @@ button.news-one{width:100%;font:inherit;color:inherit;text-align:start;cursor:po
 .ab-how{margin:6px 0;padding-inline-start:20px;font-size:15px;line-height:1.85}.ab-how li{margin:8px 0}.ab-how li::marker{color:var(--mark)}
 #about .sh-nav{justify-content:center;flex-wrap:wrap}#about .sh-nav a{text-decoration:none;color:var(--ink)}
 @media (max-width:560px){.ab-src{grid-template-columns:1fr}.ab-src dt{border:0;padding:9px 0 0}.ab-src dd{padding:0 0 9px}#about .sh-body{padding-inline:18px}.ab-top{padding-top:16px}.ab-top .mobin-mark{height:74px}}
-@media (max-height:520px){#about{max-height:calc(100% - 12px)}.ab-top{flex-direction:row;justify-content:center;gap:16px;padding-block:8px}.ab-top .mobin-mark{height:36px}.ab-line{width:230px}.ab-tabs{padding-top:8px}#about .sh-nav{padding-block:6px}}
+@media (max-height:520px){#about{max-height:calc(100% - 12px)}.ab-top{flex-direction:row;justify-content:center;gap:16px;padding-block:8px}.ab-top .mobin-mark{height:36px}.ab-line{width:150px}.ab-top .stores{margin:0;flex:none;flex-wrap:nowrap;gap:8px}.ab-top .stores a,.ab-top .stores span.st-soon,.ab-top .stores a img{width:120px;height:40px}.ab-tabs{padding-top:8px}#about .sh-nav{padding-block:6px}}
 .nw-day{margin:0 0 16px}.nw-day h4{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:600}
 .nw-day .news-one{margin-bottom:8px}.nw-day .news-one p{margin:0}
 .news-one b{font-size:18px;color:var(--accent)}
@@ -1501,7 +1509,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     </div>
   </div>
   <div class="sh-body" id="set-news" hidden>
-    <section class="nw-day" id="news-about"><h4>حول التطبيق</h4><button type="button" class="news-one" id="about-more"><b>مبين – القرآن الكريم</b><p id="about-line">نسخة الموقع</p><span class="ab-go">المصادر وكيف بُني التطبيق ←</span></button></section>
+    <section class="nw-day" id="news-about"><h4>حول التطبيق</h4><button type="button" class="news-one" id="about-more"><b>مبين – القرآن الكريم</b><p id="about-line">نسخة الموقع</p><span class="ab-go">المصادر وكيف بُني التطبيق ←</span></button><div class="stores" data-stores></div></section>
     <p class="note" style="margin:0 0 10px">ما أُضيف إلى التطبيق، الأحدث أولًا.</p>
     <div id="news-all"></div>
   </div>
@@ -1602,7 +1610,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
   <div class="sh-nav"><button type="button" id="news-prev" class="btn">السابق</button><span id="news-n" class="note"></span><button type="button" id="news-ok" class="btn main">التالي</button></div>
 </section>
 <section id="about" class="modal" role="dialog" aria-label="حول تطبيق مبين" aria-hidden="true">
-  <div class="ab-top"><svg class="mobin-mark" role="img" aria-label="مبين"><use href="#mobin-mark"/></svg><div class="ab-line" id="ab-line" role="img" aria-label="قد جاءكم من الله نور وكتاب مبين"></div><p id="ab-ver"></p><button class="sh-close" id="about-close" type="button" aria-label="إغلاق">×</button></div>
+  <div class="ab-top"><svg class="mobin-mark" role="img" aria-label="مبين"><use href="#mobin-mark"/></svg><div class="ab-line" id="ab-line" role="img" aria-label="قد جاءكم من الله نور وكتاب مبين"></div><div class="stores" data-stores></div><p id="ab-ver"></p><button class="sh-close" id="about-close" type="button" aria-label="إغلاق">×</button></div>
   <div class="ab-tabs" role="tablist"><button type="button" role="tab" data-v="src" aria-selected="true" aria-controls="ab-src">المصادر</button><button type="button" role="tab" data-v="how" aria-selected="false" aria-controls="ab-how">كيف بُني التطبيق</button></div>
   <div class="sh-body">
     <dl class="ab-src" id="ab-src" role="tabpanel">
@@ -1614,6 +1622,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
       <dt>مقدمات السور</dt><dd>موسوعة التفسير في موقع الدرر السنية</dd>
       <dt>التفصيل الموضوعي</dt><dd>مقتبس من رسالة د. منى السويلمي «الموضوعات القرآنية» بتصرف يسير</dd>
       <dt>التسميع</dt><dd>حزمة TajweedFormer من Quran Lab</dd>
+      <dt>شارتا المتجرين</dt><dd>شارة App Store من Apple، وروبوت أندرويد مأخوذ عن رسم Google</dd>
     </dl>
     <ul class="ab-how" id="ab-how" hidden>
       <li>صفحات المصحف رسم متجهي مقسّم كلمة كلمة، فيبقى واضحًا عند أي تكبير، وتلمس الكلمة فيفتح محتواها.</li>
@@ -7724,7 +7733,7 @@ const WL_ICONS = {
 const wlAyah = async () => { const rows = await loadCorpus(); const r = rows.find((x) => x.page === cur) || rows.find((x) => x.page >= cur) || rows[0]; return { page: r.page, surah: r.s, ayah: r.s + ":" + r.a }; };
 const wlOpen = async (tab, c) => { c = c || (await wlAyah()); if (c.page !== cur) { cur = c.page; await render(); } if (tab !== "ayah-audio") activeTab.ayah = tab; open(c, "ayah", tab === "ayah-audio"); };
 const WELCOME = [
-  { i: "book", t: "أهلًا بك في «مبين»", p: ["مصحف المدينة كما طُبع، ومعه ما يعينك على القراءة والفهم والاستماع والحفظ. في دقيقة نريك ما تستطيع أن تفعله."] },
+  { i: "book", t: "أهلًا بك في «مبين»", p: ["مصحف المدينة كما طُبع، ومعه ما يعينك على القراءة والفهم والاستماع والحفظ. في دقيقة نريك ما تستطيع أن تفعله."], stores: true },
   { i: "lens", t: "اقرأ وتدبّر", p: [(f) => (f ? "اضغط مطوّلًا" : "انقر") + " على أي آية فتجد:"], ul: ["سبعة تفاسير، من المختصر إلى الطبري", "معاني الكلمات وإعرابها وصرفها", "التجويد والقراءات والمتشابهات"], p2: ["واضغط اسم السورة لمقدمتها: أسماؤها وفضائلها ومقاصدها."], go: () => wlOpen("tafsir", { page: 42, surah: 2, ayah: "2:255" }) },
   { i: "ear", t: "استمع", p: [(f, n) => `${n ? ar(n) + " قارئًا مزمّنة تلاواتهم" : "قرّاء كثيرون مزمّنة تلاواتهم"} من فنار: استمع إلى آية، أو من آية إلى آخر السورة، أو السورة كلها، والصفحة تتابع القارئ وتلوّن الآية.`], go: () => wlOpen("ayah-audio") },
   { i: "brain", t: "احفظ بالتكرار", p: ["اختر المقطع والقارئ، فيُلقّنك آية آية أو جملة جملة وأنت تردّد، بأحد خمسة أنواع:"], ul: ["اعتيادي، وتراكمي، وبالوصل", "عميق، وتراكمي بالربط"], go: () => openHifz() },
@@ -7740,6 +7749,7 @@ function wlPaint() {
   const parts = [ic, el("h2", w.t), ...w.p.map((x) => el("p", txt(x)))];
   if (w.ul) { const ul = document.createElement("ul"); w.ul.forEach((x) => ul.append(el("li", x))); parts.push(ul); }
   (w.p2 || []).forEach((x) => parts.push(el("p", txt(x))));
+  if (w.stores) { const b = document.createElement("div"); b.className = "stores"; parts.push(paintStores(b)); }
   $("#wl-body").replaceChildren(...parts);
   $("#wl-dots").replaceChildren(...WELCOME.map((_, i) => { const d = document.createElement("i"); if (i === wlAt) d.className = "on"; return d; }));
   $("#wl-n").textContent = `${ar(wlAt + 1)} من ${ar(WELCOME.length)}`;
@@ -7768,6 +7778,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 65, d: "٢٨ ديسمبر ٢٠٢٦", items: [
+    ["«مبين» في آب ستور", "صار لمبين تطبيق للآيفون والآيباد في App Store. تجد زر تنزيله في الإعدادات ← «جديد التطبيق»، وفي صفحة «حول التطبيق». ونسخة أندرويد قريبًا."],
+  ] },
   { n: 64, d: "٢٨ ديسمبر ٢٠٢٦", items: [
     ["«إعدادات الشريط العلوي» انتقلت", "صارت داخل الإعدادات ← «المظهر والتلوين»، بعد اختيار الوضع الليلي والنهاري. اضغط عليها فتفتح صفحتها كما كانت."],
   ] },
@@ -8014,9 +8027,26 @@ $("#news-open").addEventListener("click", () => { setSec = "news"; paintSettings
 const aboutLine = () => `نسخة الموقع · رقم الإصدار: ${ar(NEWS[0].n)}` + (BUILD.startsWith("__") ? "" : ` (${BUILD})`);
 // «حول التطبيق» (Ahmad, 27 Dec 2026): the logo in the bar opens it, and on an upright phone, whose bar has no logo, the card at the head of «جديد التطبيق»
 const aboutBox = $("#about");
+// The stores' two buttons. Apple's badge is its official artwork, shown from Apple's address as its marketing tool gives it (never redrawn),
+// and asked for only when the place it stands in opens; with no connection the link says it in words. When the app is published in
+// Google Play, write its link in STORES.android and the button works.
+const STORES = {
+  ios: "https://apps.apple.com/app/id6851667647", android: "",
+  badge: "https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/ar-ar?releaseDate=1798416000",
+};
+function paintStores(box) {
+  if (box.firstChild) return box;
+  const a = document.createElement("a"), im = new Image(144, 48), words = "تنزيل من App Store";
+  a.href = STORES.ios; a.target = "_blank"; a.rel = "noopener"; a.setAttribute("aria-label", words + " للآيفون والآيباد");
+  im.alt = ""; im.referrerPolicy = "no-referrer"; im.onerror = () => { a.textContent = words; }; im.src = STORES.badge; a.append(im);
+  const g = document.createElement(STORES.android ? "a" : "span"); g.className = STORES.android ? "" : "st-soon";
+  if (STORES.android) { g.href = STORES.android; g.target = "_blank"; g.rel = "noopener"; }
+  g.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7.1 5.3 5.6 2.7a.5.5 0 0 1 .87-.5L8 4.85a10.6 10.6 0 0 1 8 0l1.53-2.65a.5.5 0 0 1 .87.5l-1.5 2.6A9.6 9.6 0 0 1 22 13.5v.5H2v-.5a9.6 9.6 0 0 1 5.1-8.2ZM7.5 11a1.1 1.1 0 1 0 0-2.2 1.1 1.1 0 0 0 0 2.2Zm9 0a1.1 1.1 0 1 0 0-2.2 1.1 1.1 0 0 0 0 2.2Z" transform="translate(0 4)"/></svg><b>أندرويد' + (STORES.android ? "" : "<small>قريبًا</small>") + "</b>";
+  box.append(a, g); return box;
+}
 function aboutTab(v) { aboutBox.querySelectorAll(".ab-tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.v === v))); $("#ab-src").hidden = v !== "src"; $("#ab-how").hidden = v !== "how"; aboutBox.querySelector(".sh-body").scrollTop = 0; }
 function openAbout() {
-  close(); aboutTab("src"); $("#ab-ver").textContent = aboutLine(); show(aboutBox, true); $("#about-close").focus({ preventScroll: true });
+  close(); aboutTab("src"); paintStores(aboutBox.querySelector("[data-stores]")); $("#ab-ver").textContent = aboutLine(); show(aboutBox, true); $("#about-close").focus({ preventScroll: true });
   const box = $("#ab-line"); if (box.firstChild) return;
   fetch("splash-line.svg").then((r) => (r.ok ? r.text() : Promise.reject())).then((t) => {   // the opening screen's line, cropped to its ink
     if (box.firstChild) return;
@@ -8033,7 +8063,7 @@ function paintNewsAll() {
   store.set("news", String(NEWS[0].n));
   // «حول التطبيق» (Ahmad, 25 Dec 2026: «أريد أن يكون هناك في جديد التطبيق حول التطبيق ويوضع فيه رقم الإصدار»): the number of the
   // last addition, and beside it the build the page was made from, so a reader can say which copy is in front of them
-  $("#about-line").textContent = aboutLine();
+  $("#about-line").textContent = aboutLine(); paintStores($("#news-about [data-stores]"));
   const days = [];
   NEWS.forEach((x) => { let g = days.find((d) => d.d === x.d); if (!g) days.push((g = { d: x.d, items: [] })); g.items.push(...x.items); });
   $("#news-all").replaceChildren(...days.map((g) => {
