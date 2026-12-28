@@ -142,12 +142,13 @@ jobs:
           plistlib.dump({"method": "app-store-connect", "destination": "upload", "teamID": os.environ["APPLE_TEAM_ID"],
                          "signingStyle": "automatic", "manageAppVersionAndBuildNumber": False}, open("build/export.plist", "wb"))
           PY
-          # (Apple's server sometimes gives no answer to the upload, as on 26 Dec 2026: only then it is tried again, twice)
+          # (Apple's server sometimes gives no answer to the upload, as on 26 Dec 2026, or lets the
+          #  request for the signing profile time out, as on 29 Dec: only then it is tried again, twice)
           for try in 1 2 3; do
             if xcodebuild -exportArchive -archivePath build/Mobin.xcarchive -exportOptionsPlist build/export.plist \
               -exportPath build/export "${AUTH[@]}" > build/export.log 2>&1; then tail -60 build/export.log; break; fi
             tail -60 build/export.log
-            [ "$try" -lt 3 ] && grep -q 'did not return a response' build/export.log || exit 1
+            [ "$try" -lt 3 ] && grep -Eq 'did not return a response|The request timed out|network connection was lost' build/export.log || exit 1
             echo "::warning::Apple gave no answer to upload $try; trying again in a minute"
             sleep 60
           done
