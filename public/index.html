@@ -108,7 +108,7 @@ body.fit .page{border:0;border-radius:0;box-shadow:none;background:none}
 body.fit .art{margin-inline:3px;padding-bottom:6px}   /* the two gold lines stay on a phone too, and the last line keeps a little room above the lower one (Ahmad, Dec 2026) */
 body.fit .head{height:var(--head-h,34px);font-size:18px;padding:0 10px}body.fit .foot{height:30px;padding:0 12px}
 body.fit .foot button{font-size:14px;padding:0 10px;min-width:44px;height:24px;line-height:1}   /* the same box as on a wide screen, a little smaller */
-@media (pointer:fine){body.fit.full .head{padding-inline-end:40px}}   /* room for the small × only where it is shown (not on a touch screen, where a swipe or the bar leaves full screen) */body.fit.full #full-exit{top:2px;left:3px;width:30px;height:30px;font-size:15px}
+@media (pointer:fine){body.fit.full .head{padding-inline-end:40px}}   /* room for the small × only where it is shown (not on a touch screen, where a swipe leaves full screen) */body.fit.full #full-exit{top:2px;left:3px;width:30px;height:30px;font-size:15px}
 /* a small floating square beside a page, clear of it, level with the line: a quarter, half or three quarters of a hizb,
    a new hizb or juz, a prostration; dressed like the surah banner, in the page number's typeface */
 .mtab{position:absolute;transform:translateY(-50%);width:54px;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--panel);background-image:linear-gradient(var(--banner),var(--banner));border:1px solid var(--mark);border-radius:9px;box-shadow:0 2px 8px rgba(0,0,0,.16);font-family:var(--naskh);color:var(--ink);pointer-events:none;z-index:1;line-height:1.15;text-align:center}
@@ -194,17 +194,18 @@ body.spine #beside{--paper:var(--bk-paper);--line:var(--bk-edge)}
 /* full screen: only the mushaf, with small floating controls */
 body.full>.bar{display:none}
 /* A phone: a swipe up on the page enters full screen and a swipe down leaves it (Ahmad), so the index takes the full-screen
-   button's place in the top bar; in full screen, when a tap brings the bar, that place holds the way out */
+   button's place in the top bar */
 /* the index stands in the bar everywhere: on a phone in full screen's place, on a computer beside the search box, which gives up
    one square for it (Ahmad, Dec 2026) */
 @media (max-width:700px){body.full .bar #bar-idx,body:not(.full) .bar #full-open{display:none !important}}   /* (above the one-size rule of the bar's tools) */
 html,body{overscroll-behavior:none}   /* (a swipe down is not the browser's pull-to-refresh)
-/* In full screen a tap (or, with a mouse, the pointer at the top edge) brings the top bar back over the page for a while,
-   with the floating search; its full-screen button, now drawn inward, leaves full screen (Ahmad) */
-body.full.dock-on>.bar,body.full.peek>.bar{display:flex;position:fixed;top:0;left:0;right:0;z-index:6;padding-top:calc(8px + env(safe-area-inset-top,0px));box-shadow:0 6px 18px rgba(0,0,0,.18);animation:barDown .2s ease-out}
+/* In full screen a finger's tap brings the floating search alone, never the top bar: that comes back only by leaving full
+   screen, with a swipe down (Ahmad, 30 Dec 2026). With a mouse, the pointer at the top edge brings the bar over the page, and
+   its full-screen button, now drawn inward, leaves full screen. */
+body.full.peek>.bar{display:flex;position:fixed;top:0;left:0;right:0;z-index:6;padding-top:calc(8px + env(safe-area-inset-top,0px));box-shadow:0 6px 18px rgba(0,0,0,.18);animation:barDown .2s ease-out}
 @keyframes barDown{from{opacity:0;transform:translateY(-12px)}}
 #full-open .fo-out,body.full #full-open .fo-in{display:none}body.full #full-open .fo-out{display:inline}
-@media (pointer:coarse){body.full #full-exit{display:none}}   /* on a touch screen the bar's own button leaves full screen */
+@media (pointer:coarse){body.full #full-exit{width:1px;height:1px;min-width:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%)}}   /* on a touch screen a swipe down leaves full screen; the button is left for a screen reader only */
 body.full #stage{padding:4px 6px}
 .fs{position:fixed;z-index:4;background:var(--panel);border:1px solid var(--line);border-radius:999px;color:var(--ink);opacity:.5;display:none;place-items:center;font-size:18px;line-height:1;width:38px;height:38px;padding:0}
 .fs:hover,.fs:focus-visible{opacity:1}
@@ -628,12 +629,14 @@ body.full .bar #full-open.bar-off{display:inline-flex !important}   /* the way o
 .tb-demo .tb-b{animation:tbBar 6s infinite}.tb-demo .tb-p{animation:tbPage 6s infinite}
 .tb-demo.ph .tb-finger{animation:tbFinger 6s infinite}.tb-demo.ph .tb-arrow{animation:tbArrow 6s infinite}
 .tb-demo.pc :is(.tb-mouse,.tb-finger){animation:tbMouse 6s infinite}
+.tb-demo.pc.finger .tb-finger{animation-name:tbTap}   /* the button, then the page drawn down */
 .tb-steps li:first-child{animation:tbStep1 6s step-end infinite}.tb-steps li:last-child{animation:tbStep2 6s step-end infinite}
 @keyframes tbBar{0%,21%{transform:none}30%,71%{transform:translateY(-24px)}80%,100%{transform:none}}
 @keyframes tbPage{0%,21%{top:28px}30%,71%{top:8px}80%,100%{top:28px}}
 @keyframes tbFinger{0%,3%{opacity:0;top:105px}5%,10%{opacity:1;top:105px}23%,31%{opacity:1;top:36px}34%,52%{opacity:0;top:36px}55%,60%{opacity:1;top:36px}73%,81%{opacity:1;top:105px}84%,100%{opacity:0;top:105px}}
 @keyframes tbArrow{0%,4%{opacity:0;transform:none}6%,35%{opacity:1;transform:none}38%{opacity:0;transform:none}39%,53%{opacity:0;transform:rotate(180deg)}56%,85%{opacity:1;transform:rotate(180deg)}88%,100%{opacity:0;transform:rotate(180deg)}}
 @keyframes tbMouse{0%{transform:translate(45px,75px)}14%,17%{transform:none}19%{transform:scale(.8)}21%,28%{transform:none}42%,53%{transform:translate(45px,65px)}67%{transform:translate(18px,-6px)}77%,81%{transform:none}83%{transform:scale(.8)}85%,90%{transform:none}100%{transform:translate(45px,75px)}}
+@keyframes tbTap{0%{transform:translate(45px,75px)}14%,17%{transform:none}19%{transform:scale(.8)}21%,28%{transform:none}42%,60%{transform:translate(45px,30px)}73%,100%{transform:translate(45px,75px)}}
 @keyframes tbStep1{0%{border-color:var(--accent);background:var(--paper)}50%,100%{border-color:transparent;background:none}}
 @keyframes tbStep2{0%{border-color:transparent;background:none}50%,100%{border-color:var(--accent);background:var(--paper)}}
 @media (prefers-reduced-motion:reduce){.tb-fs *{animation:none !important}.tb-demo .tb-p{top:28px}}
@@ -1831,6 +1834,7 @@ let dockOn = false, dockTimer;   // the three tools that float on a phone (setDo
 // The three tools (my space, memorising, recitation) stand in the top bar everywhere. On a phone the search box leaves
 // the bar and becomes one floating button, "search and navigate", at the foot of the screen, near the thumb and the
 // keyboard, which opens the panel that rises from the foot (Ahmad, Nov 2026). On a tablet or a computer it stays in the bar.
+const touchScreen = matchMedia("(pointer:coarse)");
 const phoneTools = matchMedia("(max-width:700px)"), tightBar = matchMedia("(max-width:351px)");   // eight tools give a little of their 40 down to 352; under it one of them floats
 // The bar is the reader's own (Ahmad, 27 Dec 2026): «إعدادات الشريط العلوي» chooses which tools stand in it and in what order.
 // A phone's bar and a wide screen's are two orders, each kept by itself on this device. On a phone the search floats unless it
@@ -1857,7 +1861,10 @@ function placeTools() {
   const shown = [...on], float = [];
   // where the tools do not all fit, one floats above the search: "my marks", or the last before the settings (Ahmad, Dec 2026)
   if (tightBar.matches && shown.length > BAR_MAX - 1) { const i = shown.includes("marks-go") ? shown.indexOf("marks-go") : lastFree(shown); float.push(...shown.splice(i, 1)); }
-  if (phone && off.includes("find-open")) float.push("find-open");
+  // (in full screen on a touch screen the bar never shows, so the search floats there wherever the reader keeps it, on a tablet too)
+  const alone = document.body.classList.contains("full") && touchScreen.matches;
+  if (alone && shown.includes("find-open")) shown.splice(shown.indexOf("find-open"), 1);
+  if (alone || (phone && off.includes("find-open"))) float.push("find-open");
   const out = off.filter((i) => !float.includes(i));
   const dockShape = ["me-open", "hifz-open", "ts-go"];   // (these three are drawn as the floating tools are, in the bar too)
   [...shown, ...out].forEach((i) => { const b = el(i); bar.append(b); const dark = b.classList.contains("dark"); b.className = dockShape.includes(i) ? "dockb" : i === "find-open" && !phone ? "btn ico findp" : "btn ico"; b.classList.toggle("bar-off", out.includes(i)); b.classList.toggle("dark", dark); });
@@ -1866,7 +1873,7 @@ function placeTools() {
   // the sync tool shows by itself when it is needed: after the recitation, or before the last tool
   bar.insertBefore(el("sync-chip"), shown.includes("ts-go") && shown[shown.length - 1] !== "ts-go" ? el(shown[shown.indexOf("ts-go") + 1]) : el(shown[shown.length - 1]));
   if (phone) el("full-open").className = "btn ico";
-  dock.hidden = !phone;
+  dock.hidden = !phone && !alone;
 }
 phoneTools.addEventListener("change", placeTools); tightBar.addEventListener("change", placeTools);
 const $ = (s, r = document) => r.querySelector(s);
@@ -2958,12 +2965,12 @@ function dockSheet() {
   else ["top", "left", "width", "height"].forEach((k) => (sheet.style[k] = ""));
   veil.hidden = !document.querySelector(".modal.open:not(.docked)"); barRoom();
 }
-// In full screen the top bar comes back over the page (the pointer at the top edge, or a tap): the window in the facing page's
+// In full screen the top bar comes back over the page (the pointer at the top edge): the window in the facing page's
 // place then gives its top to the bar, so its × and title stay in sight below it (Ahmad, 18 Dec 2026).
 // where the top bar ends, for the ground behind it (the book's table begins under it)
 function barEdge() { const bar = document.querySelector("body>.bar"), on = bar && bar.offsetHeight && !document.body.classList.contains("full"); document.body.style.setProperty("--bar-b", (on ? Math.round(bar.getBoundingClientRect().bottom) : 0) + "px"); }
 function barRoom() {
-  const b = document.body.classList, bar = document.querySelector("body>.bar"), shown = b.contains("full") && (b.contains("peek") || b.contains("dock-on")) && bar && bar.offsetHeight;
+  const b = document.body.classList, bar = document.querySelector("body>.bar"), shown = b.contains("full") && b.contains("peek") && bar && bar.offsetHeight;
   const room = shown && sheet.classList.contains("docked") ? Math.max(0, bar.getBoundingClientRect().bottom + 6 - sheet.getBoundingClientRect().top) : 0;
   sheet.style.setProperty("--barroom", room + "px");
 }
@@ -3871,7 +3878,8 @@ function refit(from) {   // from: where the pages stood before the change, when 
 function setFull(on) {
   const before = spread.getBoundingClientRect();   // (the pages are drawn from here to their new size, as when a bar comes or goes)
   document.body.classList.toggle("full", on); document.body.classList.remove("peek"); barRoom();
-  if (on && dockOn) setDock(false);   // entering full screen puts the bar and the floating tools away; a tap brings them
+  if (on && dockOn) setDock(false);   // entering full screen puts the bar and the floating tools away; a tap brings the search alone
+  if (touchScreen.matches) placeTools();
   { const b = $("#full-open"), t = on ? "الخروج من ملء الشاشة" : "ملء الشاشة"; b.setAttribute("aria-label", t); b.title = t; }
   // On a phone or tablet the browser's own full screen is not asked for: it answers with a notice of its own every time, and
   // the installed app has no browser bars to hide anyway. There "full screen" only puts the app's bars away.
@@ -3882,8 +3890,8 @@ function setFull(on) {
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && document.body.classList.contains("full")) setFull(false); else refit(); });
 $("#full-open").addEventListener("click", () => setFull(!document.body.classList.contains("full")));
 // with a mouse: the pointer at the top edge brings the bar; leaving it puts the bar away again
-document.addEventListener("mousemove", (e) => {
-  if (!document.body.classList.contains("full")) return;
+document.addEventListener("pointermove", (e) => {
+  if (e.pointerType !== "mouse" || !document.body.classList.contains("full")) return;   // (a finger near the top is not a pointer at the edge)
   const bar = document.querySelector("body>.bar"), h = bar && bar.offsetHeight ? bar.offsetHeight + 24 : 80;
   if (e.clientY < 40) { clearTimeout(setFull.peek); if (!document.body.classList.contains("peek")) { document.body.classList.add("peek"); barRoom(); } }
   else if (e.clientY > h && document.body.classList.contains("peek")) { clearTimeout(setFull.peek); setFull.peek = setTimeout(() => { document.body.classList.remove("peek"); barRoom(); }, 600); }
@@ -7758,7 +7766,7 @@ function appTour(tries) {
     ["#lis-go", "استماع: اختر القارئ والسورة أو آيات منها وعدد المرات، ثم شغّل التلاوة مباشرة."],
     ["#marks-go", "علاماتي: علامة الصفحة وعلامات الحفظ والقراءة والمراجعة، وتنتقل إلى أيٍّ منها بضغطة."],
     ["#theme-go", "الوضع الليلي والنهاري."],
-    ["#full-open", "ملء الشاشة: المصحف وحده. وفيه تُظهر الشريط العلوي بلمسة على الصفحة (أو بتحريك الفأرة إلى أعلى الشاشة)، ومن الزر نفسه تخرج من ملء الشاشة."],
+    ["#full-open", finger ? "ملء الشاشة: المصحف وحده. لمسة على الصفحة تُظهر زر «بحث وتنقّل»، واسحب الصفحة إلى أسفل لتخرج من ملء الشاشة." : "ملء الشاشة: المصحف وحده. حرّك الفأرة إلى أعلى الشاشة فيظهر الشريط العلوي، ومن الزر نفسه تخرج من ملء الشاشة."],
     ["#bar-idx", "الفهرس: السور والأجزاء والأحزاب. وملء الشاشة على الجوال بالسحب: اسحب الصفحة إلى أعلى لتدخله، وإلى أسفل لتخرج منه.", 2],
     ["#set-open", "الإعدادات: المحتوى، طريقة عرض المصحف، التلوين، العمل دون اتصال، وبياناتك."],
     ["[data-pnum]", "رقم الصفحة في وسط أسفلها، والسهم بجانبه يدلّ على جهتها. اضغطه لمحتوى الصفحة كلها، واسم السورة أعلى الصفحة لمحتوى السورة."],
@@ -7831,6 +7839,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 68, d: "٣٠ ديسمبر ٢٠٢٦", items: [
+    ["ملء الشاشة أصفى", "في ملء الشاشة صارت اللمسة على الصفحة تُظهر زر «بحث وتنقّل» وحده، ولا يظهر الشريط العلوي معه. ويعود الشريط حين تخرج من ملء الشاشة: اسحب الصفحة إلى أسفل."],
+  ] },
   { n: 67, d: "٢٩ ديسمبر ٢٠٢٦", items: [
     ["موضعك السابق لا يضيع", "إن بدأت من موضع آخر، ولو بالخطأ، بقي الموضع الذي وصلت إليه قبله: في السماع والتسميع والقراءة بالصوت، وفي علامات القراءة والمراجعة والحفظ. تجده في «مساحتي» ← «نظرة عامة»، تحت زر الإكمال."],
   ] },
@@ -9015,8 +9026,8 @@ function barDemo() {
   d.innerHTML = phone ? '<div class="tb-b"><i></i><i></i><i></i><i></i><i></i></div><div class="tb-p"></div><div class="tb-finger"></div><svg class="tb-arrow" viewBox="0 0 22 46"><path d="M11 43V4M4 11l7-8 7 8"/></svg>'
     : '<div class="tb-b"><i></i><i></i><i></i><i></i><i></i><i class="f"></i></div><div class="tb-p"></div><div class="tb-p"></div>' + (finger ? '<div class="tb-finger"></div>' : '<svg class="tb-mouse" viewBox="0 0 16 20"><path d="M2 1l11 11H8l3 6-3 1-3-6-3 3z" fill="#fff" stroke="#111" stroke-width="1.5"/></svg>');
   $("#tb-in").innerHTML = "<b>للدخول:</b> " + (phone ? "اسحب الصفحة إلى أعلى" : "اضغط زر ملء الشاشة");
-  $("#tb-out").innerHTML = "<b>للخروج:</b> " + (phone ? "اسحب الصفحة إلى أسفل" : (finger ? "المس الصفحة لمسة سريعة" : "حرّك الفأرة إلى أعلى الشاشة") + "، فيظهر الشريط، واضغط الزر نفسه");
-  $("#tb-more").textContent = phone ? "أو المس الصفحة لمسة سريعة، فيظهر الشريط وفيه زر الخروج." : "وعلى الجوال بالسحب: إلى أعلى للدخول، وإلى أسفل للخروج.";
+  $("#tb-out").innerHTML = "<b>للخروج:</b> " + (phone || finger ? "اسحب الصفحة إلى أسفل" : "حرّك الفأرة إلى أعلى الشاشة، فيظهر الشريط، واضغط الزر نفسه");
+  $("#tb-more").textContent = phone || finger ? "وفي ملء الشاشة: لمسة سريعة على الصفحة تُظهر زر «بحث وتنقّل» وحده." : "وعلى الجوال بالسحب: إلى أعلى للدخول، وإلى أسفل للخروج.";
 }
 function paintBar() {
   const kind = barKind(), phone = kind === "phone", { on, off } = barOrder(kind);
@@ -9548,18 +9559,21 @@ async function dragUp(e) {
   } else { down = null; await slide(0, 160); dragEnd(); }
 }
 // A phone: a quick swipe up on the page enters full screen, a swipe down leaves it. Not from the screen's edges (the system's
-// own gestures), not while a window is open, and not where the page scrolls up and down (its swipe is for scrolling).
+// own gestures), not while a window is open, and not where the page scrolls up and down (its swipe is for scrolling): there
+// only one made at the page's top leaves full screen. Leaving is so on every touch screen, a tablet or a phone held sideways too,
+// for a tap no longer brings the bar with its button.
 let vSwipe = null;
-stage.addEventListener("touchstart", (e) => { const t = e.touches[0]; vSwipe = e.touches.length === 1 && phoneTools.matches ? { x: t.clientX, y: t.clientY, t: Date.now() } : null; }, { passive: true });
+stage.addEventListener("touchstart", (e) => { const t = e.touches[0]; vSwipe = e.touches.length === 1 && (phoneTools.matches || document.body.classList.contains("full")) ? { x: t.clientX, y: t.clientY, t: Date.now(), top: stage.scrollTop <= 1 } : null; }, { passive: true });
 stage.addEventListener("touchend", (e) => {
   const v = vSwipe; vSwipe = null; if (!v) return;
   const t = e.changedTouches[0], dx = t.clientX - v.x, dy = t.clientY - v.y;
   if (Date.now() - v.t > 700 || Math.abs(dy) < 70 || Math.abs(dy) < Math.abs(dx) * 1.5) return;
-  if (v.y < 40 || v.y > innerHeight - 40 || stage.scrollHeight > stage.clientHeight + 4) return;
+  if (v.y < 40 || v.y > innerHeight - 40) return;
+  const scrolls = stage.scrollHeight > stage.clientHeight + 4;
   if (document.querySelector(".modal.open") || !findBox.hidden) return;
   const full = document.body.classList.contains("full");
-  if (dy < 0 && !full) { setFull(true); }
-  else if (dy > 0 && full) setFull(false);
+  if (dy < 0 && !full && !scrolls) setFull(true);
+  else if (dy > 0 && full && (!scrolls || v.top)) setFull(false);
 }, { passive: true });
 stage.addEventListener("pointercancel", dragCancel);
 function dragCancel() { if (down && down.turn) { if (!down.busy) { down.busy = true; const d = down; turnEnd(d.turn, false).then(() => { if (down === d) down = null; }); } return; } if (down && down.drag && !down.busy) { slide(0, 120).then(dragEnd); } if (!down || !down.busy) down = null; }
