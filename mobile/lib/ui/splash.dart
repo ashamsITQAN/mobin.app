@@ -263,9 +263,10 @@ class _Line extends CustomPainter {
     }
     final g = gleam;
     if (g != null) {
-      // (the gradient's picture is 2.6 boxes wide; its left edge stands at -1.6 box times the position)
-      final at = 1.3 - .016 * 100 * g, left = -1.6 * at * size.width, gw = 2.6 * size.width;
-      const a = 100 * math.pi / 180;
+      // (the gradient's picture is 2.6 boxes wide; its left edge stands at -1.6 box times the position;
+      // the light goes from right to left, as the line is read: Ahmad, 29 Dec 2026)
+      final at = -.3 + 1.6 * g, left = -1.6 * at * size.width, gw = 2.6 * size.width;
+      const a = 80 * math.pi / 180;
       final dir = Offset(math.sin(a), -math.cos(a)), half = (gw * math.sin(a).abs() + size.height * math.cos(a).abs()) / 2;
       final mid = Offset(left + gw / 2, size.height / 2);
       Offset inLine(Offset o) => Offset((o.dx - dx) / k, (o.dy - dy) / k);
