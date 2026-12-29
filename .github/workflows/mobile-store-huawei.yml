@@ -1,0 +1,90 @@
+name: Mobile app, Android file for Huawei AppGallery
+# The native app as Huawei's store takes it: one signed .apk (the store's bundle must download under 150 MB, and ours is at
+# that edge), with the same identifier mobin.app and signed with the same upload key as Google Play's file. It only builds
+# the file and keeps it as an artifact: nothing is sent to any store.
+# What differs from the other Android builds: MOBIN_STORE=huawei (the notice of an update opens AppGallery, and the Google
+# account of the Drive copy is signed in to in the browser, since Huawei's phones have no Google services).
+# The secrets are those of mobile-store-android.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "Version code: a whole number above every file sent to AppGallery before"
+        required: true
+      build_name:
+        description: "Version name shown to people"
+        required: true
+      google_client:
+        description: "The Google client's id for the sign-in in the browser (left out: the repository's variable)"
+        default: ""
+  # (a change to this file runs it once, so the file it describes can be looked at)
+  push:
+    paths: [".github/workflows/mobile-store-huawei.yml"]
+concurrency:
+  group: mobile-store-huawei
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BUILD_NUMBER: ${{ inputs.build_number || '1' }}
+      BUILD_NAME: ${{ inputs.build_name || '0.0.1' }}
+      # the Google client of this build (public: it is in the sign-in page's address), without «.apps.googleusercontent.com»
+      MOBIN_GOOGLE_CLIENT: ${{ inputs.google_client || vars.MOBIN_HUAWEI_GOOGLE_CLIENT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "3.50.3", channel: stable, cache: true }
+      - name: Pages and index (the web app's own download and script)
+        run: mobile/tool/assets.sh
+      - name: Quran Lab key of the store's app (from the repository's secret, never in the repository)
+        working-directory: mobile
+        env:
+          QURANLAB_KEY: ${{ secrets.QURANLAB_MOBILE_KEY }}
+        run: |
+          python3 -c 'import json,os;open("quranlab.json","w").write(json.dumps({"QURANLAB_KEY":os.environ.get("QURANLAB_KEY","")}))'
+          if [ -z "$QURANLAB_KEY" ]; then echo "::warning::QURANLAB_MOBILE_KEY is not set: the recitation is not set up in this file."; fi
+      - name: The upload key (from the repository's secrets), or none
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+            echo "MOBIN_UPLOAD_STORE=$RUNNER_TEMP/upload.keystore" >> "$GITHUB_ENV"
+            echo "SIGNED=signed" >> "$GITHUB_ENV"
+          else
+            echo "MOBIN_UNSIGNED=1" >> "$GITHUB_ENV"
+            echo "SIGNED=unsigned" >> "$GITHUB_ENV"
+            echo "::warning::The upload key's secrets are not set: the file is unsigned, and Huawei's store will not take it."
+          fi
+      - name: The file for AppGallery
+        working-directory: mobile
+        env:
+          MOBIN_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          MOBIN_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS || 'upload' }}
+          MOBIN_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD || secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+        run: |
+          if [ -z "$MOBIN_GOOGLE_CLIENT" ]; then echo "::warning::No Google client: linking Drive says that the app is not registered yet."; fi
+          flutter pub get
+          flutter build apk --release --target-platform android-arm64,android-arm --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" \
+            --dart-define-from-file=quranlab.json --dart-define=MOBIN_STORE=huawei --dart-define=MOBIN_GOOGLE_CLIENT="$MOBIN_GOOGLE_CLIENT"
+      - name: Who signed it, and what it is
+        working-directory: mobile
+        run: |
+          rm -f "$RUNNER_TEMP/upload.keystore"
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          ls -la "$APK"
+          T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$T/apksigner" verify --print-certs "$APK" | grep -E "DN|SHA-(1|256)" || echo "The file carries no signature."
+          "$T/aapt2" dump badging "$APK" | grep -E "^package|targetSdk|native-code"
+          echo "Version $BUILD_NAME ($BUILD_NUMBER), $SIGNED" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobin-android-huawei-${{ env.SIGNED }}-apk
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
