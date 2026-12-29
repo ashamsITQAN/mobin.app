@@ -78,6 +78,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="app.mobin" />
             </intent-filter>
+            <!-- Google's sign-in in the browser (the build for Huawei's store) answers at the client's own scheme. -->
+            <intent-filter android:label="flutter_web_auth_2">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${googleScheme}" />
+            </intent-filter>
         </activity>
     </application>
     <!-- Required to query activities that can process text, see:

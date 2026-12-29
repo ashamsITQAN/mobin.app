@@ -22,6 +22,10 @@ android {
         // its own (MOBIN_ID_SUFFIX, MOBIN_APP_NAME), so it installs beside the published app and never replaces it.
         applicationId = "mobin.app" + (System.getenv("MOBIN_ID_SUFFIX") ?: "")
         manifestPlaceholders["appName"] = System.getenv("MOBIN_APP_NAME") ?: "مبين"
+        // (the build for Huawei's store signs in to Google in the browser: MOBIN_GOOGLE_CLIENT is the client's id without
+        // «.apps.googleusercontent.com»; the other builds have none, and the name below is never called)
+        manifestPlaceholders["googleScheme"] =
+            System.getenv("MOBIN_GOOGLE_CLIENT").let { if (it.isNullOrEmpty()) "app.mobin.google" else "com.googleusercontent.apps.$it" }
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // Quran Lab's SDK (the recitation) needs Android 8.0 (API 26).

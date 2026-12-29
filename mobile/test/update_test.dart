@@ -36,6 +36,10 @@ void main() {
     expect(updateIn(file, 'ios', '1.0.9'), isNull);
     expect(updateIn(file, 'android', '1.0.8'), isNull); // (not published yet)
     expect(updateIn(file.replaceAll('apps.apple.com', 'example.com'), 'ios', '1.0.8'), isNull);
+    const gallery = '{"huawei":{"version":"1.0.9","page":"https://appgallery.huawei.com/app/C1"}}';
+    expect(updateIn(gallery, 'huawei', '1.0.8')?.version, '1.0.9');
+    expect(updateIn(gallery, 'android', '1.0.8'), isNull);
+    expect(updateIn(gallery.replaceAll('appgallery.huawei.com', 'play.google.com'), 'huawei', '1.0.8'), isNull);
     expect(updateIn('<html>', 'ios', '1.0.8'), isNull);
     expect(updateIn('{}', 'ios', '1.0.8'), isNull);
   });
