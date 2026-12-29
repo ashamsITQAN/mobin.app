@@ -450,7 +450,7 @@ class _BarTabState extends State<BarTab> with SingleTickerProviderStateMixin {
 }
 
 /// How full screen is entered and left, shown by a small screen that moves (a round of six seconds): on a phone a finger
-/// draws the page up and then down, on a wide screen it presses the bar's button, and then the page to bring the bar back.
+/// draws the page up and then down, on a wide screen it presses the bar's button, and then draws the page down.
 /// Still where the device asks for less motion: the words say it all.
 class FullScreenDemo extends StatefulWidget {
   const FullScreenDemo({super.key, required this.colors, required this.phone});
@@ -527,10 +527,10 @@ class _FullScreenDemoState extends State<FullScreenDemo> with SingleTickerProvid
               Text('ملء الشاشة', style: ui.copyWith(fontSize: 14, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
               step('للدخول:', phone ? 'اسحب الصفحة إلى أعلى' : 'اضغط زر ملء الشاشة', (t) => t < .5),
-              step('للخروج:', phone ? 'اسحب الصفحة إلى أسفل' : 'المس الصفحة لمسة سريعة، فيظهر الشريط، واضغط الزر نفسه', (t) => t >= .5),
+              step('للخروج:', 'اسحب الصفحة إلى أسفل', (t) => t >= .5),
               const SizedBox(height: 6),
               Text(
-                phone ? 'أو المس الصفحة لمسة سريعة، فيظهر الشريط وفيه زر الخروج.' : 'وعلى الجوال بالسحب: إلى أعلى للدخول، وإلى أسفل للخروج.',
+                'وفي ملء الشاشة: لمسة سريعة على الصفحة تُظهر زر «بحث وتنقّل» وحده.',
                 style: ui.copyWith(fontSize: 12.5, height: 1.7, color: c.muted),
               ),
             ],
@@ -655,10 +655,10 @@ class _DemoPainter extends CustomPainter {
         );
       }
     } else {
-      // to the button, away, a touch on the page (the bar comes), to the button again
-      const x = [(0.0, 119.0), (14.0, 74.0), (28.0, 74.0), (42.0, 119.0), (71.0, 119.0), (79.0, 74.0), (90.0, 74.0), (100.0, 119.0)];
-      const y = [(0.0, 85.0), (14.0, 14.0), (28.0, 14.0), (42.0, 80.0), (71.0, 80.0), (79.0, 14.0), (90.0, 14.0), (100.0, 85.0)];
-      const press = [(0.0, 1.0), (17.0, 1.0), (19.0, .75), (21.0, 1.0), (64.0, 1.0), (67.0, .75), (70.0, 1.0), (82.0, 1.0), (84.0, .75), (86.0, 1.0), (100.0, 1.0)];
+      // to the button, then onto the page, and draws it down (the bar comes back)
+      const x = [(0.0, 119.0), (14.0, 74.0), (28.0, 74.0), (42.0, 119.0), (100.0, 119.0)];
+      const y = [(0.0, 85.0), (14.0, 14.0), (28.0, 14.0), (42.0, 40.0), (60.0, 40.0), (73.0, 85.0), (100.0, 85.0)];
+      const press = [(0.0, 1.0), (17.0, 1.0), (19.0, .75), (21.0, 1.0), (100.0, 1.0)];
       finger(Offset(_on(x), _on(y)), 1, _on(press));
     }
   }

@@ -169,11 +169,12 @@ void main() {
     expect(reader(tester).full, isTrue);
     expect(find.bySemanticsLabel('الإعدادات'), findsNothing);
     expect(pageRect(tester).height, tall + 59); // the page takes the bar's room
-    // a tap brings the bar over the page, with the way out in the index's place
+    // a tap brings the floating search alone, never the bar (Ahmad, 30 Dec 2026)
     await tester.tapAt(middle);
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('الخروج من ملء الشاشة'), findsOneWidget);
-    expect(find.bySemanticsLabel('الفهرس'), findsNothing);
+    expect(reader(tester).dockOn, isTrue);
+    expect(find.byKey(const ValueKey('find-open')).hitTestable(), findsOneWidget);
+    expect(find.byType(TopBar), findsNothing);
     await tester.dragFrom(middle, const Offset(0, 120));
     await tester.pumpAndSettle();
     expect(reader(tester).full, isFalse);
@@ -185,6 +186,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(reader(tester).full, isFalse);
   });
+
+  // The search floats in full screen wherever it stands outside it: on a tablet, and where the reader put it in the bar.
+  for (final (size, prefs) in [
+    (const Size(1280, 800), <String, Object>{}),
+    (const Size(844, 390), <String, Object>{}),
+    (const Size(390, 844), <String, Object>{'iqra-bar-phone': '{"on":["find-open","bar-idx","set-open"],"off":["me-open","hifz-open","ts-go","lis-go","marks-go","theme-go"]}'}),
+  ]) {
+    testWidgets('in full screen a tap brings the search alone on ${size.width} x ${size.height}', (tester) async {
+      await loadFonts();
+      await pumpApp(tester, page: 50, size: size, more: prefs);
+      expect(find.byKey(const ValueKey('find-open')).hitTestable(), prefs.isEmpty ? findsNothing : findsOneWidget);
+      reader(tester).setFull(true);
+      await tester.pumpAndSettle();
+      reader(tester).setDock(false);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('find-open')).hitTestable(), findsNothing);
+      reader(tester).setDock(true);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('find-open')).hitTestable(), findsOneWidget);
+      expect(find.byType(TopBar), findsNothing);
+      await tester.dragFrom(Offset(size.width / 2, size.height / 3), const Offset(0, 120));
+      await tester.pumpAndSettle();
+      expect(reader(tester).full, isFalse);
+      expect(find.byType(TopBar), findsOneWidget);
+    });
+  }
 
   // Entering and leaving full screen, the page is drawn from where it really stood to where it really stands: its first
   // frame is the old place exactly, and no edge ever passes beyond its two ends (the jolt Ahmad saw at the foot). (Each

@@ -1345,8 +1345,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     }
 
     final o = stage.globalToLocal(Offset.zero), wide = MediaQuery.sizeOf(context).width >= 700;
-    final bar = _full ? (_dock ? rectOf(_barFullKey) : null) : (_barLift < _barHeight ? rectOf(_barKey) : null);
-    return (word: pop.rect.shift(o), blocks: [if (_dock && !_reciting && !wide) ?rectOf(_searchKey), if (_playing) ?rectOf(_playerKey)], top: bar != null && bar.bottom > 0 ? bar.bottom + 6 : 10);
+    final bar = _full ? (_barOverFull ? rectOf(_barFullKey) : null) : (_barLift < _barHeight ? rectOf(_barKey) : null);
+    return (word: pop.rect.shift(o), blocks: [if (_dock && !_reciting && (!wide || _full)) ?rectOf(_searchKey), if (_playing) ?rectOf(_playerKey)], top: bar != null && bar.bottom > 0 ? bar.bottom + 6 : 10);
   }
 
   void _dblTap(Object target, int page, Duration at) {
@@ -2617,6 +2617,11 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     });
   }
 
+  /// In full screen a tap brings the floating search alone; the bar comes back only by leaving full screen, with a swipe
+  /// down (Ahmad, 30 Dec 2026). Only for one who hears the screen, to whom that swipe means something else, does the bar
+  /// still come over the page with its way out.
+  bool get _barOverFull => _full && _dock && MediaQuery.accessibleNavigationOf(context);
+
   void setDock(bool on, {bool keep = false}) {
     _dockTimer?.cancel();
     if (!mounted) return;
@@ -2659,11 +2664,11 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     // the page takes its new place at once, and is drawn from where it stood to it
     final still = MediaQuery.disableAnimationsOf(context) || _zoomed;
     _roomFrom = _barRoom;
-    _liftFrom = _full && _dock ? 0 : _barLift; // called by a tap, the bar is over the page already: it stays where it is
+    _liftFrom = _barOverFull ? 0 : _barLift; // called by its button, the bar is over the page already: it stays where it is
     setState(() {
       _full = on;
       if (on) {
-        _dock = false; // entering full screen puts the bar and the floating tools away; a tap brings them
+        _dock = false; // entering full screen puts the bar and the floating tools away; a tap brings the search alone
         _dockTimer?.cancel();
       }
     });
@@ -2849,7 +2854,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     );
     final safe = MediaQuery.viewPaddingOf(context), safeBottom = safe.bottom;
     // (past 700 points the search stands in the bar; one of the bar's tools floats above it only where the bar cannot hold it)
-    final wide = TopBar.findInBar(screen), floating = order.placed(tight: !TopBar.marksInBar(screen)).$2;
+    // (in full screen there is no bar, so the search floats there wherever the reader keeps it, on a tablet too)
+    final wide = TopBar.findInBar(screen) && !_full, placed = order.placed(tight: !TopBar.marksInBar(screen)).$2;
+    final floating = [...placed, if (_full && !placed.contains(BarOrder.search)) BarOrder.search];
     return PopScope(
       canPop:
           !_tourOn &&
@@ -3138,8 +3145,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                           },
                         ),
                       ),
-                      // In full screen a tap brings the bar back over the page for a while, with the floating search.
-                      if (_full && _dock)
+                      // In full screen the bar comes over the page only for a screen reader's user (see [_barOverFull]).
+                      if (_barOverFull)
                         Positioned(
                           top: 0,
                           left: 0,

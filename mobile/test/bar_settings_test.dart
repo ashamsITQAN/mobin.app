@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
 import 'package:mobin/settings/bar_tab.dart';
 import 'package:mobin/ui/bar_order.dart';
+import 'package:mobin/ui/top_bar.dart';
 
 import 'support.dart';
 
@@ -130,7 +131,10 @@ void main() {
     });
   }
 
-  testWidgets('the way out of full screen stands in the bar whatever is taken off it', (tester) async {
+  // (the bar comes over the page in full screen only for one who hears the screen, for whom a swipe down is not the app's)
+  testWidgets('with a screen reader the way out of full screen stands in the bar whatever is taken off it', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     String kept(List<String> on, List<String> off) => jsonEncode({'on': on, 'off': off});
     await pumpApp(
       tester,
@@ -146,10 +150,11 @@ void main() {
       ..setDock(true, keep: true);
     await tester.pumpAndSettle();
     final shown = bar(tester);
+    Rect at(String id) => tester.getRect(find.descendant(of: find.byType(TopBar), matching: key(id))); // (the search floats too)
     expect(shown.first, 'full-open');
     expect(shown.length, 8);
     for (var i = 1; i < shown.length; i++) {
-      expect(tester.getRect(key(shown[i])).right, lessThanOrEqualTo(tester.getRect(key(shown[i - 1])).left));
+      expect(at(shown[i]).right, lessThanOrEqualTo(at(shown[i - 1]).left));
     }
     await tester.tap(key('full-open'));
     await tester.pumpAndSettle();
