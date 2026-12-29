@@ -25,6 +25,7 @@ import '../data/offline.dart';
 import '../data/place.dart' show Level;
 import '../data/projects.dart';
 import '../data/store.dart';
+import '../data/update.dart';
 import '../data/tajweed.dart';
 import '../mushaf/page_painter.dart' show PagePainter;
 import '../mushaf/tafsir_view.dart' show tvAll, tvName, tvProj, tvSetOf, tvChoose;
@@ -100,6 +101,8 @@ class SettingsSheet extends StatefulWidget {
     this.openLink,
     this.version,
     this.onAbout,
+    this.update,
+    this.onUpdate,
     this.projects,
     this.offline,
     this.kept,
@@ -129,6 +132,10 @@ class SettingsSheet extends StatefulWidget {
 
   /// Opens «حول التطبيق»: the sources and how the app is built.
   final VoidCallback? onAbout;
+
+  /// A newer app in the store, and what opens its page there.
+  final AppUpdate? update;
+  final VoidCallback? onUpdate;
 
   /// Where a backup file is saved and read from (none: those buttons wait).
   final Files? files;
@@ -535,9 +542,14 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(what, style: _ui.copyWith(fontSize: 13.5, height: 21 / 13.5, color: c.muted)),
+                  Text(
+                    what,
+                    style: _ui.copyWith(fontSize: 13.5, height: 21 / 13.5, color: c.muted),
+                  ),
                   const SizedBox(width: 6),
-                  ExcludeSemantics(child: Text('›', style: _ui.copyWith(fontSize: 16, height: 1, color: c.muted))),
+                  ExcludeSemantics(
+                    child: Text('›', style: _ui.copyWith(fontSize: 16, height: 1, color: c.muted)),
+                  ),
                 ],
               ),
             ),
@@ -1713,7 +1725,7 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
       SettingsTab.recite => _recite(),
       SettingsTab.mine => _mine(),
       SettingsTab.content when widget.projects != null => _content(),
-      SettingsTab.news => newsSection(c, version: widget.version, onAbout: widget.onAbout),
+      SettingsTab.news => newsSection(c, version: widget.version, onAbout: widget.onAbout, update: widget.update, onUpdate: widget.onUpdate),
       SettingsTab.contact when widget.web != null => [
         ContactForm(
           colors: c,

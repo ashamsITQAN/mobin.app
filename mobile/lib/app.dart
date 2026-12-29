@@ -18,6 +18,7 @@ import 'share/share_window.dart' show Sender;
 import 'sync/files.dart';
 import 'sync/quran_id.dart';
 import 'data/store.dart';
+import 'data/update.dart';
 import 'mushaf/page_source.dart';
 import 'mushaf/reader_screen.dart';
 import 'mushaf/page_data.dart';
@@ -56,11 +57,15 @@ class MobinApp extends StatefulWidget {
     this.reboot,
     this.opening,
     this.version,
+    this.update,
   });
 
   /// The app's own number for «حول التطبيق» («١.٠.٠ (١٠٣)», and «نسخة تجريبية» after it in a trial build), as the phone
   /// reports it; the tests give none.
   final String? version;
+
+  /// Asks whether the phone's store has a newer app (none in the tests but those of it, and in a trial build).
+  final Future<AppUpdate?> Function()? update;
 
   /// The opening screen (the logo and the line «قد جاءكم من الله نور وكتاب مبين») when the app opens: what reads page 110
   /// of the app's own mushaf for its line. The phone's own app gives it once; the tests give none, and see none.
@@ -238,6 +243,7 @@ class _MobinAppState extends State<MobinApp> {
               greet: widget.greet,
               openLink: widget.openLink,
               version: widget.version,
+              update: widget.update,
               clock: widget.clock,
               ticking: widget.ticking,
             ),

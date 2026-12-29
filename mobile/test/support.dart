@@ -18,6 +18,7 @@ import 'package:mobin/data/content.dart';
 import 'package:mobin/data/projects.dart';
 import 'package:mobin/data/meta.dart';
 import 'package:mobin/data/store.dart';
+import 'package:mobin/data/update.dart';
 import 'package:mobin/media/sounds.dart';
 import 'package:mobin/mushaf/page_data.dart';
 import 'package:mobin/mushaf/page_source.dart';
@@ -129,6 +130,7 @@ Future<void> pumpApp(
   Future<MushafPage> Function()? opening,
   bool settle = true,
   String? version,
+  Future<AppUpdate?> Function()? update,
 }) async {
   tester.view.devicePixelRatio = pixelRatio;
   tester.view.physicalSize = size * pixelRatio;
@@ -167,6 +169,7 @@ Future<void> pumpApp(
       kept: kept,
       opening: opening,
       version: version,
+      update: update,
     ),
   );
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200))); // the icons are read off the frame

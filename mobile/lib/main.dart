@@ -21,6 +21,7 @@ import 'data/offline.dart';
 import 'data/projects.dart';
 import 'data/reminders.dart';
 import 'data/store.dart';
+import 'data/update.dart';
 import 'media/sounds.dart';
 import 'mushaf/page_source.dart';
 import 'recite/phone_mic.dart';
@@ -62,9 +63,14 @@ Future<void> main() async {
   // Started again when the mushaf chosen is another print (the web app reloads its page).
   // the app's own number, as the phone reports it (for «حول التطبيق»)
   String? version;
+  Future<AppUpdate?> Function()? update;
   try {
     final info = await PackageInfo.fromPlatform();
     version = versionWords(info.version, info.buildNumber, info.packageName);
+    // a newer one in the store (a trial build is not the store's app, and is told of none)
+    if (!info.packageName.endsWith('.preview')) {
+      update = () async => updateIn(await site.fetchNow('app-version.json'), Platform.isIOS ? 'ios' : 'android', info.version);
+    }
   } catch (_) {
     // (not said, then)
   }
@@ -123,6 +129,7 @@ Future<void> main() async {
         // the opening screen, once: not again when the app starts over for another print of the mushaf
         opening: opened ? null : () => PageSource().page(110),
         version: version,
+        update: update,
         openLink: (u) => unawaited(launchUrl(u, mode: LaunchMode.externalApplication)),
         reboot: () => unawaited(start()),
       ),

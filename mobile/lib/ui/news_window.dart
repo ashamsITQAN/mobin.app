@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/news.dart';
 import '../data/news_entry.dart';
+import '../data/update.dart';
 import 'colors.dart';
 import 'exact_text.dart';
 import 'on_point.dart';
+import 'update_window.dart' show updateTitle, updateWords;
 import 'window.dart';
 
 /// One thing new: its title and its words, and the date it came (none in the settings, under the date's own head).
@@ -173,9 +175,22 @@ String aboutLine(String? version) => version == null || version.isEmpty ? 'نس�
 String versionWords(String name, String build, String package) => '${ar(name)}${build.isEmpty ? '' : ' (${ar(build)})'}${package.endsWith('.preview') ? ' · نسخة تجريبية' : ''}';
 
 /// The settings' «جديد التطبيق»: about the app and its number, a word on what follows, then every day with what it added.
-List<Widget> newsSection(MobinColors c, {String? version, VoidCallback? onAbout}) {
+List<Widget> newsSection(MobinColors c, {String? version, VoidCallback? onAbout, AppUpdate? update, VoidCallback? onUpdate}) {
   final ui = TextStyle(fontFamily: windowFace, color: c.ink, fontWeight: FontWeight.w400);
   return [
+    if (update != null)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Semantics(
+          button: true,
+          child: GestureDetector(
+            key: const ValueKey('news-update'),
+            behavior: HitTestBehavior.opaque,
+            onTap: onUpdate,
+            child: NewsCard(colors: c, title: updateTitle(update), text: updateWords, more: 'حدّث الآن ←'),
+          ),
+        ),
+      ),
     Padding(
       key: const ValueKey('news-about'),
       padding: const EdgeInsets.only(bottom: 16),
