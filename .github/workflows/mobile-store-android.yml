@@ -1,7 +1,9 @@
 name: Mobile app, Android file for Google Play
 # The native app as the file Play Console takes (an .aab with the store's identifier mobin.app). It only builds the file
-# and keeps it as an artifact: nothing here sends anything to Google Play. The developer uploads it by hand, to the track
-# of their choice, when they decide to.
+# and keeps it as an artifact. With `upload` it also puts it on the closed testing track of Google Play, as a draft the
+# developer opens and sends from Play Console (or, with `status` completed, sent to the testers). Google gives this
+# repository a short-lived token for that (workload identity federation): no key of Google's is kept anywhere.
+# `from_run` uploads the file an earlier run built, without building again.
 #
 # Signing: Play Console accepts a file only when it is signed with the app's upload key. With the four secrets below the
 # file comes out signed; without them it comes out unsigned, to be signed on the computer where the key is kept:
@@ -21,6 +23,21 @@ on:
       build_name:
         description: "Version name shown to people"
         default: "2.0.0"
+      upload:
+        description: "Put the file on Google Play's closed testing"
+        type: boolean
+        default: false
+      status:
+        description: "draft: the developer sends it from Play Console; completed: sent to the testers"
+        type: choice
+        options: [draft, completed]
+        default: draft
+      from_run:
+        description: "Upload the file of this earlier run (its id) and build nothing"
+        default: ""
+      notes:
+        description: "What is new, in Arabic (500 letters at most)"
+        default: ""
   # (a change to this file runs it once, so the file it describes can be looked at)
   push:
     paths: [".github/workflows/mobile-store-android.yml"]
@@ -31,6 +48,7 @@ permissions:
   contents: read
 jobs:
   aab:
+    if: ${{ !inputs.from_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -85,3 +103,35 @@ jobs:
           name: mobin-android-store-${{ env.SIGNED }}-aab
           path: mobile/build/app/outputs/bundle/release/app-release.aab
           retention-days: 30
+  play:
+    needs: aab
+    if: ${{ !cancelled() && inputs.upload && (needs.aab.result == 'success' || inputs.from_run) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobin-android-store-signed-aab
+          path: aab
+          run-id: ${{ inputs.from_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - id: google
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/211770488344/locations/global/workloadIdentityPools/github/providers/mobin-app
+          service_account: play-upload@mobin-518204.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+      - name: To Google Play
+        env:
+          PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
+          NAME: ${{ inputs.build_name }}
+          STATUS: ${{ inputs.status }}
+          NOTES: ${{ inputs.notes }}
+        run: python3 mobile/tool/play_upload.py aab/app-release.aab "$NAME" "$STATUS" alpha "$NOTES"
