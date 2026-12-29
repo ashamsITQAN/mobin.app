@@ -3,11 +3,13 @@
 // knows nothing of either: it asks for a file, a place in it and a speed, and is told when the phone's own controls
 // were pressed.
 import 'dart:async';
+import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'player.dart';
 
@@ -68,6 +70,17 @@ class PhoneAudio implements AudioOut {
     } catch (_) {}
   }
 
+  // Mobin's sign, beside the recitation's name on the locked screen (Ahmad, 29 Dec 2026). The phone takes it from a file.
+  static Future<Uri?> _sign() async {
+    try {
+      final f = File('${(await getTemporaryDirectory()).path}/mobin-sign.png');
+      await f.writeAsBytes(Uint8List.sublistView(await rootBundle.load('assets/mobin-sign.png')));
+      return f.uri;
+    } catch (_) {
+      return null; // (the card is shown without it)
+    }
+  }
+
   Future<void> _prepare() => _setUp ??= () async {
     try {
       await (await AudioSession.instance).configure(_session);
@@ -75,8 +88,9 @@ class PhoneAudio implements AudioOut {
       // (the phone's own way with sound, then)
     }
     try {
+      final sign = await _sign();
       final c = await AudioService.init(
-        builder: _Controls.new,
+        builder: () => _Controls(sign),
         config: const AudioServiceConfig(
           androidNotificationChannelId: 'app.mobin.recitation',
           androidNotificationChannelName: 'التلاوة',
@@ -173,12 +187,14 @@ class PhoneAudio implements AudioOut {
 // What the phone shows of the recitation, and its buttons: each only tells the session, which is the one that plays
 // and stops.
 class _Controls extends BaseAudioHandler {
+  _Controls(this.sign);
+  final Uri? sign;
   VoidCallback? onPlay, onPause, onStop;
 
   void says(String title, String part) {
     final now = mediaItem.value;
     if (now != null && now.title == title && now.artist == part) return;
-    mediaItem.add(MediaItem(id: 'mobin-recitation', title: title, artist: part, album: 'مبين – القرآن الكريم'));
+    mediaItem.add(MediaItem(id: 'mobin-recitation', title: title, artist: part, album: 'مبين – القرآن الكريم', artUri: sign));
   }
 
   void shows(bool? going) {
