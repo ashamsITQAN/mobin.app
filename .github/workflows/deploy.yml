@@ -114,6 +114,10 @@ jobs:
         env:
           ITQAN_API_KEY: ${{ secrets.FANAR_API_KEY }}
         run: python3 scripts/recitations.py public/data/recitations.json
+      # The version each store gives now: the phone apps compare it with their own and tell the reader of an update.
+      - name: Versions in the stores
+        continue-on-error: true
+        run: python3 scripts/store_versions.py public
       # What a reader may keep for use without a connection, with a hash per file: devices fetch only what changed.
       - name: Offline list
         run: python3 scripts/offline.py public
