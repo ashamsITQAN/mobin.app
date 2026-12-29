@@ -10,8 +10,8 @@ adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1
 sleep 25
 adb shell input keyevent 26
 sleep 8
-echo "::notice title=player::$(adb logcat -d | grep -E 'SOUNDCHECK|IllegalArgument|ForegroundService' | head -20 | block)"
-s=$(adb shell dumpsys media_session | grep -A25 "$app")
+echo "::notice title=player::$(adb logcat -d | grep -E 'SOUNDCHECK|specify an icon' | head -20 | block)"
+s=$(adb shell dumpsys media_session | grep -A25 "media-session $app")
 echo "::notice title=media session::$(echo "$s" | head -40 | block)"
 n=$(adb shell dumpsys notification --noredact | grep -A60 "NotificationRecord.*$app")
 echo "::notice title=notice::$(echo "$n" | grep -E 'NotificationRecord|channel=|category|actions|\[[0-9]\]|android.title|android.text|largeIcon|mediaSession|vis=' | head -30 | block)"
