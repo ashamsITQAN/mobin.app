@@ -17,13 +17,16 @@ bool versionAfter(String a, String b) {
   return false;
 }
 
-/// What [file] (app-version.json) offers a phone of [system] («ios» or «android») that holds version [have]: null when
-/// the store has nothing newer, or no app of ours yet. Only a page of the two stores is ever opened.
+/// Where each store's page is. Huawei's own store (AppGallery) takes the app built with MOBIN_STORE=huawei.
+const _hosts = {'ios': 'apps.apple.com', 'android': 'play.google.com', 'huawei': 'appgallery.huawei.com'};
+
+/// What [file] (app-version.json) offers a phone of [system] («ios», «android» or «huawei») that holds version [have]: null when
+/// the store has nothing newer, or no app of ours yet. Only a page of the stores is ever opened.
 AppUpdate? updateIn(String file, String system, String have) {
   try {
     final it = (jsonDecode(file) as Map<String, dynamic>)[system] as Map<String, dynamic>;
     final version = it['version'] as String, page = Uri.parse(it['page'] as String);
-    if (page.scheme != 'https' || page.host != (system == 'ios' ? 'apps.apple.com' : 'play.google.com')) return null;
+    if (page.scheme != 'https' || page.host != _hosts[system]) return null;
     return versionAfter(version, have) ? (version: version, page: page) : null;
   } catch (_) {
     return null;

@@ -203,6 +203,8 @@ class DriveSync extends ChangeNotifier {
             ? 'للمزامنة اضغط «مزامنة الآن».'
             : '$e'.contains('config')
             ? 'لم تتم المزامنة: لم يُسجَّل التطبيق عند Google بعد.'
+            : '$e'.contains('drive-scope')
+            ? 'لم تتم المزامنة: اسمح في صفحة Google بحفظ بيانات التطبيق في Drive ثم أعد المحاولة.'
             : 'لم تتم المزامنة (${e is _Status ? 'drive ${e.code}' : '$e'.replaceFirst('Exception: ', '')}).',
         true,
       );

@@ -29,11 +29,15 @@ import 'mushaf/page_source.dart';
 import 'recite/phone_mic.dart';
 import 'recite/quranlab_ear.dart';
 import 'sync/drive.dart';
+import 'sync/google_browser.dart';
 import 'share/share_window.dart' show PhoneSender;
 import 'sync/files.dart';
 import 'ui/news_window.dart' show versionWords;
 import 'ui/ornament.dart' show oldMark;
 import 'ui/themes.dart' show wear;
+
+/// Built for Huawei's store (AppGallery): the workflow says so.
+const _huawei = String.fromEnvironment('MOBIN_STORE') == 'huawei';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -64,7 +68,12 @@ Future<void> main() async {
   }
   // the reader's own sound: voice comments and recorded sessions, kept in the app's folder
   final sounds = PhoneSounds(), soundFiles = SoundFiles(own);
-  final ear = QuranLabEar(), mic = PhoneMic(), reminders = PhoneReminders(), files = PhoneFiles(), sender = PhoneSender(), google = PhoneGoogle(lastEmail: () => store.get('gmail', ''));
+  final ear = QuranLabEar(), mic = PhoneMic(), reminders = PhoneReminders(), files = PhoneFiles(), sender = PhoneSender();
+  Future<Uri> signIn(Uri page, String scheme) async => Uri.parse(await FlutterWebAuth2.authenticate(url: page.toString(), callbackUrlScheme: scheme));
+  // Huawei's phones have no Google services: there the Google account is signed in to in the browser
+  final GoogleAuth google = _huawei
+      ? BrowserGoogle(store: store, open: signIn, client: const String.fromEnvironment('MOBIN_GOOGLE_CLIENT'))
+      : PhoneGoogle(lastEmail: () => store.get('gmail', ''));
 
   // Started again when the mushaf chosen is another print (the web app reloads its page).
   // the app's own number, as the phone reports it (for «حول التطبيق»)
@@ -77,7 +86,7 @@ Future<void> main() async {
     if (!info.packageName.endsWith('.preview')) {
       // the usage counts, as the site has them (nor is a trial build counted)
       stats = Stats(store, http.Client(), letters: AyatSource().letters, system: Platform.isIOS ? 'ios' : 'andr');
-      update = () async => updateIn(await site.fetchNow('app-version.json'), Platform.isIOS ? 'ios' : 'android', info.version);
+      update = () async => updateIn(await site.fetchNow('app-version.json'), Platform.isIOS ? 'ios' : (_huawei ? 'huawei' : 'android'), info.version);
     }
   } catch (_) {
     // (not said, then)
@@ -132,7 +141,7 @@ Future<void> main() async {
         files: files,
         // «مشاركة»: the phone's own sheet of sharing
         sender: sender,
-        signIn: (page, scheme) async => Uri.parse(await FlutterWebAuth2.authenticate(url: page.toString(), callbackUrlScheme: scheme)),
+        signIn: signIn,
         google: google,
         // the welcome round on a first visit, what is new on a later one; the site's pages in the phone's browser
         greet: true,
