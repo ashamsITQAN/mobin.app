@@ -62,6 +62,12 @@ class Meta {
     return (s, place - _before[s]! + 1);
   }
 
+  /// The place of the last ayah of the surah that the ayah at [place] is in.
+  int surahEndOf(int place) {
+    final (s, _) = ayahAt(place);
+    return _before[s]! + surahs[s]!.ayahs - 1;
+  }
+
   String surahName(int s) => 'سورة ${surahs[s]!.name}';
 
   /// The surah a page belongs to: the last one that begins on it or before it.

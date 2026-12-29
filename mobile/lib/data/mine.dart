@@ -20,6 +20,61 @@ Color? colourOf(String? hex) {
   return m == null ? null : Color(0xFF000000 | int.parse(m[1]!, radix: 16));
 }
 
+/// The place the reader reached, and the places he was at before (the web app's moveOn; Ahmad, 29 Dec 2026: a surah
+/// started from its beginning by mistake took the place he had reached). A session that began at [start] (and was to
+/// end at [end], when that is known) has gone as far as [last]. The first time it is counted ([begun]), the place it
+/// leaves is kept in `prev` (the ayah to go on from; the newest first, two at most), when that session had been cut
+/// short and this one does not simply go on from it (a stray of three ayat or fewer after a kept place is no place).
+/// Going back to a place, or a few ayat before it, lets it go with what came after it, and so does passing over it. The
+/// ayat are counted from 0 in the whole mushaf.
+Map<String, dynamic> moveOn(Map<String, dynamic> was, int start, int last, {required bool begun, int? end, required int Function(int g) surahEnd}) {
+  var prev = placesBefore(was);
+  if (begun) {
+    final back = prev.indexWhere((g) => start <= g && g - start <= 5), w = (was['last'] as num?)?.toInt() ?? -1, from = (was['start'] as num?)?.toInt();
+    if (back >= 0) {
+      prev = prev.sublist(back + 1);
+    } else if (w >= 0 && start != w && start != w + 1 && w < ((was['end'] as num?)?.toInt() ?? surahEnd(w)) && !(prev.isNotEmpty && from != null && w - from < 3)) {
+      prev = [w + 1, ...prev.where((g) => g != w + 1)];
+    }
+  }
+  return {'last': last, 'start': start, 'end': end, 'prev': prev.where((g) => g < start || g > last + 1).take(2).toList()};
+}
+
+/// The places kept in `prev` (see [moveOn]).
+List<int> placesBefore(Map<String, dynamic> at) => [
+  for (final g in at['prev'] is List ? at['prev'] as List : const [])
+    if (g is num) g.toInt(),
+];
+
+/// Recitation keeps its sessions: its places before are found by going over the latest of them ([kind] "h": the words
+/// hidden; "r": in sight). [sessions] come newest first.
+List<int> recitedBefore(List<Map<String, dynamic>> sessions, String kind, int Function(int g) surahEnd) {
+  var at = <String, dynamic>{'last': -1};
+  final of = [for (final x in sessions) if (x['k'] == kind && x['r'] is List && (x['r'] as List).isNotEmpty) x].take(60).toList();
+  for (final x in of.reversed) {
+    final r = x['r'] as List;
+    at = moveOn(at, ((r.first as List)[0] as num).toInt(), ((r.last as List)[1] as num).toInt(), begun: true, surahEnd: surahEnd);
+  }
+  return placesBefore(at);
+}
+
+/// An ayah mark that is moved to [key] on [page]: reading on moves it a little forward; one that goes back, or more than
+/// two juz ahead, leaves its place behind it (the web app's markPrev).
+Map<String, dynamic>? markPrev(Map<String, dynamic>? old, String key, int page) {
+  if (old == null || old['del'] == true || old['key'] is! String) return null;
+  int at(String k) {
+    final p = k.split(':');
+    return int.parse(p[0]) * 1000 + int.parse(p[1]);
+  }
+
+  int pageOf(Map<dynamic, dynamic> a) => (a['page'] as num?)?.toInt() ?? 0;
+  bool on(Map<dynamic, dynamic> a) => at(key) >= at(a['key'] as String) && page - pageOf(a) <= 40;
+  final prev = old['prev'];
+  if (prev is Map && on(prev)) return null;
+  if (on(old)) return prev is Map ? Map<String, dynamic>.from(prev) : null;
+  return pageOf(old) >= 603 ? null : {'key': old['key'], 'page': old['page']};
+}
+
 class Mine {
   Mine(this.store)
     : _notes = _read(store, 'notes'),
@@ -46,7 +101,8 @@ class Mine {
   /// a mark taken away is kept as such with its time, so that the taking away reaches the reader's other copies.
   void setMark(String kind, {String? key, int? page, int? now}) {
     final at = now ?? DateTime.now().millisecondsSinceEpoch;
-    _marks[kind] = key == null ? {'del': true, 't': at} : {'key': key, 'page': page, 't': at};
+    final prev = key == null || kind == 'page' ? null : markPrev(_marks[kind], key, page ?? 0);
+    _marks[kind] = key == null ? {'del': true, 't': at} : {'key': key, 'page': page, 'prev': ?prev, 't': at};
     _save('marks');
   }
 
@@ -299,7 +355,9 @@ class Mine {
     _ => {'n': 0, 'done': <dynamic>[], 'last': -1, 't': 0},
   };
 
-  void listened(List<int> ayat, int total, {int? now}) {
+  /// [from] and [to]: what the session was to play, when it is the first time it is counted ([begun]) the place it
+  /// leaves is kept (see [moveOn]; [surahEnd]: the last ayah of an ayah's surah).
+  void listened(List<int> ayat, int total, {int? now, int? from, int? to, bool begun = false, int Function(int g)? surahEnd}) {
     if (ayat.isEmpty) return;
     final lk = {...listening}, have = <int>{};
     for (final r in lk['done'] is List ? lk['done'] as List : const []) {
@@ -310,7 +368,11 @@ class Mine {
       }
     }
     have.addAll(ayat);
-    lk['last'] = ayat.last;
+    if (from != null && surahEnd != null) {
+      lk.addAll(moveOn(lk, from, ayat.last, begun: begun, end: to, surahEnd: surahEnd));
+    } else {
+      lk['last'] = ayat.last;
+    }
     lk['t'] = now ?? DateTime.now().millisecondsSinceEpoch;
     if (have.length >= total) {
       lk['n'] = ((lk['n'] as num?)?.toInt() ?? 0) + 1;
