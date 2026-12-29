@@ -48,7 +48,8 @@ abstract class AudioOut {
   /// asked to go on, to stop for a while, or to end the recitation.
   VoidCallback? onEnded, onError, onPlay, onPause, onStop;
 
-  /// What the phone shows of the recitation on its locked screen.
+  /// What the phone shows of the recitation on its locked screen: the surah, and under it the reciter (with the ayat
+  /// being heard, when they are not the whole surah).
   void says(String title, String part);
 
   /// What the phone's own controls offer: a session that is going (the reciter, or the learner's timed pause) can
@@ -1061,7 +1062,7 @@ class Recital extends ChangeNotifier {
     }
     me.heardFrom = me.from.round() - me.pad.$1;
     _tickOn();
-    out.says(meta.surahName(me.c.surah), step.label);
+    _saying();
     tick();
   }
 
@@ -1307,6 +1308,14 @@ class Recital extends ChangeNotifier {
     return null;
   }
 
+  // The surah and its reciter, for the phone's locked screen. (Ahmad, 29 Dec 2026: the card had no reciter's name.)
+  void _saying() {
+    final s = _s;
+    if (s == null) return;
+    final surah = meta.surahName(s.c.surah), part = s.steps[s.i].label, who = _reciter(s.c.reciter)?.short ?? '';
+    out.says(surah, [if (who.isNotEmpty) who, if (!part.startsWith(surah)) part].join(' · '));
+  }
+
   void _paint() {
     _follow();
     out.shows(_s == null ? null : !_s!.paused && _s!.phase != 'wait');
@@ -1315,6 +1324,7 @@ class Recital extends ChangeNotifier {
           .reciters()
           .then((l) {
             _list = l;
+            if (_s?.heardFrom != null) _saying(); // (the reciters' names came after the sound had begun)
             notifyListeners();
           })
           .catchError((_) {});

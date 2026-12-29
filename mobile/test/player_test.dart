@@ -243,7 +243,7 @@ void main() {
       expect([v.step, v.phase, v.say, v.rep, v.left], ['استماع · الآية ٢', 'استمع', false, '', 'الباقي أقل من دقيقة']);
       expect([v.button, v.sign, v.reciting, v.first, v.last], ['إيقاف مؤقت', 'pause', false, true, true]);
       expect(v.reciter, 'بدر التركي');
-      expect(out.said, ('سورة الفاتحة', 'الآية ٢'));
+      expect(out.said, ('سورة الفاتحة', 'بدر التركي · الآية ٢'));
       // at its start: the ayah, its first word, and the whole of the reciter's breath
       var f = r.following.value;
       expect([f.now, f.word, f.seg, f.segWords, f.hide], ['1:2', '1:2:1', isEmpty, isEmpty, false]);
@@ -328,7 +328,7 @@ void main() {
       expect(said, isEmpty); // (listening says nothing: the player shows it)
       expect([r.on, r.asked!.surah, r.asked!.from, r.asked!.to, r.view!.step], [true, 2, 1, 286, 'استماع · سورة البقرة']);
       expect(out.log.sublist(out.log.length - 3), ['open https://example.invalid/recitations/11/002.mp3', 'seek 0', 'play']);
-      expect(out.said, ('سورة البقرة', 'سورة البقرة'));
+      expect(out.said, ('سورة البقرة', 'بدر التركي'));
     });
 
     test('not when it is off, nor when what was heard did not reach the surah\'s end', () async {
@@ -574,7 +574,7 @@ void main() {
       await settle();
       expect(out.log, ['open https://example.invalid/recitations/11/001.mp3', 'seek 10400', 'play']);
       expect([r.stepIndex, out.at], [2, 10400]);
-      expect(out.said, ('سورة الفاتحة', 'الآيات ٢–٣'));
+      expect(out.said, ('سورة الفاتحة', 'بدر التركي · الآيات ٢–٣'));
     });
 
     test('stopped: the bar goes, the page lets go, the screen may sleep', () async {
