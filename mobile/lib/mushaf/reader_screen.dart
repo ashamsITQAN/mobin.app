@@ -55,6 +55,7 @@ import '../recite/recite_bar.dart';
 import '../recite/recite_windows.dart';
 import '../recite/tasmee.dart';
 import '../data/store.dart';
+import '../data/update.dart';
 import '../data/topics.dart';
 import '../data/waqf.dart';
 import '../find/find_panel.dart';
@@ -70,6 +71,7 @@ import '../ui/tips.dart';
 import '../ui/tour.dart';
 import '../ui/about_window.dart';
 import '../ui/news_window.dart';
+import '../ui/update_window.dart';
 import '../ui/welcome.dart';
 import 'page_hits.dart';
 import 'page_layout.dart';
@@ -115,6 +117,7 @@ class ReaderScreen extends StatefulWidget {
     this.greet = false,
     this.openLink,
     this.version,
+    this.update,
   });
   final Meta meta;
   final PageSource source;
@@ -181,6 +184,9 @@ class ReaderScreen extends StatefulWidget {
 
   /// The app's number for «حول التطبيق» in the settings.
   final String? version;
+
+  /// Asks whether the phone's store has a newer app.
+  final Future<AppUpdate?> Function()? update;
 
   @override
   State<ReaderScreen> createState() => ReaderScreenState();
@@ -392,6 +398,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       if (mounted) setState(() => _syncIntro = true);
     };
     if (widget.greet) _greet();
+    unawaited(_askUpdate());
   }
 
   @override
@@ -411,6 +418,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     _reminders.opened.removeListener(_reminderOpened);
     _syncFirst?.cancel();
     _greeting?.cancel();
+    _updating?.cancel();
     mine.listeners.remove(_mineMoved);
     qid?.removeListener(_syncMoved);
     drive?.removeListener(_syncMoved);
@@ -783,8 +791,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   /// «التقليب في شكل الكتاب»: the leaf folds under the finger («طيّ الورقة», as it comes) or the pages move over
   /// («انزلاق»). Ahmad, 28 Dec 2026: «واجعل خيار التقليب بالطي أحد الخيارات في طريقة محاكاة الكتاب».
-  bool get _foldOn =>
-      spine && view == 'print' && widget.store.get('bookturn', 'fold') == 'fold' && !MediaQuery.disableAnimationsOf(context) && (_bookOn || (!_isBoxed && _cols == 1));
+  bool get _foldOn => spine && view == 'print' && widget.store.get('bookturn', 'fold') == 'fold' && !MediaQuery.disableAnimationsOf(context) && (_bookOn || (!_isBoxed && _cols == 1));
 
   /// How the pages turn to [dir] (the web app's turnKind): one page of the two that lie open only looks at the other.
   TurnKind _turnKind(int dir) {
@@ -851,7 +858,18 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       final y = at == null ? leaf.height * .7 : (at.dy - leaf.top).clamp(1.0, leaf.height - 1);
       final from = at == null ? 0.0 : math.max(0.0, dir > 0 ? at.dx - leaf.left : leaf.right - at.dx);
       final backSlot = _slot(pages[0], stage);
-      t = Turn.fold(dir, leaf: leaf, backBox: _leafIn(pages[0], backSlot.size), backSlot: backSlot.topLeft, back: pages[0], under: pages[1], y: y, from: from, radius: _isBoxed ? 0 : 15, scroll: scroll);
+      t = Turn.fold(
+        dir,
+        leaf: leaf,
+        backBox: _leafIn(pages[0], backSlot.size),
+        backSlot: backSlot.topLeft,
+        back: pages[0],
+        under: pages[1],
+        y: y,
+        from: from,
+        radius: _isBoxed ? 0 : 15,
+        scroll: scroll,
+      );
     } else {
       // (the pages that move over: with the book's edges between two pairs where a page stands alone on the screen, a
       // little of the table between two leaves, nothing between two pairs in their boxes)
@@ -859,13 +877,16 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       TurnSide side(int d) {
         final k = _turnKind(d) == TurnKind.side ? TurnKind.side : TurnKind.gap;
         final framed = bare || (!spine && !_isBoxed);
-        return TurnSide(d, k, _turnPages(d).take(_cols).where(_inBook).toList(), stage.width + (k == TurnKind.side ? 0 : (framed ? BookGap.width : (spine ? 16 : 0))), framed: framed && k == TurnKind.gap);
+        return TurnSide(
+          d,
+          k,
+          _turnPages(d).take(_cols).where(_inBook).toList(),
+          stage.width + (k == TurnKind.side ? 0 : (framed ? BookGap.width : (spine ? 16 : 0))),
+          framed: framed && k == TurnKind.gap,
+        );
       }
 
-      t = Turn.slide(dir, [
-        side(dir),
-        if (ready(-dir) && _turnKind(-dir) != TurnKind.fold) side(-dir),
-      ]);
+      t = Turn.slide(dir, [side(dir), if (ready(-dir) && _turnKind(-dir) != TurnKind.fold) side(-dir)]);
     }
     setState(() => _turnNow = t);
     return t;
@@ -950,7 +971,21 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   /// A window stands over its veil (the index, the settings, a place's window, «مساحتي», the memorising session, the
   /// recitation's windows, «مشاركة», a list, the welcome round and the news).
   bool get _veiled =>
-      _index || _listenNow || _settings || _place != null || _space || _hifz || _review || _reciteGuide || _syncIntro || _sharing || _over != null || _about || _welcome != null || _news != null;
+      _index ||
+      _listenNow ||
+      _settings ||
+      _place != null ||
+      _space ||
+      _hifz ||
+      _review ||
+      _reciteGuide ||
+      _syncIntro ||
+      _sharing ||
+      _over != null ||
+      _about ||
+      _welcome != null ||
+      _news != null ||
+      _updateShown;
 
   /// The colour of what the phone keeps for itself round the pages (its clock, its camera, its gestures' bar) in
   /// «شكل الكتاب»: the table, upright or sideways, and the book's paper round a phone's one page held sideways, which
@@ -1547,6 +1582,47 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   void closeNews() => setState(() => _news = null);
 
+  // ---------- a newer app in the store ----------
+  AppUpdate? _update; // what the store has now, newer than this app
+  bool _updateShown = false;
+  DateTime? _updateAsked;
+  Timer? _updating;
+  bool get updateOpen => _updateShown;
+
+  /// When the app opens, and when it is come back to after half a day: a newer app is said in a window once for each
+  /// version, when nothing is open and no sound is heard or recited; after that in «جديد التطبيق» only.
+  Future<void> _askUpdate() async {
+    final ask = widget.update, last = _updateAsked, now = DateTime.now();
+    if (ask == null || (last != null && now.difference(last) < const Duration(hours: 12))) return;
+    _updateAsked = now;
+    final AppUpdate? got;
+    try {
+      got = await ask();
+    } catch (_) {
+      _updateAsked = null; // (no connection: asked again when the app is come back to)
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _update = got);
+    if (got == null || widget.store.get('upd', '') == got.version) return;
+    var tries = 0;
+    _updating?.cancel();
+    _updating = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted || ++tries > 600) return t.cancel();
+      if (tries < 2 || _windowOpen || tours.on || _resumeAt != null || _wirdQ != null || tasmee.on || (recital.on && !recital.paused)) return;
+      t.cancel();
+      widget.store.set('upd', _update!.version);
+      setState(() => _updateShown = true);
+    });
+  }
+
+  void closeUpdate() => setState(() => _updateShown = false);
+
+  void _openUpdate() {
+    if (_updateShown) closeUpdate();
+    widget.openLink?.call(_update!.page);
+  }
+
   // ---------- «حول التطبيق»: the logo's window ----------
   bool _about = false;
   bool get aboutOpen => _about;
@@ -1910,6 +1986,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     if (state == AppLifecycleState.resumed) {
       drive?.resumed();
       qid?.resumed();
+      unawaited(_askUpdate());
     }
   }
 
@@ -2374,7 +2451,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       _find ||
       _about ||
       _welcome != null ||
-      _news != null;
+      _news != null ||
+      _updateShown;
 
   void _wirdSaid(bool done) {
     final q = _wirdQ;
@@ -2789,6 +2867,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           _report == null &&
           _welcome == null &&
           _news == null &&
+          !_updateShown &&
           !_about &&
           !_space, // the device's back closes an open window first
       onPopInvokedWithResult: (didPop, _) {
@@ -2800,6 +2879,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         if (_over != null) return _closeOver();
         if (_welcome != null) return endWelcome(false);
         if (_news != null) return closeNews();
+        if (_updateShown) return closeUpdate();
         if (_about) return closeAbout();
         if (_sharing) return closeShare();
         if (_report != null) return closeReport();
@@ -2861,61 +2941,61 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                             // (the same widgets always, whatever the numbers: were one added or taken away as the page
                             // starts to move, the page under it would be made anew, and show itself loading)
                             child: AnimatedBuilder(
-                                animation: Listenable.merge([_refitEase, _footEase, recital.following, tasmee]),
-                                builder: (context, _) {
-                                  // The page reaches the edges of the screen: 4 points on each side, and 2 spare shared
-                                  // above its head and under its foot. The drawing's height is rounded once, for the whole
-                                  // screen, and the bar's room taken from it: rounded anew at every step, it would shift
-                                  // the foot half a point back and forth.
-                                  //
-                                  // Once the foot's bar has come to rest, the numbers are the web's own (`measure`): what
-                                  // is left over the bar is taken as a whole number of points, the page has that less 2,
-                                  // and stands in the middle of what is left. Only a bar whose height is not whole (the
-                                  // player of a session of taking turns) makes a difference, of a tenth of a point: the
-                                  // browser then draws the page's boxes and its drawing on the nearest dot of the screen,
-                                  // and the head's words on the nearest whole point ([PageShell.headShift]).
-                                  _stageWidth = stage.maxWidth;
-                                  if (boxed) return _turnStack(stage.biggest, c, _boxedStage(stage, c), _boxedBeside);
-                                  final size = stage.biggest;
-                                  final barRoom = _barRoom, foot = _foot, rest = stage.maxHeight - foot;
-                                  // «شكل الكتاب»: the page is a leaf in a frame, the table showing 9 above and below it, less
-                                  // what the phone already keeps there for itself (its gestures at the foot; its clock at the
-                                  // top, where the bar stands between the two until full screen takes the bar away)
-                                  final leafOn = spine, barHeight = _barHeight;
-                                  final frameFull = leafOn ? math.max(0.0, 9 - safe.top) : 0.0, frameBottom = leafOn ? math.max(0.0, 9 - safe.bottom) : 0.0;
-                                  final frameTop = leafOn ? frameFull + (9 - frameFull) * (barHeight > 0 ? (barRoom / barHeight).clamp(0.0, 1.0) : 0) : 0.0;
-                                  // (the page's sides of 4 and the drawing's of 3: the head grows with the drawn name, as [PageShell] sets it)
-                                  final headH = widget.source.drawsNames ? fitHead(stage.maxWidth - (leafOn ? PageShell.leafOuter : 2 * 4) - 6) : headHeight;
-                                  final atRest = !_footFit.isAnimating && !_refit.isAnimating && (foot - foot.roundToDouble()).abs() > .01; // (a bar of a broken height, come to rest)
-                                  final whole = atRest ? rest.roundToDouble() - headH - footHeight - 2 + foot : (stage.maxHeight - headH - footHeight - 2).roundToDouble();
-                                  final spare = (stage.maxHeight - headH - footHeight - whole) / 2, room = whole - barRoom - foot - frameTop - frameBottom;
-                                  final dots = MediaQuery.devicePixelRatioOf(context);
-                                  final top = atRest ? ((barRoom + spare + frameTop) * dots).roundToDouble() / dots : barRoom + spare + frameTop;
-                                  final bottom = atRest ? stage.maxHeight - top - headH - footHeight - room : spare + foot + frameBottom;
-                                  _shellTop = top;
-                                  _shellBottom = bottom;
-                                  Widget shell(int n, bool shown) => PageShell(
-                                    key: ValueKey(n),
-                                    number: n,
-                                    meta: meta,
-                                    source: widget.source,
-                                    colors: leafOn ? c.book : c,
-                                    side: 4,
-                                    top: top,
-                                    bottom: bottom,
-                                    room: room,
-                                    leaf: leafOn,
-                                    headShift: atRest ? (barRoom + spare + frameTop + 1.5).roundToDouble() - 2 - top : 0,
-                                    lit: _lit(n),
-                                    face: shown ? _face : null,
-                                    marked: _marked(n),
-                                    onMark: () => pageMark(n),
-                                    onSurah: () => open(_placeOf(n, meta.page(n).surahs.first), Level.surah),
-                                    onNumber: () => open(_placeOf(n), Level.page),
-                                    onButtonDown: () => _onButton = true,
-                                  );
-                                  return _turnStack(size, c, shell(_page, true), (n) => shell(n, false));
-                                },
+                              animation: Listenable.merge([_refitEase, _footEase, recital.following, tasmee]),
+                              builder: (context, _) {
+                                // The page reaches the edges of the screen: 4 points on each side, and 2 spare shared
+                                // above its head and under its foot. The drawing's height is rounded once, for the whole
+                                // screen, and the bar's room taken from it: rounded anew at every step, it would shift
+                                // the foot half a point back and forth.
+                                //
+                                // Once the foot's bar has come to rest, the numbers are the web's own (`measure`): what
+                                // is left over the bar is taken as a whole number of points, the page has that less 2,
+                                // and stands in the middle of what is left. Only a bar whose height is not whole (the
+                                // player of a session of taking turns) makes a difference, of a tenth of a point: the
+                                // browser then draws the page's boxes and its drawing on the nearest dot of the screen,
+                                // and the head's words on the nearest whole point ([PageShell.headShift]).
+                                _stageWidth = stage.maxWidth;
+                                if (boxed) return _turnStack(stage.biggest, c, _boxedStage(stage, c), _boxedBeside);
+                                final size = stage.biggest;
+                                final barRoom = _barRoom, foot = _foot, rest = stage.maxHeight - foot;
+                                // «شكل الكتاب»: the page is a leaf in a frame, the table showing 9 above and below it, less
+                                // what the phone already keeps there for itself (its gestures at the foot; its clock at the
+                                // top, where the bar stands between the two until full screen takes the bar away)
+                                final leafOn = spine, barHeight = _barHeight;
+                                final frameFull = leafOn ? math.max(0.0, 9 - safe.top) : 0.0, frameBottom = leafOn ? math.max(0.0, 9 - safe.bottom) : 0.0;
+                                final frameTop = leafOn ? frameFull + (9 - frameFull) * (barHeight > 0 ? (barRoom / barHeight).clamp(0.0, 1.0) : 0) : 0.0;
+                                // (the page's sides of 4 and the drawing's of 3: the head grows with the drawn name, as [PageShell] sets it)
+                                final headH = widget.source.drawsNames ? fitHead(stage.maxWidth - (leafOn ? PageShell.leafOuter : 2 * 4) - 6) : headHeight;
+                                final atRest = !_footFit.isAnimating && !_refit.isAnimating && (foot - foot.roundToDouble()).abs() > .01; // (a bar of a broken height, come to rest)
+                                final whole = atRest ? rest.roundToDouble() - headH - footHeight - 2 + foot : (stage.maxHeight - headH - footHeight - 2).roundToDouble();
+                                final spare = (stage.maxHeight - headH - footHeight - whole) / 2, room = whole - barRoom - foot - frameTop - frameBottom;
+                                final dots = MediaQuery.devicePixelRatioOf(context);
+                                final top = atRest ? ((barRoom + spare + frameTop) * dots).roundToDouble() / dots : barRoom + spare + frameTop;
+                                final bottom = atRest ? stage.maxHeight - top - headH - footHeight - room : spare + foot + frameBottom;
+                                _shellTop = top;
+                                _shellBottom = bottom;
+                                Widget shell(int n, bool shown) => PageShell(
+                                  key: ValueKey(n),
+                                  number: n,
+                                  meta: meta,
+                                  source: widget.source,
+                                  colors: leafOn ? c.book : c,
+                                  side: 4,
+                                  top: top,
+                                  bottom: bottom,
+                                  room: room,
+                                  leaf: leafOn,
+                                  headShift: atRest ? (barRoom + spare + frameTop + 1.5).roundToDouble() - 2 - top : 0,
+                                  lit: _lit(n),
+                                  face: shown ? _face : null,
+                                  marked: _marked(n),
+                                  onMark: () => pageMark(n),
+                                  onSurah: () => open(_placeOf(n, meta.page(n).surahs.first), Level.surah),
+                                  onNumber: () => open(_placeOf(n), Level.page),
+                                  onButtonDown: () => _onButton = true,
+                                );
+                                return _turnStack(size, c, shell(_page, true), (n) => shell(n, false));
+                              },
                             ),
                           ),
                         ),
@@ -3261,6 +3341,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     openLink: widget.openLink,
                                     version: widget.version,
                                     onAbout: openAbout,
+                                    update: _update,
+                                    onUpdate: _openUpdate,
                                     projects: widget.projects,
                                     offline: widget.offline,
                                     kept: widget.kept,
@@ -3680,7 +3762,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                         ),
                       ],
                       // the welcome round and «جديد في «مبين»»: the veil (a touch on it closes nothing) and the window
-                      if (_welcome != null || _news != null) ...[
+                      if (_welcome != null || _news != null || _updateShown) ...[
                         const Positioned.fill(
                           child: AbsorbPointer(child: ColoredBox(color: Color.fromRGBO(0, 0, 0, .38))),
                         ),
@@ -3693,6 +3775,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   width: math.min(_welcome != null ? 460 : 560, box.maxWidth - 24),
                                   child: _welcome != null
                                       ? WelcomeWindow(colors: c, at: _welcome!, timed: _timed, onBack: _welcomeBack, onNext: _welcomeNext, onTry: _welcomeTry)
+                                      : _updateShown
+                                      ? UpdateWindow(colors: c, update: _update!, onUpdate: _openUpdate, onClose: closeUpdate)
                                       : NewsWindow(colors: c, items: _news!, at: _newsAt, onAt: (n) => setState(() => _newsAt = n), onClose: closeNews),
                                 ),
                               ),
@@ -3751,7 +3835,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                           key: const ValueKey('toast'),
                           left: 8,
                           right: 8,
-                          top: _tourOn || _welcome != null || _news != null || _wirdQ != null ? 70 : 8,
+                          top: _tourOn || _welcome != null || _news != null || _updateShown || _wirdQ != null ? 70 : 8,
                           child: IgnorePointer(
                             child: Center(
                               child: Semantics(
@@ -3967,10 +4051,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                 child: IgnorePointer(
                   child: AnimatedBuilder(
                     animation: _dx,
-                    builder: (context, child) => Transform.translate(
-                      offset: Offset(_dx.value + (s.framed ? (s.dir > 0 ? -BookGap.width : stage.width) : (s.dir > 0 ? 0 : stage.width) - SpineLine.width / 2), 0),
-                      child: child,
-                    ),
+                    builder: (context, child) =>
+                        Transform.translate(offset: Offset(_dx.value + (s.framed ? (s.dir > 0 ? -BookGap.width : stage.width) : (s.dir > 0 ? 0 : stage.width) - SpineLine.width / 2), 0), child: child),
                     child: s.framed ? BookGap(table: c.table, paper: c.book.leafPaper, edge: c.book.leafEdge, under: c.book.leafUnder) : const SpineLine(),
                   ),
                 ),
