@@ -1991,30 +1991,6 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     setState(() => _listen = false);
   }
 
-  /// «استماع» was pressed: the window opens; or, with «تذكّر إعداداتي» on, the reader's last choice plays at once
-  /// with the settings kept (the small button beside it opens the window to change them).
-  Future<void> listenHere() async {
-    final at = _place, level = _level;
-    if (at == null) return;
-    if (widget.store.get('lmem', '0') != '1') return openListen();
-    final List<Reciter> list;
-    try {
-      list = await recitations.reciters();
-    } catch (_) {
-      return openListen();
-    }
-    if (!mounted || _place != at) return;
-    if (list.isNotEmpty && !list.any((r) => r.id == recital.hz.reciter)) recital.keep(recital.hz.copyWith(reciter: list[0].id));
-    final rec = list.where((r) => r.id == recital.hz.reciter).firstOrNull;
-    if (rec == null) return openListen();
-    final (entries, _) = listenEntries(level: level, place: at, meta: widget.meta, reciter: rec);
-    final ok = entries.where((e) => !e.off && e.kind.isNotEmpty).toList(), want = widget.store.get('lact', '');
-    final e = ok.where((e) => e.kind == want).firstOrNull ?? ok.where((e) => e.main).firstOrNull;
-    if (e == null) return openListen(); // nothing can play here with these settings: the window says why
-    widget.store.set('lact', e.kind);
-    _play(e);
-  }
-
   // «استماع» in the top bar: a window of its own (the web app's #lisnow).
   bool _listenNow = false;
   bool get listenNowOpen => _listenNow;
@@ -3341,8 +3317,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   onRules: openRules,
                                   onShow: showAyat,
                                   mine: mine,
-                                  onListen: listenHere,
-                                  onListenSet: openListen,
+                                  onListen: openListen,
                                   onNoted: () => setState(_reground),
                                   onName: askName,
                                   onShare: openShare,
@@ -3384,7 +3359,6 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                       onHifz: (e) => openHifz(at: (surah: e.surah, from: e.from, to: e.to)),
                                       onReciters: _openReciters,
                                       onChoices: _openChoices,
-                                      onRemember: () => setState(() {}),
                                       onClose: closeListen,
                                     ),
                                   ),

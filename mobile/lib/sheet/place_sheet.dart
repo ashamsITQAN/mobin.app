@@ -80,12 +80,10 @@ class PlaceSheet extends StatefulWidget {
     this.pageLoad,
     this.onName,
     this.onListen,
-    this.onListenSet,
   });
 
-  /// «استماع» was pressed, and the small button beside it that opens the listening settings (shown while the
-  /// reader has «تذكّر إعداداتي» on).
-  final VoidCallback? onListen, onListenSet;
+  /// «استماع» was pressed.
+  final VoidCallback? onListen;
   final Place place;
   final Level level;
   final Meta meta;
@@ -908,7 +906,7 @@ class PlaceSheetState extends State<PlaceSheet> {
         ? widget.mine.note(NoteCard.idOf(shown!.level, shown.place)) != null
         : !on.tj || level != Level.page;
 
-    // «استماع», and its settings beside it while «تذكّر إعداداتي» is on (the button then plays at once)
+    // «استماع»: opens the listening window («تذكّر إعداداتي», which made it play at once, confused: Ahmad, 29 Dec 2026)
     final listenButton = Semantics(
       button: true,
       label: 'استماع',
@@ -939,28 +937,6 @@ class PlaceSheetState extends State<PlaceSheet> {
         ),
       ),
     );
-    final listenSet = widget.store.get('lmem', '0') != '1'
-        ? null
-        : Semantics(
-            button: true,
-            label: 'إعدادات الاستماع',
-            excludeSemantics: true,
-            child: GestureDetector(
-              key: const ValueKey('sheet-listen-set'),
-              behavior: HitTestBehavior.opaque,
-              onTap: widget.onListenSet,
-              child: Container(
-                width: 30,
-                height: 30,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  border: Border.all(color: c.accent),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: MobinIcon.listenSet.draw(18, c.accent, stroke: 1.5),
-              ),
-            ),
-          );
 
     // the body: the ayah as printed (with the reader's marks under it), then the service's entry
     final rows = <Widget>[];
@@ -1168,7 +1144,6 @@ class PlaceSheetState extends State<PlaceSheet> {
                         if (listen) ...[
                           const SizedBox(width: 8),
                           listenButton,
-                          if (listenSet != null) ...[const SizedBox(width: 4), listenSet],
                         ],
                       ],
                     ),
@@ -1313,7 +1288,6 @@ class PlaceSheetState extends State<PlaceSheet> {
                           if (levels.length > 1) const SizedBox(width: 8),
                           // «استماع»: the reciter's voice for this place
                           Padding(padding: const EdgeInsets.only(bottom: 10), child: listenButton),
-                          if (listenSet != null) ...[const SizedBox(width: 4), Padding(padding: const EdgeInsets.only(top: 1), child: listenSet)],
                         ],
                       ],
                     ),

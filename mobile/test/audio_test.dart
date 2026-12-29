@@ -331,46 +331,6 @@ void main() {
       expect(reader(tester).recital.view!.left, startsWith('تلاوة غير مزمّنة'));
     });
 
-    testWidgets('«تذكّر إعداداتي»: the button then plays at once the reader\'s last choice, and a small button beside it opens the window', (tester) async {
-      await start(tester);
-      reader(tester).open(ayah, Level.ayah);
-      await tester.pumpAndSettle();
-      expect(key('sheet-listen-set'), findsNothing);
-      await press(tester, 'sheet-listen');
-      await press(tester, 'lis-remember');
-      expect(kept(tester, 'lmem'), '1');
-      expect(key('sheet-listen-set'), findsOneWidget);
-      await press(tester, 'lis-toEnd');
-      expect(kept(tester, 'lact'), 'toEnd');
-      await press(tester, 'pl-stop');
-
-      reader(tester).open(const Place(page: 1, surah: 1, ayah: '1:4'), Level.ayah);
-      await tester.pumpAndSettle();
-      await press(tester, 'sheet-listen');
-      final r = reader(tester);
-      expect([r.listenOpen, r.place, r.playing], [false, null, true]);
-      expect(r.toastNow, isNull); // (the player says what plays)
-      expect([r.recital.asked!.from, r.recital.asked!.to], [4, 7]);
-      await press(tester, 'pl-stop');
-
-      // where the last choice cannot be had (the surah's last ayah), the window's first choice
-      reader(tester).open(const Place(page: 1, surah: 1, ayah: '1:7'), Level.ayah);
-      await tester.pumpAndSettle();
-      await press(tester, 'sheet-listen');
-      expect(reader(tester).toastNow, isNull); // (the player says what plays)
-      expect([reader(tester).recital.asked!.from, reader(tester).recital.asked!.to], [7, 7]);
-      await press(tester, 'pl-stop');
-
-      // the small button opens the window, where the switch can be put back
-      reader(tester).open(ayah, Level.ayah);
-      await tester.pumpAndSettle();
-      await press(tester, 'sheet-listen-set');
-      expect([reader(tester).listenOpen, reader(tester).playing], [true, false]);
-      await press(tester, 'lis-remember');
-      expect(kept(tester, 'lmem'), '0');
-      expect(key('sheet-listen-set'), findsNothing);
-    });
-
     testWidgets('«استمرار التلاوة» is kept as the web app keeps it', (tester) async {
       await start(tester);
       await listen(tester);
