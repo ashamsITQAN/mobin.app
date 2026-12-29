@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The notice's sign is asked for by its name only: it is kept when the build drops what nothing points to. -->
+<!-- Asked for by their names only, so kept when the build drops what nothing points to: the notice's sign, and the pictures
+     of its buttons (audio_service's own). Without a button's picture Android refuses the recitation's whole notice, and
+     nothing shows on the locked screen (found 29 Dec 2026, .github/workflows/mobile-sound.yml). -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/ic_recitation" />
+    tools:keep="@drawable/ic_recitation,@drawable/audio_service_*" />
