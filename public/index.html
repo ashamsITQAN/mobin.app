@@ -987,8 +987,6 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #ln-play{width:100%;min-height:50px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:18px;font-weight:700;border-radius:12px}#ln-play svg{width:24px;height:24px;fill:currentColor}
 @media (max-height:520px){.ln-foot{padding-block:8px}#ln-play{min-height:42px}#lisnow .ln-row{margin-top:8px}.ln-sum{min-height:0}}
 .lis-grp{display:inline-flex;gap:4px;flex:none;align-items:flex-start}.lis-grp[hidden]{display:none}
-.sh-lisset{display:inline-grid;place-items:center;width:32px;height:32px;margin-bottom:10px;padding:0;border:1.5px solid var(--accent);border-radius:8px;background:none;color:var(--accent);cursor:pointer}.sh-lisset[hidden]{display:none}
-.sh-lisset svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .trows{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}
 .trow{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 6px;border-radius:6px}
 .trow:hover{background:var(--tint-soft)}
@@ -1203,7 +1201,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
   #sheet .lv-row{padding:4px 14px 0;align-items:center}
   #sheet .levels{padding:0;flex-wrap:nowrap}
   #sheet .levels button{padding:2px 10px;font-size:12.5px}
-  #sheet .sh-listen{height:30px;margin:0;padding:0 10px;font-size:13px}#sheet .sh-lisset{width:30px;height:30px;margin:0}
+  #sheet .sh-listen{height:30px;margin:0;padding:0 10px;font-size:13px}
   #sheet .tabs{padding:0 10px;min-width:0}
   #sheet .tabs button{padding:5px 12px;font-size:13.5px}
   #sheet .subtabs{padding:6px 12px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
@@ -1593,7 +1591,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <button class="sh-close sh-help" id="sh-help" type="button" aria-label="تلميحات هذا القسم" title="تلميحات هذا القسم">؟</button>
     <button class="sh-close" id="sh-close" type="button" aria-label="إغلاق">×</button>
   </div>
-  <div class="lv-row"><div class="levels" id="levels"></div><span class="lis-grp" id="lis-grp" hidden><button class="sh-listen" id="sh-listen" type="button" title="استمع بصوت القارئ: الآية أو السورة أو الصفحة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg><span id="sh-listen-t">استماع</span></button><button class="sh-lisset" id="sh-lisset" type="button" hidden title="إعدادات الاستماع" aria-label="إعدادات الاستماع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></span></div>
+  <div class="lv-row"><div class="levels" id="levels"></div><span class="lis-grp" id="lis-grp" hidden><button class="sh-listen" id="sh-listen" type="button" title="استمع بصوت القارئ: الآية أو السورة أو الصفحة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg><span id="sh-listen-t">استماع</span></button></span></div>
   <div class="tabs" id="tabs" role="tablist"></div>
   <div class="subtabs" id="subtabs" role="tablist" hidden></div>
   <div class="sh-body" id="sh-body"></div>
@@ -3105,7 +3103,7 @@ async function paintSheet() {
   // The recitation is no longer a tab far along the row: a «استماع» button at the top opens it, for the word's ayah, the ayah,
   // the surah or the page (Ahmad). The page uses the surah's player choice in the settings.
   const pl = projects.find((p) => p.player && p.level === (level === "page" ? "surah" : level === "word" ? "ayah" : level) && !hidden.has(p.id));
-  $("#lis-grp").hidden = !pl; $("#sh-lisset").hidden = !lisMem();
+  $("#lis-grp").hidden = !pl;
   if (touch === "ayah" && level === "ayah") {   // word projects appear here, one row per word of the ayah
     const words = projects.filter((p) => p.level === "word" && !p.notes && !p.act && !p.tj && !hidden.has(p.id));
     list = [...list, ...words];
@@ -4774,9 +4772,7 @@ R("submit").addEventListener("click", async () => {
 R("close").addEventListener("click", () => show(reportBox, false));
 $("#sh-report").addEventListener("click", openReport);
 // «استماع» opens a window of its own above the ayah window: the reciter and the rest of the settings, then what to hear
-// (Ahmad, 17 Dec 2026). With «تذكّر إعداداتي» on, the button plays at once with the saved settings and the last choice
-// (the ayah, from here to the end, the surah...), and the small button beside it opens the window to change them.
-function lisMem() { return store.get("lmem", "0") === "1"; }
+// (Ahmad, 17 Dec 2026). «تذكّر إعداداتي», which made the button play at once, was taken away: it confused (29 Dec 2026).
 const lisLevel = () => (level === "word" ? "ayah" : level);
 async function paintLis() {
   const token = (paintLis.token = {});
@@ -4784,25 +4780,11 @@ async function paintLis() {
   const el = await recitationCard({ level: lisLevel() });
   if (paintLis.token !== token || !$("#lisbox").classList.contains("open")) return;
   el.classList.add("solo");
-  const mx = document.createElement("label"), mcb = document.createElement("input"), mtx = document.createElement("span"), mb = document.createElement("b"), ms = document.createElement("small");
-  mx.className = "pl-cont"; mtx.className = "tx"; mcb.type = "checkbox"; mcb.className = "sw"; mcb.checked = lisMem();
-  mb.textContent = "تذكّر إعداداتي"; ms.textContent = "عند الضغط على «استماع» بعد ذلك يبدأ مباشرة بهذا القارئ والسرعة والتكرار وآخر ما اخترته هنا. ولتغييرها اضغط الزر الصغير بجوار «استماع»."; mtx.append(mb, ms);
-  mcb.addEventListener("change", () => { store.set("lmem", mcb.checked ? "1" : "0"); $("#sh-lisset").hidden = !mcb.checked; });
-  mx.append(mtx, swWord(), mcb);
-  $("#lis-body").replaceChildren(el, mx); $("#lis-body").scrollTop = 0;
+  $("#lis-body").replaceChildren(el); $("#lis-body").scrollTop = 0;
 }
 function swWord() { const st = document.createElement("span"); st.className = "tile-st"; st.setAttribute("aria-hidden", "true"); return st; }   // «مفعّل ✓ / موقوف» beside a switch
 function openLis() { show($("#lisbox"), true); paintLis(); }
-async function lisGo() {
-  if (!lisMem()) return openLis();
-  const el = await recitationCard({ level: lisLevel() }), want = store.get("lact", "");
-  const ok = [...el.querySelectorAll(".pl-entry button")].filter((b) => !b.disabled && b.dataset.kind);
-  const b = ok.find((x) => x.dataset.kind === want) || ok.find((x) => x.classList.contains("main"));
-  if (!b) return openLis();   // nothing can play here with these settings (an untimed reciter): the window says why
-  b.click();
-}
-$("#sh-listen").addEventListener("click", lisGo);
-$("#sh-lisset").addEventListener("click", openLis);
+$("#sh-listen").addEventListener("click", openLis);
 $("#lis-close").addEventListener("click", () => show($("#lisbox"), false));
 
 /* «استماع» in the top bar (Ahmad, 28 Dec 2026: «زر في الشريط العلوي للاستماع للتلاوة لمن أراد أن يستمع مباشرة، تفتح له نافذة
