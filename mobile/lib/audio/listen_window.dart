@@ -110,7 +110,6 @@ class ListenWindow extends StatefulWidget {
     required this.onHifz,
     required this.onReciters,
     required this.onChoices,
-    required this.onRemember,
     required this.onClose,
   });
   final Place place;
@@ -123,9 +122,6 @@ class ListenWindow extends StatefulWidget {
   final ValueChanged<ListenEntry> onPlay, onHifz;
   final OpenReciters onReciters;
   final OpenChoices onChoices;
-
-  /// «تذكّر إعداداتي» was switched.
-  final VoidCallback onRemember;
   final VoidCallback onClose;
 
   @override
@@ -420,18 +416,7 @@ class ListenWindowState extends State<ListenWindow> {
                           child: ExactText(Recitations.untimed, style: ui.copyWith(fontSize: 13, color: c.gharib), lineHeight: 19, onPoint: true),
                         ),
                     ],
-                    const SizedBox(height: 4 + 10 + 18),
-                    _card(
-                      'lis-remember',
-                      'تذكّر إعداداتي',
-                      'عند الضغط على «استماع» بعد ذلك يبدأ مباشرة بهذا القارئ والسرعة والتكرار وآخر ما اخترته هنا. ولتغييرها اضغط الزر الصغير بجوار «استماع».',
-                      _store.get('lmem', '0') == '1',
-                      (on) {
-                        _store.set('lmem', on ? '1' : '0');
-                        widget.onRemember();
-                      },
-                    ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4 + 6),
                   ],
                 ),
               ),
