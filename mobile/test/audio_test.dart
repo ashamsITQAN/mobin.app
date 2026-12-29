@@ -13,6 +13,7 @@ import 'package:mobin/audio/tikrar.dart';
 import 'package:mobin/data/store.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
 import 'package:mobin/sheet/place_sheet.dart';
+import 'package:mobin/space/space_window.dart';
 import 'package:mobin/ui/colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -399,6 +400,22 @@ void main() {
       final c = tester.state<HifzWindowState>(find.byType(HifzWindow)).settings;
       expect([c.surah, c.from, c.to], [1, 2, 6]);
     });
+  });
+
+  testWidgets('«أكمل من حيث توقفت»: under the place listened to last stands the one before it, and a press goes on from there', (tester) async {
+    clock = FakeClock();
+    out = FakeOut(clock);
+    final more = {'iqra-hifz': '{"reciter":"11"}', 'iqra-activity': '{"s":{},"lk":{"last":0,"start":0,"end":6,"prev":[3],"done":[[0,2]],"n":0,"t":1}}'};
+    await pumpApp(tester, audio: out, clock: () => clock.ms, more: more, ayat: wholeAyat());
+    reader(tester).openSpace(SpaceTab.home);
+    await settle(tester);
+    expect(key('resume-listen'), findsOneWidget);
+    expect(find.descendant(of: key('resume-listen-3'), matching: find.text('أكمل السماع السابق')), findsOneWidget);
+    expect(find.descendant(of: key('resume-listen-3'), matching: find.textContaining('سورة الفاتحة · الآية ٤')), findsOneWidget);
+    await press(tester, 'resume-listen-3');
+    expect([reader(tester).recital.asked?.surah, reader(tester).recital.asked?.from, reader(tester).recital.asked?.to], [1, 4, 7]);
+    reader(tester).recital.stop();
+    await tester.pumpAndSettle();
   });
 
   group('while a recitation goes', () {

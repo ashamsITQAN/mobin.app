@@ -316,8 +316,7 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
     final goes = <Widget>[];
     if (rows != null) {
       for (final (kind, icon, name) in _resumes) {
-        final g = _resumeAt(kind, rows, sessions);
-        if (g >= 0 && g < rows.rows.length) goes.add(_resume(kind, icon, resumeMark(widget.mine, kind) == null ? name : resumeMarkNames[kind]!.$2, rows.rows[g], g));
+        goes.addAll(_resumeAll(kind, icon, name, rows, sessions));
       }
     }
     final sorted = sortedNotes(notes);
@@ -364,7 +363,6 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
 
   /// Where a way through the Quran carries on (the web app's resumeG): a kind with a plan from the start of its wird
   /// (the recorded khatma too, when it has one); else the ayah after the last one reached; -1 for none.
-  @override
   int _resumeAt(String kind, Ayat rows, List<Map<String, dynamic>> sessions) {
     final n = rows.rows.length;
     int after(Object? k) => k is Map && k['last'] is num && (k['last'] as num) >= 0 ? ((k['last'] as num).toInt() + 1) % n : -1;
@@ -382,6 +380,35 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
     return after(kind == 'listen' ? widget.mine.listening : widget.mine.activity['kh']);
   }
 
+  /// The buttons of a kind: the place it stopped at, then the places before it (the web app's resumeBtns; see [moveOn]).
+  @override
+  List<Widget> _resumeAll(String kind, MobinIcon icon, String name, Ayat rows, List<Map<String, dynamic>> sessions) {
+    final g = _resumeAt(kind, rows, sessions), n = rows.rows.length, mark = resumeMark(widget.mine, kind);
+    if (g < 0 || g >= n) return const [];
+    final before = mark != null
+        ? [if (mark['prev'] case {'key': final String k}) rows.indexOf(k)]
+        : switch (kind) {
+            'listen' => placesBefore(widget.mine.listening),
+            'hifz' => recitedBefore(sessions, 'h', widget.meta.surahEndOf),
+            'voice' when widget.mine.planOf('voice') == null => recitedBefore(sessions, 'r', widget.meta.surahEndOf),
+            _ => const <int>[],
+          };
+    return [
+      _resume(kind, icon, mark == null ? name : resumeMarkNames[kind]!.$2, rows.rows[g], g),
+      for (final x in before)
+        if (x != g && x >= 0 && x < n) _resume(kind, icon, _resumesBefore[kind]!, rows.rows[x], x, before: true),
+    ];
+  }
+
+  static const _resumesBefore = {
+    'read': 'أكمل التلاوة السابقة',
+    'voice': 'أكمل الموضع الصوتي السابق',
+    'listen': 'أكمل السماع السابق',
+    'hifz': 'أكمل التسميع السابق',
+    'rev': 'أكمل المراجعة السابقة',
+    'mem': 'أكمل الحفظ السابق',
+  };
+
   /// The ways to carry on, in the web app's order (RESUME).
   static const _resumes = [
     ('read', _book, 'أكمل ورد التلاوة'),
@@ -393,15 +420,14 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
   ];
 
   /// A way to carry on (the web app's .resume): a round sign, what it carries on and from where, and an arrow.
-  @override
-  Widget _resume(String kind, MobinIcon icon, String name, AyahRow row, int g) => Padding(
+  Widget _resume(String kind, MobinIcon icon, String name, AyahRow row, int g, {bool before = false}) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
     child: Semantics(
       button: true,
       label: '$name، ${widget.meta.surahName(row.surah)} الآية ${ar(row.ayah)}',
       excludeSemantics: true,
       child: GestureDetector(
-        key: ValueKey('resume-$kind'),
+        key: ValueKey(before ? 'resume-$kind-$g' : 'resume-$kind'),
         behavior: HitTestBehavior.opaque,
         onTap: () => widget.onResume?.call(kind, g),
         child: Container(

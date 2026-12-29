@@ -1449,7 +1449,15 @@ class Recital extends ChangeNotifier {
       if (n == s.c.surah) first = total;
       total += meta.surahs[n]!.ayahs;
     }
-    mine.listened([for (final a in fresh) first + a - 1], total, now: DateTime.now().millisecondsSinceEpoch);
+    mine.listened(
+      [for (final a in fresh) first + a - 1],
+      total,
+      now: DateTime.now().millisecondsSinceEpoch,
+      from: first + step.a - 1,
+      to: first + step.b - 1,
+      begun: s.counted.length == fresh.length,
+      surahEnd: meta.surahEndOf,
+    );
   }
 
   /// The app is leaving the screen: what was heard so far is counted.

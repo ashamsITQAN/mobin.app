@@ -29,8 +29,7 @@ int _acDay(int ms) {
 int _spanCount(List r) => r.fold(0, (t, x) => t + ((x as List)[1] as num).toInt() - (x[0] as num).toInt() + 1);
 
 mixin _ActivityTabs on State<SpaceWindow>, _GoalsTab {
-  Widget _resume(String kind, MobinIcon icon, String name, AyahRow row, int g);
-  int _resumeAt(String kind, Ayat rows, List<Map<String, dynamic>> sessions);
+  List<Widget> _resumeAll(String kind, MobinIcon icon, String name, Ayat rows, List<Map<String, dynamic>> sessions);
 
   String _logKind = 'all', _period = 'week', _kh = 'read';
   final _showKh = {'done': true, 'part': true, 'none': false};
@@ -793,10 +792,9 @@ mixin _ActivityTabs on State<SpaceWindow>, _GoalsTab {
           ),
         ),
       ]);
-      final next = _resumeAt(_kh, rows, all);
-      if (next >= 0 && next < n) {
-        final r = SpaceWindowRes.of(_kh);
-        out.add(Padding(padding: const EdgeInsets.only(top: 12), child: _resume(_kh, r.$1, r.$2, rows.rows[next], next)));
+      final r = SpaceWindowRes.of(_kh);
+      for (final (i, go) in _resumeAll(_kh, r.$1, r.$2, rows, all).indexed) {
+        out.add(i == 0 ? Padding(padding: const EdgeInsets.only(top: 12), child: go) : go);
       }
       if (_kh == 'voice') {
         out.add(

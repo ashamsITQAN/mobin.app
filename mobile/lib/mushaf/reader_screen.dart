@@ -2505,7 +2505,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   /// on to the surah's end; else to the ayah, and the recitation begins there, hidden for «أكمل التسميع».
   Future<void> resume(String kind, int g) async {
     if (resumeMark(mine, kind) case final m?) {
+      final row = (await widget.ayat.load()).rows[g];
+      if (!mounted) return;
       close();
+      if (row.key != m['key']) return jumpTo(row.page, row.key); // (the place the mark was at before)
       return jumpTo((m['page'] as num).toInt(), m['key'] as String);
     }
     if (kind == 'rev' || kind == 'mem' || (kind == 'voice' && mine.planOf('voice') != null)) {

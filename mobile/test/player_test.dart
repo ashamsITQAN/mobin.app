@@ -990,6 +990,51 @@ void main() {
       );
     });
 
+    test('a surah begun again by mistake: the place reached before is kept, until it is gone back to or passed', () {
+      // (the same steps as were tried on the website, one after the other)
+      final mine = Mine(store);
+      List<int> go(int from, int to, List<int> heard) {
+        for (final (i, g) in heard.indexed) {
+          mine.listened([g], 6236, now: 1, from: from, to: to, begun: i == 0, surahEnd: (g) => g < 7 ? 6 : 292);
+        }
+        return placesBefore(mine.listening);
+      }
+
+      expect(go(7, 292, [7, 8, 56]), isEmpty);
+      expect(go(7, 292, [7, 8]), [57]);
+      expect(go(7, 292, [7]), [57]); // begun by mistake once more
+      expect(go(57, 292, [57, 58]), isEmpty); // gone back to
+      expect(go(7, 292, [7, 8, 60]), isEmpty); // passed
+      expect(go(261, 261, [261]), [61]);
+      expect(go(262, 262, [262]), [61]); // (one ayah heard to its end was not cut short)
+      expect(go(0, 6, [0, 6]), [61]);
+      expect(go(61, 292, [61]), isEmpty);
+    });
+
+    test('recitation: the place before is found from the sessions; an ayah mark keeps its own', () {
+      Map<String, dynamic> x(String k, int a, int b) => {
+        'k': k,
+        'r': [
+          [a, b],
+        ],
+      };
+      final all = [x('h', 7, 8), x('r', 300, 301), x('h', 7, 9), x('h', 7, 56)];
+      expect(recitedBefore(all, 'h', (g) => g < 7 ? 6 : 292), [57]);
+      expect(recitedBefore(all, 'r', (g) => 292), isEmpty);
+      final mine = Mine(store);
+      Object? mark(String key, int page) {
+        mine.setMark('read', key: key, page: page);
+        return mine.marks['read']!['prev'];
+      }
+
+      const at = {'key': '2:150', 'page': 23};
+      expect([mark('2:142', 22), mark('2:150', 23)], [null, null]);
+      expect([mark('1:1', 1), mark('2:2', 2)], [at, at]);
+      expect(mark('2:150', 23), null);
+      expect(mark('78:1', 582), at);
+      expect(mark('2:151', 23), null);
+    });
+
     test('the stretches join, and the whole mushaf heard is one khatma more', () {
       final mine = Mine(store);
       mine.listened([3, 4], 10, now: 5);
