@@ -947,7 +947,7 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .gb span{flex:1 1 0;min-width:0;line-height:1.5}.gb small{display:block;font-size:12px;color:var(--muted)}.gb em{flex:none;font-style:normal;font-size:12px;font-weight:600;display:none}.gb:has(input:checked) em{display:inline}
 .proj h4.gh-bk{margin:0 0 2px;font-size:14.5px;font-weight:600;color:var(--ink)}.proj * + h4.gh-bk{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}#rp-proj select{max-width:100%}
 #settings .opt.cc > .zoomer{flex:0 1 220px;max-width:none;min-width:0}
-#settings .opt.cc > select{max-width:48%}
+#settings .opt.cc > select{max-width:48%}#settings #favrec-row > h3,#settings #favrec-row > .rp-btn,#settings #favrec-row > .note{flex:1 1 100%;margin:0 0 4px}#settings #favrec-row > .rp-btn{order:3}
 #settings .opt.cc:has(> #set-author) > h3{flex:1 1 100%}   /* the name: its title on a line of its own, the field under it at full width (a phone broke the title word by word over the field, Ahmad 18 Dec 2026) */
 #settings .opt.cc > #set-author{flex:1 1 100% !important;width:100%;box-sizing:border-box;margin:0 0 4px}
 #settings .sh-body > .opt.cc{flex-shrink:0}   /* a card never shrinks below its content in the scrolling column: its min-height (52) let the name's card shrink, and the name's field stood out under it */
@@ -1489,6 +1489,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
   </div>
   <div class="sh-body" id="set-recite" hidden>
     <p class="note" style="margin:0 0 6px">زر «تسميع» في الشريط العلوي يشغّل اللاقط ويتابع قراءتك في المصحف.</p>
+    <div class="opt" id="favrec-row"><h3><label for="set-favrec">القارئ المفضل</label></h3><select id="set-favrec"></select><p class="note" id="favrec-note" role="status" hidden></p></div>
     <div class="opt"><h3><label for="set-tshide">إخفاء الكلمات حتى تُقرأ</label></h3><input id="set-tshide" type="checkbox" class="sw"></div>
     <div class="opt"><h3><label for="set-tsmark">إخفاء أرقام الآيات أيضًا</label></h3><input id="set-tsmark" type="checkbox" class="sw"></div>
     <div class="opt"><h3><label for="set-tsstrict">التسميع الصارم</label></h3><input id="set-tsstrict" type="checkbox" class="sw"></div>
@@ -4007,6 +4008,20 @@ const HZ_KINDS = { plain: "١، ٢، ٣", cumulative: "١، ٢، ٣، ثم ١–
 const hzKind = (v) => (HZ_KINDS[v] ? v : { none: "plain", prev: "linked", cum: "linked" }[v] || "linked");   // the names saved before Tikrar 2
 hz.link = hzKind(hz.link);
 const saveHz = () => store.set("hifz", JSON.stringify(hz));
+// «القارئ المفضل» (Ahmad, 30 Dec 2026): chosen in the settings, every opening of the app begins with him, wherever a reciter is
+// heard; another one chosen on the way stays till the app is closed. None chosen: the last reciter used, as before.
+let favRec = store.get("favrec", ""); if (favRec) hz.reciter = favRec;
+const FAV_NONE = { id: "", name: "آخر قارئ استمعت إليه" };
+async function paintFavRec() {
+  const sel = $("#set-favrec"), out = $("#favrec-note"); let list = [];
+  try { list = await loadReciters(); out.hidden = true; } catch (e) { out.hidden = false; out.textContent = "تعذّر جلب قائمة القرّاء. تحقق من الاتصال ثم أعد فتح الإعدادات."; }
+  const all = [FAV_NONE, ...list]; if (sel._rpList && sel._rpList.length === all.length && sel.value === favRec) return;
+  sel.replaceChildren(...all.map((r) => new Option(r.id ? recLabel(r) : r.name, r.id))); sel.value = list.some((r) => r.id === favRec) ? favRec : ""; recPicker(sel, all);
+}
+$("#set-favrec").addEventListener("change", (e) => {
+  favRec = e.target.value; store.set("favrec", favRec); if (!favRec) return;
+  hz.reciter = favRec; saveHz(); if (F("reciter").querySelector(`option[value="${favRec}"]`)) F("reciter").value = favRec;
+});
 const hifzBox = $("#hifz"), playerBar = $("#player"), audio = new Audio();
 audio.preload = "auto";
 // Fanar is told that it is Mobin asking (Ahmad, 28 Dec 2026), so that its publishers see their content used here: each
@@ -6337,7 +6352,7 @@ async function rvFill() {
   if (d !== shareDoc) return;
   if (!probe && !new URLSearchParams(location.search).has("rv")) { $("#shr-rv-row").hidden = false; $("#shr-rv-pick").hidden = true; $("#shr-rv-note").hidden = false; return; }
   $("#shr-rv-pick").hidden = false;
-  const sel = $("#shr-rv-reciter"), keep = sel.value || store.get("rvreciter", "");
+  const sel = $("#shr-rv-reciter"), keep = sel.value || store.get("rvreciter", "") || favRec;
   sel.replaceChildren(...list.map((x) => { const o = document.createElement("option"); o.value = x.id; o.textContent = recLabel(x); return o; }));
   if (list.some((x) => x.id === keep)) sel.value = keep;
   recPicker(sel, list, sel.closest("label"));
@@ -7484,7 +7499,7 @@ const SET_TOURS = {
   bar: [["#tb-view", "شكل الشريط العلوي كما سيظهر لك، يتغيّر مع كل تعديل."], ["#tb-on", "اسحب الزر من النقاط الست، أو حرّكه بالسهمين، لتغيّر ترتيبه. وأوقف مفتاحه لتخفيه."], ["#tb-off", "ما أخفيته يبقى هنا: تفتحه بزر «افتح»، أو تعيده إلى الشريط بمفتاحه."]],
   mushaf: [[".opt:has(#seg-view)", "طريقة عرض المصحف: مطابق للمطبوع صفحةً صفحة، أو نص تكبّره وتصغّره، أو آية وتحتها ما تختاره من التفاسير."], [".opt:has(#seg-touch)", "ما يفتحه اللمس في الصفحة: الآية كلها، أو الكلمة وحدها."], [".opt:has(#set-awake)", "إبقاء الشاشة مضاءة ما دام المصحف أمامك."], ["#tour-app", "تعيد من هنا عرض تلميحات التطبيق كلها، أو تلميحات التسميع."], [".opt:has(#seg-dock)", "«صفحة وصفحة»: حين تظهر صفحتان على الحاسب أو الجهاز اللوحي، يظهر محتوى الآية مكان الصفحة المقابلة، وتبقى الصفحة التي تقرأ فيها ظاهرة. واختر «نافذة منبثقة» لتعود النافذة فوق الصفحتين.", 2], ["#wtapon-row", "اللمسة السريعة على الكلمة: شغّلها لتُظهر نافذة صغيرة بمحتوى الكلمة، واختر تحتها ما يظهر فيها: المعنى أو الإعراب أو الصرف أو أكثر من واحد. والضغط المطوّل يفتح نافذة الكلمة كاملة.", 4], ["#book-row", "شكل الكتاب: تغمق الصفحة نحو الكعب كالكتاب المفتوح. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان، وتقلّب الورقة بإصبعك أو بالأسهم فتدور حول الكعب كورقة حقيقية.", 3], ["#set-mushaf .opt-i", "كل إعداد يظهر باسمه ومفتاحه فقط. اضغط «i» بجانب الاسم لتقرأ شرحه، والمفتاح الذي يُشغَّل ويُطفأ مربّع يكتب لك «مفعّل» أو «موقوف»، اضغطه في أي موضع منه.", 5]],
   look: [[".opt:has(#seg-theme)", "المظهر: نهاري أو ليلي، أو تلقائي بحسب جهازك."], ["#wmark-card", "التمييز في صفحة المصحف: الغريب أو المتشابهات أو القراءات أو التجويد. يعمل واحد في كل مرة، وإذا أوقفته بقيت الصفحة بلا تلوين."], [".opt:has(#set-topics)", "التفصيل الموضوعي: يظلّل الآيات التي تتناول موضوعًا واحدًا. يلغي تمييز الكلمات ما دام ظاهرًا."], [".opt:has(#set-nhl)", "تمييز ما كتبت عليه تعليقًا في صفحة المصحف."], [".opt:has(#set-waqf)", "مرشد: مرشد الوقف والابتداء من وقوف المصحف المعلّم للشيخ الحصري. يظلّل جمل الآية بلونين بالتناوب بين مواضع وقفه، والغامق موضع إعادة: تقف على آخره، ثم تعود إلى أوله وتكمل حتى ينتهي اللون. وهو لمن يقرأ بعينه، فيختفي ما دامت تلاوة تُسمَع.", 2], [".opt:has(#set-topics)", "التفصيل الموضوعي ومرشد الوقف والابتداء يعملان معًا: إذا شغّلتهما صار كل موضوع خطًّا ملوّنًا تحت كلماته، ويبقى تظليل المرشد ظاهرًا.", 3]],
-  recite: [[".opt:has(#set-tshide)", "إخفاء الكلمات في التسميع حتى تقرأها، لتختبر حفظك."], [".opt:has(#set-tshint)", "إذا توقفت أو أخطأت يظهر لك أول الكلمة التالية لحظة ثم يختفي."], [".opt:has(#set-tsfb)", "بعد كل آية يبيّن المواضع التي تحتاج مراجعة."], [".opt:has(#set-tsrec)", "يحفظ تسجيلًا لجلساتك على جهازك تسمعه لاحقًا. هذا التسجيل يبقى عندك (وفي Drive إن اخترت ذلك)، ولا علاقة له بالتصدّق بالتلاوة.", 2], ["#ql-share", "التصدّق بتلاوتك: بعد أن تنهي قراءة قد تسألك مكتبة Quran Lab، ثلاث مرات على الأكثر، هل تهب تسجيل تلاوتك لتحسين نماذج التسميع المفتوحة. هي وقفٌ لا يُباع، ولا يُرسل شيء قبل موافقتك، والقرار لك وحدك، ولك أن تقول «ليس الآن». ومن هنا تغيّر اختيارك متى شئت، وترى ما شاركته، وتحذفه.", 2], [".opt:has(#set-tsstrict)", "التسميع الصارم: لا تتقدّم المتابعة ولا تظهر كلمة حتى تقرأها؛ إن تجاوزت كلمة ولو واحدة بقي موضعك عندها ونبّهك لترجع إليها.", 3]],
+  recite: [["#favrec-row", "اختر القارئ الذي يبدأ به التطبيق في الاستماع والحفظ كلما فتحته."], [".opt:has(#set-tshide)", "إخفاء الكلمات في التسميع حتى تقرأها، لتختبر حفظك."], [".opt:has(#set-tshint)", "إذا توقفت أو أخطأت يظهر لك أول الكلمة التالية لحظة ثم يختفي."], [".opt:has(#set-tsfb)", "بعد كل آية يبيّن المواضع التي تحتاج مراجعة."], [".opt:has(#set-tsrec)", "يحفظ تسجيلًا لجلساتك على جهازك تسمعه لاحقًا. هذا التسجيل يبقى عندك (وفي Drive إن اخترت ذلك)، ولا علاقة له بالتصدّق بالتلاوة.", 2], ["#ql-share", "التصدّق بتلاوتك: بعد أن تنهي قراءة قد تسألك مكتبة Quran Lab، ثلاث مرات على الأكثر، هل تهب تسجيل تلاوتك لتحسين نماذج التسميع المفتوحة. هي وقفٌ لا يُباع، ولا يُرسل شيء قبل موافقتك، والقرار لك وحدك، ولك أن تقول «ليس الآن». ومن هنا تغيّر اختيارك متى شئت، وترى ما شاركته، وتحذفه.", 2], [".opt:has(#set-tsstrict)", "التسميع الصارم: لا تتقدّم المتابعة ولا تظهر كلمة حتى تقرأها؛ إن تجاوزت كلمة ولو واحدة بقي موضعك عندها ونبّهك لترجع إليها.", 3]],
   content: [["#set-sub", "اختر نوع المحتوى: المختصر، أو ما يظهر عند لمس الكلمة أو الآية أو رقم الصفحة أو ترويسة السورة، أو «دون اتصال» لتنزيل المحتوى."], ["#set-projects", "فعّل أو أوقف كل مشروع؛ ما توقفه لا يظهر في النافذة."]],
   mine: [["#set-author", "اسمك الذي يظهر توقيعًا على تعليقاتك حين تشاركها."], ["#dr-link", "اربط حسابك في Google Drive لتُحفظ علاماتك وتعليقاتك ونشاطك، وتتزامن بين أجهزتك."], ["#mine-save", "أو احفظ نسخة احتياطية في ملف على جهازك، واسترجعها متى شئت."]],
 };
@@ -7926,6 +7941,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    An item ending in 0 (a mended fault, a change of design) is told in the settings' list alone: the window at the opening is
    for new features only (Ahmad, 30 Dec 2026). */
 const NEWS = [
+  { n: 70, d: "٣٠ ديسمبر ٢٠٢٦", items: [
+    ["القارئ المفضل", "اختر قارئك المفضل من الإعدادات ← «التسميع والتلاوة»، فيبدأ به التطبيق كلما فتحته: في الاستماع والحفظ والتلقين بالصوت."],
+  ] },
   { n: 69, d: "٣٠ ديسمبر ٢٠٢٦", items: [
     ["الشريط أسفل الشاشة إن شئت", "على الجوال يمكنك أن تنقل شريط الأدوات إلى أسفل الشاشة، قريبًا من إصبعك: من الإعدادات ← «المظهر والتلوين» ← «إعدادات الشريط العلوي» ← «مكان الشريط». وعندها ينعكس السحب: اسحب الصفحة إلى أسفل لملء الشاشة، وإلى أعلى ليعود الشريط."],
     ["زخرفة رأس الآية", "صارت ترويسة السورة ورقم الصفحة داخل زخرفة رأس الآية نفسها، في الصفحة وفي صورة المشاركة وملف PDF.", 0],
@@ -9047,6 +9065,7 @@ $("#set-sub").addEventListener("click", (e) => { const b = e.target.closest("but
    tile, two to a row: a press anywhere on it turns it on or off, and it says «مفعّل» or «موقوف». Done once on the page as it is
    written; what the code writes into the explanations later (by their ids) is found where they now are. */
 const SET_INFO = {
+  "favrec-row": "يبدأ به التطبيق كلما فتحته: في الاستماع والحفظ وتلقين «فاتح» بالصوت. وإن اخترت قارئًا آخر أثناء الاستماع بقي معك حتى تغلق التطبيق، ثم يعود المفضل. وإن لم تختر مفضلًا بدأ بآخر قارئ استمعت إليه.",
   "set-author": "يظهر اسمك توقيعًا تحت التعليقات التي تنشرها أو تشاركها. اتركه فارغًا إن لم ترد ذلك.",
   "zoom-row": "حجم الخط في عرض «تكبير وتصغير النص». الأسطر تتوزّع على عرض الشاشة.",
   "mode-row": "«تلقائي»: صفحتان متقابلتان إذا اتسعت الشاشة، وصفحة واحدة على الجوال. أو اختر صفحة أو صفحتين دائمًا. والجوال إذا أُدير أفقيًا مع «صفحتان» يعرض الصفحتين وشكل الكتاب كما في الجهاز اللوحي. والجهاز اللوحي يعرض الصفحتين إذا أُدير أفقيًا، وإذا أُمسك طوليًا عرض صفحة واحدة تملأ الشاشة.",
@@ -9197,6 +9216,7 @@ function paintSettings() {
   { const ok = "wakeLock" in navigator || IOS_WAKE; $("#set-awake").checked = awake && ok; $("#set-awake").disabled = !ok; $("#awake-note").textContent = ok ? "لا تنطفئ الشاشة ما دام التطبيق ظاهرًا أمامك. قد يزيد استهلاك البطارية." : "متصفحك لا يدعم هذه الخاصية."; }
   $("#set-waqf").checked = showWaqf; $("#opt-waqf").hidden = WAQF_HIDDEN && !WQ_PREVIEW; $("#set-topics").checked = showTopics; $("#set-ayat").checked = showAyat; paintWmark();
   $("#opt-tjscheme").hidden = wmark !== "tj"; $("#opt-tjrules").hidden = wmark !== "tj" || !!tjScheme; if (wmark === "tj") { tjPaintScheme(); if (!tjScheme) tjPaintTree(); }
+  if (setSec === "recite") paintFavRec();
   const tabOf = setSec === "bar" ? "look" : setSec;
   document.querySelectorAll("#set-tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === tabOf));
   { const t = $("#set-tabs"), b = t.querySelector(`button[data-v="${tabOf}"]`); if (b && t.scrollWidth > t.clientWidth) { const tr = t.getBoundingClientRect(), br = b.getBoundingClientRect(); if (br.left < tr.left || br.right > tr.right) t.scrollLeft += br.left < tr.left ? br.left - tr.left - 12 : br.right - tr.right + 12; } }   // on a phone the tab bar scrolls: keep the chosen tab in view
