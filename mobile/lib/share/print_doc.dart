@@ -37,7 +37,7 @@ html,body{margin:0;padding:0;background:#fff}
 #printdoc .src{font:500 11.5pt "IBM Plex Sans Arabic","Amiri",sans-serif;color:#0f6e56;margin:0 0 10pt}
 #printdoc .q{break-inside:avoid;border:1pt solid #d9ddd6;border-inline-start:3pt solid #a67c2e;border-radius:8pt;background:#faf9f3;padding:9pt 12pt 3pt;margin:0 0 9pt;text-align:center}
 #printdoc .q svg{display:block;margin:0 auto 6pt;height:auto}
-#printdoc .mushaf{text-align:center}#printdoc .mushaf svg{display:block;margin:0 auto 1.5pt;height:auto}#printdoc .mushaf .hdr{border:1.5pt solid #a67c2e;border-radius:8pt;background:#f7f1e1;padding:5pt 0;margin:0 0 8pt}#printdoc .mushaf .hdr svg{margin:0 auto}#printdoc .mushaf .cap{color:#6b7773;font-size:10pt;margin:0 0 8pt}
+#printdoc .mushaf{text-align:center}#printdoc .mushaf svg{display:block;margin:0 auto 1.5pt;height:auto}#printdoc .mushaf .hdr{margin:0 0 8pt}#printdoc .mushaf .hdr svg{margin:0 auto}#printdoc .mushaf .cap{color:#6b7773;font-size:10pt;margin:0 0 8pt}
 #printdoc .q.oneline{display:flex;flex-direction:row;justify-content:center;gap:1.6%}#printdoc .q.oneline svg{margin:0 0 6pt}
 #printdoc p{margin:0 0 4pt;text-align:justify;orphans:2;widows:2}
 #printdoc p.ltr{direction:ltr;text-align:left}
@@ -135,7 +135,15 @@ Future<String> printHtml(ShareDoc d, CardArt art, {required int Function(String 
     cell.write('<div class="mushaf">');
     for (final (kind, x) in got.strips) {
       final svg = _svgOf(x, x.w / (_inner - 80) * 100, plain, _tjInk(art));
-      cell.write(kind == 'hdr' ? '<div class="hdr">$svg</div>' : svg);
+      if (kind == 'hdr') {
+        // the name inside the ornament's frame, one drawing 1000 wide
+        final w = x.w / (_inner - 80) * 1000, h = w * x.h / x.w, all = Rect.fromLTWH(0, 0, 1000, h + 44);
+        final name = svg.replaceFirst(RegExp(r' width="[^"]*"'), ' x="${_n((1000 - w) / 2)}" y="22" width="${_n(w)}" height="${_n(h)}"');
+        cell.write('<div class="hdr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 ${_n(all.height)}" width="100%">');
+        cell.write('<path fill="#f7f1e1" d="${ornamentSvg(all, silhouette: true)}"/><path fill="#a67c2e" d="${ornamentSvg(all)}"/>$name</svg></div>');
+      } else {
+        cell.write(svg);
+      }
     }
     cell.write('</div>');
   }

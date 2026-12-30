@@ -16,6 +16,7 @@ import '../sheet/ayah_block.dart';
 import '../sheet/content_card.dart';
 import '../sheet/rich_text.dart';
 import '../sheet/word_rows.dart' show WordRow, QirText;
+import '../ui/ornament.dart';
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
 import '../ui/on_point.dart';
@@ -298,18 +299,19 @@ class _SurahButton extends StatelessWidget {
         child: GestureDetector(
           key: const ValueKey('tv-surah'),
           onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 4),
-            decoration: BoxDecoration(
-              color: c.banner,
-              border: Border.all(color: c.mark),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: OnPoint(
-              child: ExactText(
-                name,
-                style: TextStyle(fontFamily: 'Amiri', fontSize: 20, color: c.ink),
-                lineHeight: 35,
+          child: CustomPaint(
+            painter: OrnamentPainter(c.mark, c.banner),
+            child: SizedBox(
+              width: 260,
+              height: 42,
+              child: Center(
+                child: OnPoint(
+                  child: ExactText(
+                    name,
+                    style: TextStyle(fontFamily: 'Amiri', fontSize: 20, color: c.ink),
+                    lineHeight: 35,
+                  ),
+                ),
               ),
             ),
           ),

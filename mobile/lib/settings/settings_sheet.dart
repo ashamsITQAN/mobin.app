@@ -38,6 +38,8 @@ import '../sync/files.dart';
 import '../sync/quran_id.dart';
 import 'bar_tab.dart';
 import 'contact_form.dart';
+import '../mushaf/page_source.dart';
+import '../ui/ornament.dart';
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
 import '../ui/news_window.dart';
@@ -98,6 +100,7 @@ class SettingsSheet extends StatefulWidget {
     this.onRestored,
     this.web,
     this.page = 1,
+    this.pages,
     this.openLink,
     this.version,
     this.onAbout,
@@ -124,6 +127,9 @@ class SettingsSheet extends StatefulWidget {
   /// «تواصل معنا»: the way to the project's server (none: the section waits), the page open (said with a fault), and
   /// what opens a page of the site in the browser.
   final http.Client? web;
+
+  /// The mushaf's pages, for the small picture of «مفتاح الصفحة التالية».
+  final PageSource? pages;
   final int page;
   final void Function(Uri)? openLink;
 
@@ -416,9 +422,41 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
     ),
   );
 
+  /// «مفتاح الصفحة التالية» as it looks: the foot of the page that is open, its number and the word the next one begins with.
+  Widget _nextPicture() {
+    final last = widget.meta.pages.length, n = widget.page >= last ? last - 1 : widget.page, source = widget.pages;
+    return Container(
+      key: const ValueKey('nextw-picture'),
+      width: 132,
+      height: 42,
+      decoration: BoxDecoration(
+        color: c.paper,
+        border: Border(top: BorderSide(color: c.mark, width: 2)),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            left: 60,
+            top: 9,
+            child: NumberFrame(number: n, size: const Size(46, 21), letters: 12, ink: c.ink, line: c.mark),
+          ),
+          if (source != null)
+            Positioned(
+              left: 8,
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: NextWord(source: source, number: n, last: last, colors: c, scale: .66, room: const Size(42, 28)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   /// A setting turned on or off: a press anywhere on its row turns it, and the row says which it is in a word.
   @override
-  Widget _tile(String id, String name, {required bool on, required ValueChanged<bool> onTurn, required List<String> info, bool first = false}) => Semantics(
+  Widget _tile(String id, String name, {required bool on, required ValueChanged<bool> onTurn, required List<String> info, bool first = false, Widget? picture}) => Semantics(
     container: true,
     toggled: on,
     label: name,
@@ -429,7 +467,19 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
       parts: [
         Row(
           children: [
-            Expanded(child: _name(id, name)),
+            Expanded(
+              child: picture == null
+                  ? _name(id, name)
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _name(id, name),
+                        const SizedBox(height: 6),
+                        ExcludeSemantics(child: picture),
+                        const SizedBox(height: 4),
+                      ],
+                    ),
+            ),
             const SizedBox(width: 10),
             ExcludeSemantics(
               child: SizedBox(
@@ -775,6 +825,15 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
             info: const ['«طيّ الورقة»: تنطوي الورقة تحت إصبعك وتظهر الصفحة التالية على ظهرها، كتقليب ورقة حقيقية. «انزلاق»: تتحرك الصفحات جانبًا دون طيّ.'],
           ),
       ],
+      if (view != 'tafsir')
+        _tile(
+          'nextw',
+          'مفتاح الصفحة التالية',
+          on: _on('nextw', false),
+          onTurn: (v) => _change(() => _set('nextw', v)),
+          info: const ['أول كلمة من الصفحة التالية، كما هي في المصحف، تظهر في الزاوية اليسرى أسفل الصفحة، لتصل آخر الصفحة بما بعدها قبل أن تقلّبها.'],
+          picture: _nextPicture(),
+        ),
       _pick(
         'dock',
         'محتوى الآية حين تظهر صفحتان',

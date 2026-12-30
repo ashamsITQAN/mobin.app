@@ -9,6 +9,7 @@ import '../data/topics.dart';
 import '../data/waqf.dart';
 import '../recite/tasmee.dart' show ReciteLit;
 import '../ui/colors.dart';
+import '../ui/ornament.dart';
 import 'page_data.dart';
 import 'page_hits.dart';
 import 'page_layout.dart';
@@ -357,18 +358,13 @@ class PagePainter extends CustomPainter {
           final u = double.tryParse(n['data-scale'] ?? '') ?? 1, sid = int.tryParse(n['data-sid'] ?? '');
           // (set again, as wide as the writing where it now lies)
           final c = layout.content, l = c == null ? content.left : (c.left - (set?.dx ?? 0)) / (set?.k ?? 1), r0 = c == null ? content.right : (c.right - (set?.dx ?? 0)) / (set?.k ?? 1);
-          final r = RRect.fromRectAndRadius(Rect.fromLTRB(l, n.box!.top - 3.2 * u, r0, n.box!.bottom + 3.2 * u), Radius.circular(2.5 * u));
+          final r = Rect.fromLTRB(l, n.box!.top - 3.2 * u, r0, n.box!.bottom + 3.2 * u);
           final open = sid != null && sid == lit.surah, pressed = sid != null && sid == lit.pressedSurah;
           // (a surah the reader wrote a note on: its banner in the note's colour)
           final noted = sid == null ? null : ground.noted['surah:$sid'];
-          canvas.drawRRect(r, Paint()..color = noted?.withValues(alpha: .42) ?? (open ? colors.tintStrong : (pressed ? colors.tint : colors.banner)));
-          canvas.drawRRect(
-            r,
-            Paint()
-              ..color = open ? colors.accent : colors.mark
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 0.5 * u,
-          );
+          // (in the ayah's own ornament, as wide as the writing: [ornament])
+          canvas.drawPath(ornament(r, silhouette: true), Paint()..color = noted?.withValues(alpha: .42) ?? (open ? colors.tintStrong : (pressed ? colors.tint : colors.banner)));
+          canvas.drawPath(ornament(r), Paint()..color = open ? colors.accent : colors.mark);
         }
         for (final c in n.children) {
           draw(c, ink, tj, at, hidden);

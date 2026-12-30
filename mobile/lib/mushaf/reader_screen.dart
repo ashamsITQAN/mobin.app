@@ -789,6 +789,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   /// The book's look joins two pages at the spine: on a tablet only (not a phone: the web app's bookOn()).
   bool get _bookOn => spine && _cols > 0 && (MediaQuery.sizeOf(context).shortestSide >= 600 || _phoneTwo) && _isBoxed;
 
+  bool get _nextWord => widget.store.get('nextw', '0') == '1';
+
   /// «التقليب في شكل الكتاب»: the leaf folds under the finger («طيّ الورقة», as it comes) or the pages move over
   /// («انزلاق»). Ahmad, 28 Dec 2026: «واجعل خيار التقليب بالطي أحد الخيارات في طريقة محاكاة الكتاب».
   bool get _foldOn => spine && view == 'print' && widget.store.get('bookturn', 'fold') == 'fold' && !MediaQuery.disableAnimationsOf(context) && (_bookOn || (!_isBoxed && _cols == 1));
@@ -1346,7 +1348,11 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
     final o = stage.globalToLocal(Offset.zero), wide = MediaQuery.sizeOf(context).width >= 700;
     final bar = _full ? (_barOverFull ? rectOf(_barFullKey) : null) : (_barLift < _barHeight ? rectOf(_barKey) : null);
-    return (word: pop.rect.shift(o), blocks: [if (_dock && !_reciting && (!wide || _full)) ?rectOf(_searchKey), if (_playing) ?rectOf(_playerKey)], top: bar != null && bar.bottom > 0 ? bar.bottom + 6 : 10);
+    return (
+      word: pop.rect.shift(o),
+      blocks: [if (_dock && !_reciting && (!wide || _full)) ?rectOf(_searchKey), if (_playing) ?rectOf(_playerKey)],
+      top: bar != null && bar.bottom > 0 ? bar.bottom + 6 : 10,
+    );
   }
 
   void _dblTap(Object target, int page, Duration at) {
@@ -3000,6 +3006,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   onSurah: () => open(_placeOf(n, meta.page(n).surahs.first), Level.surah),
                                   onNumber: () => open(_placeOf(n), Level.page),
                                   onButtonDown: () => _onButton = true,
+                                  nextWord: _nextWord,
                                 );
                                 return _turnStack(size, c, shell(_page, true), (n) => shell(n, false));
                               },
@@ -3345,6 +3352,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     onRestored: widget.onRestart,
                                     web: _web,
                                     page: _page,
+                                    pages: widget.source,
                                     openLink: widget.openLink,
                                     version: widget.version,
                                     onAbout: openAbout,
@@ -4136,6 +4144,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         open(_placeOf(n), Level.page);
       },
       onButtonDown: () => _onButton = true,
+      nextWord: _nextWord,
       flow: flow,
       body: view == 'tafsir'
           ? (pg) => TafsirBody(

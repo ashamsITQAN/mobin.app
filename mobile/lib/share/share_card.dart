@@ -18,6 +18,7 @@ import '../mushaf/page_hits.dart';
 import '../mushaf/page_layout.dart';
 import '../mushaf/page_painter.dart' show PageMarks;
 import '../sheet/ayah_block.dart';
+import '../ui/ornament.dart';
 import '../ui/colors.dart' show ar;
 import 'share_doc.dart';
 
@@ -370,15 +371,9 @@ Future<CardPaint> paintDoc(ShareDoc d, CardArt art, {int pageH = 0, required int
       if (kind == 'hdr') {
         items.add(
           _Item(x.h + 40, (g, y) {
-            final box = RRect.fromRectAndRadius(Rect.fromLTWH(_p + 20, y + 6, _inner - 40, x.h + 24), const Radius.circular(16));
-            g.drawRRect(box, Paint()..color = const Color(0xFFF7F1E1));
-            g.drawRRect(
-              box,
-              Paint()
-                ..color = _gold
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 2.5,
-            );
+            final box = Rect.fromLTWH(_p + 20, y + 6, _inner - 40, x.h + 24);
+            g.drawPath(ornament(box, silhouette: true), Paint()..color = const Color(0xFFF7F1E1));
+            g.drawPath(ornament(box), Paint()..color = _gold);
             x.paint(g, Offset((_w - x.w) / 2, y + 18), plain, _tjInk(art));
           }),
         );

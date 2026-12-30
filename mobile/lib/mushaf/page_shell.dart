@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/meta.dart';
 import '../ui/colors.dart';
 import '../ui/icons.dart';
+import '../ui/ornament.dart';
 import 'page_data.dart';
 import 'page_flow.dart';
 import 'margin_tabs.dart';
@@ -68,16 +69,20 @@ class PageShell extends StatelessWidget {
     this.onSurah,
     this.onNumber,
     this.onButtonDown,
+    this.nextWord = false,
   });
   final int number;
   final Meta meta;
   final PageSource source;
+
+  /// «مفتاح الصفحة التالية»: the first word of the page after this one, at the foot's left corner.
+  final bool nextWord;
   final MobinColors colors;
 
   /// «شكل الكتاب»: the page is a leaf of a book lying on a table (Ahmad, 26 Dec 2026: «هل يمكن أن يكون تشغيل شكل الكتاب
   /// هكذا»، «وضع حد للصفحات سيجعل الأمر أكثر جمالا»). The leaf reaches the screen's edge at the spine and stops [leafOuter]
   /// short of the other, where the edges of the leaves under it show; its outer corners are round; it darkens toward the
-  /// spine over its own height; and no arrow stands beside its number, its shape saying which page of the two it is. The
+  /// spine over its own height; the
   /// table is the reader's to draw: [side] is not used, and [top] and [bottom] say where the leaf begins and ends.
   final bool leaf;
 
@@ -282,12 +287,22 @@ class PageShell extends StatelessWidget {
                     child: own(
                       GestureDetector(
                         key: const ValueKey('pnum'),
+                        behavior: HitTestBehavior.opaque,
                         onTap: onNumber,
-                        child: _PageNumber(number: number, right: right, colors: colors, open: lit.foot, noted: lit.ground.page(number), arrow: !leaf),
+                        child: _PageNumber(number: number, colors: colors, open: lit.foot, noted: lit.ground.page(number)),
                       ),
                     ),
                   ),
                 ),
+                if (nextWord)
+                  Positioned(
+                    bottom: bottom,
+                    left: left + 9,
+                    height: footHeight,
+                    child: Center(
+                      child: NextWord(source: source, number: number, last: meta.pages.length, colors: colors, scale: .86, room: const Size(120, footHeight - 5)),
+                    ),
+                  ),
                 // the leaf darkens toward the spine, as an open book does: a tenth of its width, from its top to its foot
                 if (leaf)
                   Positioned(
@@ -340,12 +355,16 @@ class BoxedPage extends StatelessWidget {
     this.onSurah,
     this.onNumber,
     this.onButtonDown,
+    this.nextWord = false,
     this.flow,
     this.body,
     this.bare = false,
   });
   final int number;
   final Meta meta;
+
+  /// «مفتاح الصفحة التالية»: the first word of the page after this one, at the foot's left corner.
+  final bool nextWord;
 
   /// The page alone, without the line, the leaves and the shadow round it (a phone held sideways).
   final bool bare;
@@ -563,14 +582,27 @@ class BoxedPage extends StatelessWidget {
                         SizedBox(
                           key: const ValueKey('page-foot'),
                           height: 38,
-                          child: Center(
-                            child: own(
-                              GestureDetector(
-                                key: const ValueKey('pnum'),
-                                onTap: onNumber,
-                                child: _PageNumber(number: number, right: right, colors: colors, open: lit.foot, noted: lit.ground.page(number), big: true, arrow: !spine),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              if (nextWord && body == null)
+                                Positioned(
+                                  left: 14,
+                                  top: 0,
+                                  bottom: 0,
+                                  child: Center(
+                                    child: NextWord(source: source, number: number, last: meta.pages.length, colors: colors, scale: 1, room: const Size(140, 33)),
+                                  ),
+                                ),
+                              own(
+                                GestureDetector(
+                                  key: const ValueKey('pnum'),
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: onNumber,
+                                  child: _PageNumber(number: number, colors: colors, open: lit.foot, noted: lit.ground.page(number), big: true),
+                                ),
                               ),
-                            ),
+                            ],
                           ),
                         ),
                       ],
@@ -824,88 +856,34 @@ class _RibbonCut extends CustomClipper<Path> {
   bool shouldReclip(_RibbonCut old) => false;
 }
 
-/// The number sits in the middle of the foot, and a small arrow beside its box points to the page's own side of the
-/// spread, with the box's shadow falling the same way.
+/// The number in the middle of the foot, in the ayah's own ornament (Ahmad, 30 Dec 2026).
 class _PageNumber extends StatelessWidget {
-  const _PageNumber({required this.number, required this.right, required this.colors, this.open = false, this.noted, this.big = false, this.arrow = true});
+  const _PageNumber({required this.number, required this.colors, this.open = false, this.noted, this.big = false});
   final int number;
 
-  /// The small arrow on the number's outer side (none in «شكل الكتاب», where the book's own shape says which page of the
-  /// two it is: beside a leaf's number, and beside the numbers of two pages lying open; Ahmad, 26 Dec 2026).
-  final bool arrow;
-
-  /// On a wide screen (.foot button): 16 points, at least 48 wide, its padding 4 8, as high as the foot (38).
+  /// On a wide screen.
   final bool big;
-  final bool right, open; // (open in the window: .page.sel .foot button)
+  final bool open; // (open in the window: .page.sel .foot button)
 
-  /// The colour of the reader's note on this page: the number stands on it, in a frame of it (.foot button.noted).
+  /// The colour of the reader's note on this page: the number stands on it (.foot button.noted).
   final Color? noted;
   final MobinColors colors;
 
   @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'الصفحة $number',
-      excludeSemantics: true,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            constraints: big ? const BoxConstraints(minWidth: 48, maxHeight: 38, minHeight: 38) : const BoxConstraints(minWidth: 44, maxHeight: 24, minHeight: 24),
-            padding: EdgeInsets.symmetric(horizontal: big ? 8 : 10),
-            decoration: BoxDecoration(
-              color: open
-                  ? Color.alphaBlend(colors.tintStrong, colors.paper)
-                  : noted != null
-                  ? Color.alphaBlend(noted!.withValues(alpha: .45), colors.paper)
-                  : colors.paper,
-              border: Border.all(color: open ? colors.accent : noted ?? colors.line),
-              borderRadius: BorderRadius.circular(6),
-              boxShadow: [BoxShadow(color: const Color.fromRGBO(0, 0, 0, .10), offset: Offset(right ? 2 : -2, 2), blurRadius: 3.46)],
-            ),
-            child: Center(
-              widthFactor: 1,
-              child: Text(
-                ar(number),
-                style: TextStyle(fontFamily: 'Amiri', fontSize: big ? 16 : 14, height: 1, color: open ? colors.accent : colors.ink),
-              ),
-            ),
-          ),
-          if (arrow)
-            Positioned(
-              top: big ? 14 : 7,
-              left: right ? null : -7,
-              right: right ? -7 : null,
-              child: CustomPaint(size: const Size(5, 10), painter: _Arrow(colors.mark, right)),
-            ),
-        ],
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'الصفحة $number',
+    excludeSemantics: true,
+    child: Padding(
+      padding: EdgeInsets.symmetric(horizontal: 6, vertical: big ? 1 : 2.5),
+      child: NumberFrame(
+        number: number,
+        size: big ? const Size(62, 28) : const Size(55.5, 25),
+        letters: big ? 15.5 : 14.5,
+        ink: open ? colors.accent : colors.ink,
+        line: open ? colors.accent : colors.mark,
+        fill: open ? colors.tintStrong : noted?.withValues(alpha: .45),
       ),
-    );
-  }
-}
-
-class _Arrow extends CustomPainter {
-  _Arrow(this.color, this.right);
-  final Color color;
-  final bool right;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Path();
-    if (right) {
-      p
-        ..moveTo(0, 0)
-        ..lineTo(size.width, size.height / 2)
-        ..lineTo(0, size.height);
-    } else {
-      p
-        ..moveTo(size.width, 0)
-        ..lineTo(0, size.height / 2)
-        ..lineTo(size.width, size.height);
-    }
-    canvas.drawPath(p..close(), Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_Arrow old) => old.color != color || old.right != right;
+    ),
+  );
 }
