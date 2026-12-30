@@ -1678,7 +1678,7 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
         ]),
       ),
       _spaced(
-        _group('backup', 'النسخ الاحتياطي والتصدير', [
+        _group('backup', 'النسخ الاحتياطي والتصدير المحلي (على جهازك)', [
           Wrap(
             spacing: 6,
             runSpacing: 6,
