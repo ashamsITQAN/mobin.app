@@ -30,6 +30,7 @@ import 'sync/drive.dart';
 import 'share/share_window.dart' show PhoneSender;
 import 'sync/files.dart';
 import 'ui/news_window.dart' show versionWords;
+import 'ui/ornament.dart' show oldMark;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -89,6 +90,7 @@ Future<void> main() async {
         store.set('mushaf', '1439');
       }
     }
+    oldMark = edition != null;
     // the page that holds the ayah the reader was at, in the print just chosen
     final at = store.get('mushaf-at', '');
     if (at.isNotEmpty) {

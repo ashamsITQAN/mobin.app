@@ -358,7 +358,7 @@ class PagePainter extends CustomPainter {
           final u = double.tryParse(n['data-scale'] ?? '') ?? 1, sid = int.tryParse(n['data-sid'] ?? '');
           // (set again, as wide as the writing where it now lies)
           final c = layout.content, l = c == null ? content.left : (c.left - (set?.dx ?? 0)) / (set?.k ?? 1), r0 = c == null ? content.right : (c.right - (set?.dx ?? 0)) / (set?.k ?? 1);
-          final r = Rect.fromLTRB(l, n.box!.top - 3.2 * u, r0, n.box!.bottom + 3.2 * u);
+          final r = Rect.fromLTRB(l, n.box!.top - ornamentPad * u, r0, n.box!.bottom + ornamentPad * u);
           final open = sid != null && sid == lit.surah, pressed = sid != null && sid == lit.pressedSurah;
           // (a surah the reader wrote a note on: its banner in the note's colour)
           final noted = sid == null ? null : ground.noted['surah:$sid'];
