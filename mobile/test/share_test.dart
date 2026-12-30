@@ -261,7 +261,12 @@ void main() {
       for (final f in ['Amiri', 'Amiri Quran', 'IBM Plex Sans Arabic']) {
         expect(html, contains('@font-face{font-family:"$f";'), reason: name);
       }
-      final body = RegExp(r'<div id="printdoc">(.*)</div></body>', dotAll: true).firstMatch(html)![1]!;
+      // (the surah's name stands in the ayah's ornament, all of it outlines; the name in it is compared as the web's was)
+      final framed = RegExp(r'<svg xmlns="[^"]*" viewBox="0 0 1000 [0-9.]+" width="100%"><path fill="#f7f1e1" d="M[^"]+"/><path fill="#a67c2e" d="M[^"]+"/>(<svg .*?</svg>)</svg>');
+      expect(framed.allMatches(html).length, name == 'bare' ? 1 : 0, reason: name);
+      final body = RegExp(r'<div id="printdoc">(.*)</div></body>', dotAll: true)
+          .firstMatch(html)![1]!
+          .replaceAllMapped(framed, (m) => m[1]!.replaceFirstMapped(RegExp(r' x="[^"]*" y="[^"]*" width="([0-9.]+)" height="[^"]*"'), (w) => ' width="${double.parse(w[1]!) / 10}%"'));
       // (widths to a hundredth of a per cent: the web's are of the drawing as laid out, cut to 64ths of a point)
       final cut = RegExp(r'\[svg [0-9.]+%\]');
       expect(body.replaceAllMapped(svg, (m) => '[svg]'), (w['html'] as String).replaceAll(cut, '[svg]'), reason: name);

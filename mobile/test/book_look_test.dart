@@ -140,12 +140,12 @@ void main() {
     expect(tester.widget<ColoredBox>(find.descendant(of: key('table-left'), matching: find.byType(ColoredBox))).color, MobinColors.light.leafPaper);
   });
 
-  testWidgets('without «شكل الكتاب» the page is as it was, with the arrow beside its number', (tester) async {
+  testWidgets('without «شكل الكتاب» the page is as it was, its number in the ornament with no arrow', (tester) async {
     await pumpApp(tester, page: 3);
     expect(key('leaf'), findsNothing);
     expect(key('table'), findsNothing);
     expect(key('spine'), findsNothing);
-    expect(arrow(), findsOneWidget);
+    expect(arrow(), findsNothing);
     expect(tester.getRect(key('page-art')), const Rect.fromLTWH(7, 94, 376, 719));
   });
 }

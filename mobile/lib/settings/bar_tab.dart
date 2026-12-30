@@ -14,6 +14,7 @@ import '../ui/colors.dart';
 import '../ui/icons.dart';
 import '../ui/top_bar.dart';
 import '../ui/window.dart';
+import 'settings_sheet.dart' show Segments;
 
 class BarTab extends StatefulWidget {
   const BarTab({super.key, required this.colors, required this.store, required this.onChanged, required this.onToast, required this.onOpen});
@@ -28,7 +29,7 @@ class BarTab extends StatefulWidget {
   final ValueChanged<String> onOpen;
 
   static const fullWords = 'الشريط ممتلئ بثمانية أزرار. أخفِ زرًّا منها أولًا.';
-  static const resetWords = 'عاد الشريط إلى ترتيبه الأصلي.';
+  static const resetWords = 'عاد الشريط إلى أصله.';
 
   @override
   State<BarTab> createState() => _BarTabState();
@@ -52,6 +53,14 @@ class _BarTabState extends State<BarTab> with SingleTickerProviderStateMixin {
   }
 
   bool get _phone => !TopBar.findInBar(MediaQuery.sizeOf(context));
+
+  /// «مكان الشريط» is asked of a phone held upright; elsewhere the bar is always at the top.
+  bool get _placed {
+    final s = MediaQuery.sizeOf(context);
+    return _phone && s.height > s.width;
+  }
+
+  bool get _foot => _placed && widget.store.get('bar-at', 'top') == 'foot';
   BarOrder get _order => BarOrder.read(widget.store, phone: _phone);
 
   void _keep(BarOrder o) {
@@ -375,8 +384,33 @@ class _BarTabState extends State<BarTab> with SingleTickerProviderStateMixin {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _card(FullScreenDemo(colors: c, phone: o.phone)),
+        _card(FullScreenDemo(colors: c, phone: o.phone, foot: _foot)),
         const SizedBox(height: 8),
+        if (_placed) ...[
+          KeyedSubtree(
+            key: const ValueKey('bar-place'),
+            child: _card(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _title('مكان الشريط'),
+                  const SizedBox(height: 6),
+                  Segments(
+                    colors: c,
+                    names: const ['أعلى الشاشة', 'أسفل الشاشة'],
+                    pressed: _foot ? 1 : 0,
+                    onPress: (n) {
+                      widget.store.set('bar-at', n == 1 ? 'foot' : 'top');
+                      setState(() {});
+                      widget.onChanged();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
         KeyedSubtree(
           key: const ValueKey('bar-view'),
           child: _card(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_title('هكذا يظهر الشريط'), const SizedBox(height: 8), _view(o)])),
@@ -428,12 +462,13 @@ class _BarTabState extends State<BarTab> with SingleTickerProviderStateMixin {
         ),
         const SizedBox(height: 8),
         PlainButton(
-          'إعادة الترتيب الأصلي',
+          'إعادة الشريط إلى أصله',
           key: const ValueKey('bar-reset'),
           colors: c,
           height: 36,
           onTap: () {
             BarOrder.reset(widget.store, phone: _phone);
+            widget.store.set('bar-at', 'top');
             setState(() {});
             widget.onChanged();
             widget.onToast(BarTab.resetWords);
@@ -453,9 +488,12 @@ class _BarTabState extends State<BarTab> with SingleTickerProviderStateMixin {
 /// draws the page up and then down, on a wide screen it presses the bar's button, and then draws the page down.
 /// Still where the device asks for less motion: the words say it all.
 class FullScreenDemo extends StatefulWidget {
-  const FullScreenDemo({super.key, required this.colors, required this.phone});
+  const FullScreenDemo({super.key, required this.colors, required this.phone, this.foot = false});
   final MobinColors colors;
   final bool phone;
+
+  /// The bar stands at the foot: all of it turned about.
+  final bool foot;
 
   @override
   State<FullScreenDemo> createState() => _FullScreenDemoState();
@@ -516,7 +554,7 @@ class _FullScreenDemoState extends State<FullScreenDemo> with SingleTickerProvid
       children: [
         ExcludeSemantics(
           child: RepaintBoundary(
-            child: CustomPaint(size: phone ? const Size(92, 158) : const Size(210, 128), painter: _DemoPainter(_t, c, phone)),
+            child: CustomPaint(size: phone ? const Size(92, 158) : const Size(210, 128), painter: _DemoPainter(_t, c, phone, widget.foot)),
           ),
         ),
         const SizedBox(width: 14),
@@ -526,13 +564,10 @@ class _FullScreenDemoState extends State<FullScreenDemo> with SingleTickerProvid
             children: [
               Text('ملء الشاشة', style: ui.copyWith(fontSize: 14, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
-              step('للدخول:', phone ? 'اسحب الصفحة إلى أعلى' : 'اضغط زر ملء الشاشة', (t) => t < .5),
-              step('للخروج:', 'اسحب الصفحة إلى أسفل', (t) => t >= .5),
+              step('للدخول:', phone ? 'اسحب الصفحة إلى ${widget.foot ? 'أسفل' : 'أعلى'}' : 'اضغط زر ملء الشاشة', (t) => t < .5),
+              step('للخروج:', 'اسحب الصفحة إلى ${widget.foot ? 'أعلى' : 'أسفل'}', (t) => t >= .5),
               const SizedBox(height: 6),
-              Text(
-                'وفي ملء الشاشة: لمسة سريعة على الصفحة تُظهر زر «بحث وتنقّل» وحده.',
-                style: ui.copyWith(fontSize: 12.5, height: 1.7, color: c.muted),
-              ),
+              Text('وفي ملء الشاشة: لمسة سريعة على الصفحة تُظهر زر «بحث وتنقّل» وحده.', style: ui.copyWith(fontSize: 12.5, height: 1.7, color: c.muted)),
             ],
           ),
         ),
@@ -542,10 +577,10 @@ class _FullScreenDemoState extends State<FullScreenDemo> with SingleTickerProvid
 }
 
 class _DemoPainter extends CustomPainter {
-  _DemoPainter(this.t, this.c, this.phone) : super(repaint: t);
+  _DemoPainter(this.t, this.c, this.phone, this.foot) : super(repaint: t);
   final Animation<double> t;
   final MobinColors c;
-  final bool phone;
+  final bool phone, foot;
 
   /// The value at this moment of a way given by its stops (in hundredths of the round), eased between them as CSS does.
   double _on(List<(double, double)> stops) {
@@ -563,6 +598,11 @@ class _DemoPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final radius = Radius.circular(phone ? 14 : 8), edge = RRect.fromRectAndRadius(Offset.zero & size, radius);
+    // (the bar at the foot is the same picture upside down: nothing in it has an up of its own)
+    if (foot) {
+      canvas.translate(0, size.height);
+      canvas.scale(1, -1);
+    }
     canvas.save();
     canvas.clipRRect(edge);
     canvas.drawRRect(edge, Paint()..color = c.paper);
@@ -664,7 +704,7 @@ class _DemoPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DemoPainter old) => old.c != c || old.phone != phone;
+  bool shouldRepaint(_DemoPainter old) => old.c != c || old.phone != phone || old.foot != foot;
 }
 
 /// A line through a few points, its ends round.

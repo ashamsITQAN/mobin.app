@@ -552,7 +552,7 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
             ),
           ),
           if (open)
-            _Segments(
+            Segments(
               key: ValueKey('seg-$id'),
               colors: c,
               names: [for (final x in choices) x.name],
@@ -896,7 +896,7 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
         first: false,
         parts: [
           _name('hints', 'التلميحات', room: 22, said: false),
-          _Segments(
+          Segments(
             colors: c,
             names: const ['تلميحات التطبيق', 'تلميحات التسميع', 'جديد التطبيق', 'جولة الترحيب'],
             pressed: -1,
@@ -1037,6 +1037,21 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
         'اختيار الأزرار',
         onTap: () => widget.onTab(SettingsTab.bar),
         info: const ['تختار الأزرار التي تظهر في الشريط العلوي وترتيبها، وتعيد الشريط إلى أصله. وفيها صورة تبيّن الدخول إلى ملء الشاشة والخروج منه.'],
+      ),
+      _frame(
+        id: 'statbar',
+        first: false,
+        parts: [
+          Text('شريط الحالة في ملء الشاشة', style: _ui.copyWith(fontSize: 14, height: 1.45, fontWeight: FontWeight.w600)),
+          Segments(
+            key: const ValueKey('seg-statbar'),
+            colors: c,
+            names: const ['إظهار شريط الحالة', 'إخفاء شريط الحالة'],
+            pressed: store.get('statbar', 'show') == 'hide' ? 1 : 0,
+            onPress: (n) => _change(() => store.set('statbar', n == 1 ? 'hide' : 'show')),
+          ),
+          _note('عند إخفائه تظهر الساعة بين اسم السورة ورقم الجزء.', below: 2),
+        ],
       ),
       KeyedSubtree(
         key: _marksKey,
@@ -2005,8 +2020,8 @@ class _TickBox extends CustomPainter {
 
 /// The choices of a setting side by side in one frame, each the same width; the chosen one is filled. A name too long
 /// for its share takes a second line; a single word too long for it runs past its own edge, as in the web app.
-class _Segments extends StatelessWidget {
-  const _Segments({super.key, required this.colors, required this.names, required this.pressed, required this.onPress, this.rounded = false});
+class Segments extends StatelessWidget {
+  const Segments({super.key, required this.colors, required this.names, required this.pressed, required this.onPress, this.rounded = false});
   final MobinColors colors;
   final List<String> names;
   final int pressed;

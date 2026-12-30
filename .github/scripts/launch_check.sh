@@ -84,4 +84,22 @@ P
   adb shell input swipe 500 1500 500 700 150; clock "phone dark, app light, full screen"
 } > clock.txt 2>&1
 echo "::notice title=clock::$(block < clock.txt)"
+# «إخفاء شريط الحالة»: chosen in the app's own store (the emulator lets root write it), with a camera's hole in the middle of
+# the top: in full screen Android's own status bar must be gone, the page (no black band) beside the hole, and the bar back
+# on leaving full screen.
+{
+  adb root; sleep 3; adb wait-for-device
+  adb shell cmd overlay enable com.android.internal.display.cutout.emulation.hole
+  adb shell am force-stop "$app"; sleep 2
+  f=/data/data/$app/shared_prefs/FlutterSharedPreferences.xml
+  adb shell "grep -v 'iqra-statbar' $f | sed 's#</map>#<string name=\"flutter.iqra-statbar\">hide</string></map>#' > /data/local/tmp/p.xml && cat /data/local/tmp/p.xml > $f"
+  adb shell "grep -c 'iqra-statbar' $f"
+  adb shell am start -n "$app/app.mobin.mobin.MainActivity"; sleep 20
+  state() { echo "$1: $(adb shell dumpsys window | grep -oiE 'type=statusBars[^}]*visible=(true|false)' | sort -u | head -3 | tr '\n' ' ')"; }
+  clock "with the bar"; state "with the bar"
+  adb shell input swipe 500 1500 500 700 150; clock "full screen, status bar put away"; state "full screen"
+  adb shell input swipe 500 700 500 1500 150; clock "left full screen"; state "left"
+  adb logcat -d | grep -iE 'E flutter' | tail -5
+} > status.txt 2>&1
+echo "::notice title=status::$(block < status.txt)"
 exit 0

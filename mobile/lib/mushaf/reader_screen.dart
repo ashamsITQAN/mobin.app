@@ -12,6 +12,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show File;
 import 'dart:math' as math;
+import 'dart:ui' show DisplayFeatureType;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -403,6 +404,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   @override
   void dispose() {
+    if (_statusPut) {
+      _statusPut = false;
+      _tellStatusBar();
+    }
     WidgetsBinding.instance.removeObserver(this);
     widget.kept?.removeListener(_keptMoved);
     recital.removeListener(_recitalMoved);
@@ -1350,8 +1355,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     final bar = _full ? (_barOverFull ? rectOf(_barFullKey) : null) : (_barLift < _barHeight ? rectOf(_barKey) : null);
     return (
       word: pop.rect.shift(o),
-      blocks: [if (_dock && !_reciting && (!wide || _full)) ?rectOf(_searchKey), if (_playing) ?rectOf(_playerKey)],
-      top: bar != null && bar.bottom > 0 ? bar.bottom + 6 : 10,
+      blocks: [if (_barFoot) ?bar, if (_dock && !_reciting && (!wide || _full)) ?rectOf(_searchKey), if (_playing) ?rectOf(_playerKey)],
+      top: !_barFoot && bar != null && bar.bottom > 0 ? bar.bottom + 6 : 10,
     );
   }
 
@@ -1735,7 +1740,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   bool get playing => _playing;
 
   /// The room the player takes under the page at this moment (its height, 4 over it and 6 under it).
-  double get _foot => ((_reciting ? _reciteHeight : _playerHeight) + 10) * _footEase.value;
+  double get _footBars => ((_reciting ? _reciteHeight : _playerHeight) + 10) * _footEase.value;
+
+  /// All the room taken under the page: the player's or the recitation's, and the bar's when it stands at the foot.
+  double get _foot => _footBars + _barUnder;
 
   void _recitalMoved() {
     if (!mounted || recital.on == _playing) return;
@@ -1990,6 +1998,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       tasmee.leaving();
     }
     if (state == AppLifecycleState.resumed) {
+      if (_statusPut) _tellStatusBar(); // (the phone may have brought its bar back meanwhile)
       drive?.resumed();
       qid?.resumed();
       unawaited(_askUpdate());
@@ -2183,7 +2192,14 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final size = MediaQuery.sizeOf(context);
-      tours.start('apptour', appSteps(finger: true, phone: BarOrder.read(widget.store, phone: !TopBar.findInBar(size)).placed(tight: false).$2.isNotEmpty));
+      tours.start(
+        'apptour',
+        appSteps(
+          finger: true,
+          phone: BarOrder.read(widget.store, phone: !TopBar.findInBar(size)).placed(tight: false).$2.isNotEmpty,
+          foot: _barFoot,
+        ),
+      );
     });
   }
 
@@ -2637,9 +2653,84 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   /// The room the bar takes above the page at this moment: all of its height with the bar, none in full screen, and on
   /// the way from the one to the other while the page is being drawn to its new size.
-  double get _barRoom {
+  double get _barTook {
     final to = _full ? 0.0 : _barHeight;
     return _roomFrom + (to - _roomFrom) * _refitEase.value;
+  }
+
+  double get _barRoom => (_barFoot ? 0 : _barTook) + _rise;
+  double get _barUnder => _barFoot ? _barTook : 0;
+
+  /// «مكان الشريط» (Ahmad, 30 Dec 2026: «بحيث يكون الشريط العلوي موجوداً بالأسفل»): the bar at the foot of a phone held
+  /// upright, joined to the screen's edge, and the swipes of full screen turned about with it.
+  bool get _barFoot {
+    final s = MediaQuery.sizeOf(context);
+    return s.height > s.width && !TopBar.findInBar(s) && widget.store.get('bar-at', 'top') == 'foot';
+  }
+
+  // ---------- «شريط الحالة في ملء الشاشة» ----------
+  // (Ahmad, 30 Dec 2026: «هل يمكن في وضعية ملء الشاشة أن تكون الساعة في الفراغ بين اسم السورة ورقم الحزب»)
+
+  /// The phone's own clock and battery are put away in full screen, and the hour stands in the page's head. Only where
+  /// the page is fitted to the screen: a page that scrolls would take the hour away with it.
+  bool get _statusAway {
+    final s = MediaQuery.sizeOf(context);
+    return _full && view == 'print' && (s.width < 700 ? s.height > s.width * 1.5 : s.shortestSide >= 600 && s.height > s.width) && widget.store.get('statbar', 'show') == 'hide';
+  }
+
+  /// The camera's hole, where the screen has one near the middle of its top; and whether the page may take the status
+  /// bar's place. A wide notch, or a hole in the corner, would lie over the head's words: the page stays under it.
+  ({bool up, Rect? hole}) get _topOf {
+    final s = MediaQuery.sizeOf(context),
+        holes = [
+          for (final f in MediaQuery.displayFeaturesOf(context))
+            if (f.type == DisplayFeatureType.cutout && f.bounds.top < 60 && f.bounds.width < s.width) f.bounds,
+        ];
+    // (an iPhone tells of no hole: the room it keeps above says there is a notch)
+    if (holes.isEmpty) return (up: defaultTargetPlatform != TargetPlatform.iOS || MediaQuery.viewPaddingOf(context).top < 40, hole: null);
+    final h = holes.first;
+    return holes.length == 1 && h.width <= 64 && (h.center.dx / s.width - .5).abs() < .12 ? (up: true, hole: h) : (up: false, hole: null);
+  }
+
+  bool get _raised => _statusAway && _topOf.up;
+
+  /// The room the phone keeps for itself, less its top once the page has taken the status bar's place.
+  EdgeInsets get _safe {
+    final p = MediaQuery.viewPaddingOf(context);
+    return _raised ? p.copyWith(top: 0) : p;
+  }
+
+  // the page goes from the one place to the other with the bar, and does not jump
+  double _riseFrom = 0;
+  double get _rise => _riseFrom * (1 - _refitEase.value);
+
+  bool _statusPut = false;
+  void _statusBar() {
+    final away = _statusAway;
+    if (away == _statusPut) return;
+    _statusPut = away;
+    _tellStatusBar();
+  }
+
+  void _tellStatusBar() {
+    if (_statusPut) {
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: const [SystemUiOverlay.bottom]));
+      // (drawn down by the reader it is seen for a moment, and goes again)
+      unawaited(
+        SystemChrome.setSystemUIChangeCallback((shown) async {
+          if (!shown) return;
+          await Future<void>.delayed(const Duration(seconds: 3));
+          if (mounted && _statusPut) await SystemChrome.restoreSystemUIOverlays();
+        }),
+      );
+    } else {
+      unawaited(SystemChrome.setSystemUIChangeCallback(null));
+      unawaited(
+        defaultTargetPlatform == TargetPlatform.android
+            ? SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge)
+            : SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values),
+      );
+    }
   }
 
   /// A tool of the bar pressed where it stands outside it («افتح» in the settings, or floating over the page).
@@ -2669,7 +2760,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     if (on == _full) return;
     // the page takes its new place at once, and is drawn from where it stood to it
     final still = MediaQuery.disableAnimationsOf(context) || _zoomed;
-    _roomFrom = _barRoom;
+    final wasTop = _safe.top, rise = _rise;
+    _roomFrom = _barTook;
     _liftFrom = _barOverFull ? 0 : _barLift; // called by its button, the bar is over the page already: it stays where it is
     setState(() {
       _full = on;
@@ -2678,12 +2770,34 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         _dockTimer?.cancel();
       }
     });
+    _riseFrom = rise + wasTop - _safe.top;
     if (still) {
       _refit.value = 1;
     } else {
       _refit.forward(from: 0);
     }
   }
+
+  /// The phone's own room under a bar at the foot is the bar's too, down to the edge of the screen.
+  Widget? _barStrip(MobinColors c) => !_barFoot || _safe.bottom <= 0
+      ? null
+      : AnimatedBuilder(
+          animation: _refitEase,
+          builder: (context, _) => Opacity(
+            opacity: (1 - _barLift / _barHeight).clamp(0.0, 1.0),
+            child: ColoredBox(color: c.panel, child: const SizedBox.expand()),
+          ),
+        );
+
+  /// What floats over the page, [over] above the foot, or above the bar standing there.
+  Widget _overBar({required double over, required Key key, required Widget child}) => AnimatedBuilder(
+    animation: _refitEase,
+    builder: (context, child) => Padding(
+      padding: EdgeInsets.only(bottom: over + _barUnder),
+      child: child,
+    ),
+    child: KeyedSubtree(key: key, child: child),
+  );
 
   void _pointerDown(PointerDownEvent e) {
     _pointers++;
@@ -2757,8 +2871,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       // foot goes into full screen, and one made at its top comes out of it; Ahmad, 19 Dec: «لا يمكن الخروج من وضع ملء
       // الشاشة في الوضع الأفقي»)
       if (ms <= 700 && dy.abs() >= 70 && dy.abs() >= dx.abs() * 1.5 && d.at.dy >= 40 && d.at.dy <= h - 40) {
-        if (dy < 0 && !_full && d.atFoot) setFull(true);
-        if (dy > 0 && _full && d.atTop) setFull(false);
+        final up = dy < 0, open = up ? d.atFoot : d.atTop;
+        if (open && up != _barFoot && !_full) setFull(true); // the way the bar goes: up from the top, down from the foot
+        if (open && up == _barFoot && _full) setFull(false);
       }
       return;
     }
@@ -2821,8 +2936,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     final c = widget.colors, meta = widget.meta;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _wirdWatch(); // (the page shown, or the plans, may have changed)
+      if (mounted) _statusBar();
     });
-    final screen = MediaQuery.sizeOf(context), order = BarOrder.read(widget.store, phone: !TopBar.findInBar(screen));
+    final screen = MediaQuery.sizeOf(context), order = BarOrder.read(widget.store, phone: !TopBar.findInBar(screen)), barFoot = _barFoot;
     final bar = TopBar(
       colors: c,
       onTheme: widget.onTheme,
@@ -2839,6 +2955,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       reciting: _reciting,
       frame: _frame,
       order: order,
+      foot: barFoot,
     );
     final barInFull = TopBar(
       colors: c,
@@ -2857,8 +2974,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       reciting: _reciting,
       frame: _frame,
       order: order,
+      foot: barFoot,
     );
-    final safe = MediaQuery.viewPaddingOf(context), safeBottom = safe.bottom;
+    final safe = _safe, raised = _raised, clock = _statusAway ? HeadClock(now: () => _nowMs, hole: _topOf.up ? _topOf.hole : null) : null, safeBottom = safe.bottom;
     // (past 700 points the search stands in the bar; one of the bar's tools floats above it only where the bar cannot hold it)
     // (in full screen there is no bar, so the search floats there wherever the reader keeps it, on a tablet too)
     final wide = TopBar.findInBar(screen) && !_full, placed = order.placed(tight: !TopBar.marksInBar(screen)).$2;
@@ -2909,6 +3027,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         resizeToAvoidBottomInset: false, // the keyboard comes over the page; the page is not fitted again for it
         backgroundColor: c.paper,
         body: SafeArea(
+          top: !raised,
           maintainBottomViewPadding: true, // the keyboard comes over the foot of the screen: the page stays as it stands
           child: ClipRect(
             child: LayoutBuilder(
@@ -2975,8 +3094,13 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                 // what the phone already keeps there for itself (its gestures at the foot; its clock at the
                                 // top, where the bar stands between the two until full screen takes the bar away)
                                 final leafOn = spine, barHeight = _barHeight;
-                                final frameFull = leafOn ? math.max(0.0, 9 - safe.top) : 0.0, frameBottom = leafOn ? math.max(0.0, 9 - safe.bottom) : 0.0;
-                                final frameTop = leafOn ? frameFull + (9 - frameFull) * (barHeight > 0 ? (barRoom / barHeight).clamp(0.0, 1.0) : 0) : 0.0;
+                                // (the bar at the foot stands between the leaf and the phone's own room there, as it does at the top)
+                                double frame(double kept, bool barThere) {
+                                  final bare = math.max(0.0, 9 - kept);
+                                  return !leafOn ? 0 : bare + (9 - bare) * (barThere && barHeight > 0 ? (_barTook / barHeight).clamp(0.0, 1.0) : 0);
+                                }
+
+                                final frameTop = frame(safe.top, !barFoot), frameBottom = frame(safe.bottom, barFoot);
                                 // (the page's sides of 4 and the drawing's of 3: the head grows with the drawn name, as [PageShell] sets it)
                                 final headH = widget.source.drawsNames ? fitHead(stage.maxWidth - (leafOn ? PageShell.leafOuter : 2 * 4) - 6) : headHeight;
                                 final atRest = !_footFit.isAnimating && !_refit.isAnimating && (foot - foot.roundToDouble()).abs() > .01; // (a bar of a broken height, come to rest)
@@ -3007,6 +3131,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   onNumber: () => open(_placeOf(n), Level.page),
                                   onButtonDown: () => _onButton = true,
                                   nextWord: _nextWord,
+                                  clock: clock,
                                 );
                                 return _turnStack(size, c, shell(_page, true), (n) => shell(n, false));
                               },
@@ -3032,24 +3157,27 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                           right: 0,
                           bottom: 0,
                           child: AnimatedBuilder(
-                            animation: _footEase,
+                            animation: Listenable.merge([_footEase, _refitEase]),
                             builder: (context, child) {
                               final t = _footEase.value;
-                              return Stack(
-                                alignment: Alignment.bottomCenter,
-                                children: [
-                                  Positioned(
-                                    left: 0,
-                                    right: 0,
-                                    bottom: 0,
-                                    height: _foot,
-                                    child: ColoredBox(key: const ValueKey('foot-ground'), color: _round(c) ?? c.bg),
-                                  ),
-                                  Opacity(
-                                    opacity: t,
-                                    child: Transform.translate(offset: Offset(0, 14 * (1 - t)), child: child),
-                                  ),
-                                ],
+                              return Padding(
+                                padding: EdgeInsets.only(bottom: _barUnder),
+                                child: Stack(
+                                  alignment: Alignment.bottomCenter,
+                                  children: [
+                                    Positioned(
+                                      left: 0,
+                                      right: 0,
+                                      bottom: 0,
+                                      height: _footBars,
+                                      child: ColoredBox(key: const ValueKey('foot-ground'), color: _round(c) ?? c.bg),
+                                    ),
+                                    Opacity(
+                                      opacity: t,
+                                      child: Transform.translate(offset: Offset(0, 14 * (1 - t)), child: child),
+                                    ),
+                                  ],
+                                ),
                               );
                             },
                             child: Padding(
@@ -3091,24 +3219,27 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                           right: 0,
                           bottom: 0,
                           child: AnimatedBuilder(
-                            animation: _footEase,
+                            animation: Listenable.merge([_footEase, _refitEase]),
                             builder: (context, child) {
                               final t = _footEase.value;
-                              return Stack(
-                                alignment: Alignment.bottomCenter,
-                                children: [
-                                  Positioned(
-                                    left: 0,
-                                    right: 0,
-                                    bottom: 0,
-                                    height: _foot,
-                                    child: ColoredBox(key: const ValueKey('foot-ground'), color: _round(c) ?? c.bg),
-                                  ),
-                                  Opacity(
-                                    opacity: t,
-                                    child: Transform.translate(offset: Offset(0, 14 * (1 - t)), child: child),
-                                  ),
-                                ],
+                              return Padding(
+                                padding: EdgeInsets.only(bottom: _barUnder),
+                                child: Stack(
+                                  alignment: Alignment.bottomCenter,
+                                  children: [
+                                    Positioned(
+                                      left: 0,
+                                      right: 0,
+                                      bottom: 0,
+                                      height: _footBars,
+                                      child: ColoredBox(key: const ValueKey('foot-ground'), color: _round(c) ?? c.bg),
+                                    ),
+                                    Opacity(
+                                      opacity: t,
+                                      child: Transform.translate(offset: Offset(0, 14 * (1 - t)), child: child),
+                                    ),
+                                  ],
+                                ),
                               );
                             },
                             child: Padding(
@@ -3133,19 +3264,21 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                           ),
                         ),
                       // The bar goes up out of the screen and comes down into it with the page's head, as one piece.
+                      // (at the foot, it goes down out of the screen and comes up into it)
                       Positioned(
-                        top: 0,
+                        top: barFoot ? null : 0,
+                        bottom: barFoot ? 0 : null,
                         left: 0,
                         right: 0,
                         child: AnimatedBuilder(
                           animation: _refitEase,
                           builder: (context, _) {
-                            final lift = _barLift;
+                            final lift = _barLift - (barFoot ? 0 : _rise);
                             if (lift >= _barHeight) return const SizedBox.shrink();
                             return IgnorePointer(
                               ignoring: _full,
                               child: Transform.translate(
-                                offset: Offset(0, -lift),
+                                offset: Offset(0, barFoot ? lift : -lift),
                                 child: KeyedSubtree(key: _barKey, child: bar),
                               ),
                             );
@@ -3155,7 +3288,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                       // In full screen the bar comes over the page only for a screen reader's user (see [_barOverFull]).
                       if (_barOverFull)
                         Positioned(
-                          top: 0,
+                          top: barFoot ? null : 0,
+                          bottom: barFoot ? 0 : null,
                           left: 0,
                           right: 0,
                           child: TweenAnimationBuilder<double>(
@@ -3164,11 +3298,11 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                             curve: Curves.easeOut,
                             builder: (context, t, child) => Opacity(
                               opacity: t,
-                              child: Transform.translate(offset: Offset(0, -12 * (1 - t)), child: child),
+                              child: Transform.translate(offset: Offset(0, (barFoot ? 12 : -12) * (1 - t)), child: child),
                             ),
                             child: DecoratedBox(
-                              decoration: const BoxDecoration(
-                                boxShadow: [BoxShadow(color: Color.fromRGBO(0, 0, 0, .18), offset: Offset(0, 6), blurRadius: 14.72)],
+                              decoration: BoxDecoration(
+                                boxShadow: [BoxShadow(color: const Color.fromRGBO(0, 0, 0, .18), offset: Offset(0, barFoot ? -6 : 6), blurRadius: 14.72)],
                               ),
                               child: KeyedSubtree(key: _barFullKey, child: barInFull),
                             ),
@@ -3178,15 +3312,16 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                       Positioned(
                         key: const ValueKey('search'),
                         right: 10,
-                        // (above the player while it is there; 12 from the foot where the page is not fitted to the screen)
-                        bottom: _playing ? math.max(64, _playerHeight + 9) : (boxed ? 12 : 46),
+                        bottom: 0,
                         child: IgnorePointer(
                           // (while reciting, the floating search steps aside: the page is the reader's)
                           ignoring: !_dock || _reciting || wide,
                           child: AnimatedOpacity(
                             opacity: _dock && !_reciting && !wide ? 1 : 0,
                             duration: const Duration(milliseconds: 160),
-                            child: KeyedSubtree(
+                            child: _overBar(
+                              // (above the player while it is there; 12 from the foot where the page is not fitted to the screen)
+                              over: _playing ? math.max(64, _playerHeight + 9) : (boxed ? 12 : 46),
                               key: _searchKey,
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
@@ -3803,7 +3938,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                       if (_resumeAt != null && _welcome == null)
                         Positioned(
                           left: 12,
-                          bottom: 8,
+                          bottom: 8 + (barFoot && !_full ? _barHeight : 0),
                           child: WelcomeResume(colors: c, onTap: _welcomeResume),
                         ),
                       // «هل أنهيت وردك؟» at the end of the reading plan's wird: 84 above the foot of the screen.
@@ -3811,7 +3946,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                         Positioned(
                           left: 12,
                           right: 12,
-                          bottom: 84 + MediaQuery.viewPaddingOf(context).bottom,
+                          bottom: 84 + safe.bottom + (barFoot && !_full ? _barHeight : 0),
                           child: Center(child: _wirdBox(c)),
                         ),
                       // the small window of a quick tap on a word
@@ -3879,7 +4014,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           ),
           // «شكل الكتاب», one upright page: the room the phone keeps for itself at the foot is part of the table the leaf
           // lies on, and so is the room at the top once full screen has taken the bar away
-        ).onTable(_round(c), veil: _veiled ? safe : null, foot: safe.bottom, top: _full ? safe.top : 0, left: safe.left, right: safe.right, sideTop: _full ? 0 : safe.top + _barHeight),
+        ).onTable(_round(c), safe, veiled: _veiled, top: _full || barFoot, sideTop: _full ? 0 : safe.top + _barHeight, under: _barStrip(c)),
       ),
     );
   }
@@ -4332,7 +4467,10 @@ extension on Widget {
   /// Always the same shape, this under one key, whatever strips there are: were this now wrapped and now bare, or moved
   /// among strips that come and go, everything in it would be made anew (its windows, its scrolling) each time a window
   /// opened or «شكل الكتاب» was switched.
-  Widget onTable(Color? table, {required double foot, required double top, EdgeInsets? veil, double left = 0, double right = 0, double sideTop = 0}) => Stack(
+  Widget onTable(Color? table, EdgeInsets kept, {required bool top, required bool veiled, double sideTop = 0, Widget? under}) =>
+      _onTable(table, foot: kept.bottom, top: top ? kept.top : 0, veil: veiled ? kept : null, left: kept.left, right: kept.right, sideTop: sideTop, under: under);
+
+  Widget _onTable(Color? table, {required double foot, required double top, EdgeInsets? veil, double left = 0, double right = 0, double sideTop = 0, Widget? under}) => Stack(
     children: [
       if (table != null && foot > 0)
         Positioned(
@@ -4370,6 +4508,7 @@ extension on Widget {
           bottom: 0,
           child: ColoredBox(color: table),
         ),
+      if (under != null) Positioned(key: const ValueKey('bar-foot-room'), left: 0, right: 0, bottom: 0, height: foot, child: under),
       Positioned.fill(key: const ValueKey('reader-body'), child: this),
       if (veil != null) ...[
         // (the sides whole, the top and the foot between them: no corner is veiled twice)

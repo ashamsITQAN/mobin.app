@@ -1,5 +1,6 @@
 // One page of the mushaf on a phone held upright (and [BoxedPage] on a wider screen): the surah and juz at its head, the printed page between two gold
 // lines, and its number at the foot. The sizes are the web app's (body.fit .head, .art, .foot).
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -70,10 +71,14 @@ class PageShell extends StatelessWidget {
     this.onNumber,
     this.onButtonDown,
     this.nextWord = false,
+    this.clock,
   });
   final int number;
   final Meta meta;
   final PageSource source;
+
+  /// The hour in the head, while the phone's own clock is put away.
+  final HeadClock? clock;
 
   /// «مفتاح الصفحة التالية»: the first word of the page after this one, at the foot's left corner.
   final bool nextWord;
@@ -116,6 +121,31 @@ class PageShell extends StatelessWidget {
 
   /// A finger came down on one of the page's own buttons (its tap is the button's, not the page's).
   final VoidCallback? onButtonDown;
+
+  /// The head: the surah's side, the juz's, and between them the hour while there is one. [from]: how far in from the
+  /// screen's left edge the head begins.
+  Widget _headRow(Widget surah, Widget juz, {required TextStyle style, required double from}) {
+    final hour = clock;
+    if (hour == null) return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [surah, juz]);
+    final h = hour.hole;
+    return CustomMultiChildLayout(
+      delegate: _HeadPlaces(h == null ? null : (h.left - from, h.right - from)),
+      children: [
+        LayoutId(id: 'surah', child: surah),
+        LayoutId(id: 'juz', child: juz),
+        LayoutId(
+          id: 'clock',
+          child: Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: _ClockText(now: hour.now, style: style),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -230,17 +260,11 @@ class PageShell extends StatelessWidget {
                   height: headH,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: right
-                          ? [
-                              surah,
-                              Row(mainAxisSize: MainAxisSize.min, children: [juz, const SizedBox(width: 4), mark(markKey, writ)]),
-                            ]
-                          : [
-                              Row(mainAxisSize: MainAxisSize.min, children: [mark(markKey, writ), const SizedBox(width: 4), surah]),
-                              juz,
-                            ],
+                    child: _headRow(
+                      right ? surah : Row(mainAxisSize: MainAxisSize.min, children: [mark(markKey, writ), const SizedBox(width: 4), surah]),
+                      right ? Row(mainAxisSize: MainAxisSize.min, children: [juz, const SizedBox(width: 4), mark(markKey, writ)]) : juz,
+                      style: writ == 18 ? head : head.copyWith(fontSize: writ),
+                      from: left + 10,
                     ),
                   ),
                 ),
@@ -664,6 +688,81 @@ double nameFit(Rect viewBox, Size art, double most) => math.min(most, math.max(1
 /// The surah's name at the head of a page (the web app's headName): as the mushaf draws it, [height] high and in the
 /// head's colour, where the app holds the drawings; the written name where it holds none or cannot read this one. While a
 /// drawing is being read the written name keeps the place, unseen. The written name is what a screen reader says.
+/// The hour, told in the page's head: [now] is the time in milliseconds, [hole] the camera's hole on the screen, beside
+/// which it stands (in the middle where there is none).
+class HeadClock {
+  const HeadClock({required this.now, this.hole});
+  final int Function() now;
+  final Rect? hole;
+}
+
+class _ClockText extends StatefulWidget {
+  const _ClockText({required this.now, required this.style});
+  final int Function() now;
+  final TextStyle style;
+
+  @override
+  State<_ClockText> createState() => _ClockTextState();
+}
+
+class _ClockTextState extends State<_ClockText> {
+  Timer? _next;
+
+  @override
+  void dispose() {
+    _next?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ms = widget.now(), t = DateTime.fromMillisecondsSinceEpoch(ms);
+    _next?.cancel();
+    _next = Timer(Duration(milliseconds: 60000 - ms % 60000 + 20), () => setState(() {}));
+    final h = MediaQuery.alwaysUse24HourFormatOf(context) ? t.hour : (t.hour + 11) % 12 + 1;
+    final words = '${ar(h)}:${ar('${t.minute}'.padLeft(2, '0'))}';
+    return Semantics(
+      label: 'الساعة $words',
+      excludeSemantics: true,
+      child: Text(words, key: const ValueKey('head-clock'), textDirection: TextDirection.ltr, style: widget.style),
+    );
+  }
+}
+
+/// The head's three pieces: the surah's at the right, the juz's at the left, and the hour between them, clear of the
+/// camera's hole: in the middle, or in the wider of the two rooms the hole leaves.
+class _HeadPlaces extends MultiChildLayoutDelegate {
+  _HeadPlaces(this.hole);
+
+  /// The hole's two sides, counted from the head's left.
+  final (double, double)? hole;
+
+  @override
+  void performLayout(Size size) {
+    double put(String id, double Function(double w) x, [double? most]) {
+      final s = layoutChild(id, BoxConstraints(maxWidth: most ?? size.width, maxHeight: size.height));
+      positionChild(id, Offset(x(s.width), (size.height - s.height) / 2));
+      return s.width;
+    }
+
+    final r = size.width - put('surah', (w) => size.width - w), l = put('juz', (_) => 0);
+    var a = l + 8, b = r - 8;
+    if (hole case (final x, final y)) {
+      if (x - 5 - a >= b - y - 5) {
+        b = x - 5;
+      } else {
+        a = y + 5;
+      }
+    }
+    final room = b > a ? b - a : 0.0;
+    // (the page's own middle where nothing is in the way)
+    put('clock', (w) => hole == null && size.width / 2 - w / 2 >= a && size.width / 2 + w / 2 <= b ? (size.width - w) / 2 : a + (room - w) / 2, room);
+  }
+
+  @override
+  bool shouldRelayout(_HeadPlaces old) => old.hole != hole;
+}
+
 class HeadName extends StatefulWidget {
   const HeadName({
     super.key,

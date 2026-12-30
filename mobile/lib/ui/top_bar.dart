@@ -27,10 +27,14 @@ class TopBar extends StatelessWidget {
     this.onAbout,
     this.frame,
     this.order,
+    this.foot = false,
   });
   final MobinColors colors;
 
   /// The reader's own order of the tools (none: the app's).
+  /// It stands at the foot of the screen: its line is above it.
+  final bool foot;
+
   final BarOrder? order;
   final VoidCallback onTheme;
   final VoidCallback? onIndex, onMySpace, onMarks, onHifz, onRecite, onListen, onSettings;
@@ -163,7 +167,7 @@ class TopBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: colors.panel,
-        border: Border(bottom: BorderSide(color: colors.line)),
+        border: foot ? Border(top: BorderSide(color: colors.line)) : Border(bottom: BorderSide(color: colors.line)),
       ),
       padding: EdgeInsets.symmetric(horizontal: side, vertical: 8),
       // The tools are spread from side to side with equal room between them; that room is seldom a whole number of
@@ -254,7 +258,7 @@ class TopBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: colors.panel,
-        border: Border(bottom: BorderSide(color: colors.line)),
+        border: foot ? Border(top: BorderSide(color: colors.line)) : Border(bottom: BorderSide(color: colors.line)),
       ),
       padding: EdgeInsets.symmetric(
         horizontal: screen.height >= 521 ? math.max(16, (screen.width - [600.0, need(gap).ceilToDouble(), frame ?? screen.width].reduce(math.max)) / 2) : (short ? 12 : (small ? 10 : 16)),
