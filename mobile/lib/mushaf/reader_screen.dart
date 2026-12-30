@@ -477,7 +477,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   /// The pages beside this one are read ahead, so a turn never waits.
   void _warm() {
     final s = _start;
-    for (final n in [s - 1, s - 2, s + _cols, s + _cols + 1]) {
+    // (the pages shown first: those read ahead never push them out)
+    for (final n in [..._shown, s - 1, s - 2, s + _cols, s + _cols + 1]) {
       if (n >= widget.meta.first && n <= widget.meta.last) widget.source.page(n).ignore();
     }
     for (final n in _shown) {

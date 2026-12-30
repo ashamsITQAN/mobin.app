@@ -1,9 +1,13 @@
 // Turning by hand (the web app's TURN; Ahmad, 28 Dec 2026): the facing page moves in beside the one shown; a new pair
 // comes with the book's edges between; and in «شكل الكتاب» the leaf folds over under the finger, the next page on its
 // back, unless «التقليب في شكل الكتاب» says «انزلاق».
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mobin/app.dart';
+import 'package:mobin/mushaf/page_source.dart';
 import 'package:mobin/mushaf/page_turn.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
 
@@ -90,7 +94,15 @@ void main() {
     final r = reader(tester);
     final g = await pull(tester, const Offset(60, 500), 200);
     final t = r.turnNow!;
-    expect([t.kind, t.sides.first.kind, t.sides.first.pages, t.sides.first.off], [TurnKind.gap, TurnKind.side, [4], 390]);
+    expect(
+      [t.kind, t.sides.first.kind, t.sides.first.pages, t.sides.first.off],
+      [
+        TurnKind.gap,
+        TurnKind.side,
+        [4],
+        390,
+      ],
+    );
     await shot(tester, 'side-book');
     await g.up(timeStamp: slow);
     await frames(tester, 40);
@@ -153,4 +165,35 @@ void main() {
     await frames(tester, 30);
     expect(r.page, 1);
   });
+
+  // Ahmad, 30 Dec 2026, a video of a phone held sideways with two pages: «التقليب للرجوع يجعل الصفحة تهز». After every
+  // turn back the new pages stood one frame without their writing: they had been let go of while the leaf went over.
+  for (final (name, size, more) in [
+    ('a phone sideways, two pages', const Size(844, 390), const {'iqra-book': '1', 'iqra-mode': '2'}),
+    ('a phone sideways, two pages, the next page\'s word', const Size(844, 390), const {'iqra-book': '1', 'iqra-mode': '2', 'iqra-nextw': '1'}),
+    ('a tablet', tablet, const {'iqra-book': '1', 'iqra-nextw': '1'}),
+    ('one page upright', phone, const {'iqra-book': '1', 'iqra-nextw': '1'}),
+    ('two pages without the book', tablet, const {'iqra-nextw': '1'}),
+  ]) {
+    testWidgets('turned on and back, a page never stands without its writing: $name', (tester) async {
+      final some = ByteData.sublistView(File('test/fixtures/003.mbn').readAsBytesSync());
+      await pumpApp(tester, page: 301, size: size, more: more, source: PageSource((_) async => some));
+      final r = reader(tester), w = size.width, y = size.height * .6, blank = <String>[];
+      for (final dir in const [1, 1, 1, 1, -1, -1, -1, -1, 1, -1]) {
+        final before = r.page, g = await tester.startGesture(Offset(dir > 0 ? w * .15 : w * .85, y));
+        await tester.pump(const Duration(milliseconds: 16));
+        for (var i = 0; i < 10; i++) {
+          await g.moveBy(Offset(dir * w * .05, 0), timeStamp: slow);
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await g.up(timeStamp: slow);
+        for (var i = 0; i < 70; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          if (find.textContaining('جارٍ تحميل الصفحة').evaluate().isNotEmpty) blank.add('$before to ${r.page}, frame $i');
+        }
+        expect((r.page - before).sign, dir);
+      }
+      expect(blank, isEmpty);
+    });
+  }
 }

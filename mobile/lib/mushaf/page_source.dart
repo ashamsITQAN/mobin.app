@@ -58,6 +58,11 @@ class PageSource {
 
   /// The names the app carries in its bundle.
   static Future<String> bundledName(int surah) => rootBundle.loadString('assets/surah-names/${surah.toString().padLeft(3, '0')}.svg');
+
+  /// Two pages lie open with two on each side of them, and each shows the first word of the page after it: seven, and two
+  /// more are asked for as a turn ends. (With eight kept, the pages just turned back to were let go of as they landed:
+  /// Ahmad, 30 Dec 2026, «التقليب للرجوع يجعل الصفحة تهز».)
+  static const _most = 12;
   final _cache = <int, Future<MushafPage>>{}; // in the order asked for
   final _ready = <int, MushafPage>{}; // those of them already read
 
@@ -68,8 +73,11 @@ class PageSource {
     final hit = _cache.remove(n);
     final f = hit ?? _load(n);
     _cache[n] = f; // the most recently asked for is kept longest
-    if (_cache.length > 8) _ready.remove(_cache.keys.first);
-    if (_cache.length > 8) _cache.remove(_cache.keys.first);
+    if (_cache.length > _most) {
+      final old = _cache.keys.first;
+      _ready.remove(old);
+      _cache.remove(old);
+    }
     return f;
   }
 
