@@ -107,7 +107,7 @@ body.fit #stage{overflow:hidden}   /* the page is cut to fit, so nothing scrolls
 body.fit .page{border:0;border-radius:0;box-shadow:none;background:none}
 body.fit .art{margin-inline:3px;padding-bottom:6px}   /* the two gold lines stay on a phone too, and the last line keeps a little room above the lower one (Ahmad, Dec 2026) */
 body.fit .head{height:var(--head-h,34px);font-size:18px;padding:0 10px}body.fit .foot{height:30px;padding:0 12px}
-body.fit .foot button{font-size:14px;padding:0 10px;min-width:44px;height:24px;line-height:1}   /* the same box as on a wide screen, a little smaller */
+body.fit .foot button{font-size:14.5px;height:30px}
 @media (pointer:fine){body.fit.full .head{padding-inline-end:40px}}   /* room for the small × only where it is shown (not on a touch screen, where a swipe leaves full screen) */body.fit.full #full-exit{top:2px;left:3px;width:30px;height:30px;font-size:15px}
 /* a small floating square beside a page, clear of it, level with the line: a quarter, half or three quarters of a hizb,
    a new hizb or juz, a prostration; dressed like the surah banner, in the page number's typeface */
@@ -163,7 +163,6 @@ body.spine.fit.one .page.rt{border-radius:0 15px 15px 0;box-shadow:2px 0 0 var(-
 body.spine.fit.one .page.lt{border-radius:15px 0 0 15px;box-shadow:-2px 0 0 var(--bk-leaf),-3px 0 0 var(--bk-edge),-5px 0 0 var(--bk-leaf),-6px 0 0 var(--bk-edge),-8px 0 0 var(--bk-leaf),-9px 0 0 var(--bk-edge),-12px 3px 10px rgba(0,0,0,.28)}
 body.spine.fit.one .page::after{width:10%}
 body.spine.fit.one .page.rt .art{margin-right:6px}body.spine.fit.one .page.lt .art{margin-left:6px}   /* a little more paper at the leaf's outer edge */
-body.spine:not(.bare) .foot button::after{display:none}   /* the book's own shape says which page of the two it is: no arrow beside its number, upright (Ahmad) and with two pages lying open (Ahmad, 26 Dec 2026: «بقيت الأسهم في الوضع الأفقي بجانب مربع الرقم») */
 #safe{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
 /* The pages beside the one on screen (class of the layer: beside). They lie ready, unseen, in the place each would have on the
    stage, and move with it under the finger; between two spreads the table shows with the edges of the leaves on both its
@@ -231,19 +230,24 @@ body.fit .head button.drawn{padding:0 6px}
 .foot{height:38px;display:flex;align-items:center;justify-content:center;padding:0 14px;flex:none}
 /* The number sits in the middle of the foot, and a small arrow beside its box points to the page's own side of the
    spread (right-hand page or left-hand page), with the box's shadow falling the same way. */
-.foot button{position:relative;box-shadow:2px 2px 5px rgba(0,0,0,.10)}
-.page.lt .foot button{box-shadow:-2px 2px 5px rgba(0,0,0,.10)}
-.foot button::after{content:"";position:absolute;top:50%;margin-top:-5px;border:5px solid transparent}
-.page.rt .foot button::after{right:-13px;border-left-color:var(--mark)}
-.page.lt .foot button::after{left:-13px;border-right-color:var(--mark)}
-.foot button{font-family:var(--naskh);font-size:16px;min-width:48px;color:var(--ink);border:1px solid var(--line)}
-.page.sel .foot button,.head button.sel{background:var(--tint-strong);border-color:var(--accent);color:var(--accent)}
+/* the page's number in the ayah's own ornament (ornSVG): its upper part at both ends (Ahmad, 30 Dec 2026) */
+.foot{position:relative}
+.foot button{position:relative;display:grid;place-items:center;height:30px;padding:0 6px;font-family:var(--naskh);font-size:15.5px;line-height:1;color:var(--ink)}
+.foot button:hover{background:none}
+.orn{display:block;overflow:visible}.orn .o-bg{fill:transparent}.orn .o-ln{fill:var(--mark)}
+.foot button>*{grid-area:1/1}.foot button b{font-weight:400;position:relative}
+.foot button:hover .o-bg{fill:var(--tint)}
+/* the first word of the page after this one, at the corner where the reading ends («مفتاح الصفحة التالية») */
+.nextw{position:absolute;left:14px;top:50%;transform:translateY(-50%);line-height:0;pointer-events:none;color:color-mix(in srgb,var(--ink) 82%,var(--muted))}.nextw svg{display:block;fill:currentColor}
+body.fit .nextw{left:9px}
+.page.sel .foot button{color:var(--accent)}.page.sel .foot .o-bg{fill:var(--tint-strong)}.page.sel .foot .o-ln{fill:var(--accent)}
+.head button.sel{background:var(--tint-strong);border-color:var(--accent);color:var(--accent)}
 
 /* the page artwork */
 .art svg path{fill:var(--ink)}
 .art svg path[data-kind="ayah_mark_ornament"]{fill:var(--mark)}
 .art svg .hit{fill:transparent;pointer-events:all;cursor:pointer}
-.art svg .banner{fill:var(--banner);stroke:var(--mark);stroke-width:.5;pointer-events:all;cursor:pointer}
+.art svg .banner{fill:var(--banner);pointer-events:all;cursor:pointer}.art svg path.bn-orn{fill:var(--mark);pointer-events:none}
 .art svg g.surah-name{cursor:pointer}
 @media (hover:hover){
   body.by-ayah .art svg g.ayah-fragment.hov g.word .hit,body.by-ayah .art svg g.ayah-mark.hov .hit{fill:var(--tint)}
@@ -318,7 +322,7 @@ body.ts-on .art svg .tp-lines{display:none}
 .art svg g.ayah-fragment.now g.word .hit,.art svg g.ayah-fragment g.word:is(.ph,.wd) .hit{fill:transparent !important}   /* recited: drawn round by ayahBands */
 /* and when the reader works word by word: the word pointed at, pressed or open has round corners too (Ahmad) */
 body:not(.by-ayah) .art svg g.word:hover .hit,.art svg g.word:is(.sel,.prs) .hit,body:not(.by-ayah) .art svg g.ayah-mark:is(:hover,.prs,.sel) .hit{rx:5px;ry:5px}
-.art svg .banner.sel{fill:var(--tint-strong);stroke:var(--accent)}
+.art svg .banner.sel{fill:var(--tint-strong)}.art svg .banner.sel+path.bn-orn{fill:var(--accent)}
 
 .btn{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:13px;flex:none}
 /* the search panel hangs from the top of the screen and leaves the page in sight, so the slider turns the pages under it */
@@ -394,7 +398,7 @@ body:not(.by-ayah) .art svg g.word:hover .hit,.art svg g.word:is(.sel,.prs) .hit
 /* what carries a note of mine: the ayah, the word, the surah's name at its head, the page's number */
 .art svg g.ayah-fragment.noted g.word .hit,.art svg g.ayah-mark.noted .hit,.art svg g.word.notedw .hit,.art svg .banner.noted{fill:color-mix(in srgb,var(--nhl,#f2c200) 42%,transparent)}
 .art svg g.word.notedw .hit{fill:color-mix(in srgb,var(--nhl,#f2c200) 62%,transparent)}
-.foot button.noted{background:color-mix(in srgb,var(--nhl,#f2c200) 45%,transparent);border-color:var(--nhl,#f2c200)}
+.foot button.noted .o-bg{fill:color-mix(in srgb,var(--nhl,#f2c200) 45%,transparent)}
 .mynote .ntitle{width:100%;box-sizing:border-box;margin-bottom:6px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit;font-weight:600}
 /* a box that follows the direction of what is written in it (dir=auto) counts as left-to-right while empty: its Arabic hint stood at the left, the note's «…» at the wrong end, and the writing mark began at the left. While its hint shows, the box is right-to-left as the page is */
 input[dir="auto"]:placeholder-shown,textarea[dir="auto"]:placeholder-shown{direction:rtl}
@@ -426,7 +430,7 @@ input[dir="auto"]:placeholder-shown,textarea[dir="auto"]:placeholder-shown{direc
 #printdoc .src{font:500 11.5pt "IBM Plex Sans Arabic","Amiri",sans-serif;color:#0f6e56;margin:0 0 10pt}
 #printdoc .q{break-inside:avoid;border:1pt solid #d9ddd6;border-inline-start:3pt solid #a67c2e;border-radius:8pt;background:#faf9f3;padding:9pt 12pt 3pt;margin:0 0 9pt;text-align:center}
 #printdoc .q svg{display:block;margin:0 auto 6pt;height:auto}
-#printdoc .mushaf{text-align:center}#printdoc .mushaf svg{display:block;margin:0 auto 1.5pt;height:auto}#printdoc .mushaf .hdr{border:1.5pt solid #a67c2e;border-radius:8pt;background:#f7f1e1;padding:5pt 0;margin:0 0 8pt}#printdoc .mushaf .hdr svg{margin:0 auto}#printdoc .mushaf .cap{color:#6b7773;font-size:10pt;margin:0 0 8pt}
+#printdoc .mushaf{text-align:center}#printdoc .mushaf svg{display:block;margin:0 auto 1.5pt;height:auto}#printdoc .mushaf .hdr{margin:0 0 8pt}#printdoc .mushaf .hdr svg{margin:0 auto}#printdoc .mushaf .cap{color:#6b7773;font-size:10pt;margin:0 0 8pt}
 #printdoc .q.oneline{display:flex;flex-direction:row;justify-content:center;gap:1.6%}#printdoc .q.oneline svg{margin:0 0 6pt}
 #printdoc p{margin:0 0 4pt;text-align:justify;orphans:2;widows:2}
 #printdoc p.ltr{direction:ltr;text-align:left}
@@ -575,13 +579,13 @@ input[dir="auto"]:placeholder-shown,textarea[dir="auto"]:placeholder-shown{direc
 }
 
 /* Three tools float at the foot of the screen on the right, over the page: a finger's tap brings them and takes them away. */
-#dock{position:fixed;right:10px;bottom:calc(12px + env(safe-area-inset-bottom,0px));transition:bottom .2s}
-body.ts-on #dock{bottom:calc(64px + env(safe-area-inset-bottom,0px))}body:has(#player:not([hidden])) #dock{bottom:calc(var(--plh,64px) + env(safe-area-inset-bottom,0px))}   /* the recitation bar stands at the foot: the tools step up above it */
+#dock{position:fixed;right:10px;bottom:calc(12px + var(--bar-h,0px) + env(safe-area-inset-bottom,0px));transition:bottom .2s}
+body.ts-on #dock{bottom:calc(64px + var(--bar-h,0px) + env(safe-area-inset-bottom,0px))}body:has(#player:not([hidden])) #dock{bottom:calc(var(--plh,64px) + var(--bar-h,0px) + env(safe-area-inset-bottom,0px))}   /* the recitation bar stands at the foot: the tools step up above it */
 #dock{z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:8px}   /* the writing runs right to left, so the start is the right edge */
 .dockb{display:inline-flex;align-items:center;gap:7px;line-height:1;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer}
 #dock .dockb{box-shadow:0 3px 12px rgba(0,0,0,.18)}
 #dock #find-open{background:var(--accent);color:var(--paper);border-color:var(--accent)}   /* the search stands out in colour (Ahmad) */
-body.fit:not(.ts-on):not(:has(#player:not([hidden]))) #dock{bottom:calc(46px + env(safe-area-inset-bottom,0px))}   /* a phone held upright: above the lower gold line and the page number (Ahmad) */
+body.fit:not(.ts-on):not(:has(#player:not([hidden]))) #dock{bottom:calc(46px + var(--bar-h,0px) + env(safe-area-inset-bottom,0px))}   /* a phone held upright: above the lower gold line and the page number (Ahmad) */
 .dockb svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .dockb svg *{vector-effect:non-scaling-stroke}
 .dockb[aria-pressed="true"]{background:var(--accent);color:var(--paper);border-color:var(--accent)}
@@ -604,6 +608,21 @@ body.fit:not(.ts-on):not(:has(#player:not([hidden]))) #dock{bottom:calc(46px + e
 @media (max-width:366px){.bar .dockb svg{width:26px;height:26px}}
 /* «إعدادات الشريط العلوي» (Ahmad, 27 Dec 2026): a tool the reader took off the bar; on a phone the search may be one of its squares */
 .bar .bar-off{display:none !important}
+/* The bar at the foot of an upright phone (Ahmad, 30 Dec 2026, chosen from pictures: «هذا أفضل»): joined to the foot of the screen,
+   its colour going on under the phone's own buttons, the player and the recitation's bar above it, and the page up to the clock.
+   The class is set by barPlace(), the bar's height over the phone's room (--bar-h) by barEdge(). In full screen the bar goes, as
+   at the top; there the swipes are the other way round, for they follow the bar. */
+body.bar-foot:not(.full)>.bar{order:2;border-bottom:0;border-top:1px solid var(--line);padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));margin-bottom:calc(0px - env(safe-area-inset-bottom,0px))}
+body.bar-foot.fit:not(.spine){background:var(--paper)}
+body.bar-foot.spine.fit.one:not(.full) #stage{padding-top:max(0px,calc(9px - env(safe-area-inset-top,0px)));padding-bottom:9px}
+.tb-demo.ph.foot .tb-b{top:auto;bottom:0;border-bottom:0;border-top:1px solid var(--line);animation-name:tbBarF}.tb-demo.ph.foot .tb-p{top:8px;bottom:28px;animation-name:tbPageF}
+.tb-demo.ph.foot .tb-finger{animation-name:tbFingerF}.tb-demo.ph.foot .tb-arrow{animation-name:tbArrowF}
+@keyframes tbBarF{0%,21%{transform:none}30%,71%{transform:translateY(24px)}80%,100%{transform:none}}
+@keyframes tbPageF{0%,21%{bottom:28px}30%,71%{bottom:8px}80%,100%{bottom:28px}}
+@keyframes tbFingerF{0%,3%{opacity:0;top:36px}5%,10%{opacity:1;top:36px}23%,31%{opacity:1;top:105px}34%,52%{opacity:0;top:105px}55%,60%{opacity:1;top:105px}73%,81%{opacity:1;top:36px}84%,100%{opacity:0;top:36px}}
+@keyframes tbArrowF{0%,4%{opacity:0;transform:rotate(180deg)}6%,35%{opacity:1;transform:rotate(180deg)}38%{opacity:0;transform:rotate(180deg)}39%,53%{opacity:0;transform:none}56%,85%{opacity:1;transform:none}88%,100%{opacity:0;transform:none}}
+.tb-at[hidden]{display:none}.tb-at{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+@media (prefers-reduced-motion:reduce){.tb-demo.foot .tb-p{top:8px}}
 body.full .bar #full-open.bar-off{display:inline-flex !important}   /* the way out of full screen always stands in the bar */
 .bar #find-open:not(.findp) span{display:none}
 #dock .dockb:not(#find-open) span:empty{display:none}
@@ -707,7 +726,7 @@ body.full .bar #full-open.bar-off{display:inline-flex !important}   /* the way o
 .wl-dots i.on{background:var(--accent);width:18px;border-radius:4px}
 #welcome .sh-nav{align-items:center;gap:6px}#wl-n{margin-inline-end:auto}
 #welcome .wl-try{border-color:var(--accent);color:var(--accent)}#welcome .btn[hidden]{display:none}
-#wl-resume{position:fixed;z-index:6;left:max(12px,env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));background:var(--accent);color:var(--panel);border:0;border-radius:999px;padding:9px 18px;font:600 15px var(--ui);box-shadow:0 6px 18px rgba(0,0,0,.25)}
+#wl-resume{position:fixed;z-index:6;left:max(12px,env(safe-area-inset-left,0px));bottom:calc(8px + var(--bar-h,0px) + env(safe-area-inset-bottom,0px));background:var(--accent);color:var(--panel);border:0;border-radius:999px;padding:9px 18px;font:600 15px var(--ui);box-shadow:0 6px 18px rgba(0,0,0,.25)}
 #wl-resume[hidden]{display:none}
 #news .sh-body{min-height:190px}
 .news-one{border:1px solid var(--line);border-radius:14px;background:var(--paper);padding:14px 16px;display:flex;flex-direction:column;gap:4px}
@@ -813,7 +832,7 @@ details.ac-recs li{display:flex;flex-direction:column;gap:2px;border:0;padding:0
 .plan-form{display:flex;flex-direction:column;gap:8px}.plan-open{display:flex;flex-direction:column;gap:10px}.plan-open>.btn{align-self:flex-start}.plan-open>.btn[hidden],.plan-form [hidden]{display:none !important}.plan-open-t{font-size:16px}.plan-row{display:flex;align-items:center;gap:10px}.plan-row label{min-width:70px;color:var(--muted);font-size:14px}.plan-row select,.plan-row input{flex:1 1 calc(100% - 80px);min-width:0;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit}.plan-row{flex-wrap:wrap;row-gap:8px}   /* a field beside its word, each pair a line of its own when there are two («من سورة» and «إلى سورة»): on a phone the second field stood out of the card; the fields in the app's own look, as the goal's form (they were the browser's bare ones) */
 .plan-tpls{display:flex;flex-direction:column;gap:6px}.plan-tpl{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer}
 .plan-tpl:has(input:checked){border-color:var(--accent);background:var(--tint-soft)}.plan-tpl span{display:flex;flex-direction:column}.plan-tpl small{color:var(--muted)}
-#wird-ask{position:fixed;z-index:9;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(440px,calc(100% - 24px));background:var(--panel);border:1px solid var(--accent);border-radius:14px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+#wird-ask{position:fixed;z-index:9;left:50%;bottom:calc(84px + var(--bar-h,0px) + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(440px,calc(100% - 24px));background:var(--panel);border:1px solid var(--accent);border-radius:14px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 #wird-ask p{margin:0 0 10px;font-size:15px}#wird-ask div{display:flex;gap:8px}#wird-ask .btn{flex:1}
 .resume.resume{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 8px;padding:10px 12px;text-align:start;font:inherit;color:inherit;background:var(--tint-soft);border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.14);cursor:pointer}
 .resume.resume:hover{border-color:var(--accent);background:var(--tint)}.resume:active{transform:translateY(1px);box-shadow:none}.resume:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -826,7 +845,7 @@ details.ac-recs li{display:flex;flex-direction:column;gap:2px;border:0;padding:0
 /* ayah and tafsir */
 #tv-row[hidden],#zoom-row[hidden],#mode-row[hidden]{display:none}
 .tv{display:flex;flex-direction:column;gap:14px;padding:10px 6px 14px}
-.tv-surah{align-self:center;font-family:var(--naskh);font-size:20px;background:var(--banner);border:1px solid var(--mark);border-radius:8px;padding:4px 26px;color:var(--ink)}
+.tv-surah{align-self:center;display:grid;place-items:center;font-family:var(--naskh);font-size:20px;line-height:1;background:none;border:0;padding:4px 0;color:var(--ink)}.tv-surah>*{grid-area:1/1}.tv-surah b{font-weight:400;position:relative}.tv-surah .o-bg{fill:var(--banner)}
 .tv-ayah{display:flex;flex-direction:column;gap:8px;width:100%;max-width:560px;margin-inline:auto}   /* the ayah and what is under it share one measure */
 .tv-quote{display:block;width:100%;background:none;border:0;padding:0;text-align:inherit;cursor:pointer}
 .tv-quote .ayah-block{width:100%;max-width:none;margin:0;box-sizing:border-box}
@@ -912,6 +931,8 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wm-h{display:flex;align-items:center;gap:10px;min-height:58px;cursor:pointer}
 .wm-s{flex:none;width:62px;height:42px;box-sizing:border-box;border-radius:9px;background:var(--paper);border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
 .wm-s svg{width:50px;height:27px;fill:var(--ink)}.wm-s.gharib svg{fill:var(--gharib)}.wm-s.mut svg{fill:var(--mut)}.wm-s.qir svg{fill:var(--qir)}
+.wm-s.nw{width:132px;border-radius:0 0 9px 9px;border-top:2px solid var(--mark);position:relative;justify-content:flex-end;padding-inline-end:0;direction:ltr}.wm-s.nw .orn{width:46px;height:21px;fill:none;position:absolute;left:58px;top:8px}.wm-s.nw>b{position:absolute;left:58px;width:46px;top:8px;line-height:21px;text-align:center;font:400 12px/21px var(--naskh);color:var(--ink)}.wm-s.nw .nextw{left:8px;top:50%}.wm-s.nw .nextw svg{width:auto;height:auto;max-width:42px;max-height:28px;fill:currentColor}
+#settings #nextw-row>h3{display:flex;flex-wrap:wrap;align-items:center;gap:8px 6px;min-width:0;padding:4px 0}#nextw-row>h3 label{flex:0 1 auto;min-width:0}#nextw-row>h3 .opt-i{margin:0}#nextw-row .wm-s{order:9;flex:none}#nextw-row>h3::after{content:"";order:8;flex:1 0 100%;height:0;margin-top:-8px}
 .wm-h label{flex:1 1 0;min-width:0;cursor:pointer}.wm-h label b{display:block;font-size:14.5px;line-height:1.5}.wm-h label small{display:block;font-size:12px;line-height:1.5;color:var(--muted)}
 .wm-r.on{background:color-mix(in srgb,var(--accent) 8%,var(--panel));box-shadow:inset -4px 0 0 var(--accent);padding-bottom:10px}.wm-r:not(.on) > :not(.wm-h){display:none}
 .wm-x{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;box-sizing:border-box;min-height:46px;padding:6px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font:inherit;font-size:13px;color:var(--ink);cursor:pointer;text-align:start}
@@ -1398,6 +1419,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
         <button type="button" data-v="auto">تلقائي</button><button type="button" data-v="1">صفحة</button><button type="button" data-v="2">صفحتان</button>
       </div></div>
     <div class="opt" id="book-row"><h3><label for="set-book">شكل الكتاب</label><p>الصفحة تغمق نحو الكعب كالكتاب المفتوح، والصفحة الواحدة ورقة داخل حدّ تظهر عند طرفها حافة الأوراق، وتنطوي تحت إصبعك حين تقلّبها إلى صفحتين جديدتين. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان بخط واحد، والتقليب باللمس أو بالأسهم كتقليب ورقة حقيقية.</p></h3><input id="set-book" type="checkbox" class="sw"></div>
+    <div class="opt" id="nextw-row"><h3><span class="wm-s nw" id="nextw-pic" aria-hidden="true"></span><label for="set-nextw">مفتاح الصفحة التالية</label><p>أول كلمة من الصفحة التالية، كما هي في المصحف، تظهر في الزاوية اليسرى أسفل الصفحة، لتصل آخر الصفحة بما بعدها قبل أن تقلّبها.</p></h3><input id="set-nextw" type="checkbox" class="sw"></div>
     <div class="opt" id="bturn-row"><h3>التقليب في شكل الكتاب<p>«طيّ الورقة»: تنطوي الورقة تحت إصبعك كورقة حقيقية. «انزلاق»: تتحرك الصفحات جنبًا إلى جنب بلا طيّ.</p></h3>
       <div class="seg" id="seg-bturn" role="group" aria-label="التقليب في شكل الكتاب"><button type="button" data-v="fold">طيّ الورقة</button><button type="button" data-v="slide">انزلاق</button></div>
     </div>
@@ -1423,12 +1445,13 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
   <div class="sh-body" id="set-bar" hidden>   <!-- the reader's own top bar: which tools show, and their order (Ahmad, 27 Dec 2026) -->
     <div class="tb-back"><button type="button" class="btn" id="bar-out"><span aria-hidden="true">→</span> المظهر والتلوين</button><h3>إعدادات الشريط العلوي</h3></div>
     <div class="tb-card tb-fs"><div class="tb-demo" id="tb-demo" aria-hidden="true"></div><div class="tb-tx"><h3>ملء الشاشة</h3><ol class="tb-steps"><li id="tb-in"></li><li id="tb-out"></li></ol><p class="note" id="tb-more"></p></div></div>
+    <div class="tb-card tb-at" id="tb-at"><h3>مكان الشريط</h3><div class="seg" id="seg-barat" role="group" aria-label="مكان الشريط"><button type="button" data-v="top">أعلى الشاشة</button><button type="button" data-v="foot">أسفل الشاشة</button></div></div>
     <div class="tb-card"><h3>هكذا يظهر الشريط</h3><div id="tb-view" aria-hidden="true"></div></div>
     <div class="tb-h"><span id="tb-on-h">الأزرار الظاهرة</span><small id="tb-count"></small></div>
     <ul class="tb-list" id="tb-on" aria-labelledby="tb-on-h"></ul>
     <div class="tb-h"><span id="tb-off-h"></span><small id="tb-off-n"></small></div>
     <ul class="tb-list" id="tb-off" aria-labelledby="tb-off-h"></ul>
-    <button type="button" class="btn" id="tb-reset">إعادة الترتيب الأصلي</button>
+    <button type="button" class="btn" id="tb-reset">إعادة الشريط إلى أصله</button>
     <p class="note" id="tb-note"></p>
     <div id="tb-say" role="status"></div>
   </div>
@@ -1856,6 +1879,11 @@ function barOrder(kind) {   // { on: the tools in the bar, in order; off: the re
   all.forEach((i) => { if (!on.includes(i) && !off.includes(i)) off.push(i); });   // what found no room waits among those outside the bar
   return { on, off };
 }
+// Where the bar stands on a phone held upright: at the top, or at the foot if the reader chose so. Held sideways, or on a wide
+// screen, it is at the top always.
+const uprightPhone = matchMedia("(max-width:700px) and (orientation:portrait)");
+const barAtFoot = () => uprightPhone.matches && store.get("bar-at", "top") === "foot";
+function barPlace() { document.body.classList.toggle("bar-foot", barAtFoot()); }
 function placeTools() {
   const el = (i) => document.getElementById(i), dock = el("dock"), bar = document.querySelector("header.bar"), phone = phoneTools.matches, { on, off } = barOrder(barKind());
   const shown = [...on], float = [];
@@ -1875,6 +1903,7 @@ function placeTools() {
   if (phone) el("full-open").className = "btn ico";
   dock.hidden = !phone && !alone;
 }
+uprightPhone.addEventListener("change", () => { barPlace(); refit(); });
 phoneTools.addEventListener("change", placeTools); tightBar.addEventListener("change", placeTools);
 const $ = (s, r = document) => r.querySelector(s);
 // a number as typed, whichever digits the keyboard gives (0-9, ٠-٩, ۰-۹)
@@ -2020,6 +2049,45 @@ function headName(btn, s) {
   getName(s).then((ink) => { btn.classList.add("drawn"); btn.innerHTML = ink; }, () => {}).then(() => btn.classList.remove("wait"));
 }
 
+/* The ayah's own ornament as a frame of any width (Ahmad, 30 Dec 2026): the upper part of the mark that carries an ayah's number,
+   laid at both ends as in a mirror, joined by two straight lines. It is one outline (cut once from the mushaf's glyph, 100 high):
+   what stands right of its middle moves with the width, so the ornament keeps its shape and its line's weight at every size,
+   on the page and in what is shared (drawn as vectors everywhere). Its first contour is the frame's silhouette. */
+const ORN_W = 170.297, ORN = "M64.15,99.99Q56.19,99.84,47.21,97.91Q36.6,95.63,29.32,90.8Q23.06,86.65,18.2,80.08Q13.33,73.52,12.72,65.76Q11.29,65.49,9.8,64.4Q8.3,63.31,7.55,61.48Q7.14,60.66,6.91,59.4Q6.67,58.14,7.08,56.58Q3.61,56.78,1.8,54.61Q0,52.43,0,49.98Q0,47.46,1.8,45.29Q3.61,43.11,7.08,43.38Q6.67,41.75,6.91,40.49Q7.14,39.23,7.55,38.55Q8.3,36.65,9.8,35.56Q11.29,34.47,12.72,34.13Q13.33,26.37,18.2,19.81Q23.06,13.24,29.32,9.16Q36.6,4.26,47.21,1.98Q56.19,0.06,64.15,0L64.15,0L106.15,0L106.15,0Q114.1,0.06,123.08,1.98Q133.7,4.26,140.97,9.16Q147.23,13.24,152.1,19.81Q156.96,26.37,157.57,34.13Q159,34.47,160.5,35.56Q162,36.65,162.75,38.55Q163.15,39.23,163.39,40.49Q163.63,41.75,163.22,43.38Q166.69,43.11,168.49,45.29Q170.3,47.46,170.3,49.98Q170.3,52.43,168.49,54.61Q166.69,56.78,163.22,56.58Q163.63,58.14,163.39,59.4Q163.15,60.66,162.75,61.48Q162,63.31,160.5,64.4Q159,65.49,157.57,65.76Q156.96,73.52,152.1,80.08Q147.23,86.65,140.97,90.8Q133.7,95.63,123.08,97.91Q114.1,99.84,106.15,99.99L106.15,100L64.15,100ZM163.63,45.56Q161.79,45.56,160.09,46.44Q158.39,47.33,158.26,47.33Q162.41,43.11,160.77,39.43Q159.82,37.26,157.57,36.51Q157.37,39.91,156.08,43.21Q154.79,46.51,151.79,48.35Q149.41,49.91,146.21,49.91Q142.68,49.84,139.75,47.63Q136.83,45.42,136.83,41.27Q136.83,38.69,138.32,36.75Q139.82,34.81,142.68,34.74Q145.87,34.6,147.78,37.39Q149.21,32.56,145.67,26.64Q145.4,28.96,144.04,30.79Q141.66,34.06,137.17,33.45Q136.69,28.55,134.82,23.58Q132.95,18.62,129.95,14.47Q126.42,9.77,120.77,6.85Q115.12,3.92,108.52,3.31Q106.82,3.17,105.15,3.19L105.15,2.45L65.15,2.45L65.15,3.19Q63.48,3.17,61.77,3.31Q55.17,3.92,49.53,6.85Q43.88,9.77,40.34,14.47Q37.35,18.62,35.48,23.58Q33.61,28.55,33.13,33.45Q28.64,34.06,26.26,30.79Q24.9,28.96,24.63,26.64Q21.09,32.56,22.52,37.39Q24.42,34.6,27.62,34.74Q30.48,34.81,31.98,36.75Q33.47,38.69,33.47,41.27Q33.47,45.42,30.55,47.63Q27.62,49.84,24.08,49.91Q20.89,49.91,18.5,48.35Q15.51,46.51,14.22,43.21Q12.93,39.91,12.72,36.51Q10.48,37.26,9.52,39.43Q7.89,43.11,12.04,47.33Q11.91,47.33,10.2,46.44Q8.5,45.56,6.67,45.56Q4.49,45.56,3.33,46.95Q2.18,48.35,2.18,49.98Q2.18,51.54,3.33,52.94Q4.49,54.33,6.67,54.33Q8.5,54.33,10.2,53.48Q11.91,52.63,12.04,52.63Q7.89,56.85,9.52,60.52Q10.54,62.7,12.72,63.38Q12.93,59.98,14.22,56.71Q15.51,53.45,18.5,51.61Q20.89,50.05,24.08,50.05Q27.62,50.05,30.55,52.29Q33.47,54.54,33.47,58.69Q33.47,61.2,31.98,63.14Q30.48,65.08,27.62,65.22Q24.49,65.29,22.52,62.57Q21.09,67.33,24.63,73.38Q24.9,70.93,26.26,69.16Q28.64,65.9,33.13,66.51Q33.61,71.34,35.48,76.34Q37.35,81.34,40.34,85.49Q43.88,90.19,49.53,93.11Q55.17,96.04,61.77,96.58Q63.48,96.74,65.15,96.73L65.15,97.55L105.15,97.55L105.15,96.73Q106.82,96.74,108.52,96.58Q115.12,96.04,120.77,93.11Q126.42,90.19,129.95,85.49Q132.95,81.34,134.82,76.34Q136.69,71.34,137.17,66.51Q141.66,65.9,144.04,69.16Q145.4,70.93,145.67,73.38Q149.21,67.33,147.78,62.57Q145.81,65.29,142.68,65.22Q139.82,65.08,138.32,63.14Q136.83,61.2,136.83,58.69Q136.83,54.54,139.75,52.29Q142.68,50.05,146.21,50.05Q149.41,50.05,151.79,51.61Q154.79,53.45,156.08,56.71Q157.37,59.98,157.57,63.38Q159.75,62.7,160.77,60.52Q162.41,56.85,158.26,52.63Q158.39,52.63,160.09,53.48Q161.79,54.33,163.63,54.33Q165.81,54.33,166.96,52.94Q168.12,51.54,168.12,49.98Q168.12,48.35,166.96,46.95Q165.81,45.56,163.63,45.56ZM14.9,64.74Q15.04,71,18.16,76.31Q21.29,81.61,25.92,85.63Q31.43,90.25,38.91,93.15Q46.4,96.04,53.13,97.06Q49.12,95.56,45,92.77Q40.89,89.98,38.37,86.38Q35.72,82.64,33.81,78.08Q31.91,73.52,31.29,68.76Q28.51,69.16,27.48,71.41Q26.53,73.59,27.25,76.41Q27.96,79.23,29.46,81Q27.35,80.05,25.82,78.42Q24.29,76.78,23.54,75.63Q21.02,71.82,20.31,67.74Q19.59,63.65,20.95,60.52Q22.18,58.08,24.29,58.08Q24.08,58.62,24.05,59.88Q24.02,61.14,25.1,62.16Q27.08,63.86,29.05,62.4Q31.02,60.93,31.02,58.62Q31.02,54.95,27.89,53.18Q26.26,52.22,24.02,52.26Q21.77,52.29,19.59,53.86Q14.76,57.33,14.9,64.74ZM155.4,64.74Q155.53,57.33,150.7,53.86Q148.53,52.29,146.28,52.26Q144.04,52.22,142.4,53.18Q139.27,54.95,139.27,58.62Q139.27,60.93,141.25,62.4Q143.22,63.86,145.19,62.16Q146.28,61.14,146.25,59.88Q146.21,58.62,146.01,58.08Q148.12,58.08,149.34,60.52Q150.7,63.65,149.99,67.74Q149.27,71.82,146.76,75.63Q146.01,76.78,144.48,78.42Q142.95,80.05,140.84,81Q142.34,79.23,143.05,76.41Q143.76,73.59,142.81,71.41Q141.79,69.16,139,68.76Q138.39,73.52,136.48,78.08Q134.58,82.64,131.93,86.38Q129.41,89.98,125.29,92.77Q121.18,95.56,117.16,97.06Q123.9,96.04,131.38,93.15Q138.87,90.25,144.38,85.63Q149,81.61,152.13,76.31Q155.26,71,155.4,64.74ZM155.4,35.15Q155.26,28.89,152.13,23.58Q149,18.28,144.38,14.33Q138.87,9.7,131.38,6.78Q123.9,3.85,117.16,2.83Q121.18,4.33,125.29,7.12Q129.41,9.91,131.93,13.58Q134.58,17.26,136.48,21.81Q138.39,26.37,139,31.27Q141.79,30.73,142.81,28.48Q143.76,26.37,143.05,23.52Q142.34,20.66,140.84,18.96Q142.95,19.91,144.48,21.51Q146.01,23.11,146.76,24.26Q149.27,28.07,149.99,32.19Q150.7,36.31,149.34,39.43Q148.12,41.82,146.01,41.88Q146.42,41.2,146.28,39.91Q146.15,38.62,145.19,37.8Q143.22,36.1,141.25,37.53Q139.27,38.96,139.27,41.34Q139.27,45.01,142.4,46.71Q144.04,47.73,146.28,47.67Q148.53,47.6,150.7,46.1Q155.53,42.56,155.4,35.15ZM14.9,35.15Q14.76,42.56,19.59,46.1Q21.77,47.6,24.02,47.67Q26.26,47.73,27.89,46.71Q31.02,45.01,31.02,41.34Q31.02,38.96,29.05,37.53Q27.08,36.1,25.1,37.8Q24.15,38.62,24.02,39.91Q23.88,41.2,24.29,41.88Q22.18,41.82,20.95,39.43Q19.59,36.31,20.31,32.19Q21.02,28.07,23.54,24.26Q24.29,23.11,25.82,21.51Q27.35,19.91,29.46,18.96Q27.96,20.66,27.25,23.52Q26.53,26.37,27.48,28.48Q28.51,30.73,31.29,31.27Q31.91,26.37,33.81,21.81Q35.72,17.26,38.37,13.58Q40.89,9.91,45,7.12Q49.12,4.33,53.13,2.83Q46.4,3.85,38.91,6.78Q31.43,9.7,25.92,14.33Q21.29,18.28,18.16,23.58Q15.04,28.89,14.9,35.15Z";
+function ornPath(x, y, w, h, bg) {
+  const k = h / 100, by = w / k - ORN_W, d = bg ? ORN.slice(0, ORN.indexOf("Z") + 1) : ORN;
+  return d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (m, a, b) => (x + (+a + (+a > ORN_W / 2 ? by : 0)) * k).toFixed(3) + "," + (y + b * k).toFixed(3));
+}
+const ornSVG = (w, h) => `<svg class="orn" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path class="o-bg" d="${ornPath(0, 0, w, h, 1)}"/><path class="o-ln" d="${ornPath(0, 0, w, h)}"/></svg>`;
+
+/* «مفتاح الصفحة التالية» (Ahmad, 30 Dec 2026): the first word of the page after this one, in the mushaf's own drawing (without
+   the sign of a quarter that may stand before it), at the foot's left corner. Off until the reader turns it on. */
+let nextWord = store.get("nextw", "0") === "1";
+const nextGot = new Map();   // page -> { svg, w, h } in the page's own units
+async function firstWordOf(n) {
+  if (nextGot.has(n)) return nextGot.get(n);
+  const doc = new DOMParser().parseFromString(await getSVG(n), "image/svg+xml"), lines = [...doc.querySelectorAll("#content g.line")].filter((l) => l.querySelector("g.word")).sort((a, b) => a.dataset.line - b.dataset.line);
+  let g = lines.length && lines[0].querySelector("g.word"); if (!g) return null;
+  const up = []; for (let e = g.parentNode; e && e.nodeName === "g"; e = e.parentNode) if (e.getAttribute("transform")) up.push(e.getAttribute("transform"));
+  g = document.importNode(g, true); g.querySelectorAll(".division-mark,.sajdah-mark").forEach((x) => x.remove());
+  const paths = [...g.querySelectorAll("path")].map((p) => { const t = []; for (let e = p; e && e !== g.parentNode; e = e.parentNode) if (e.getAttribute && e.getAttribute("transform")) t.unshift(e.getAttribute("transform")); return `<path${t.length ? ` transform="${t.join(" ")}"` : ""} d="${p.getAttribute("d")}" fill-rule="evenodd"/>`; });
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), all = up.reverse().join(" ");
+  svg.innerHTML = `<g><g${all ? ` transform="${all}"` : ""}>${paths.join("")}</g></g>`; stageBox.append(svg);
+  const b = svg.firstChild.getBBox(), inner = svg.innerHTML; svg.remove(); if (!b.width) return null;
+  const v = { w: b.width + 1, h: b.height + 1, svg: `<svg viewBox="${(b.x - 0.5).toFixed(2)} ${(b.y - 0.5).toFixed(2)} ${(b.width + 1).toFixed(2)} ${(b.height + 1).toFixed(2)}" aria-hidden="true">${inner}</svg>` };
+  nextGot.set(n, v); return v;
+}
+const wordPic = (v, k) => v.svg.replace("<svg ", `<svg width="${(v.w * k).toFixed(1)}" height="${(v.h * k).toFixed(1)}" `);
+async function paintNext(n, root) {
+  const foot = root.querySelector(`.page[data-page="${n}"] .foot`); if (!foot) return;
+  if (!nextWord || view === "tafsir" || n >= meta.last) { foot.querySelectorAll(".nextw").forEach((x) => x.remove()); return; }
+  if (foot.querySelector(".nextw")) return;
+  let v = null; try { v = await firstWordOf(n + 1); } catch (e) {}
+  if (!v || !nextWord || !foot.isConnected || foot.querySelector(".nextw")) return;
+  const el = document.createElement("span"); el.className = "nextw"; el.setAttribute("role", "img"); el.setAttribute("aria-label", "أول كلمة من الصفحة التالية");
+  el.innerHTML = wordPic(v, Math.min(render.fit ? 0.86 : 1, (foot.clientHeight - 5) / v.h)); foot.append(el);
+}
+
 /* ---------- layout: one page on a phone, two on a tablet or desktop ---------- */
 function measure() {
   const full = document.body.classList.contains("full"), w = stage.clientWidth - (full ? 18 : 32), h = stage.clientHeight - (full ? 14 : 20);
@@ -2028,9 +2096,10 @@ function measure() {
   // a phone held upright, and a tablet held upright: the page takes the whole screen, its side margins trimmed and its lines spread down the height
   // (with «شكل الكتاب» the leaf lies in a frame: 13 past its outer edge and none at the spine, and 9 above and below less
   // what the phone already keeps there for itself, as the style sheet has it)
+  const foot = document.body.classList.contains("bar-foot");
   const fit = () => { const bk = spineOn(), safe = bk ? getComputedStyle(document.getElementById("safe")) : null, away = (v) => Math.max(0, 9 - (parseFloat(v) || 0));
     const fw = Math.min(stage.clientWidth, screen.width || 1e9, document.documentElement.clientWidth || 1e9) - (bk ? 13 : 8), art = fw - 6;
-    const fh = stage.clientHeight - fitHead(art) - 30 - 2 - (bk ? (full ? away(safe.paddingTop) : 9) + away(safe.paddingBottom) : 0); return { cols: 1, artH: fh, artW: art, fit: true }; };
+    const fh = stage.clientHeight - fitHead(art) - 30 - 2 - (bk ? (full || foot ? away(safe.paddingTop) : 9) + (foot && !full ? 9 : away(safe.paddingBottom)) : 0); return { cols: 1, artH: fh, artW: art, fit: true }; };
   // A tablet held upright is a mushaf held open at one page, whatever «عرض الصفحات» says; the two pages side by side are for
   // the tablet held sideways (Ahmad, 24 Dec 2026, a Samsung tablet: «لا يملأ الشاشة ويترك فيها فراغات محيطة بالصفحة»،
   // «المفروض يستعرض الصفحتين في الوضع الأفقي فقط»: by its width alone it was given a computer's window, two small pages).
@@ -2135,7 +2204,7 @@ function pageShell(n, artH, artW) {
   const sur = `<button type="button" data-surah="${s}" title="مشروعات السورة">${surahName(s)}</button>`, juz = `الجزء ${ar(pm.juz)}`;
   el.innerHTML = (n % 2 ? `<div class="head">${sur}<span class="hj"><span class="juz">${juz}</span>${mark}</span></div>` : `<div class="head"><span class="hj">${mark}${sur}</span><span class="juz">${juz}</span></div>`) + `
     <div class="art" style="height:${Math.round(artH)}px"><div class="wait">جارٍ تحميل الصفحة…</div></div>
-    <div class="foot"><button type="button" data-pnum="${n}" title="مشروعات الصفحة" aria-label="الصفحة ${n}">${ar(n)}</button></div>`;
+    <div class="foot"><button type="button" data-pnum="${n}" title="مشروعات الصفحة" aria-label="الصفحة ${n}">${render.fit ? ornSVG(55.5, 25) : ornSVG(62, 28)}<b>${ar(n)}</b></button></div>`;
   headName(el.querySelector(".head button[data-surah]"), s);
   return el;
 }
@@ -2166,6 +2235,7 @@ async function fillPage(n, root = spread) {   // root: the pages on screen, or a
   markWaqf(svg);
   marginTabs(n, svg);
   rukuPaint(svg);
+  paintNext(n, root);
   paintMarks(root, true);
   if (root !== spread) { wirdShade(root); return; }
   if (typeof FOL !== "undefined" && FOL.on) { folPaint(false); fbPaint(); }
@@ -2471,9 +2541,10 @@ function decorate(svg) {
     const nb = g.getBBox();
     const fl = (g.closest("g.line") || {}).flow || { e: 0, k: 1 };   // where the reflowed view has moved this line
     const full = { x: (cb.x - fl.e) / fl.k - (t ? +t[1] : 0), y: nb.y, width: cb.width / fl.k, height: nb.height };
-    const r = rect(t ? full : nb, 0, 3.2, "banner");
-    r.setAttribute("rx", 2.5); r.dataset.sid = g.dataset.sid;
-    frame.insertBefore(r, g);
+    const q = t ? full : nb, at = [q.x, q.y - 3.2, q.width, q.height + 6.4], r = document.createElementNS(NS, "path"), o = document.createElementNS(NS, "path");
+    r.setAttribute("d", ornPath(...at, 1)); r.setAttribute("class", "banner"); r.dataset.sid = g.dataset.sid;
+    o.setAttribute("d", ornPath(...at)); o.setAttribute("class", "bn-orn");
+    frame.insertBefore(r, g); frame.insertBefore(o, g);
   });
   // A page that opens with a surah's banner drops the gold line above its text: the banner is the frame there (Ahmad, Dec 2026).
   const art = svg.closest(".art");
@@ -2661,7 +2732,7 @@ async function fillTafsir(n, art, svg) {
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   for (const key of keys) {
     const [s, a] = key.split(":").map(Number), c = { ayah: key, page: n, surah: s }, sec = el("section", "tv-ayah");
-    if (a === 1 && svg.querySelector(`g.word[data-word-key="${key}:1"]`)) { const b = el("button", "tv-surah", surahName(s)); b.type = "button"; b.dataset.surah = s; list.append(b); }
+    if (a === 1 && svg.querySelector(`g.word[data-word-key="${key}:1"]`)) { const b = el("button", "tv-surah"); b.innerHTML = ornSVG(260, 42); b.append(el("b", "", surahName(s))); b.type = "button"; b.dataset.surah = s; list.append(b); }
     const quote = ayahBlock(key, null, ink), tap = el("button", "tv-quote"); tap.type = "button"; tap.dataset.tvAyah = key; tap.title = "افتح نافذة الآية";
     if (quote) tap.append(quote); else tap.textContent = `${surahName(s)} · الآية ${ar(a)}`;
     sec.append(tap);
@@ -2968,7 +3039,11 @@ function dockSheet() {
 // In full screen the top bar comes back over the page (the pointer at the top edge): the window in the facing page's
 // place then gives its top to the bar, so its × and title stay in sight below it (Ahmad, 18 Dec 2026).
 // where the top bar ends, for the ground behind it (the book's table begins under it)
-function barEdge() { const bar = document.querySelector("body>.bar"), on = bar && bar.offsetHeight && !document.body.classList.contains("full"); document.body.style.setProperty("--bar-b", (on ? Math.round(bar.getBoundingClientRect().bottom) : 0) + "px"); }
+function barEdge() {
+  const bar = document.querySelector("body>.bar"), b = document.body, on = bar && bar.offsetHeight && !b.classList.contains("full"), foot = b.classList.contains("bar-foot"), r = on ? bar.getBoundingClientRect() : null;
+  b.style.setProperty("--bar-b", (on && !foot ? Math.round(r.bottom) : 0) + "px");
+  b.style.setProperty("--bar-h", (on && foot ? Math.round(r.height - (parseFloat(getComputedStyle(document.getElementById("safe")).paddingBottom) || 0)) : 0) + "px");   // the bar at the foot, over the phone's own room
+}
 function barRoom() {
   const b = document.body.classList, bar = document.querySelector("body>.bar"), shown = b.contains("full") && b.contains("peek") && bar && bar.offsetHeight;
   const room = shown && sheet.classList.contains("docked") ? Math.max(0, bar.getBoundingClientRect().bottom + 6 - sheet.getBoundingClientRect().top) : 0;
@@ -5820,7 +5895,7 @@ function inkAyah(c, mark) {
 const shareMark = (d) => (d.sections ? "" : d.mark || "");
 function svgImage(svg, f, mark) {
   const r = svg.getBoundingClientRect(), c = svg.cloneNode(true);
-  c.querySelectorAll(".hit,.tpbar,.banner,.mtu,.qru").forEach((n) => n.remove());
+  c.querySelectorAll(".hit,.tpbar,.banner,.bn-orn,.mtu,.qru").forEach((n) => n.remove());
   inkAyah(c, mark);
   c.removeAttribute("style"); c.setAttribute("width", r.width * f); c.setAttribute("height", r.height * f);
   return new Promise((res, rej) => { const im = new Image(); im.onload = () => res({ im, w: r.width * f, h: r.height * f }); im.onerror = rej; im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(c)); });
@@ -5926,7 +6001,7 @@ async function paintDoc(d, pageH) {
         return { key: w.dataset.wordKey || "", ayah: +k.split(":")[1], strip: si, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
       }).filter((b) => b.w > 0 && b.h > 0);
       if (kind === "hdr") {
-        items.push({ h: x.h + 40, draw: (g, y) => { g.fillStyle = "#f7f1e1"; g.strokeStyle = "#a67c2e"; g.lineWidth = 2.5; g.beginPath(); g.roundRect(P + 20, y + 6, inner - 40, x.h + 24, 16); g.fill(); g.stroke(); g.drawImage(x.im, (W - x.w) / 2, y + 18, x.w, x.h); } });
+        items.push({ h: x.h + 40, draw: (g, y) => { const at = [P + 20, y + 6, inner - 40, x.h + 24]; g.fillStyle = "#f7f1e1"; g.fill(new Path2D(ornPath(...at, 1))); g.fillStyle = "#a67c2e"; g.fill(new Path2D(ornPath(...at))); g.drawImage(x.im, (W - x.w) / 2, y + 18, x.w, x.h); } });
         items.push({ h: 22, draw: () => {} });
       } else items.push({ h: x.h + (kind === "basm" ? 14 : 6), draw: (g, y) => { g.drawImage(x.im, (W - x.w) / 2, y, x.w, x.h); rel.forEach((b) => boxes.push({ ...b, x: b.x + (W - x.w) / 2, y: b.y + y, foot: y + x.h })); } });
     }
@@ -6011,10 +6086,14 @@ function printDoc(d) {
     const block = d.range.block, full = Math.max(1, block.clientWidth - 28), q = mk("div", "mushaf");
     [...block.querySelectorAll("svg")].forEach((sv) => {
       const c = sv.cloneNode(true), r = sv.getBoundingClientRect(), kind = sv.dataset.kind;
-      c.querySelectorAll(".hit,.tpbar,.banner,.mtu,.qru").forEach((n) => n.remove());
+      c.querySelectorAll(".hit,.tpbar,.banner,.bn-orn,.mtu,.qru").forEach((n) => n.remove());
       inkAyah(c, ""); c.querySelectorAll("[class]").forEach((n) => n.removeAttribute("class"));
       c.removeAttribute("style"); c.removeAttribute("height"); c.removeAttribute("class"); c.removeAttribute("data-kind"); c.setAttribute("width", Math.min(100, (r.width / full) * 100).toFixed(2) + "%");
-      if (kind === "hdr") { const h = mk("div", "hdr"); h.append(c); q.append(h); } else q.append(c);
+      if (kind === "hdr") {   // the name inside the ornament's frame, one drawing 1000 wide
+        const h = mk("div", "hdr"), nw = (r.width / full) * 1000, nh = nw * (r.height / r.width), H = nh + 44, f = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" width="100%" viewBox="0 0 1000 ${H.toFixed(2)}"><path d="${ornPath(0, 0, 1000, H, 1)}" fill="#f7f1e1"/><path d="${ornPath(0, 0, 1000, H)}" fill="#a67c2e"/></svg>`, "image/svg+xml").documentElement;
+        c.setAttribute("x", ((1000 - nw) / 2).toFixed(2)); c.setAttribute("y", 22); c.setAttribute("width", nw.toFixed(2)); c.setAttribute("height", nh.toFixed(2));
+        const fr = document.importNode(f, true); fr.append(c); h.append(fr); q.append(h);
+      } else q.append(c);
     });
     cell.append(q);
   }
@@ -6024,7 +6103,7 @@ function printDoc(d) {
       const q = mk("div", block.classList.contains("oneline") ? "q oneline" : "q"), full = Math.max(1, block.clientWidth - 28);
       svgs.forEach((sv) => {
         const c = sv.cloneNode(true), r = sv.getBoundingClientRect();
-        c.querySelectorAll(".hit,.tpbar,.banner,.mtu,.qru").forEach((n) => n.remove());
+        c.querySelectorAll(".hit,.tpbar,.banner,.bn-orn,.mtu,.qru").forEach((n) => n.remove());
         inkAyah(c, shareMark(d));
         c.querySelectorAll("[class]").forEach((n) => n.removeAttribute("class"));
         c.removeAttribute("style"); c.removeAttribute("height"); c.removeAttribute("class"); c.setAttribute("width", Math.min(100, (r.width / full) * 100).toFixed(2) + "%");
@@ -6341,7 +6420,7 @@ async function rangeBlock(su, from, to) {
   const geo = strips.map((st) => {
     const svg = st.line.ownerSVGElement, sr = svg.getBoundingClientRect(), cr = svg.querySelector("#content").getBoundingClientRect();
     let L = Infinity, R = -Infinity, T = Infinity, B = -Infinity, hT = Infinity, hB = -Infinity;
-    st.items.forEach((it) => it.querySelectorAll("path").forEach((n) => { const m = n.getBoundingClientRect(); if (m.width) { L = Math.min(L, m.left); R = Math.max(R, m.right); T = Math.min(T, m.top); B = Math.max(B, m.bottom); } }));
+    st.items.forEach((it) => it.querySelectorAll("path:not(.banner,.bn-orn)").forEach((n) => { const m = n.getBoundingClientRect(); if (m.width) { L = Math.min(L, m.left); R = Math.max(R, m.right); T = Math.min(T, m.top); B = Math.max(B, m.bottom); } }));
     st.line.querySelectorAll("g.word > .hit").forEach((n) => { const m = n.getBoundingClientRect(); if (m.height) { hT = Math.min(hT, m.top); hB = Math.max(hB, m.bottom); } });
     if (!isFinite(hT)) { hT = T; hB = B; }
     return { svg, sr, cr, L, R, T, B, mid: (hT + hB) / 2, up: (hT + hB) / 2 - Math.min(hT, T), dn: Math.max(hB, B) - (hT + hB) / 2 };
@@ -7767,9 +7846,9 @@ function appTour(tries) {
     ["#marks-go", "علاماتي: علامة الصفحة وعلامات الحفظ والقراءة والمراجعة، وتنتقل إلى أيٍّ منها بضغطة."],
     ["#theme-go", "الوضع الليلي والنهاري."],
     ["#full-open", finger ? "ملء الشاشة: المصحف وحده. لمسة على الصفحة تُظهر زر «بحث وتنقّل»، واسحب الصفحة إلى أسفل لتخرج من ملء الشاشة." : "ملء الشاشة: المصحف وحده. حرّك الفأرة إلى أعلى الشاشة فيظهر الشريط العلوي، ومن الزر نفسه تخرج من ملء الشاشة."],
-    ["#bar-idx", "الفهرس: السور والأجزاء والأحزاب. وملء الشاشة على الجوال بالسحب: اسحب الصفحة إلى أعلى لتدخله، وإلى أسفل لتخرج منه.", 2],
+    ["#bar-idx", "الفهرس: السور والأجزاء والأحزاب. وملء الشاشة على الجوال بالسحب: " + (barAtFoot() ? "اسحب الصفحة إلى أسفل لتدخله، وإلى أعلى لتخرج منه." : "اسحب الصفحة إلى أعلى لتدخله، وإلى أسفل لتخرج منه."), 2],
     ["#set-open", "الإعدادات: المحتوى، طريقة عرض المصحف، التلوين، العمل دون اتصال، وبياناتك."],
-    ["[data-pnum]", "رقم الصفحة في وسط أسفلها، والسهم بجانبه يدلّ على جهتها. اضغطه لمحتوى الصفحة كلها، واسم السورة أعلى الصفحة لمحتوى السورة."],
+    ["[data-pnum]", "رقم الصفحة في وسط أسفلها. اضغطه لمحتوى الصفحة كلها، واسم السورة أعلى الصفحة لمحتوى السورة."],
     [".pmark", "علامة الصفحة: اضغطها لتضع شريطًا أحمر على هذه الصفحة كشريط المصحف المطبوع. اضغطها في صفحة أخرى لتنقله، ومرة ثانية لترفعه. تجدها في «علاماتي».", 3],
     ["#set-open", "شكل الكتاب: من الإعدادات ← عرض المصحف تغمق الصفحة نحو الكعب كالكتاب المفتوح، وعلى الحاسب والجهاز اللوحي تقلّب الورقة كورقة حقيقية.", 3],
     ["#set-open", "الإعدادات صارت كلوحة التحكم: مربّع لكل ما يُشغَّل ويُطفأ، وشرح كل إعداد خلف «i» بجانب اسمه. وفي «التسميع والتلاوة» خيار «التسميع الصارم».", 4],
@@ -7777,7 +7856,7 @@ function appTour(tries) {
     ...(finger ? [[".art", "نقرتان سريعتان على آية تضعان عليها علامة القراءة، فيتلوّن رأس الآية من داخله، لتعرف أين توقفت، وتجدها في «مساحتي» ← «علاماتي». وإن كان التفاعل مع النص «بالكلمة» فالنقرتان على رأس الآية.", 5]] : []),
   ]);
 }
-placeTools();   // the three tools find their place before anything else is drawn
+barPlace(); placeTools();   // the three tools find their place before anything else is drawn
 const firstVisit = !+store.get("apptour", "0");   // (read before the app's round marks itself seen)
 /* The welcome round: the first time the app is opened, a few pages on what it can do, each with «جرّبه» that opens the
    service itself, and at the end the round of the buttons (docs/mockups/welcome.html, Ahmad's choice). Once only. */
@@ -7839,6 +7918,11 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    A first visit gets the app's round instead, and counts every entry as seen. With each update a reader would want to
    know of, add an entry at the top with the next number; never renumber old ones (the rule is in HANDOFF). */
 const NEWS = [
+  { n: 69, d: "٣٠ ديسمبر ٢٠٢٦", items: [
+    ["الشريط أسفل الشاشة إن شئت", "على الجوال يمكنك أن تنقل شريط الأدوات إلى أسفل الشاشة، قريبًا من إصبعك: من الإعدادات ← «المظهر والتلوين» ← «إعدادات الشريط العلوي» ← «مكان الشريط». وعندها ينعكس السحب: اسحب الصفحة إلى أسفل لملء الشاشة، وإلى أعلى ليعود الشريط."],
+    ["زخرفة رأس الآية", "صارت ترويسة السورة ورقم الصفحة داخل زخرفة رأس الآية نفسها، في الصفحة وفي صورة المشاركة وملف PDF."],
+    ["مفتاح الصفحة التالية", "أول كلمة من الصفحة التالية تظهر أسفل الصفحة التي تقرؤها، لتصل آخرها بما بعدها. شغّله من الإعدادات ← «عرض المصحف» ← «مفتاح الصفحة التالية»."],
+  ] },
   { n: 68, d: "٣٠ ديسمبر ٢٠٢٦", items: [
     ["ملء الشاشة أصفى", "في ملء الشاشة صارت اللمسة على الصفحة تُظهر زر «بحث وتنقّل» وحده، ولا يظهر الشريط العلوي معه. ويعود الشريط حين تخرج من ملء الشاشة: اسحب الصفحة إلى أسفل."],
   ] },
@@ -8179,6 +8263,12 @@ async function keepAwake() {
 function holdAwake(on) { wakeHolds = Math.max(0, wakeHolds + (on ? 1 : -1)); keepAwake(); }
 document.addEventListener("visibilitychange", keepAwake); keepAwake();
 ["pointerup", "touchend", "keydown"].forEach((t) => document.addEventListener(t, () => { if (wakeVid && wakeVid.paused && wakeWanted()) keepAwake(); }, { passive: true, capture: true }));
+$("#set-nextw").addEventListener("change", (e) => { nextWord = e.target.checked; store.set("nextw", nextWord ? "1" : "0"); spread.querySelectorAll(".page[data-page]").forEach((p) => paintNext(+p.dataset.page, spread)); });
+async function nextPic() {   // the option's small picture: this page's own number and the word that begins the page after it
+  if (!meta) return; const el = $("#nextw-pic"), pg = spread.querySelector(".page[data-page]"), n = Math.min(pg ? +pg.dataset.page : 1, meta.last - 1); if (el.dataset.n === String(n)) return;
+  el.dataset.n = n; el.innerHTML = ornSVG(46, 21) + `<b>${ar(n)}</b>`;
+  try { const v = await firstWordOf(n + 1); if (v && el.dataset.n === String(n) && !el.querySelector(".nextw")) { const w = document.createElement("span"); w.className = "nextw"; w.innerHTML = wordPic(v, Math.min(0.66, 42 / v.w, 28 / v.h)); el.append(w); } } catch (e) {}
+}
 $("#set-book").addEventListener("change", (e) => { book = e.target.checked; store.set("book", book ? "1" : "0"); paintSettings(); render(); });
 $("#seg-bturn").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; bookTurn = b.dataset.v; store.set("bookturn", bookTurn); paintSettings(); besideDrop(); });
 $("#set-awake").addEventListener("change", (e) => { awake = e.target.checked; store.set("awake", awake ? "1" : "0"); keepAwake(); });
@@ -9021,17 +9111,18 @@ function barView(hot) {
   v.innerHTML = on.map((i) => `<span class="${wide && i === "find-open" ? "fnd" : ""}${i === hot ? " hot" : ""}">${barPic(i)}${wide && i === "find-open" ? BAR_NAMES[i] : ""}</span>`).join("");
 }
 function barDemo() {
-  const phone = phoneTools.matches, finger = matchMedia("(pointer:coarse)").matches, d = $("#tb-demo"), kind = phone ? "ph" : finger ? "pc finger" : "pc";
+  const phone = phoneTools.matches, finger = matchMedia("(pointer:coarse)").matches, d = $("#tb-demo"), foot = barAtFoot(), kind = phone ? (foot ? "ph foot" : "ph") : finger ? "pc finger" : "pc";
   if (d.dataset.kind === kind) return; d.dataset.kind = kind; d.className = "tb-demo " + kind;   // (drawn once, so its round is not cut by a repaint)
   d.innerHTML = phone ? '<div class="tb-b"><i></i><i></i><i></i><i></i><i></i></div><div class="tb-p"></div><div class="tb-finger"></div><svg class="tb-arrow" viewBox="0 0 22 46"><path d="M11 43V4M4 11l7-8 7 8"/></svg>'
     : '<div class="tb-b"><i></i><i></i><i></i><i></i><i></i><i class="f"></i></div><div class="tb-p"></div><div class="tb-p"></div>' + (finger ? '<div class="tb-finger"></div>' : '<svg class="tb-mouse" viewBox="0 0 16 20"><path d="M2 1l11 11H8l3 6-3 1-3-6-3 3z" fill="#fff" stroke="#111" stroke-width="1.5"/></svg>');
-  $("#tb-in").innerHTML = "<b>للدخول:</b> " + (phone ? "اسحب الصفحة إلى أعلى" : "اضغط زر ملء الشاشة");
-  $("#tb-out").innerHTML = "<b>للخروج:</b> " + (phone || finger ? "اسحب الصفحة إلى أسفل" : "حرّك الفأرة إلى أعلى الشاشة، فيظهر الشريط، واضغط الزر نفسه");
+  $("#tb-in").innerHTML = "<b>للدخول:</b> " + (phone ? (foot ? "اسحب الصفحة إلى أسفل" : "اسحب الصفحة إلى أعلى") : "اضغط زر ملء الشاشة");
+  $("#tb-out").innerHTML = "<b>للخروج:</b> " + (foot ? "اسحب الصفحة إلى أعلى" : phone || finger ? "اسحب الصفحة إلى أسفل" : "حرّك الفأرة إلى أعلى الشاشة، فيظهر الشريط، واضغط الزر نفسه");
   $("#tb-more").textContent = phone || finger ? "وفي ملء الشاشة: لمسة سريعة على الصفحة تُظهر زر «بحث وتنقّل» وحده." : "وعلى الجوال بالسحب: إلى أعلى للدخول، وإلى أسفل للخروج.";
 }
 function paintBar() {
   const kind = barKind(), phone = kind === "phone", { on, off } = barOrder(kind);
   barDemo(); barView();
+  $("#tb-at").hidden = !uprightPhone.matches; document.querySelectorAll("#seg-barat button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.v === "foot") === barAtFoot())));
   $("#tb-count").textContent = phone ? `${ar(on.length)} من ${ar(BAR_MAX)}` : "";
   $("#tb-on").innerHTML = on.map((i, k) => `<li data-i="${i}"><span class="tb-grip" title="اسحب لتغيير الترتيب">${TB_SVG.grip}</span><span class="tb-ic">${barPic(i)}</span><span class="tb-nm">${BAR_NAMES[i]}<small>${i === "set-open" ? "ثابت لا يُخفى" : "ظاهر ✓"}</small></span>`
     + `<button type="button" class="tb-mv" data-mv="-1" aria-label="تقديم ${BAR_NAMES[i]}" aria-disabled="${!k}">${TB_SVG.up}</button><button type="button" class="tb-mv" data-mv="1" aria-label="تأخير ${BAR_NAMES[i]}" aria-disabled="${k === on.length - 1}">${TB_SVG.down}</button>`
@@ -9058,7 +9149,8 @@ $("#set-bar").addEventListener("change", (e) => {
   barSave(o); paintBar(); $("#tb-say").textContent = `${BAR_NAMES[i]}: ${e.target.checked ? "ظاهر في الشريط" : "خارج الشريط"}`;
   const sw = $(`#set-bar li[data-i="${i}"] .sw`); if (sw) sw.focus({ preventScroll: true });
 });
-$("#tb-reset").addEventListener("click", () => { barSave(null); paintBar(); toast("عاد الشريط إلى ترتيبه الأصلي."); });
+$("#seg-barat").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; store.set("bar-at", b.dataset.v); barPlace(); refit(); barEdge(); paintBar(); });
+$("#tb-reset").addEventListener("click", () => { store.set("bar-at", "top"); barPlace(); refit(); barEdge(); barSave(null); paintBar(); toast("عاد الشريط إلى أصله."); });
 // The handle: the row follows the finger, and the rows it passes step over it. (The row itself is never taken out of the
 // list while it is held, or the browser would let go of the finger.)
 $("#tb-on").addEventListener("pointerdown", (e) => {
@@ -9082,7 +9174,7 @@ $("#tb-on").addEventListener("pointerdown", (e) => {
 phoneTools.addEventListener("change", () => { if (setSec === "bar" && settings.classList.contains("open")) paintBar(); });
 function paintSettings() {
   const press = (id, v) => document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
-  press("seg-view", view); press("set-sub", setTab); $("#zoom-row").hidden = view !== "flow"; $("#mode-row").hidden = view !== "print"; $("#book-row").hidden = view !== "print"; $("#set-book").checked = book; $("#bturn-row").hidden = view !== "print" || !book; press("seg-bturn", bookTurn); $("#tv-row").hidden = view !== "tafsir"; if (view === "tafsir") tvPaintSet(); $("#zoom").value = zoom; $("#zoom-val").textContent = ar(Math.round(zoom * 100)) + "٪";
+  press("seg-view", view); press("set-sub", setTab); $("#zoom-row").hidden = view !== "flow"; $("#mode-row").hidden = view !== "print"; $("#book-row").hidden = view !== "print"; $("#set-book").checked = book; $("#nextw-row").hidden = view === "tafsir"; $("#set-nextw").checked = nextWord; if (view !== "tafsir") nextPic(); $("#bturn-row").hidden = view !== "print" || !book; press("seg-bturn", bookTurn); $("#tv-row").hidden = view !== "tafsir"; if (view === "tafsir") tvPaintSet(); $("#zoom").value = zoom; $("#zoom-val").textContent = ar(Math.round(zoom * 100)) + "٪";
   $("#view-help").textContent = view === "tafsir" ? "صفحة طولية: كل آية برسم المصحف وتحتها ما تختاره من التفاسير المختصرة ومعاني الكلمات. لمس الآية يفتح نافذتها الكاملة." : view === "flow" ? "تُعرض كلمات الصفحة نفسها برسم المصحف في أسطر أكبر، صفحةً صفحة، وتُمرَّر الصفحة إلى أسفل. أرقام الصفحات كما في المطبوع." : "كل صفحة كما هي في المصحف المطبوع، سطرًا بسطر.";
   $("#wtapon-row").hidden = touch !== "word"; $("#set-wtapon").checked = wtapUse; $("#wtap-row").hidden = touch !== "word" || !wtapUse;
   if (!$("#wtap-list").children.length) $("#wtap-list").append(...WTAP_ALL.map(([id, label]) => { const lb = document.createElement("label"), cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "wtap-" + id; lb.append(cb, " " + label); return lb; }));
@@ -9563,7 +9655,7 @@ async function dragUp(e) {
 // only one made at the page's top leaves full screen. Leaving is so on every touch screen, a tablet or a phone held sideways too,
 // for a tap no longer brings the bar with its button.
 let vSwipe = null;
-stage.addEventListener("touchstart", (e) => { const t = e.touches[0]; vSwipe = e.touches.length === 1 && (phoneTools.matches || document.body.classList.contains("full")) ? { x: t.clientX, y: t.clientY, t: Date.now(), top: stage.scrollTop <= 1 } : null; }, { passive: true });
+stage.addEventListener("touchstart", (e) => { const t = e.touches[0]; vSwipe = e.touches.length === 1 && (phoneTools.matches || document.body.classList.contains("full")) ? { x: t.clientX, y: t.clientY, t: Date.now(), top: stage.scrollTop <= 1, foot: stage.scrollTop + stage.clientHeight >= stage.scrollHeight - 2 } : null; }, { passive: true });
 stage.addEventListener("touchend", (e) => {
   const v = vSwipe; vSwipe = null; if (!v) return;
   const t = e.changedTouches[0], dx = t.clientX - v.x, dy = t.clientY - v.y;
@@ -9572,8 +9664,9 @@ stage.addEventListener("touchend", (e) => {
   const scrolls = stage.scrollHeight > stage.clientHeight + 4;
   if (document.querySelector(".modal.open") || !findBox.hidden) return;
   const full = document.body.classList.contains("full");
-  if (dy < 0 && !full && !scrolls) setFull(true);
-  else if (dy > 0 && full && (!scrolls || v.top)) setFull(false);
+  const foot = document.body.classList.contains("bar-foot"), away = foot ? dy > 0 : dy < 0;   // the way the bar goes: up from the top, down from the foot
+  if (away && !full && !scrolls) setFull(true);
+  else if (!away && full && (!scrolls || (foot ? v.foot : v.top))) setFull(false);
 }, { passive: true });
 stage.addEventListener("pointercancel", dragCancel);
 function dragCancel() { if (down && down.turn) { if (!down.busy) { down.busy = true; const d = down; turnEnd(d.turn, false).then(() => { if (down === d) down = null; }); } return; } if (down && down.drag && !down.busy) { slide(0, 120).then(dragEnd); } if (!down || !down.busy) down = null; }
