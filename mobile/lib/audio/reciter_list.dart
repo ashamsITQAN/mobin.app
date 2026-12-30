@@ -1,6 +1,7 @@
 // Choosing the reciter (the web app's recPicker and #recpick): under each reciter's name where the recitation comes
 // from, in small grey, and in blue down to what it is timed. A button shows the one chosen; pressed, it opens the list
 // of them all in a window of its own.
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/colors.dart';
@@ -105,7 +106,23 @@ class ReciterButton extends StatelessWidget {
 /// The list of reciters, in the middle of the screen: the one chosen is framed in the accent with a tick, and stands
 /// in the middle of the list as it opens.
 class ReciterList extends StatefulWidget {
-  const ReciterList({super.key, required this.reciters, required this.chosen, required this.timed, required this.colors, required this.onPick, required this.onClose});
+  const ReciterList({
+    super.key,
+    required this.reciters,
+    required this.chosen,
+    required this.timed,
+    required this.colors,
+    required this.onPick,
+    required this.onClose,
+    this.favourite = '',
+    this.onStar,
+  });
+
+  /// «القارئ المفضل» ('' for none): he stands first, in sight however far the list is moved (Ahmad, 30 Dec 2026).
+  final String favourite;
+
+  /// The star beside each reciter makes him the favourite, or takes that from him (none: no stars).
+  final ValueChanged<String>? onStar;
   final List<Reciter> reciters;
   final String chosen;
   final String Function(Reciter r) timed;
@@ -119,13 +136,20 @@ class ReciterList extends StatefulWidget {
 
 class _ReciterListState extends State<ReciterList> {
   final _chosen = GlobalKey();
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final at = _chosen.currentContext;
-      if (at == null) return;
+      if (at == null || Scrollable.maybeOf(at) == null) return; // (the favourite above the list needs no moving)
       Scrollable.ensureVisible(at, alignment: .5);
       // (a browser brings a row into sight by a whole number of points)
       final list = Scrollable.of(at).position;
@@ -135,7 +159,10 @@ class _ReciterListState extends State<ReciterList> {
 
   @override
   Widget build(BuildContext context) {
-    final c = widget.colors;
+    final c = widget.colors, stars = widget.onStar != null;
+    final first = widget.reciters.where((r) => r.id.isNotEmpty && r.id == widget.favourite).firstOrNull;
+    final pinned = stars ? first : null;
+    final rows = [...widget.reciters.where((r) => r.id.isEmpty), if (!stars) ?first, ...widget.reciters.where((r) => r.id.isNotEmpty && r.id != first?.id)];
     return Semantics(
       scopesRoute: true,
       namesRoute: true,
@@ -150,13 +177,19 @@ class _ReciterListState extends State<ReciterList> {
           children: [
             WindowTop(
               title: 'اختر القارئ',
-              sub: 'وتحت كل قارئ مصدر التلاوة',
+              sub: 'وتحت كل قارئ مصدر التلاوة${stars ? '، والنجمة تجعله المفضل: يبدأ به التطبيق ويبقى أعلى القائمة' : ''}',
               colors: c,
               buttons: [CornerButton(key: const ValueKey('rp-close'), sign: '×', label: 'إغلاق', colors: c, onTap: widget.onClose)],
             ),
+            if (pinned != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
+                child: PointOrigin(pixelRatio: MediaQuery.devicePixelRatioOf(context), viewport: double.infinity, child: _row(pinned)),
+              ),
             Flexible(
               child: SingleChildScrollView(
                 key: const ValueKey('rp-list'),
+                controller: _scroll,
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 14),
                 child: PointOrigin(
                   pixelRatio: MediaQuery.devicePixelRatioOf(context),
@@ -164,7 +197,7 @@ class _ReciterListState extends State<ReciterList> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final (i, r) in widget.reciters.indexed) ...[if (i > 0) const SizedBox(height: 6), _item(r, r.id == widget.chosen)],
+                      for (final (i, r) in rows.indexed) ...[if (i > 0) const SizedBox(height: 6), _row(r)],
                     ],
                   ),
                 ),
@@ -176,7 +209,64 @@ class _ReciterListState extends State<ReciterList> {
     );
   }
 
+  Widget _row(Reciter r) {
+    final item = _item(r, r.id == widget.chosen);
+    if (widget.onStar == null || r.id.isEmpty) return item;
+    final fav = r.id == widget.favourite, c = widget.colors;
+    return Stack(
+      fit: StackFit.passthrough, // (the frame keeps the list's whole width)
+      children: [
+        item,
+        PositionedDirectional(
+          end: 2,
+          top: 2,
+          bottom: 2,
+          width: 52,
+          child: Semantics(
+            button: true,
+            toggled: fav,
+            label: 'القارئ المفضل: ${r.short}',
+            excludeSemantics: true,
+            child: GestureDetector(
+              key: ValueKey('star-${r.id}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                widget.onStar!(fav ? '' : r.id);
+                if (!fav && _scroll.hasClients) _scroll.jumpTo(0);
+              },
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _star(fav, c.accent),
+                  // (the favourite says so in a word too)
+                  if (fav)
+                    Text(
+                      'المفضل',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(fontFamily: windowFace, fontSize: 11, height: 1.3, color: c.accent),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  static Widget _star(bool full, Color color) {
+    final ink = '#${(color.toARGB32() & 0xffffff).toRadixString(16).padLeft(6, '0')}';
+    return SvgPicture.string(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="${full ? ink : 'none'}" stroke="$ink" stroke-width="1.6" stroke-linejoin="round">'
+      '<path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>',
+      width: 22,
+      height: 22,
+    );
+  }
+
   Widget _item(Reciter r, bool on) {
+    final starred = widget.onStar != null && r.id.isNotEmpty;
     final c = widget.colors, timed = widget.timed(r);
     return Semantics(
       key: on ? _chosen : null,
@@ -194,7 +284,7 @@ class _ReciterListState extends State<ReciterList> {
           thick: on ? 2 : 1,
           radius: 10,
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 36, 8),
+            padding: EdgeInsetsDirectional.fromSTEB(12, 8, starred ? 84 : 36, 8),
             child: Stack(
               clipBehavior: Clip.none,
               children: [
@@ -206,7 +296,7 @@ class _ReciterListState extends State<ReciterList> {
                 // (the one chosen says so by a sign, not by its colour alone)
                 if (on)
                   PositionedDirectional(
-                    end: -24,
+                    end: starred ? -26 : -24,
                     top: -2, // (the sign's line is a point higher than a name alone)
                     bottom: -2,
                     child: Center(

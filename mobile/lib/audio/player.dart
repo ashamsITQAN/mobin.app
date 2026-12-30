@@ -572,6 +572,12 @@ class Recital extends ChangeNotifier {
   late String _favourite = store.get('favrec', '');
   Hz _favoured(Hz h) => _favourite.isEmpty ? h : h.copyWith(reciter: _favourite);
 
+  /// The star of the list of reciters: [id] is the favourite ('' for none). It does not change who is heard now.
+  void star(String id) {
+    _favourite = id;
+    store.set('favrec', id);
+  }
+
   /// The settings changed: a favourite just chosen is the reciter from now on.
   void favour() {
     final f = store.get('favrec', '');

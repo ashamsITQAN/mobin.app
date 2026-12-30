@@ -2040,6 +2040,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         chosen: chosen,
         timed: timed,
         colors: widget.colors,
+        favourite: widget.store.get('favrec', ''),
+        // (the settings' own list, which begins with «آخر قارئ استمعت إليه», chooses the favourite itself)
+        onStar: list.any((r) => r.id.isEmpty) ? null : (id) => setState(() => recital.star(id)),
         onPick: (id) {
           _closeOver();
           if (id != chosen) onPick(id);
