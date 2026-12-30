@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0f6e56">
+<meta name="theme-color" content="#f6e3c4">
 <link rel="icon" type="image/png" sizes="192x192" href="mobin-icon3-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="mobin-icon3-180.png">
 <title>مبين – القرآن الكريم</title>
@@ -3056,6 +3056,21 @@ function barEdge() {
   const bar = document.querySelector("body>.bar"), b = document.body, on = bar && bar.offsetHeight && !b.classList.contains("full"), foot = b.classList.contains("bar-foot"), r = on ? bar.getBoundingClientRect() : null;
   b.style.setProperty("--bar-b", (on && !foot ? Math.round(r.bottom) : 0) + "px");
   b.style.setProperty("--bar-h", (on && foot ? Math.round(r.height - (parseFloat(getComputedStyle(document.getElementById("safe")).paddingBottom) || 0)) : 0) + "px");   // the bar at the foot, over the phone's own room
+}
+// The colour a phone gives its clock's bar and its own buttons round the installed app: what stands at the screen's top at the
+// time (the opening screen, the bar, the page, or the book's table), by day and by night. It was one green, which cut the page
+// off from the screen (Ahmad, 30 Dec 2026, with two pictures from his phone).
+function edgeColour() {
+  const m = document.querySelector('meta[name="theme-color"]'), b = document.body.classList, sp = document.getElementById("splash"), bar = document.querySelector("body>.bar");
+  const top = !b.contains("bar-foot") || (b.contains("full") && b.contains("peek")), byBar = bar && bar.offsetHeight && top;
+  const at = getComputedStyle(byBar ? bar : document.getElementById("stage")).backgroundColor, c = sp && !sp.classList.contains("out") ? "#f6e3c4" : /^rgba?\(0, 0, 0, 0\)$|^transparent$/.test(at) ? getComputedStyle(document.body).backgroundColor : at;
+  if (m.content !== c) m.content = c;
+}
+{
+  const o = new MutationObserver(edgeColour), sp = document.getElementById("splash");
+  o.observe(document.body, { attributes: true, attributeFilter: ["class"] }); o.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  if (sp) o.observe(sp, { attributes: true, attributeFilter: ["class"] });
+  darkMQ.addEventListener("change", edgeColour); edgeColour();
 }
 function barRoom() {
   const b = document.body.classList, bar = document.querySelector("body>.bar"), shown = b.contains("full") && b.contains("peek") && bar && bar.offsetHeight;
