@@ -32,6 +32,8 @@ adb shell am start -n "$app/app.mobin.mobin.MainActivity"
 sleep 25
 adb shell input keyevent KEYCODE_BACK # (the welcome of a first visit)
 sleep 5
+# (where there was no welcome to close, back has left the app: it is brought to the front again)
+adb shell dumpsys window | grep mCurrentFocus | grep -q "$app" || { adb shell am start -n "$app/app.mobin.mobin.MainActivity"; sleep 15; }
 adb exec-out screencap > screen.raw
 echo "::notice title=buttons::$(adb shell dumpsys window | grep -iE 'type=navigationBars|mCurrentFocus' | head -4 | block)$(python3 - <<'P' | block
 import struct
@@ -43,8 +45,7 @@ print(w, 'x', h)
 last = None
 for y in range(h - 1, h - 420, -1):
     c = at(6, y)
-    if c != last: print(h - 1 - y, c)
-    last = c
+    if last is None or max(abs(int(c[i:i+2], 16) - int(last[i:i+2], 16)) for i in (1, 3, 5)) > 6: print(h - 1 - y, c); last = c
 print('darkest in the last 100 rows:', min((sum(d[head + (y * w + x) * 4:][:3]), at(x, y)) for y in range(h - 100, h) for x in range(0, w, 2)))
 P
 )"
