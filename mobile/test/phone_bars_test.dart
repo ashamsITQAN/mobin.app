@@ -34,6 +34,31 @@ void main() {
     await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/phone-buttons-full.png'));
   });
 
+  // Ahmad, 30 Dec 2026, two pictures of a phone set to its own dark look with the app in the day's: the clock was white on the
+  // page's paper («عند إظهار الشريط تختفي الساعة في شريط الإشعارات… وفي الوضع العادي تختفي الساعة في ملء الشاشة»).
+  for (final book in ['0', '1']) {
+    testWidgets('a phone set dark, the app chosen light: the clock is dark, bar or full screen (book $book)', (tester) async {
+      buttons(tester);
+      await pumpApp(tester, page: 82, size: const Size(360, 772), brightness: Brightness.dark, more: {'iqra-book': book, 'iqra-theme': 'light'});
+      for (final full in [false, true]) {
+        tester.state<ReaderScreenState>(find.byType(ReaderScreen)).setFull(full);
+        await tester.pumpAndSettle();
+        expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);
+        expect(SystemChrome.latestStyle?.statusBarBrightness, Brightness.light);
+      }
+    });
+    testWidgets('a phone set light, the app chosen dark: the clock is light, bar or full screen (book $book)', (tester) async {
+      buttons(tester);
+      await pumpApp(tester, page: 82, size: const Size(360, 772), more: {'iqra-book': book, 'iqra-theme': 'dark'});
+      for (final full in [false, true]) {
+        tester.state<ReaderScreenState>(find.byType(ReaderScreen)).setFull(full);
+        await tester.pumpAndSettle();
+        expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.light);
+        expect(SystemChrome.latestStyle?.statusBarBrightness, Brightness.dark);
+      }
+    });
+  }
+
   testWidgets('at night they are drawn light; over the opening screen, whose ground is light, dark', (tester) async {
     buttons(tester);
     final page = (await tester.runAsync(() => PageSource().page(110)))!;

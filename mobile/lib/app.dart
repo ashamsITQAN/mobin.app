@@ -189,6 +189,7 @@ class _MobinAppState extends State<MobinApp> {
         final bars = SystemUiOverlayStyle(
           statusBarColor: const Color(0x00000000),
           statusBarIconBrightness: marks,
+          statusBarBrightness: marks == Brightness.dark ? Brightness.light : Brightness.dark, // (an iPhone is told the ground's own)
           systemStatusBarContrastEnforced: false,
           // (an old Android, before 10, keeps the app above its buttons: their band stays as the phone draws it)
           systemNavigationBarColor: under ? const Color(0x00000000) : null,
