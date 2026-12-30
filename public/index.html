@@ -777,7 +777,6 @@ body.kb .modal{top:calc(var(--vvt,0px) + var(--vvh,100vh) / 2);max-height:calc(v
 #settings{height:min(84%,780px)}   /* the same size as the ayah window and «مساحتي» (Ahmad, 8 Dec 2026) */
 #settings .sh-body{flex:1 1 auto;min-height:0}
 .sh-body[hidden],.opt[hidden]{display:none}
-#set-lang{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:170px}
 /* Recitation following: the page's words are faint until they are recited */
 #ts-bar{order:1;flex:none;margin:4px auto 6px;width:min(560px,calc(100% - 16px));box-sizing:border-box;position:relative;overflow:hidden;display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--accent);border-radius:12px;padding:5px 8px;box-shadow:0 2px 10px rgba(0,0,0,.15);font-size:13px}
 #ts-bar[hidden]{display:none}
@@ -944,12 +943,31 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wm-x > span{color:var(--muted);text-align:end}.wm-x > span b{color:var(--ink)}.wm-x > b{flex:none}
 .wm-in{display:flex;flex-direction:column;gap:6px}
 #settings .wm-in .opt.cc{margin:0;border-top:1px solid var(--line);padding:6px 12px}#settings #wmark-card .wm-in .opt.cc > h3{flex:1 1 0}#settings #wmark-card .wm-in .opt.cc > #set-tjscheme{flex:0 1 auto;max-width:52%;order:0}#settings .wm-in #opt-tjscheme > h3 label{white-space:nowrap}
-#gh-books{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:0 12px 10px}
-#settings #set-projects #gh-books > label:first-child{border:0;padding:6px 0;font-weight:600}
-#gh-books p{margin:0 0 8px;font-size:12.5px;line-height:1.7;color:var(--muted);max-width:none}
-#settings #set-projects #gh-books label.gb{flex-direction:row;justify-content:flex-start;padding:8px 10px;margin-top:6px;border-radius:10px}
-#settings #set-projects #gh-books label.gb:has(input:checked){border:2px solid var(--accent);padding:7px 9px;background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
-.gb span{flex:1 1 0;min-width:0;line-height:1.5}.gb small{display:block;font-size:12px;color:var(--muted)}.gb em{flex:none;font-style:normal;font-size:12px;font-weight:600;display:none}.gb:has(input:checked) em{display:inline}
+/* «المحتوى» (Ahmad, 30 Dec 2026: the subjects one above the other as in the content window, each with its switch; a book's download beside it) */
+#set-content{gap:0}#settings #cx-intro{margin:0 2px 10px}
+.cx{border:1px solid var(--line);border-radius:14px;background:var(--panel);margin-bottom:8px;flex:none}.cx.open{border:2px solid var(--accent)}
+.cx-hd{display:flex;align-items:center;gap:9px;min-height:58px;padding:7px 11px;box-sizing:border-box;cursor:pointer}.cx.open > .cx-hd{border-bottom:1px solid var(--line);padding:6px 10px 7px}
+.cx-open{display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:44px;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:start;cursor:pointer}
+.cx-i{width:24px;height:24px;flex:none;color:var(--accent);fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.cx-n{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.cx-n b{font-size:15px;font-weight:600;line-height:1.45}.cx-n small{font-size:12px;color:var(--muted);line-height:1.5}
+.cx-c{width:14px;text-align:center;color:var(--muted);flex:none;font-size:15px}
+.cx-w{display:flex;flex-direction:column-reverse;align-items:center;gap:2px;flex:none;min-width:50px;cursor:pointer}.cx-w .tile-st{font-size:11px;line-height:1.3;white-space:nowrap}
+.cx-b{padding:4px 11px 11px}.cx-b[hidden]{display:none}
+.cx-it{display:flex;align-items:center;gap:9px;min-height:50px;padding:5px 0;border-top:1px solid var(--line);box-sizing:border-box}.cx-b > .cx-it:first-child,.cx-sub + .cx-it{border-top:0}
+.cx-it .cx-n b{font-size:14px;font-weight:500}.cx-it.off .cx-n b{color:var(--muted)}
+.cx-now{font-style:normal;font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:4px 8px;white-space:nowrap;flex:none}
+.cx-dl{display:inline-flex;flex:none}.cx-dl:empty{display:none}
+.cx-dl button,.cx-all{font:inherit;cursor:pointer;background:transparent;color:var(--ink)}
+.cx-dl button{border:1px solid var(--line);border-radius:999px;font-size:12px;line-height:1.3;padding:8px 10px;min-height:36px;white-space:nowrap}
+.cx-dl button.have{border-color:transparent;color:var(--accent);font-weight:600;padding:8px 2px}.cx-dl button.have[aria-expanded="true"]{text-decoration:underline}
+.cx-del{display:flex;align-items:center;gap:10px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:7px 11px;margin:0 0 6px;font-size:12.5px;color:var(--muted)}.cx-hd + .cx-del{margin:0 10px 10px}
+.cx-del > span{flex:1;min-width:0}.cx-del .btn{width:auto;flex:none;min-height:36px;padding:5px 12px;font-size:13px}
+.cx-sub{background:color-mix(in srgb,var(--ink) 5%,transparent);border-radius:10px;border-inline-start:3px solid var(--accent);padding:6px 11px;margin:0 0 6px}
+.cx-sub > p{margin:2px 0 4px;font-size:12px;line-height:1.7;color:var(--muted);max-width:none}
+.gb{display:flex;align-items:center;gap:9px;min-height:44px;font-size:13.5px;cursor:pointer}.gb input{width:18px;height:18px;margin:0;accent-color:var(--accent);flex:none}
+.gb > span:not(.cx-dl){flex:1 1 0;min-width:0;line-height:1.5}.gb small{display:block;font-size:12px;color:var(--muted)}.gb em{font-style:normal;font-size:12px;font-weight:600;color:var(--accent);display:none}.gb:has(input:checked) em{display:block}
+.cx-chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0}.cx-chips button{font:inherit;font-size:12.5px;min-height:36px;padding:5px 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--muted);cursor:pointer}.cx-chips button[aria-pressed="true"]{border-color:var(--accent);color:var(--ink);font-weight:600}.cx-chips button[aria-pressed="true"]::after{content:" ✓"}
+.cx-all{display:block;width:100%;margin-top:8px;border:1px solid var(--accent);color:var(--accent);border-radius:10px;padding:10px;min-height:44px;font-size:13px;font-weight:600}.cx-all[hidden]{display:none}.cx-all:disabled{opacity:.7;cursor:default}
 .proj h4.gh-bk{margin:0 0 2px;font-size:14.5px;font-weight:600;color:var(--ink)}.proj * + h4.gh-bk{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}#rp-proj select{max-width:100%}
 #settings .opt.cc > .zoomer{flex:0 1 220px;max-width:none;min-width:0}
 #settings .opt.cc > select{max-width:48%}#settings #favrec-row > h3,#settings #favrec-row > .rp-btn,#settings #favrec-row > .note{flex:1 1 100%;margin:0 0 4px}#settings #favrec-row > .rp-btn{order:3}
@@ -974,12 +992,6 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .opt-pick[aria-expanded="true"] .chev{transform:rotate(-90deg)}
 .opt.cc.pick{cursor:pointer}
 .opt-info p,#settings .opt-info .note{margin:0 0 4px;font-size:12.5px;max-width:none}
-#set-projects{display:flex;flex-direction:column;gap:6px}
-#settings #set-projects label{justify-content:space-between;flex-direction:row-reverse;min-height:52px;box-sizing:border-box;padding:6px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
-#set-projects h4{margin:10px 0 2px;font-size:12px;font-weight:500;color:var(--muted)}
-#set-projects label{display:flex;align-items:center;gap:10px;padding:6px 4px;border-radius:6px;font-size:14px;cursor:pointer}
-#set-projects label:hover{background:var(--tint)}
-#set-projects input:not(.sw){width:18px;height:18px;accent-color:var(--accent);flex:none}
 .tabs{display:flex;gap:2px;overflow-x:auto;padding:0 12px;border-bottom:1px solid var(--line);flex:none;scrollbar-width:thin}
 .tabs button{white-space:nowrap;background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;font-size:13.5px;color:var(--muted)}
 .tabs button.empty,.subtabs button.empty{opacity:.45;text-decoration:line-through dotted;text-decoration-thickness:1px}
@@ -1110,22 +1122,16 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 .ayah-block g.word.sel path{fill:var(--accent)}
 @media (hover:hover){.ayah-block.pick g.word:hover .hit{fill:var(--tint)}}
 .tabs[hidden],.subtabs[hidden]{display:none}
-#set-sub{flex-wrap:wrap;gap:1px;background:var(--line)}#settings #set-sub{padding-top:0;margin-top:0;border-top:1px solid var(--line)}#set-sub button{flex:1 0 auto;border:0}   /* six kinds: they wrap to a second row on a phone, with thin lines between */
-#off-tip{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-inline-start:4px solid var(--accent);border-radius:8px;padding:8px 10px;margin:0 0 10px;background:var(--paper)}
-#off-tip[hidden]{display:none}
 .nvoice{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}.ntools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.ntools .nvoice{flex-direction:column;align-items:stretch;gap:6px;margin:0;min-width:0}.ntools .nvoice>.note:empty,.ntools .nvoice>[hidden]{display:none}.mynote .ntools .btn{width:100%;min-height:40px;padding:6px 10px;font-size:14px;line-height:1.3}.ntools .nrec:has(audio){grid-column:1/-1}.ntools .ndict:not(:has(button)){grid-column:1/-1}@media (max-width:360px){.ntools{grid-template-columns:1fr}}.nvoice audio{width:100%;height:36px}.nvoice .live{color:var(--gharib);font-weight:600}
-#set-offline .ac-list{margin:6px 0 12px}   /* the offline list inside settings speaks the panel's type, not the naskh of the activity lists */
-#set-offline .ac-list strong{font-family:inherit;font-size:14px;font-weight:600}
-#set-offline .ac-list small{font-size:12px}
-#offr{border-top:1px dashed var(--line);margin:4px 0 12px;padding-top:10px}#offr > h3{margin:0 0 6px;font-size:15px}
+#offr .ac-list{margin:6px 0 12px}   /* the offline list inside settings speaks the panel's type, not the naskh of the activity lists */
+#offr .ac-list strong{font-family:inherit;font-size:14px;font-weight:600}
+#offr .ac-list small{font-size:12px}
+#offr{padding-top:6px}
 #offr-pick{display:flex;flex-direction:column;gap:4px;margin:8px 0}#offr-pick > label{font-weight:600;font-size:14px}#offr-pick > .rp-btn{max-width:none;width:100%}#offr-sum{margin:8px 0 6px;font-size:13.5px}#offr .acts{display:flex;gap:6px;flex-wrap:wrap}#offr-acts .btn{width:auto}
 #offr-ask{border:2px solid var(--accent);border-radius:10px;background:var(--paper);padding:10px 12px;margin:8px 0}#offr-ask p{margin:0 0 8px;font-size:13.5px;line-height:1.8}#offr-ask .btn{width:auto}
 #offr-status{margin:6px 0}#offr-surahs{max-height:330px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px;gap:4px}
 #offr-surahs li{display:flex;align-items:center;gap:8px;padding:5px 10px}#offr-surahs li > span{flex:1;min-width:0;display:flex;flex-direction:column}#offr-surahs .btn{width:auto;flex:none}
-#set-offline .ac-list .btn{padding:6px 12px;font-size:13px}
-#off-tip .ic{font-size:18px;line-height:1.4;flex:none}
-#off-tip p{margin:0 0 6px;font-size:13.5px}
-#off-tip .acts{display:flex;gap:6px;flex-wrap:wrap}
+#offr .ac-list .btn{padding:6px 12px;font-size:13px}
 #index{width:min(520px,calc(100% - 24px));height:min(84%,780px)}
 @media (min-width:900px){
   #index{width:min(1000px,calc(100% - 64px));height:min(88%,860px)}   /* a computer: a window of its own, wide enough for the list in columns (Ahmad) */
@@ -1516,20 +1522,15 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <p class="note">سجل جلساتك وختمتك في «نشاطي» من الفهرس. وإعدادات التلقين والقرّاء في نافذة «الحفظ».</p>
   </div>
   <div class="sh-body" id="set-content" hidden>
-    <div id="off-tip" role="note" hidden><span class="ic" aria-hidden="true">⬇</span><div><p><b>تلميح:</b> تستطيع تنزيل محتوى التطبيق (التفاسير والمعاني وغيرها) ليعمل دون إنترنت. اضغط «دون اتصال» في الأزرار أدناه، ثم «تنزيل» بجانب ما تريد.</p><div class="acts"><button type="button" class="btn main" id="off-tip-go">اذهب إلى «دون اتصال»</button><button type="button" class="btn" id="off-tip-x">لا تُظهر هذا التلميح</button></div></div></div>
-    <div class="seg" id="set-sub" role="group" aria-label="نوع المحتوى" style="margin-bottom:8px"><button type="button" data-v="mokhtasar">المختصر</button><button type="button" data-v="word">الكلمة</button><button type="button" data-v="ayah">الآية</button><button type="button" data-v="page">الصفحة</button><button type="button" data-v="surah">السورة</button><button type="button" data-v="offline">دون اتصال</button></div>
-    <p class="note" id="set-hint"></p>
-    <div class="opt" id="set-lang-row" hidden><h3><label for="set-lang">لغة المختصر</label></h3><select id="set-lang"></select></div>
-    <div id="set-projects"></div>
-    <div id="set-offline" hidden>
-      <p class="note" style="margin:0 0 8px">نزّل ما تريد ليعمل بلا إنترنت. البحث في المصحف وفهارسه على جهازك من أول فتح، وصفحات المصحف تنزل وحدها إن ثبّتَّ التطبيق على جهازك. وما تنزّله يُحدَّث وحده عند الاتصال كلما تغيّر في مصدره، ولا يُعاد تنزيل إلا ما تغيّر.</p>
-      <p class="note" id="off-status" role="status" style="margin:0 0 8px"></p>
-      <ul class="ac-list" id="off-list"></ul>
-      <section id="offr" aria-labelledby="offr-h">
-        <h3 id="offr-h">التلاوات</h3>
+    <p class="note" id="cx-intro">افتح القسم لتختار ما يظهر منه، ولتنزّله إلى جهازك فيعمل بلا إنترنت.</p>
+    <div id="cx"></div>
+    <p class="note" id="off-status" role="status"></p>
+    <p class="note">ما تنزّله يُحدَّث وحده عند الاتصال كلما تغيّر في مصدره، ولا يُعاد تنزيل إلا ما تغيّر. والتسميع يحتاج اتصالًا في أول تشغيل لتنزيل النموذج.</p>
+    <div id="cx-hold" hidden>
+      <section id="offr" aria-label="التلاوات">
         <p class="note" style="margin:0 0 8px">نزّل تلاوة قارئ لتستمع إليها وتحفظ بها بلا إنترنت: المصحف كاملًا أو سورًا تختارها. <b>تنبيه:</b> ملفات التلاوة كبيرة. كل ما تنزّله يأخذ مساحته من تخزين جهازك، وإن كنت على باقة بيانات الجوال لا على واي فاي فسيُحسب حجمه من باقتك.</p>
         <ul class="ac-list" id="offr-have"></ul>
-        <p class="note" id="offr-need" hidden><b>ملاحظة:</b> ليعمل الاستماع والحفظ بلا إنترنت نزّل أيضًا «المصحف: صفحاته وفهارسه والبحث» من القائمة أعلاه.</p>
+        <p class="note" id="offr-need" hidden><b>ملاحظة:</b> ليعمل الاستماع والحفظ بلا إنترنت نزّل أيضًا صفحات المصحف من قسم «المصحف» أعلاه.</p>
         <div id="offr-pick"><label for="offr-rec">القارئ الذي تنزّل تلاوته</label><select id="offr-rec"><option value="">اختر تلاوة…</option></select></div>
         <div id="offr-body" hidden>
           <p id="offr-sum"></p>
@@ -1539,7 +1540,6 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
           <ul class="ac-list" id="offr-surahs" hidden></ul>
         </div>
       </section>
-      <p class="note">والتسميع يحتاج اتصالًا في أول تشغيل لتنزيل النموذج. مشاريع موقع سورة (الإعراب، الصرف، القراءات) تُجلب من مصدرها على مراحل، وما لم يكتمل منها يُقرأ مباشرة عند الاتصال.</p>
     </div>
   </div>
   <div class="sh-body" id="set-news" hidden>
@@ -4374,7 +4374,7 @@ async function startSession(c) {
     if (mine !== starts) return;
     playerAway();
     const cut = navigator.onLine === false, have = cut && await offrKept(c.reciter, c.surah);   // (without a connection: say which of the two is missing, the sound or the mushaf's lists)
-    toast(!cut ? "تعذّر بدء التلاوة. تحقق من الاتصال." : have ? "تعذّر بدء التلاوة بلا اتصال. نزّل أيضًا «المصحف: صفحاته وفهارسه والبحث» من الإعدادات ← المحتوى ← «دون اتصال»." : "لا يوجد اتصال، وهذه السورة غير منزَّلة لهذا القارئ. تُنزَّل من الإعدادات ← المحتوى ← «دون اتصال» ← التلاوات.", 7000); return;
+    toast(!cut ? "تعذّر بدء التلاوة. تحقق من الاتصال." : have ? "تعذّر بدء التلاوة بلا اتصال. نزّل أيضًا صفحات المصحف من الإعدادات ← المحتوى ← «المصحف»." : "لا يوجد اتصال، وهذه السورة غير منزَّلة لهذا القارئ. تُنزَّل من الإعدادات ← المحتوى ← «دون اتصال» ← التلاوات.", 7000); return;
   }
   if (mine !== starts) return;
   if (!t.at) {   // untimed recitation: the whole surah, start to finish, with nothing to follow on the page
@@ -7516,7 +7516,7 @@ const SET_TOURS = {
   mushaf: [[".opt:has(#seg-view)", "طريقة عرض المصحف: مطابق للمطبوع صفحةً صفحة، أو نص تكبّره وتصغّره، أو آية وتحتها ما تختاره من التفاسير."], [".opt:has(#seg-touch)", "ما يفتحه اللمس في الصفحة: الآية كلها، أو الكلمة وحدها."], [".opt:has(#set-awake)", "إبقاء الشاشة مضاءة ما دام المصحف أمامك."], ["#tour-app", "تعيد من هنا عرض تلميحات التطبيق كلها، أو تلميحات التسميع."], [".opt:has(#seg-dock)", "«صفحة وصفحة»: حين تظهر صفحتان على الحاسب أو الجهاز اللوحي، يظهر محتوى الآية مكان الصفحة المقابلة، وتبقى الصفحة التي تقرأ فيها ظاهرة. واختر «نافذة منبثقة» لتعود النافذة فوق الصفحتين.", 2], ["#wtapon-row", "اللمسة السريعة على الكلمة: شغّلها لتُظهر نافذة صغيرة بمحتوى الكلمة، واختر تحتها ما يظهر فيها: المعنى أو الإعراب أو الصرف أو أكثر من واحد. والضغط المطوّل يفتح نافذة الكلمة كاملة.", 4], ["#book-row", "شكل الكتاب: تغمق الصفحة نحو الكعب كالكتاب المفتوح. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان، وتقلّب الورقة بإصبعك أو بالأسهم فتدور حول الكعب كورقة حقيقية.", 3], ["#set-mushaf .opt-i", "كل إعداد يظهر باسمه ومفتاحه فقط. اضغط «i» بجانب الاسم لتقرأ شرحه، والمفتاح الذي يُشغَّل ويُطفأ مربّع يكتب لك «مفعّل» أو «موقوف»، اضغطه في أي موضع منه.", 5]],
   look: [[".opt:has(#seg-theme)", "المظهر: نهاري أو ليلي، أو تلقائي بحسب جهازك."], ["#wmark-card", "التمييز في صفحة المصحف: الغريب أو المتشابهات أو القراءات أو التجويد. يعمل واحد في كل مرة، وإذا أوقفته بقيت الصفحة بلا تلوين."], [".opt:has(#set-topics)", "التفصيل الموضوعي: يظلّل الآيات التي تتناول موضوعًا واحدًا. يلغي تمييز الكلمات ما دام ظاهرًا."], [".opt:has(#set-nhl)", "تمييز ما كتبت عليه تعليقًا في صفحة المصحف."], [".opt:has(#set-waqf)", "مرشد: مرشد الوقف والابتداء من وقوف المصحف المعلّم للشيخ الحصري. يظلّل جمل الآية بلونين بالتناوب بين مواضع وقفه، والغامق موضع إعادة: تقف على آخره، ثم تعود إلى أوله وتكمل حتى ينتهي اللون. وهو لمن يقرأ بعينه، فيختفي ما دامت تلاوة تُسمَع.", 2], [".opt:has(#set-topics)", "التفصيل الموضوعي ومرشد الوقف والابتداء يعملان معًا: إذا شغّلتهما صار كل موضوع خطًّا ملوّنًا تحت كلماته، ويبقى تظليل المرشد ظاهرًا.", 3]],
   recite: [["#favrec-row", "اختر القارئ الذي يبدأ به التطبيق في الاستماع والحفظ كلما فتحته."], [".opt:has(#set-tshide)", "إخفاء الكلمات في التسميع حتى تقرأها، لتختبر حفظك."], [".opt:has(#set-tshint)", "إذا توقفت أو أخطأت يظهر لك أول الكلمة التالية لحظة ثم يختفي."], [".opt:has(#set-tsfb)", "بعد كل آية يبيّن المواضع التي تحتاج مراجعة."], [".opt:has(#set-tsrec)", "يحفظ تسجيلًا لجلساتك على جهازك تسمعه لاحقًا. هذا التسجيل يبقى عندك (وفي Drive إن اخترت ذلك)، ولا علاقة له بالتصدّق بالتلاوة.", 2], ["#ql-share", "التصدّق بتلاوتك: بعد أن تنهي قراءة قد تسألك مكتبة Quran Lab، ثلاث مرات على الأكثر، هل تهب تسجيل تلاوتك لتحسين نماذج التسميع المفتوحة. هي وقفٌ لا يُباع، ولا يُرسل شيء قبل موافقتك، والقرار لك وحدك، ولك أن تقول «ليس الآن». ومن هنا تغيّر اختيارك متى شئت، وترى ما شاركته، وتحذفه.", 2], [".opt:has(#set-tsstrict)", "التسميع الصارم: لا تتقدّم المتابعة ولا تظهر كلمة حتى تقرأها؛ إن تجاوزت كلمة ولو واحدة بقي موضعك عندها ونبّهك لترجع إليها.", 3]],
-  content: [["#set-sub", "اختر نوع المحتوى: المختصر، أو ما يظهر عند لمس الكلمة أو الآية أو رقم الصفحة أو ترويسة السورة، أو «دون اتصال» لتنزيل المحتوى."], ["#set-projects", "فعّل أو أوقف كل مشروع؛ ما توقفه لا يظهر في النافذة."]],
+  content: [["#cx", "أقسام المحتوى كما تراها في نافذة الآية، وفوقها المصحف. مفتاح القسم يوقفه كله أو يعيده كما كان، وما توقفه لا يظهر في النافذة.", 2], [".cx[data-k=tafsir] .cx-hd", "اضغط اسم القسم فتظهر كتبه، ولكل كتاب مفتاحه.", 2], [".cx[data-k=mushaf] .cx-hd", "وبجانب كل كتاب زر تنزيله وحجمه، فيعمل بلا إنترنت. وهنا طبعتا المصحف، ولكل واحدة تنزيلها.", 2]],
   mine: [["#set-author", "اسمك الذي يظهر توقيعًا على تعليقاتك حين تشاركها."], ["#dr-link", "اربط حسابك في Google Drive لتُحفظ علاماتك وتعليقاتك ونشاطك، وتتزامن بين أجهزتك."], ["#mine-save", "أو احفظ نسخة احتياطية في ملف على جهازك، واسترجعها متى شئت."]],
 };
 function setTour(sec) { if (SET_TOURS[sec] && settings.classList.contains("open")) tour("settour-" + sec, SET_TOURS[sec].filter((x) => !(WAQF_HIDDEN && String(x[0]).includes("set-waqf")))); }
@@ -7628,14 +7628,16 @@ const offFetchList = () => fetch("data/offline.json?t=" + Date.now(), { cache: "
 const offState = async (c, id) => { const r = await c.match("__state/" + id); return r ? r.json() : null; };
 const offSave = (c, id, files) => c.put("__state/" + id, new Response(JSON.stringify({ files }), { headers: { "Content-Type": "application/json" } }));
 const offSize = (f, b) => (/\.svg$/.test(f) && window.CompressionStream ? b * (/^pages-1405/.test(f) ? .41 : .3) : b);   // the pages are kept compressed: so much is left of each print's files
-function offUnits(list) {   // what the reader sees: the mushaf with its indexes, then each content project that has files
-  const out = [{ id: "mushaf", name: "المصحف: صفحاته وفهارسه والبحث", packs: [ED === "1405" ? "mushaf-1405" : "mushaf", "core"].filter((k) => list.packs[k]) }], seen = new Set();   // the pages of the mushaf chosen
+const offDir = (p) => { const m = /^content\/([^/]+)\/\{page\}\.json$/.exec(p.file || ""); return m ? m[1] : p.surah ? "surah-" + p.surah : p.tj ? "tajweed" : null; };   // the pack a project's text is in
+function offUnits(list) {   // what the reader sees: the two prints of the mushaf (the one shown with the indexes and the search), then each content project that has files. With no list (no connection): the same, without sizes
+  const own = ED === "1405" ? "mushaf-1405" : "mushaf", other = ED === "1405" ? "mushaf" : "mushaf-1405", has = (k) => !list || !!list.packs[k], seen = new Set();
+  const out = [{ id: "mushaf", name: "صفحات المصحف", packs: [own, "core"].filter(has) }, { id: "print-other", name: "صفحات الطبعة الأخرى", packs: [other].filter(has) }].filter((u) => u.packs.length);
   projects.forEach((p) => {
-    const m = /^content\/([^/]+)\/\{page\}\.json$/.exec(p.file || ""), dir = m ? m[1] : p.surah ? "surah-" + p.surah : null; if (!dir || seen.has(dir) || !list.packs[dir]) return; seen.add(dir);
+    const dir = offDir(p); if (!dir || seen.has(dir) || !has(dir)) return; seen.add(dir);
     const have = p.surah && surahSite && surahSite.have[p.surah], part = have ? Math.floor((have.split("1").length - 1) / have.length * 100) : 100;   // a Surah-site project is read from its source a part at a time
-    out.push({ id: dir, name: p.name + (part < 100 ? ` (اكتمل جلبه من المصدر بنسبة ${ar(part)}٪)` : ""), packs: [dir, ...(dir === "tajweed" && list.packs["tajweed-schemes"] ? ["tajweed-schemes"] : [])] });   // (with the tajweed colours, the printed mushafs' ways of colouring)
+    out.push({ id: dir, name: p.tj ? "ألوان التجويد" : p.name, part, packs: [dir, ...(dir === "tajweed" && has("tajweed-schemes") ? ["tajweed-schemes"] : [])] });   // (with the tajweed colours, the printed mushafs' ways of colouring)
   });
-  return out.map((u) => ({ ...u, bytes: u.packs.reduce((t, k) => t + Object.entries(list.packs[k].files).reduce((x, [f, v]) => x + offSize(f, v[1]), 0), 0) }));
+  return out.map((u) => ({ ...u, bytes: list ? u.packs.reduce((t, k) => t + Object.entries(list.packs[k].files).reduce((x, [f, v]) => x + offSize(f, v[1]), 0), 0) : 0 }));
 }
 async function offPut(c, path, hash) {
   const res = await fetch(path + "?h=" + hash, { cache: "no-store" }); if (!res.ok) throw new Error(path);
@@ -7660,7 +7662,7 @@ async function offPull(list, unit, quiet) {   // bring a unit's packs in step wi
   for (const k of unit.packs) await offSave(c, k, jobs.states[k]);
   offBusy.delete(unit.id); return { total, failed, full, stopped: offHalt.delete(unit.id) };
 }
-function offTick(id) { const row = document.querySelector(`#off-list li[data-u="${id}"] > small`), b = offBusy.get(id); if (row && b) row.textContent = `جارٍ التنزيل… ${ar(b[0])} من ${ar(b[1])} ملف`; }
+function offTick(id) { const b = offBusy.get(id); if (b) document.querySelectorAll(`.cx-dl[data-u="${id}"] button`).forEach((x) => { x.textContent = cxStop(b); }); }
 /* The recitations kept for use without a connection (Ahmad, 24 Dec 2026: «يدخل على القسم وينزل التلاوة التي يريد، مع
    تنبيه المستخدم أن هذا التنزيل سيستهلك من حجم التخزين لديه كذا وكذلك قد يكلفه من باقة الانترنت»). A recitation is one
    sound file a surah in Fanar, large: al-Baqarah alone is over a hundred megabytes, the whole mushaf more than a gigabyte.
@@ -7796,29 +7798,65 @@ $("#offr-rec").addEventListener("change", () => { OFFR.ask = null; $("#offr-ask"
 $("#offr-some").addEventListener("click", () => { OFFR.open = !OFFR.open; offrPaint(); });
 $("#offr-yes").addEventListener("click", offrStart);
 $("#offr-no").addEventListener("click", () => { OFFR.ask = null; $("#offr-ask").hidden = true; });
+// The downloads of «المحتوى»: every place of a book there ([data-u], the unit's id) shows its size to bring it, how far it has
+// come, or that it is on the device; that, pressed, tells its state and takes it off the device.
+const CXD = { list: null, at: 0, st: new Map(), n: 0 };
+const cxMb = (b) => (b >= 1048576 ? ar(Math.round(b / 1048576)) + " م.ب" : ar(Math.max(1, Math.round(b / 1024))) + " ك.ب"), cxStop = (b) => `إيقاف ${ar(Math.floor(b[0] / Math.max(1, b[1]) * 100))}٪`;
 async function paintOffline() {
-  const ul = $("#off-list"), st = $("#off-status"); if (!("caches" in window)) { st.textContent = "هذا المتصفح لا يدعم الحفظ للعمل دون اتصال."; return; }
-  offrPaint();
-  let list; try { list = await offFetchList(); } catch (e) { list = null; }
-  const c = await caches.open(KEPT), mb = (b) => (b >= 1048576 ? ar(Math.round(b / 1048576)) + " م.ب" : ar(Math.max(1, Math.round(b / 1024))) + " ك.ب");
-  if (!list) { st.textContent = "لا يوجد اتصال الآن. ما نزّلته سابقًا يعمل، والقائمة تظهر عند عودة الاتصال."; ul.replaceChildren(); return; }
-  if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then((e) => { if (e.usage != null) st.textContent = `المستعمل من تخزين التطبيق على هذا الجهاز: ${mb(e.usage)}.`; }).catch(() => {});
-  ul.replaceChildren();
+  const st = $("#off-status"), n = ++CXD.n; if (!("caches" in window)) { st.textContent = "هذا المتصفح لا يدعم الحفظ للعمل دون اتصال."; return; }
+  cxFill(); offrPaint();
+  if (!CXD.list || Date.now() - CXD.at > 60000) { try { CXD.list = await offFetchList(); CXD.at = Date.now(); } catch (e) { CXD.list = null; } }
+  const c = await caches.open(KEPT), list = CXD.list, now = new Map();
   for (const u of offUnits(list)) {
-    const li = acEl("li"), top = acEl("div", "top"), acts = acEl("div", "acts"), info = acEl("small"), states = await Promise.all(u.packs.map((k) => offState(c, k))), have = states.every(Boolean);
-    const files = u.packs.flatMap((k, i) => Object.entries(list.packs[k].files).map(([f, v]) => [states[i] && states[i].files[f], v[0]]));
-    const lack = files.filter(([h]) => !h).length, stale = files.filter(([h, w]) => h && h !== w).length, busy = offBusy.get(u.id), base = u.id === "mushaf" && states[u.packs.indexOf("core")];   // (the indexes and the search come by themselves, offBase)
-    li.dataset.u = u.id; top.append(acEl("strong", "", u.name), acEl("small", "", "نحو " + mb(u.bytes)));
-    info.textContent = busy ? `جارٍ التنزيل… ${ar(busy[0])} من ${ar(busy[1])} ملف` : !have ? (base ? "الفهارس والبحث على جهازك ✓، والصفحات غير منزَّلة" : "غير منزَّل") : lack ? `لم يكتمل: نزل ${ar(files.length - lack)} من ${ar(files.length)} ملف` : stale ? `منزَّل، وفيه ${ar(stale)} ملف يحتاج تحديثًا` : "منزَّل ومحدَّث ✓";
-    const get = acEl("button", "btn" + (have && !lack ? "" : " main"), busy ? "إيقاف التنزيل" : have ? (lack ? "أكمل التنزيل" : stale ? "حدّث الآن" : "تحقق من التحديث") : "تنزيل"), del = acEl("button", "btn", "حذف من الجهاز"); get.type = del.type = "button"; del.disabled = !!busy;
-    get.addEventListener("click", async () => {
-      if (offBusy.has(u.id)) { offHalt.add(u.id); if (u.id === "mushaf") store.set("offauto", "0"); get.disabled = true; return; }   // (what has come stays)
-      if (u.id === "mushaf") store.set("offauto", "1");
-      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); get.disabled = true; const r = await offPull(list, u).catch(() => ({ failed: 1 })); paintOffline();
-      if (r.full) toast("امتلأ التخزين المتاح في جهازك. أفرغ مساحة ثم أكمل التنزيل."); else if (r.failed) toast("تعذّر تنزيل بعض الملفات. اضغط «أكمل التنزيل» لإكمالها."); });
-    del.addEventListener("click", async () => { if (u.id === "mushaf") store.set("offauto", "0"); for (let i = 0; i < u.packs.length; i++) { if (u.packs[i] === "core") continue; const s0 = states[i]; if (s0) for (const f of Object.keys(s0.files)) await c.delete(f); await c.delete("__state/" + u.packs[i]); } paintOffline(); });
-    acts.append(get); if (states.some((x, i) => x && u.packs[i] !== "core")) acts.append(del); li.append(top, info, acts); ul.append(li);
+    const states = await Promise.all(u.packs.map((k) => offState(c, k))), pages = u.packs.map((k, i) => (k === "core" ? null : states[i])).filter(Boolean).length === u.packs.filter((k) => k !== "core").length;
+    const files = list ? u.packs.flatMap((k, i) => Object.entries(list.packs[k].files).map(([f, v]) => [states[i] && states[i].files[f], v[0]])) : [];
+    now.set(u.id, { u, states, have: pages, some: states.some((x, i) => x && u.packs[i] !== "core"), core: !!states[u.packs.indexOf("core")], lack: files.filter(([h]) => !h).length, stale: files.filter(([h, w]) => h && h !== w).length });
   }
+  if (n !== CXD.n) return;   // (painted again meanwhile)
+  CXD.st = now; cxFill();
+  if (!list) st.textContent = "لا يوجد اتصال الآن. ما نزّلته سابقًا يعمل، وأزرار التنزيل تظهر عند عودة الاتصال.";
+  else if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then((e) => { if (e.usage != null) st.textContent = `المستعمل من تخزين التطبيق على هذا الجهاز: ${cxMb(e.usage)}.`; }).catch(() => {});
+}
+function cxFill() {
+  document.querySelectorAll("#cx .cx-dl[data-u]").forEach((box) => {
+    const x = CXD.st.get(box.dataset.u), key = box.dataset.u; if (!x) { box.replaceChildren(); return; }
+    const u = x.u, busy = offBusy.get(key), done = x.have && !x.lack && !x.stale, was = box.contains(document.activeElement), b = acEl("button"); b.type = "button";
+    if (!CXD.list && !x.have) { box.replaceChildren(); return; }
+    b.textContent = busy ? cxStop(busy) : done ? "على جهازك ✓" : "⬇ " + (x.have && x.stale && !x.lack ? "تحديث" : x.some ? "أكمل" : cxMb(u.bytes - (key === "mushaf" ? cxCore() : 0))); b.classList.toggle("have", done && !busy);
+    b.setAttribute("aria-label", busy ? `إيقاف تنزيل ${u.name}` : done ? `${u.name}: على جهازك. التفاصيل والحذف` : `تنزيل ${u.name}، نحو ${cxMb(u.bytes)}`);
+    if (done && !busy) b.setAttribute("aria-expanded", "false");
+    b.addEventListener("click", () => {
+      if (offBusy.has(key)) { offHalt.add(key); if (key === "mushaf") store.set("offauto", "0"); b.disabled = true; return; }   // (what has come stays)
+      if (!done) { cxPull([u]); return; }
+      const row = box.closest(".cx-it, .gb, .cx-hd"), old = row.nextElementSibling; b.setAttribute("aria-expanded", String(!(old && old.classList.contains("cx-del")))); if (old && old.classList.contains("cx-del")) { old.remove(); return; }
+      const del = acEl("button", "btn", "حذف من الجهاز"), d = acEl("div", "cx-del"); del.type = "button"; del.addEventListener("click", () => cxDrop(x)); d.append(acEl("span", "", CXD.list ? `نحو ${cxMb(u.bytes)}، ومحدَّث ✓` : "منزَّل على جهازك"), del); row.after(d);
+    });
+    box.replaceChildren(b); if (was) b.focus({ preventScroll: true });
+  });
+  document.querySelectorAll("#cx [data-say]").forEach((e) => { const x = CXD.st.get(e.dataset.say); if (x) e.textContent = x.have && !x.lack ? "تعمل بلا إنترنت" : x.some ? "لم يكتمل تنزيلها" : "غير منزَّلة، تحتاج إنترنت"; });
+  { const e = $("#cx-core"), x = CXD.st.get("mushaf"); if (e) e.textContent = (x && x.core ? "الفهارس والبحث على جهازك ✓ للطبعتين. " : "") + "والطبعة المعروضة تختارها من «عرض المصحف»."; }
+  document.querySelectorAll("#cx .cx-all").forEach((b) => {
+    const left = CXD.list ? cxLeft(b) : [], run = left.some((u) => offBusy.has(u.id)); b.hidden = left.length < 2 && !run; b.disabled = run;
+    b.textContent = run ? "جارٍ التنزيل…" : `⬇ تنزيل المفعّل كله · ${cxMb(left.reduce((t, u) => t + u.bytes, 0))}`;
+  });
+}
+const cxCore = () => (CXD.list ? Object.entries(CXD.list.packs.core.files).reduce((t, [f, v]) => t + offSize(f, v[1]), 0) : 0);
+const cxLeft = (b) => [...new Set([...b.parentNode.querySelectorAll(".cx-dl[data-on]")].map((x) => x.dataset.u))].map((id) => CXD.st.get(id)).filter((x) => x && (!x.have || x.lack || x.stale)).map((x) => x.u);   // what is switched on in a section and not on the device
+async function cxPull(units) {
+  const list = CXD.list; if (!list) return; let bad = 0;
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  for (const u of units) {
+    if (offBusy.has(u.id)) continue; if (u.id === "mushaf") store.set("offauto", "1");
+    const r = await offPull(list, u).catch(() => { offBusy.delete(u.id); return { failed: 1 }; }); if (setSec === "content") await paintOffline();
+    if (r.full) { toast("امتلأ التخزين المتاح في جهازك. أفرغ مساحة ثم أكمل التنزيل."); return; }
+    if (r.stopped) return; if (r.failed) bad += 1;
+  }
+  if (bad) toast("تعذّر تنزيل بعض الملفات. اضغط «أكمل» لإكمالها.");
+}
+async function cxDrop(x) {
+  const c = await caches.open(KEPT); if (x.u.id === "mushaf") store.set("offauto", "0");
+  for (let i = 0; i < x.u.packs.length; i++) { if (x.u.packs[i] === "core") continue; const s0 = x.states[i]; if (s0) for (const f of Object.keys(s0.files)) await c.delete(f); await c.delete("__state/" + x.u.packs[i]); }
+  document.querySelectorAll("#cx .cx-del").forEach((d) => d.remove()); paintOffline();
 }
 /* The least the app holds without a connection (Ahmad, 28 Dec 2026: «الحد الأدنى المصحف والبحث فيه يكون متاحا مع أول
    تنزيل للمستخدم ولا يحتاج لانترنت فيه»). The search and the indexes (a megabyte or so) are kept for everyone who opens the
@@ -7843,7 +7881,7 @@ async function offMushaf(list, u, c) {
       return null;
     }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-    if (first && !st) setTimeout(() => offSay(() => { if (offBusy.has(u.id)) toast(`يُحفظ المصحف الآن على جهازك ليعمل بلا إنترنت (نحو ${mb}). لإيقافه: الإعدادات ← المحتوى ← دون اتصال.`, 9000); }), 800);   // (a moment later, when the download has begun)
+    if (first && !st) setTimeout(() => offSay(() => { if (offBusy.has(u.id)) toast(`يُحفظ المصحف الآن على جهازك ليعمل بلا إنترنت (نحو ${mb}). لإيقافه: الإعدادات ← المحتوى ← المصحف.`, 9000); }), 800);   // (a moment later, when the download has begun)
   }
   const r = await offPull(list, u, true);
   if (first && !r.failed && !r.stopped) toast("اكتمل حفظ المصحف على جهازك. القراءة والبحث يعملان الآن بلا إنترنت.", 6000);
@@ -7854,7 +7892,7 @@ async function offSync() {   // on start and when the connection returns: bring 
   if (!("caches" in window) || navigator.onLine === false || offSyncing) return;
   offSyncing = true; let failed = false;
   try {
-    const list = await offFetchList(), c = await caches.open(KEPT), units = offUnits(list), shown = () => { if (setSec === "content" && setTab === "offline" && settings.classList.contains("open")) paintOffline(); };
+    const list = await offFetchList(), c = await caches.open(KEPT), units = offUnits(list), shown = () => { if (setSec === "content" && settings.classList.contains("open")) paintOffline(); };
     if (list.packs.core && !offBusy.has("mushaf")) { const r = await offPull(list, { id: "core", packs: ["core"] }, true); failed = !!r.failed && !r.full; }
     if ((await offrAll()).length) offrParts(c);
     for (const u of units) if (u.id !== "mushaf" && !offBusy.has(u.id) && (await Promise.all(u.packs.map((k) => offState(c, k)))).every(Boolean)) await offPull(list, u, true);
@@ -7957,6 +7995,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    An item ending in 0 (a mended fault, a change of design) is told in the settings' list alone: the window at the opening is
    for new features only (Ahmad, 30 Dec 2026). */
 const NEWS = [
+  { n: 71, d: "٣٠ ديسمبر ٢٠٢٦", items: [
+    ["صفحة «المحتوى» الجديدة", "في الإعدادات ← «المحتوى» صارت الأقسام فوق بعضها كما في نافذة الآية: لكل قسم مفتاحه، ولكل كتاب مفتاحه وزر تنزيله. وطبعتا المصحف ١٤٣٩ و١٤٠٥ تُنزَّلان كلتاهما للعمل بلا إنترنت.", 0],
+  ] },
   { n: 70, d: "٣٠ ديسمبر ٢٠٢٦", items: [
     ["القارئ المفضل", "اضغط النجمة بجانب قارئك في قائمة القرّاء، أو اختره من الإعدادات ← «التسميع والتلاوة»: يبقى أعلى القائمة دائمًا، ويبدأ به التطبيق كلما فتحته، في الاستماع والحفظ والتلقين بالصوت."],
   ] },
@@ -8036,7 +8077,7 @@ const NEWS = [
     ["اختيار ألوان كل طريقة تلوين", "في طرق تلوين التجويد المأخوذة من المصاحف المطبوعة صار بإمكانك اختيار ما يظهر من ألوانها، كما في «ألوان مبين»: أظهر لونًا واحدًا كالقلقلة لتتدرّب على تتبّعه وأخفِ الباقي. من الإعدادات ← المظهر والتلوين ← «طريقة تلوين التجويد»، تحت دليل ألوان الطريقة."],
   ] },
   { n: 46, d: "٢٤ ديسمبر ٢٠٢٦", items: [
-    ["تنزيل التلاوات للعمل بلا إنترنت", "صار بإمكانك تنزيل تلاوة القارئ الذي تريد لتستمع وتحفظ بلا إنترنت: المصحف كاملًا أو سورًا تختارها. من الإعدادات ← المحتوى ← «دون اتصال» ← «التلاوات». ملفات التلاوة كبيرة، فيُعرض عليك حجم التنزيل قبل أن يبدأ: يأخذ من تخزين جهازك، وقد يُحسب من باقة الجوال إن لم تكن على واي فاي."],
+    ["تنزيل التلاوات للعمل بلا إنترنت", "صار بإمكانك تنزيل تلاوة القارئ الذي تريد لتستمع وتحفظ بلا إنترنت: المصحف كاملًا أو سورًا تختارها. من الإعدادات ← المحتوى ← «التلاوات». ملفات التلاوة كبيرة، فيُعرض عليك حجم التنزيل قبل أن يبدأ: يأخذ من تخزين جهازك، وقد يُحسب من باقة الجوال إن لم تكن على واي فاي."],
     ["لون المدود", "الحرف الذي فيه مد متصل أو منفصل أو لازم أو عارض للسكون صار يأخذ لون مدّه هذا في «ألوان مبين»، وكان يأخذ لون المد الطبيعي.", 0],
   ] },
   { n: 45, d: "٢٤ ديسمبر ٢٠٢٦", items: [
@@ -9056,8 +9097,7 @@ $("#mine-text").addEventListener("click", async () => { download(FILE_PRE + "not
 $("#mine-copy").addEventListener("click", async () => copyText(await allText()));
 
 /* ---------- settings ---------- */
-let setSec = "mushaf", setTab = "mokhtasar";   // the section of the panel, and inside "content" the kind of content
-$("#set-lang").addEventListener("change", (e) => { store.set("lang", e.target.value); });
+let setSec = "mushaf", cxOpen = "";   // the section of the panel, and inside «المحتوى» the subject that is open
 $("#set-tshint").addEventListener("change", (e) => { tsHint = e.target.checked; store.set("tshint", tsHint ? "1" : "0"); });
 $("#set-tsvoice").addEventListener("change", (e) => { tsVoice = e.target.checked; store.set("tsvoice", tsVoice ? "1" : "0"); paintSettings(); });
 $("#seg-tsvoicew").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; tsVoiceWait = b.dataset.v; store.set("tsvoicew", tsVoiceWait); paintSettings(); });
@@ -9073,9 +9113,6 @@ $("#set-tabs").addEventListener("click", (e) => { const b = e.target.closest("bu
 // «إعدادات الشريط العلوي» is a page of «المظهر والتلوين»: its row there opens it, and its first button goes back to the row.
 $("#opt-bar").addEventListener("click", (e) => { if (e.target.closest(".opt-i, .opt-info")) return; setSec = "bar"; paintSettings(); $("#set-bar").scrollTop = 0; $("#bar-out").focus({ preventScroll: true }); });
 $("#bar-out").addEventListener("click", () => { setSec = "look"; paintSettings(); $("#bar-in").focus({ preventScroll: true }); });
-$("#off-tip-go").addEventListener("click", () => { setTab = "offline"; paintSettings(); $("#set-sub button[data-v=offline]").focus(); });
-$("#off-tip-x").addEventListener("click", () => { store.set("offtip", "0"); $("#off-tip").hidden = true; });
-$("#set-sub").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; setTab = b.dataset.v; paintSettings(); });
 /* The control centre (Ahmad, 13 Dec 2026): each setting shows its name and its control only. Its explanation (the grey lines that
    were always shown under it, and a short one for each that had none) waits behind «i» beside its name. An on/off setting is a
    tile, two to a row: a press anywhere on it turns it on or off, and it says «مفعّل» or «موقوف». Done once on the page as it is
@@ -9099,7 +9136,6 @@ const SET_INFO = {
   "seg-tsvoicew": "كم ثانية يسكت الإمام وسط قراءته قبل أن يُسمعه التطبيق الجملة التالية بصوت القارئ.",
   "set-tsvoice": "في «فاتح»: إذا سكت الإمام وسط قراءته أسمعه التطبيق بصوت قارئ الجملة التي تبدأ بالكلمة التالية، وإن سكت في آخر آية فأول جملة من الآية التالية. يعمل والآيات ظاهرة أو مخفية، فينفع المكفوف أيضًا. لا يلقّن بعد تكبيرة حتى يقرأ الإمام، ولا يلقّن الموضع الواحد مرتين، ولا يُحسب صوت القارئ قراءةً للإمام. القارئ هو الذي اخترته للاستماع إن كانت تلاوته مزمّنة بالكلمة، وإلا أول قارئ مزمّن بالكلمة. ويحسن أن تسمعه في سمّاعة أذن.",
   "set-tsfb": "بعد كل آية تقرؤها كاملة من أولها إلى آخرها مرة واحدة، يشير النموذج الآلي إلى مواضع قد تحتاج مراجعة. إرشاد لا حكم، والمرجع فيه شيخك.",
-  "set-lang-row": "لغة «المختصر في تفسير القرآن الكريم» التي تظهر في نافذة الآية.",
 };
 const NOTE_TO = { "view-help": "seg-view" };   // an explanation written after another row than its own
 function setCompact() {
@@ -9219,7 +9255,7 @@ $("#tb-on").addEventListener("pointerdown", (e) => {
 phoneTools.addEventListener("change", () => { if (setSec === "bar" && settings.classList.contains("open")) paintBar(); });
 function paintSettings() {
   const press = (id, v) => document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
-  press("seg-view", view); press("set-sub", setTab); $("#zoom-row").hidden = view !== "flow"; $("#mode-row").hidden = view !== "print"; $("#book-row").hidden = view !== "print"; $("#set-book").checked = book; $("#nextw-row").hidden = view === "tafsir"; $("#set-nextw").checked = nextWord; if (view !== "tafsir") nextPic(); $("#bturn-row").hidden = view !== "print" || !book; press("seg-bturn", bookTurn); $("#tv-row").hidden = view !== "tafsir"; if (view === "tafsir") tvPaintSet(); $("#zoom").value = zoom; $("#zoom-val").textContent = ar(Math.round(zoom * 100)) + "٪";
+  press("seg-view", view); $("#zoom-row").hidden = view !== "flow"; $("#mode-row").hidden = view !== "print"; $("#book-row").hidden = view !== "print"; $("#set-book").checked = book; $("#nextw-row").hidden = view === "tafsir"; $("#set-nextw").checked = nextWord; if (view !== "tafsir") nextPic(); $("#bturn-row").hidden = view !== "print" || !book; press("seg-bturn", bookTurn); $("#tv-row").hidden = view !== "tafsir"; if (view === "tafsir") tvPaintSet(); $("#zoom").value = zoom; $("#zoom-val").textContent = ar(Math.round(zoom * 100)) + "٪";
   $("#view-help").textContent = view === "tafsir" ? "صفحة طولية: كل آية برسم المصحف وتحتها ما تختاره من التفاسير المختصرة ومعاني الكلمات. لمس الآية يفتح نافذتها الكاملة." : view === "flow" ? "تُعرض كلمات الصفحة نفسها برسم المصحف في أسطر أكبر، صفحةً صفحة، وتُمرَّر الصفحة إلى أسفل. أرقام الصفحات كما في المطبوع." : "كل صفحة كما هي في المصحف المطبوع، سطرًا بسطر.";
   $("#wtapon-row").hidden = touch !== "word"; $("#set-wtapon").checked = wtapUse; $("#wtap-row").hidden = touch !== "word" || !wtapUse;
   if (!$("#wtap-list").children.length) $("#wtap-list").append(...WTAP_ALL.map(([id, label]) => { const lb = document.createElement("label"), cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "wtap-" + id; lb.append(cb, " " + label); return lb; }));
@@ -9242,54 +9278,101 @@ function paintSettings() {
   if (setSec === "mine") { paintMine(); return; }
   if (setSec === "contact") { paintContact(); return; }
   if (setSec === "news") { paintNewsAll(); return; }
-  const box = $("#set-projects"); box.replaceChildren();
-  if (setSec !== "content") return;
-  // "Offline" sits inside the content section as its last kind, in place of a tab of its own.
-  const off = setTab === "offline"; $("#set-offline").hidden = !off; $("#set-hint").hidden = off;
-  $("#off-tip").hidden = off || store.get("offtip", "1") !== "1";   // a hint that content can be downloaded for offline use, until the reader dismisses it
-  if (off) { $("#set-lang-row").hidden = true; paintOffline(); return; }
-  $("#set-hint").textContent = `اختر ما يظهر في النافذة عند لمس ${{ word: "كلمة", ayah: "رأس آية", page: "رقم صفحة", surah: "ترويسة سورة" }[setTab]}.`;
-  const fam = setTab === "mokhtasar";
-  $("#set-lang-row").hidden = true;
-  if (fam) {
-    $("#set-hint").textContent = "مشروعات المختصر في تفسير القرآن الكريم: اللغة وما يظهر منها.";
-    const sel = $("#set-lang"), langs = projects.filter((p) => p.group === "mokhtasar");
-    sel.replaceChildren(...langs.map((p) => { const o = document.createElement("option"); o.value = p.lang; o.textContent = p.short; o.selected = p.lang === store.get("lang", "ar"); return o; }));
-  }
-  [setTab].forEach((lv) => {
-    const list = projects.filter((p) => (fam ? p.family === "mokhtasar" : p.level === lv));
-    if (!list.length) { box.append(para("لا توجد مشروعات لهذا المستوى.")); return; }
-    // One switch per project; a project offered in several languages gets a single switch for all of them.
-    const units = [];
-    list.forEach((p) => {
-      if (p.marksWords && p.file) { let u = units.find((x) => x.books); if (!u) units.unshift(u = { key: "gharib", name: "الغريب", items: [], books: true }); u.items.push(p); return; }
-      if (!p.lang) { units.push({ key: p.id, name: p.name + (p.file || p.player || p.tj || p.topics || p.surah || p.notes || p.act || p.mut ? "" : " (لم يُربط بعد)"), items: [p] }); return; }
-      let u = units.find((x) => x.key === "g-" + p.group); if (!u) units.push(u = { key: "g-" + p.group, name: "", items: [] }); u.items.push(p); u.name = `${p.groupName} (${ar(u.items.length)} لغة)`; });
-    if (fam) units.forEach((u) => { const p = u.items[0]; u.name = { mokhtasar: "تفسير المختصر", objectives: "مقاصد السور" }[p.group] || "فوائد الصفحات"; u.name += " · في نافذة " + LEVELS[p.level]; });
-    units.forEach((u) => {
-      const label = document.createElement("label"), input = document.createElement("input");
-      input.type = "checkbox"; input.className = "sw"; input.id = "show-" + u.key; input.checked = u.items.some((p) => !hidden.has(p.id));
-      input.addEventListener("change", () => {
-        u.items.forEach((p) => { if (input.checked) hidden.delete(p.id); else hidden.add(p.id); });
-        store.set("hidden", JSON.stringify([...hidden]));
-        if (u.items.some((p) => p.marksWords)) remarkGharib();
-        if (u.items.some((p) => p.qiraat)) remarkQir();
-        paintSettings();
-      });
-      const foot = document.createElement("span"); foot.className = "tile-foot"; foot.append(swWord(), input);
-      label.append(foot, u.name);
-      if (u.books) { box.append(gharibPick(u.items, label)); return; }
-      box.append(label);
-    });
-  });
+  if (setSec === "content") paintContent();
 }
-// «المحتوى» ← «الآية»: the books of rare words in one card: its switch, and which of them marks the page.
-function gharibPick(books, head) {
-  const el = document.createElement("div"), mine = gharibBook(); el.id = "gh-books"; el.append(head);
-  const list = document.createElement("div"); list.setAttribute("role", "radiogroup"); list.setAttribute("aria-label", "الكتاب الذي تُميَّز كلماته في المصحف");
-  books.forEach((p) => { const lb = document.createElement("label"), r = document.createElement("input"), t = document.createElement("span"), sm = document.createElement("small"), em = document.createElement("em"); lb.className = "gb"; r.type = "radio"; r.name = "gharibbook"; r.value = p.id; r.checked = p === mine; sm.textContent = p.by || ""; em.textContent = "المختار ✓"; em.setAttribute("aria-hidden", "true"); t.append(p.book || p.name, sm); lb.append(r, t, em);
+/* «المحتوى» (Ahmad, 30 Dec 2026: «بحيث تكون مثل طريقة عرض المحتوى… وكلها فوق بعضها مع زر تفعيل أو إيقاف والمختصر عالجه بطريقة
+   ذكية»): the subjects of the content window one above the other, each with its switch; opened, a subject shows its books, each
+   with its own switch and its download. The Mukhtasar has no place of its own: its tafsir is the first of the tafsirs, its rare words are
+   in the language, its aims and benefits with the surah and the page. */
+const CX_ICON = {
+  mushaf: '<path d="M12 6c-2-1.6-5-2-8-1.6V18c3-.4 6 0 8 1.6 2-1.6 5-2 8-1.6V4.4C17 4 14 4.4 12 6zM12 6v13.6"/>', tafsir: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6"/>',
+  lugha: '<path d="M4 9c0 5 3 7 8 7s8-2 8-7M12 20h.01"/>', tajweed: '<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4"/>', qiraat: '<path d="M12 4v6M12 10c0 4-6 3-6 9M12 10c0 4 6 3 6 9M12 10v9"/>',
+  mut: '<rect x="4" y="4" width="11" height="11" rx="2"/><path d="M9 19h9a2 2 0 0 0 2-2V8"/>', surah: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8 7.5h8M8 12h8M8 16h5"/>',
+  note: '<path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/>', rec: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>', more: '<path d="M5 12h.01M12 12h.01M19 12h.01"/>',
+};
+const CX_NAME = { "al-mokhtasar": ["المختصر", "دار المختصر"], "word-meanings": ["معاني المفردات"], "irab-word": ["إعراب الكلمات"], "irab-nahj": ["النهج القويم في الإعراب"], "sarf-word": ["صرف الكلمات"], tajweed: ["أحكام التجويد", "أحمد الطويل"], "mufassal-tajweed": ["المفصّل في التجويد"], "surah-objectives": ["مقاصد السورة", "من المختصر"], "surah-sciences": ["علوم السورة", "من الجامع الوجيز"], "page-topics": ["موضوعات الصفحة", "التفصيل الموضوعي"], "page-benefits": ["فوائد الصفحة", "من المختصر"] };
+function cxSections() {   // [{k, name, sub, items: [{key, name, sub, ps, books?, parts?}], plain}]
+  const left = new Set(projects), take = (f) => projects.filter((p) => left.has(p) && f(p) && left.delete(p)).sort((a, b) => (a.ord || 0) - (b.ord || 0));
+  const one = (p) => { const n = CX_NAME[p.id] || [p.short || p.name]; return { key: p.id, name: n[0], sub: n[1] || "", ps: [p] }; };
+  const joint = (key, name, sub, ps, x) => (ps.length ? [{ key, name, sub, ps, ...x }] : []);
+  const books = take((p) => p.marksWords && p.file), moc = take((p) => p.group === "mokhtasar"), tj = take((p) => p.tj), intro = take((p) => p.group === "surah-intro"), play = take((p) => p.player);
+  const qir = take((p) => p.qiraat), mut = take((p) => p.mut), notes = take((p) => p.notes);
+  const out = [
+    { k: "tafsir", name: "التفاسير", count: true, items: [...moc.map(one), ...take((p) => p.group === "tafsir").map(one)] },
+    { k: "lugha", name: "اللغة", sub: "الغريب والمعاني والإعراب والصرف", items: [...joint("gharib", "الغريب", "كلماته تُميَّز في المصحف", books, { books }), ...take((p) => p.group === "lugha").map(one)] },
+    { k: "tajweed", name: "التجويد", sub: "الأحكام والمفصّل والألوان", items: [...take((p) => p.group === "tajweed").map(one), ...joint("tajweed-colors", "ألوان التجويد", "في صفحة المصحف", tj)] },
+    { k: "qiraat", name: "القراءات", sub: "على مستوى الكلمة", plain: true, items: joint("qiraat-word", "القراءات", "", qir) },
+    { k: "mut", name: "المتشابهات", sub: "العبارات المتكررة", plain: true, items: joint("mutashabihat", "المتشابهات", "", mut) },
+    { k: "surah", name: "السورة والصفحة", sub: "المقدمة والمقاصد والموضوعات والفوائد", items: [...joint("surah-intro", "مقدمة السورة", "من موسوعة التفسير", intro, { parts: true }), ...take((p) => p.level === "surah").map(one), ...take((p) => p.level === "page").map(one)] },
+    { k: "more", name: "محتوى آخر", sub: "", items: take(() => true).map(one) },   // (a project added later and not placed yet)
+    { k: "note", name: "تعليقاتي وتدبراتي", sub: "ما تكتبه على الآيات والصفحات", plain: true, items: joint("my-notes", "تعليقاتي وتدبراتي", "", notes) },
+  ].filter((x) => x.items.length);
+  return { out, play };
+}
+const cxOn = (ps) => ps.some((p) => !hidden.has(p.id));
+function cxSet(ps, on) {   // shows or hides projects, and with them what they mark on the page
+  ps.forEach((p) => { if (on) hidden.delete(p.id); else hidden.add(p.id); }); store.set("hidden", JSON.stringify([...hidden]));
+  if (ps.some((p) => p.marksWords)) remarkGharib(); if (ps.some((p) => p.qiraat)) remarkQir();
+  const id = document.activeElement && document.activeElement.id; paintSettings(); if (id && document.getElementById(id)) document.getElementById(id).focus({ preventScroll: true });
+}
+function cxTurn(sec, on) {   // a whole subject: turned on again, it comes back as it was
+  const ps = sec.items.flatMap((x) => x.ps), key = "cxwas-" + sec.k;
+  if (!on) { store.set(key, JSON.stringify(ps.filter((p) => hidden.has(p.id)).map((p) => p.id))); cxSet(ps, false); return; }
+  let was = []; try { was = JSON.parse(store.get(key, "[]")); } catch (e) {}
+  if (ps.every((p) => was.includes(p.id))) was = [];
+  ps.forEach((p) => { if (was.includes(p.id)) hidden.add(p.id); }); cxSet(ps.filter((p) => !was.includes(p.id)), true);
+}
+function cxSwitch(id, name, on, fn) {
+  const w = acEl("label", "cx-w"), i = acEl("input", "sw"); i.type = "checkbox"; i.id = id; i.checked = on; i.setAttribute("aria-label", name); i.addEventListener("change", () => fn(i.checked)); w.append(swWord(), i); return w;
+}
+const cxName = (name, sub) => { const n = acEl("span", "cx-n"); n.append(acEl("b", "", name)); if (sub) n.append(acEl("small", "", sub)); return n; };
+const cxDl = (id, on) => { const d = acEl("span", "cx-dl"); if (id) d.dataset.u = id; if (on) d.dataset.on = "1"; return d; };
+function cxItem(x) {
+  const on = cxOn(x.ps), row = acEl("div", "cx-it" + (on ? "" : " off")), dir = x.books ? null : offDir(x.ps[0]), at = x.ps[0].surah && surahSite && surahSite.have[x.ps[0].surah], part = at ? Math.floor((at.split("1").length - 1) / at.length * 100) : 100;
+  row.append(cxName(x.name, [x.sub, part < 100 ? `اكتمل جلبه من المصدر بنسبة ${ar(part)}٪` : ""].filter(Boolean).join(" · ")), cxDl(dir, on), cxSwitch("show-" + x.key, x.name, on, (v) => cxSet(x.ps, v)));
+  if (x.books && on) return [row, gharibPick(x.books)];
+  if (x.parts && on) {   // the parts of the surah's introduction, each shown or not
+    const el = acEl("div", "cx-sub"), chips = acEl("div", "cx-chips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", x.name);
+    x.ps.forEach((p) => { const b = acEl("button", "", p.short); b.type = "button"; b.id = "show-" + p.id; b.setAttribute("aria-pressed", String(!hidden.has(p.id))); b.addEventListener("click", () => cxSet([p], hidden.has(p.id))); chips.append(b); });
+    el.append(chips); return [row, el];
+  }
+  return [row];
+}
+function cxCard(k, name, sub, body, x = {}) {   // a subject's card; body: null for one with nothing to open
+  const el = acEl("section", "cx"), hd = acEl("div", "cx-hd"), open = body && cxOpen === k, b = acEl(body ? "button" : "span", "cx-open"), ic = document.createElement("template");
+  el.dataset.k = k; el.classList.toggle("open", !!open); ic.innerHTML = `<svg class="cx-i" viewBox="0 0 24 24" aria-hidden="true">${CX_ICON[k]}</svg>`; b.append(ic.content, cxName(name, sub)); hd.append(b);
+  if (x.dl) hd.append(x.dl); if (x.sw) hd.append(x.sw); el.append(hd);
+  if (!body) { hd.addEventListener("click", (e) => { if (!e.target.closest("label, button, input")) hd.querySelector("input").click(); }); return el; }
+  const mark = acEl("span", "cx-c", open ? "▴" : "▾"), box = acEl("div", "cx-b"); mark.setAttribute("aria-hidden", "true"); hd.append(mark); b.type = "button"; b.id = "cx-" + k; b.setAttribute("aria-expanded", String(!!open)); box.id = "cxb-" + k; b.setAttribute("aria-controls", box.id); box.hidden = !open; box.append(...body); el.append(box);
+  hd.addEventListener("click", (e) => { if (e.target.closest("label, input, .cx-dl")) return; cxShow(cxOpen === k ? "" : k); });
+  return el;
+}
+function cxShow(k) {   // one subject is open at a time; it stands under the tabs when its head would be out of sight
+  cxOpen = k; paintContent(); const b = k && document.getElementById("cx-" + k); if (!b) return;
+  b.focus({ preventScroll: true }); const box = $("#set-content"), a = box.getBoundingClientRect(), r = b.closest(".cx").getBoundingClientRect(); if (r.top < a.top || r.bottom > a.bottom) box.scrollTop += Math.min(r.top - a.top - 8, Math.max(r.bottom - a.bottom + 8, r.top < a.top ? -Infinity : 0));
+}
+function paintContent() {
+  const box = $("#cx"), at = $("#set-content").scrollTop, { out, play } = cxSections(), cards = [];
+  $("#cx-hold").append($("#offr"));   // (kept while the cards are made again)
+  const print = (y, now) => { const row = acEl("div", "cx-it"), n = cxName("طبعة " + ar(y), " "), id = now ? "mushaf" : "print-other"; n.querySelector("small").dataset.say = id; row.append(n); if (now) row.append(acEl("em", "cx-now", "المعروض الآن ✓")); row.append(cxDl(id)); return row; }, core = acEl("p", "note"); core.id = "cx-core";
+  cards.push(cxCard("mushaf", "المصحف", "طبعتان: ١٤٣٩ و١٤٠٥", [print("1439", ED !== "1405"), print("1405", ED === "1405"), core]));
+  out.forEach((sec) => {
+    const ps = sec.items.flatMap((x) => x.ps), on = cxOn(ps), n = sec.items.filter((x) => cxOn(x.ps)).length, sw = cxSwitch("sec-" + sec.k, sec.name, on, (v) => cxTurn(sec, v));
+    const sub = !on ? "موقوف: لا يظهر في النافذة" : sec.count ? `${ar(n)} من ${ar(sec.items.length)} مفعّلة` : sec.sub;
+    if (sec.plain) { cards.push(cxCard(sec.k, sec.name, sub, null, { sw, dl: cxDl(offDir(ps[0])) })); return; }
+    const all = acEl("button", "cx-all"); all.type = "button"; all.hidden = true; all.addEventListener("click", () => cxPull(cxLeft(all)));
+    cards.push(cxCard(sec.k, sec.name, sub, [...sec.items.flatMap(cxItem), all], { sw }));
+  });
+  const listen = play.length ? cxItem({ key: "player", name: "زر «استماع» في نافذة الآية والسورة", ps: play }) : [];
+  cards.push(cxCard("rec", "التلاوات", "نزّل قارئًا لتسمعه بلا إنترنت", [...listen, $("#offr")]));
+  box.replaceChildren(...cards); $("#set-content").scrollTop = at; paintOffline();
+}
+// The books of rare words under their switch: which of them marks the page.
+function gharibPick(books) {
+  const el = acEl("div", "cx-sub"), mine = gharibBook(), list = acEl("div"); el.id = "gh-books"; list.setAttribute("role", "radiogroup"); list.setAttribute("aria-label", "الكتاب الذي تُميَّز كلماته في المصحف");
+  books.forEach((p) => { const lb = acEl("label", "gb"), r = acEl("input"), t = acEl("span"), em = acEl("em", "", "المختار ✓"); r.type = "radio"; r.name = "gharibbook"; r.value = p.id; r.checked = p === mine; em.setAttribute("aria-hidden", "true"); t.append(p.book || p.name, acEl("small", "", p.by || ""), em); lb.append(r, t, cxDl(offDir(p), true));
     r.addEventListener("change", () => { store.set("gharibbook", p.id); remarkGharib(); paintWmark(); if (view === "tafsir") render(); }); list.append(lb); });
-  el.append(para("اختر الكتاب الذي تُميَّز كلماته في المصحف. وهو الذي يظهر أولًا في نافذة الآية، وبقية الكتب تحته."), list);
+  el.append(para("الكتاب الذي تُميَّز كلماته في المصحف. وهو الذي يظهر أولًا في نافذة الآية، وبقية الكتب تحته."), list);
   return el;
 }
 $("#seg-view").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; view = b.dataset.v; store.set("view", view); paintSettings(); render(); });
@@ -9337,7 +9420,7 @@ function paintWmark() {
 }
 $("#wmark-card").addEventListener("change", (e) => { const x = e.target.closest(".wm-h input"); if (x) setWmark(x.checked ? x.dataset.v : ""); });
 $("#wmark-card").addEventListener("click", (e) => { const h = e.target.closest(".wm-h"); if (h && !e.target.closest("input, label")) h.querySelector("input").click(); });
-$("#wm-book").addEventListener("click", () => { setSec = "content"; setTab = "ayah"; paintSettings(); const b = $("#gh-books"); if (b) { b.scrollIntoView({ block: "nearest" }); (b.querySelector(".gb input:checked") || b.querySelector("input")).focus({ preventScroll: true }); } });
+$("#wm-book").addEventListener("click", () => { setSec = "content"; cxOpen = "lugha"; paintSettings(); const b = $("#gh-books"); if (b) { b.scrollIntoView({ block: "nearest" }); (b.querySelector(".gb input:checked") || b.querySelector("input")).focus({ preventScroll: true }); } });
 function tjOpen(on) { $("#tj-open").setAttribute("aria-expanded", String(on)); $("#tj-tree").hidden = !on; $("#opt-tjrules .tj-quick").hidden = !on; }
 $("#tj-open").addEventListener("click", () => tjOpen($("#tj-tree").hidden));
 
