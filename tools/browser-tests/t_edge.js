@@ -2,6 +2,8 @@
 // node tools/browser-tests/t_edge.js [folder for pictures]
 const { chromium } = require("playwright"), fs = require("fs"), path = require("path"), assert = require("assert");
 const html = fs.readFileSync(path.join(__dirname, "../../public/index.html"), "utf8");
+// Chrome paints Android's own buttons with the manifest's theme_color, one colour day and night; without it they follow the phone's light or dark mode.
+assert(!("theme_color" in JSON.parse(fs.readFileSync(path.join(__dirname, "../../public/manifest.webmanifest"), "utf8"))));
 (async () => {
   const b = await chromium.launch();
   await Promise.all([[0, 0, "top"], [1, 0, "top"], [0, 1, "top"], [1, 1, "top"], [0, 0, "foot"], [1, 1, "foot"]].map(async ([book, dark, at]) => {
