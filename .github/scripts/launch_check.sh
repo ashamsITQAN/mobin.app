@@ -85,22 +85,44 @@ P
   adb shell input swipe 500 1500 500 700 150; clock "phone dark, app light, full screen"
 } > clock.txt 2>&1
 echo "::notice title=clock::$(block < clock.txt)"
-# «إخفاء شريط الحالة»: chosen in the app's own store (the emulator lets root write it), with a camera's hole in the middle of
-# the top: in full screen Android's own status bar must be gone, the page (no black band) beside the hole, and the bar back
-# on leaving full screen.
+# «إخفاء شريط الحالة»: chosen in the app's own store (the emulator lets root write it), in full screen Android's own status bar
+# must be gone and the page in its place, the hour in its head; the bar back on leaving. Then with a camera's hole in the
+# corner (Android has none to emulate in the middle): the page under it. Then the app's bar at the foot of the screen.
 {
   adb root; sleep 3; adb wait-for-device
-  adb shell cmd overlay enable com.android.internal.display.cutout.emulation.hole
-  adb shell am force-stop "$app"; sleep 2
   f=/data/data/$app/shared_prefs/FlutterSharedPreferences.xml
-  adb shell "grep -v 'iqra-statbar' $f | sed 's#</map>#<string name=\"flutter.iqra-statbar\">hide</string></map>#' > /data/local/tmp/p.xml && cat /data/local/tmp/p.xml > $f"
-  adb shell "grep -c 'iqra-statbar' $f"
-  adb shell am start -n "$app/app.mobin.mobin.MainActivity"; sleep 20
-  state() { echo "$1: $(adb shell dumpsys window | grep -oiE 'type=statusBars[^}]*visible=(true|false)' | sort -u | head -3 | tr '\n' ' ')"; }
+  put() { # the app opened anew with a setting of its own
+    adb shell am force-stop "$app"; sleep 2
+    adb shell "grep -v 'iqra-$1' $f | sed 's#</map>#<string name=\"flutter.iqra-$1\">$2</string></map>#' > /data/local/tmp/p.xml && cat /data/local/tmp/p.xml > $f"
+    echo "$1: $(adb shell "grep -c 'iqra-$1' $f")"
+    adb shell am start -n "$app/app.mobin.mobin.MainActivity"; sleep 15
+  }
+  state() { echo "$1: $(adb shell dumpsys window | grep -oiE 'type=statusBars[^}]*visible=(true|false)' | grep -oE 'visible=.*' | sort -u | tr '\n' ' ')"; }
+  first=$n
+  put statbar hide
   clock "with the bar"; state "with the bar"
   adb shell input swipe 500 1500 500 700 150; clock "full screen, status bar put away"; state "full screen"
   adb shell input swipe 500 700 500 1500 150; clock "left full screen"; state "left"
+  adb shell cmd overlay enable com.android.internal.display.cutout.emulation.hole; sleep 5
+  adb shell input swipe 500 1500 500 700 150; clock "a hole in the corner, full screen"; state "corner hole"
+  adb shell cmd overlay disable com.android.internal.display.cutout.emulation.hole; sleep 3
+  put bar-at foot; clock "the bar at the foot"
+  adb shell input swipe 500 700 500 1500 150; clock "the bar at the foot, full screen"; state "foot, full screen"
   adb logcat -d | grep -iE 'E flutter' | tail -5
 } > status.txt 2>&1
 echo "::notice title=status::$(block < status.txt)"
+# (the pictures of these steps, small, in the run's own notes: a session that cannot reach the run's files can read them)
+pip install -q pillow >/dev/null 2>&1 || pip install -q --break-system-packages pillow >/dev/null 2>&1
+echo "::notice title=screens::$(python3 - $((first + 1)) "$n" <<'P'
+import base64, io, sys
+from PIL import Image
+ims = [Image.open(f'screen-{i}.png').convert('RGB').resize((210, 467), Image.LANCZOS) for i in range(int(sys.argv[1]), int(sys.argv[2]) + 1)]
+s = Image.new('RGB', (215 * len(ims), 467), (200, 0, 0))
+for i, m in enumerate(ims): s.paste(m, (215 * i, 0))
+for q in (60, 45, 30, 20):
+    b = io.BytesIO(); s.save(b, 'JPEG', quality=q, optimize=True)
+    if len(b.getvalue()) < 44000: break
+print(base64.b64encode(b.getvalue()).decode())
+P
+)"
 exit 0
