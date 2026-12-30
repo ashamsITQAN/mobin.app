@@ -359,8 +359,8 @@ class PageShell extends StatelessWidget {
 }
 
 /// The page on a screen wider than a phone held upright (the web app's .page): a box with a line round it and round
-/// corners, its leaves' edges showing on its outer side; a head of 57 with the surah and the juz; the printed page whole
-/// between two gold lines, [artHeight] high (the lines included); and a foot of 38 with the page's number.
+/// corners, its leaves' edges showing on its outer side; a head with the surah and the juz; the printed page whole
+/// between two gold lines, [artHeight] high (the lines included); and a foot with the page's number ([boxHead], [boxFoot]).
 class BoxedPage extends StatelessWidget {
   const BoxedPage({
     super.key,
@@ -425,7 +425,22 @@ class BoxedPage extends StatelessWidget {
   static double widthFor(double artHeight) => (artHeight * ratio + 14).roundToDouble();
 
   /// Its height: the head, the drawing, the foot and the line round it.
-  static double heightFor(double artHeight) => 57 + artHeight.roundToDouble() + 38 + 2;
+  static double heightFor(double artHeight) => boxHead(artHeight) + artHeight.roundToDouble() + boxFoot(artHeight) + 2;
+
+  /// The head and the foot keep their share of the page: 57 and 38 beside a drawing 440 wide or more, and less by the
+  /// same measure on a smaller one (the web app's boxK, boxHead, boxFoot; Ahmad, 30 Dec 2026, his Huawei tablet, 1000 by
+  /// 600: «الجزء المخصص للصورة من فوق كبير جدا»، «والجزء المخصص للرقم أكبر من العادة»). What they give up goes to the page.
+  static const fullWidth = 440.0;
+  static double boxK(double artHeight) => math.min(1, artHeight * ratio / fullWidth);
+  static double boxHead(double artHeight) => (57 * boxK(artHeight)).roundToDouble();
+  static double boxFoot(double artHeight) => (38 * boxK(artHeight)).roundToDouble();
+
+  /// How high the drawing may be when the page has [h] to stand in (the web app's roomFor).
+  static double roomFor(double h) {
+    var a = math.max(h - 99, (h - 4) / (1 + 95 * ratio / fullWidth));
+    if (a * ratio > fullWidth) a = h - 99;
+    return a - math.max(0, a + boxHead(a) + boxFoot(a) + 4 - h); // (the last: what rounding adds)
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -433,21 +448,24 @@ class BoxedPage extends StatelessWidget {
     Widget own(Widget child) => Listener(onPointerDown: (_) => onButtonDown?.call(), child: child);
     final head = TextStyle(fontFamily: 'Amiri', fontSize: 17, color: colors.headInk);
     // (beside a large drawn name, «الجزء» and the bookmark grow with it: [headWrit])
-    final nameH = math.min(55.0, nameHigh(artHeight * ratio, fit: false)), writ = source.drawsNames ? headWrit(nameH, 17) : 17.0;
+    final printed = flow == null && body == null; // (a page of running text keeps the full head and foot)
+    final k = printed ? boxK(artHeight) : 1.0, headH = printed ? boxHead(artHeight) : 57.0, footH = printed ? boxFoot(artHeight) : 38.0;
+    final least = printed ? math.max(13.0, (17 * math.min(1, (widthFor(artHeight) - 14) / 370)).roundToDouble()) : 17.0;
+    final nameH = math.min(headH - 2, nameHigh(artHeight * ratio, fit: false)), writ = source.drawsNames ? headWrit(nameH, least) : least;
     final surah = own(
       GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onSurah,
         child: DecoratedBox(
           decoration: BoxDecoration(color: lit.head ? colors.tintStrong : null, borderRadius: BorderRadius.circular(6)),
-          // (drawn, the name is as large as the name drawn inside the page, 55 at most in the head's 57)
+          // (drawn, the name is as large as the name drawn inside the page, and stays within the head)
           child: HeadName(
             source: source,
             surah: pm.surahs.first,
             written: meta.surahName(pm.surahs.first),
             style: lit.head ? head.copyWith(color: colors.accent) : head,
             height: nameH,
-            drawnPadding: EdgeInsets.symmetric(horizontal: 8, vertical: math.min(2, (57 - nameH) / 2)),
+            drawnPadding: EdgeInsets.symmetric(horizontal: 8, vertical: math.min(2, (headH - nameH) / 2)),
             // (the browser sets this writing half a point lower in its line than Flutter does)
             writtenPadding: const EdgeInsets.fromLTRB(8, 5, 8, 4),
           ),
@@ -530,17 +548,17 @@ class BoxedPage extends StatelessWidget {
               // (the drawing as wide as the page less its sides, and as tall as its rows: Math.round(clientWidth * H / W))
               if (flow != null && layout != null) art = ((widthFor(artHeight) - 14) * layout.viewBox.height / layout.viewBox.width).roundToDouble() + 2;
               face?.show(page, body != null ? null : layout);
-              // the squares beside the page: the drawing is 59 down (the line round the box and the head), inside the
+              // the squares beside the page: the drawing is headH + 2 down (the line round the box and the head), inside the
               // gold lines, 6 in from the sides
               final width = widthFor(artHeight), size = tabs;
               final squares = <Widget>[];
               if (page != null && size != null) {
                 final w = width - 2 - 12, h = art - 2, vb = layout!.viewBox, k = math.min(w / vb.width, h / vb.height);
-                final onPage = [for (final t in marginItems(page, meta, layout)) t.at(59 + (h - vb.height * k) / 2 + (t.y - vb.top) * k)];
+                final onPage = [for (final t in marginItems(page, meta, layout)) t.at(headH + 2 + (h - vb.height * k) / 2 + (t.y - vb.top) * k)];
                 // (placed as the browser places them: by a share of the height inside the line round the box, from its
                 // top, and 14 from that line's inner edge)
                 final height = heightFor(artHeight);
-                for (final t in placeTabs(onPage, height)) {
+                for (final t in placeTabs(onPage, height, MarginSquare.fullSize(k) / 2)) {
                   squares.add(
                     Positioned(
                       top: 1 + t.y * (height - 2) / height - size / 2,
@@ -561,7 +579,7 @@ class BoxedPage extends StatelessWidget {
                       children: [
                         SizedBox(
                           key: const ValueKey('page-head'),
-                          height: 57,
+                          height: headH,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             child: Row(
@@ -605,7 +623,8 @@ class BoxedPage extends StatelessWidget {
                         ),
                         SizedBox(
                           key: const ValueKey('page-foot'),
-                          height: 38,
+                          height: footH,
+                          width: double.infinity, // (the whole foot: the next page's word stands at its corner, not over the number)
                           child: Stack(
                             alignment: Alignment.center,
                             children: [
@@ -615,7 +634,7 @@ class BoxedPage extends StatelessWidget {
                                   top: 0,
                                   bottom: 0,
                                   child: Center(
-                                    child: NextWord(source: source, number: number, last: meta.pages.length, colors: colors, scale: 1, room: const Size(140, 33)),
+                                    child: NextWord(source: source, number: number, last: meta.pages.length, colors: colors, scale: 1, room: Size(math.min(140, (widthFor(artHeight) - 2) / 2 - 50), footH - 5)),
                                   ),
                                 ),
                               own(
@@ -623,7 +642,7 @@ class BoxedPage extends StatelessWidget {
                                   key: const ValueKey('pnum'),
                                   behavior: HitTestBehavior.opaque,
                                   onTap: onNumber,
-                                  child: _PageNumber(number: number, colors: colors, open: lit.foot, noted: lit.ground.page(number), big: true),
+                                  child: _PageNumber(number: number, colors: colors, open: lit.foot, noted: lit.ground.page(number), big: true, k: k),
                                 ),
                               ),
                             ],
@@ -957,11 +976,14 @@ class _RibbonCut extends CustomClipper<Path> {
 
 /// The number in the middle of the foot, in the ayah's own ornament (Ahmad, 30 Dec 2026).
 class _PageNumber extends StatelessWidget {
-  const _PageNumber({required this.number, required this.colors, this.open = false, this.noted, this.big = false});
+  const _PageNumber({required this.number, required this.colors, this.open = false, this.noted, this.big = false, this.k = 1});
   final int number;
 
   /// On a wide screen.
   final bool big;
+
+  /// The page's measure on a small wide screen ([BoxedPage.boxK]); the number stays easy to read.
+  final double k;
   final bool open; // (open in the window: .page.sel .foot button)
 
   /// The colour of the reader's note on this page: the number stands on it (.foot button.noted).
@@ -977,8 +999,8 @@ class _PageNumber extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: 6, vertical: big ? 1 : 2.5),
       child: NumberFrame(
         number: number,
-        size: big ? const Size(62, 28) : const Size(55.5, 25),
-        letters: big ? 15.5 : 14.5,
+        size: big ? Size(62, 28) * math.max(.74, k) : const Size(55.5, 25),
+        letters: big ? math.max(12, 15.5 * k) : 14.5,
         ink: open ? colors.accent : colors.ink,
         line: open ? colors.accent : colors.mark,
         fill: open ? colors.tintStrong : noted?.withValues(alpha: .45),

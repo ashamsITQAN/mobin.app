@@ -4227,7 +4227,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     final phoneTwo = _phoneTwo, bare = sideways && screen.shortestSide < 600 && !phoneTwo;
     final top = _barRoom, foot = _foot, room = stage.maxHeight - top - foot;
     final w = stage.maxWidth - (_full ? 18 : 32), h = room - (_full ? 14 : 20);
-    final mode = widget.store.get('mode', 'auto'), fitTwo = ((w - 6) / 2 - 14) / BoxedPage.ratio, two = math.min(h - 99, fitTwo);
+    final mode = widget.store.get('mode', 'auto'), fitTwo = ((w - 6) / 2 - 14) / BoxedPage.ratio, two = math.min(h - 99, fitTwo), tall = BoxedPage.roomFor(h);
     final scrolls = view != 'print', flow = view == 'flow' ? textZoom : null;
     double art;
     if (scrolls) {
@@ -4236,15 +4236,15 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       art = (math.min(w, flow != null ? 640 : 620) - 14) / BoxedPage.ratio;
     } else if (mode == '2' && w >= 700 && h - 99 >= 400) {
       _cols = 2;
-      art = math.min(fitTwo, h - 99);
+      art = math.min(fitTwo, tall);
     } else if (mode == 'auto' && w >= 700 && two >= 360) {
       _cols = 2;
-      art = two;
+      art = math.min(fitTwo, tall);
     } else if (tabletSide && mode != '1' && w >= 700) {
       // a tablet held sideways shows the two pages of the open mushaf, «تلقائي» or «صفحتان», each as tall as the
       // screen allows (Ahmad, 19 Dec)
       _cols = 2;
-      art = math.min(fitTwo, h - 99);
+      art = math.min(fitTwo, tall);
     } else if (phoneTwo && w >= 500) {
       // a phone held sideways with «صفحتان» shows the two pages as a tablet does, the book with them (Ahmad, 19 Dec: to
       // try the tablet's look on a phone). Each as wide as half the screen: the stage scrolls, as for one page.
@@ -4253,7 +4253,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     } else {
       _cols = 1;
       art = (math.min(w, 620) - 14) / BoxedPage.ratio;
-      if (h - 99 >= 460 || (w >= 700 && h - 99 >= 300)) art = math.min(art, h - 99); // on a wide screen a page is never cut by the screen's foot
+      if (h - 99 >= 460 || (w >= 700 && h - 99 >= 300)) art = math.min(art, tall); // on a wide screen a page is never cut by the screen's foot
     }
     final pad = _full ? const EdgeInsets.symmetric(horizontal: 9, vertical: 7) : EdgeInsets.symmetric(horizontal: 16, vertical: short ? 6 : 10);
     // the book's look joins the two pages at the spine (not on a phone: the web app's bookOn())
@@ -4317,7 +4317,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       });
     }
     final left = math.max(0, (stage.maxWidth - pad.horizontal - (frame - 28)) / 2).roundToDouble();
-    tabs = scrolls ? null : tabSize(pad.left + left);
+    tabs = scrolls ? null : tabSize(pad.left + left, MarginSquare.fullSize(BoxedPage.boxK(art)));
     return Padding(
       padding: EdgeInsets.only(top: top, bottom: foot),
       child: ColoredBox(

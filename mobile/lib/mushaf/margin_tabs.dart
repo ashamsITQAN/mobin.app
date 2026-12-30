@@ -69,15 +69,15 @@ List<MarginTab> marginItems(MushafPage page, Meta meta, PageLayout layout) {
 
 /// The squares at their places on a page [height] high, given where their lines are on it: in order down the page,
 /// kept 27 from its top and its foot, and never over one another.
-List<MarginTab> placeTabs(Iterable<MarginTab> onPage, double height) {
+List<MarginTab> placeTabs(Iterable<MarginTab> onPage, double height, [double half = 27]) {
   final sorted = [...onPage]..sort((a, b) => a.y.compareTo(b.y));
   var last = -1e9;
   return [
     for (final t in sorted)
       () {
-        var y = math.max(27.0, math.min(height - 27, t.y));
-        if (y - 27 < last + 5) y = last + 5 + 27;
-        last = y + 27;
+        var y = math.max(half, math.min(height - half, t.y));
+        if (y - half < last + 5) y = last + 5 + half;
+        last = y + half;
         return t.at(y);
       }(),
   ];
@@ -85,9 +85,9 @@ List<MarginTab> placeTabs(Iterable<MarginTab> onPage, double height) {
 
 /// The size of a square beside a page with [room] between its edge and the screen's, or null where there is no room
 /// (14 from the page, 10 from the screen's edge).
-double? tabSize(double room) {
+double? tabSize(double room, [double full = 54]) {
   final s = (room - 24).floorToDouble();
-  return s < 40 ? null : math.min(54, s);
+  return s < 40 ? null : math.min(full, s);
 }
 
 /// One square, [size] wide and high.
@@ -96,6 +96,9 @@ class MarginSquare extends StatelessWidget {
   final MarginTab tab;
   final MobinColors colors;
   final double size;
+
+  /// Its size beside a page of the measure [k] (BoxedPage.boxK): 54, and less beside a small page.
+  static double fullSize(double k) => (54 * math.max(.78, k)).roundToDouble();
 
   @override
   Widget build(BuildContext context) {

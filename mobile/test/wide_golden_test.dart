@@ -23,6 +23,32 @@ void main() {
     });
   }
 
+  // Ahmad's Huawei tablet, 30 Dec 2026, 1000 by 600: the head and the foot were as high as on a computer beside pages of 300
+  // («ليس فيها تناسب»). Their numbers are the site's own (tools/browser-tests/t_tablet_fit.js).
+  testWidgets('a small tablet held sideways: the head and the foot keep their share of the page', (tester) async {
+    debugDisableShadows = false;
+    await pumpApp(tester, page: 3, size: const Size(1000, 600), more: {'iqra-wmark': '', 'iqra-book': '1', 'iqra-nextw': '1'});
+    await tester.pumpAndSettle();
+    expect(find.byType(BoxedPage), findsNWidgets(2));
+    final page = tester.getRect(find.byType(BoxedPage).first);
+    final head = tester.getRect(find.byKey(const ValueKey('page-head')).first), foot = tester.getRect(find.byKey(const ValueKey('page-foot')).first);
+    expect((head.height + foot.height) / page.height, lessThan(.13));
+    expect(foot.height, greaterThanOrEqualTo(23));
+    expect(page.bottom, lessThanOrEqualTo(600));
+    final word = tester.getRect(find.byKey(const ValueKey('next-word')).first), number = tester.getRect(find.byKey(const ValueKey('pnum')).first);
+    expect(word.right, lessThan(number.left)); // (it had stood over the number)
+    expect(BoxedPage.boxHead(900), 57);
+    expect(BoxedPage.boxFoot(900), 38);
+    for (var h = 300.0; h < 1100; h += 7) {
+      final a = BoxedPage.roomFor(h);
+      expect(BoxedPage.heightFor(a), lessThanOrEqualTo(h));
+      expect(a, greaterThanOrEqualTo(h - 99.5));
+    }
+    expect(tester.takeException(), isNull);
+    await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/wide-tabs-003.png'));
+    debugDisableShadows = true;
+  });
+
   // Ahmad's Samsung tablet, 24 Dec 2026: held upright it showed two small pages in the middle of the screen («لا يملأ
   // الشاشة ويترك فيها فراغات محيطة بالصفحة»، «المفروض يستعرض الصفحتين في الوضع الأفقي فقط»).
   for (final mode in ['auto', '1', '2']) {
