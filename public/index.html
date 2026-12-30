@@ -1909,6 +1909,8 @@ const $ = (s, r = document) => r.querySelector(s);
 // a number as typed, whichever digits the keyboard gives (0-9, ٠-٩, ۰-۹)
 const num = (v) => +String(v).replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x6f0).replace(/[^0-9]/g, "");
 const ar = (v) => String(v).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
+// a count of ayat as Arabic says it: ٧ آيات، ١٠٩ آيات، but ١١ آية (Ahmad, 30 Dec 2026)
+const ayatWord = (n) => (n % 100 >= 3 && n % 100 <= 10 ? "آيات" : "آية"), ayatN = (n) => `${ar(n)} ${ayatWord(n)}`;
 const pad = (n) => String(n).padStart(3, "0");
 const LEVELS = { word: "الكلمة", ayah: "الآية", surah: "السورة", page: "الصفحة" };
 
@@ -2485,7 +2487,7 @@ async function mutCard(key) {
   order.forEach((r) => {
     const p = d.p[r.id], src = rowOf[key], title = document.createElement("p"), info = document.createElement("p"), ul = document.createElement("ul");
     title.className = "mut-ph"; title.textContent = "﴿" + src.words.slice(r.f - 1, r.t).join(" ") + "﴾";
-    info.className = "note"; info.textContent = `وردت هذه العبارة أو ما يشبهها ${ar(p[0])} مرة في ${ar(p[1])} آية.`;
+    info.className = "note"; info.textContent = `وردت هذه العبارة أو ما يشبهها ${ar(p[0])} مرة في ${ayatN(p[1])}.`;
     ul.className = "mut-list";
     Object.keys(p[3]).sort((a, b) => { const [s1, a1] = a.split(":").map(Number), [s2, a2] = b.split(":").map(Number); return s1 - s2 || a1 - a2; }).forEach((k) => {
       const row = rowOf[k]; if (!row) return;
@@ -3176,7 +3178,7 @@ async function paintSheet() {
       if (t) sub.textContent = `الصفحة ${ar(ctx.page)} · ${t.title ? "الموضوع: " + t.title : "مقطع موضوعي"} (${t.from === t.to ? "الآية " + ar(t.from) : "الآيات " + ar(t.from) + "–" + ar(t.to)})`;
     }).catch(() => {});
   }
-  if (level === "surah") { big.textContent = surahName(ctx.surah); sub.textContent = `${ar(meta.surahs[ctx.surah].ayahs)} آية`; }
+  if (level === "surah") { big.textContent = surahName(ctx.surah); sub.textContent = ayatN(meta.surahs[ctx.surah].ayahs); }
   if (level === "page") { big.textContent = `الصفحة ${ar(ctx.page)}`; sub.textContent = divName(pageMeta(ctx.page)); }
 
   const body = $("#sh-body"), key = keyFor(level), token = {};
@@ -5216,7 +5218,7 @@ function planView(pl) {
   box.append(head, acEl("small", "", `بدأت ${fmtDate(pl.start)} · تمّ ${ar(done)} من ${ar(n)}`), bar,
     acEl("p", "plan-now", `الورد ${ar(cur + 1)} من ${ar(n)} · ${status}`), acEl("p", "plan-r", segText(pl.segs[cur])));
   // what of the current wird is read already (the recorded khatma and revision), and how each is marked done
-  if ((pl.kind === "voice" || pl.kind === "rev") && pl.gi === cur && pl.got && pl.got.length) { const [a, b] = pl.segs[cur], m = pl.got.reduce((t, [x, y]) => t + y - x + 1, 0); box.append(acEl("small", "", `قرأت من هذا الورد ${ar(m)} من ${ar(b - a + 1)} آية.`)); }
+  if ((pl.kind === "voice" || pl.kind === "rev") && pl.gi === cur && pl.got && pl.got.length) { const [a, b] = pl.segs[cur], m = pl.got.reduce((t, [x, y]) => t + y - x + 1, 0); box.append(acEl("small", "", `قرأت من هذا الورد ${ar(m)} من ${ayatN(b - a + 1)}.`)); }
   const how = { voice: "يُعدّ الورد تامًّا وحده حين تقرأ آياته كلها بصوتك والتطبيق يتابعك والكلمات ظاهرة، في جلسة أو أكثر.", rev: "يُعدّ الورد تامًّا وحده حين تسمّع آياته كلها من حفظك والكلمات مخفية، في جلسة أو أكثر.", mem: "يُفتح الورد في نافذة الحفظ بإعدادات التكرار والقارئ التي اخترتها هناك، ويُعدّ تامًّا حين تنتهي جلسته." }[pl.kind];
   if (how) box.append(acEl("small", "plan-how", how));
   const row = acEl("div", "plan-btns"), go = acEl("button", "btn main", { listen: "استمع إلى الورد", hifz: "سمّع الورد من حفظك", rev: "راجع الورد من حفظك", voice: "اقرأ الورد بصوتك", mem: "احفظ الورد" }[pl.kind] || "اذهب إلى بداية الورد"), ok = acEl("button", "btn", "أنهيت الورد ✓"), del = acEl("button", "btn", "حذف الخطة");
@@ -5351,7 +5353,7 @@ function wirdAsk(q) {
   }, 8000);
 }
 // (a goal of the reader's own words may also be counted from the sessions: its title, then the amount)
-const goalTitle = (gl) => (gl.kind === "task" ? gl.title : `${gl.title || (gl.kind === "hifz" ? "تسميع من الحفظ" : "تلاوة بالنظر")}: ${ar(gl.n)} ${gl.n >= 3 && gl.n <= 10 ? "آيات" : "آية"}`) ;
+const goalTitle = (gl) => (gl.kind === "task" ? gl.title : `${gl.title || (gl.kind === "hifz" ? "تسميع من الحفظ" : "تلاوة بالنظر")}: ${ayatN(gl.n)}`) ;
 const goalTouch = () => { rawAct.gt = Date.now(); saveMine(); mePaint(); };
 function goalRow(gl, withDel) {
   const st = goalState(gl), row = acEl("div", "goal"), per = gl.per === "week" ? "أسبوعي" : gl.per === "month" ? "شهري" : "يومي", left = acEl("div");
@@ -5381,7 +5383,7 @@ function spaceRows(tab) {
     const h = acEl("h4", "", "الأهداف"), all = acEl("button", "btn", goals.length ? "إدارة الأهداف" : "أضف هدفًا"); all.type = "button"; all.addEventListener("click", () => meGo("goals")); h.append(all);
     out.push(card(h, ...(goals.length ? goals.map((gl) => goalRow(gl, false)) : [acEl("small", "", "لا أهداف بعد. ضع وردًا يوميًّا أو مقدار حفظ أو مهمة تتابعها.")])));
     // 3) activity in brief
-    const sum = (from) => { let n = 0, d = 0, c = 0; Object.values(rawAct.s).forEach((x) => { if (x && !x.del && x.r && x.t >= from) { c += 1; d += x.d || 0; x.r.forEach(([a, b]) => { n += b - a + 1; }); } }); return c ? `${ar(n)} آية · ${acDur(d)} · ${ar(c)} جلسة` : "لا جلسات"; };
+    const sum = (from) => { let n = 0, d = 0, c = 0; Object.values(rawAct.s).forEach((x) => { if (x && !x.del && x.r && x.t >= from) { c += 1; d += x.d || 0; x.r.forEach(([a, b]) => { n += b - a + 1; }); } }); return c ? `${ayatN(n)} · ${acDur(d)} · ${ar(c)} جلسة` : "لا جلسات"; };
     const ha = acEl("h4", "", "نشاطي"), more = acEl("button", "btn", "التفاصيل"); more.type = "button"; more.addEventListener("click", () => meGo("log")); ha.append(more);
     const l1 = acEl("div", "line"), l2 = acEl("div", "line"); l1.append(acEl("span", "", "اليوم"), acEl("small", "", sum(dayStart("day")))); l2.append(acEl("span", "", "هذا الأسبوع"), acEl("small", "", sum(dayStart("week"))));
     out.push(card(ha, l1, l2));
@@ -5495,7 +5497,7 @@ function paintIndex(into, tab) {   // into, tab: one of my own lists (marks, not
       if (a0 > 1) { const c = document.createElement("button"); c.type = "button"; c.className = "cont"; c.textContent = `يبدأ في أثناء ${surahName(s0)} من الآية ${ar(a0)}`; c.addEventListener("click", () => jump(d.page, d.ayah)); li.append(c); }
       Object.entries(meta.surahs).filter(([n]) => juzOf(+n) === d.n).forEach(([n, su]) => {
         const r = row(n, "سورة " + su.name, "", su.page, here.surahs.includes(+n), () => jump(su.page)), b = r.querySelector("button"), t = b.querySelector(".t"), chips = document.createElement("span");
-        b.classList.add("sc"); chips.className = "chips"; chips.append(pill(su.place), pill(ar(su.ayahs) + " آية")); if (b.classList.contains("here")) chips.append(pill("أنت هنا", "pill now"));
+        b.classList.add("sc"); chips.className = "chips"; chips.append(pill(su.place), pill(ayatN(su.ayahs))); if (b.classList.contains("here")) chips.append(pill("أنت هنا", "pill now"));
         t.append(chips); ol.append(lisIdxBtn(r, "سورة " + su.name, null, +n));
       });
       if (ol.children.length) li.append(ol);
@@ -8421,7 +8423,7 @@ async function paintActivity() {
       open.type = del.type = "button"; open.addEventListener("click", () => jump(rows[x.r[0][0]][2], rows[x.r[0][0]][0] + ":" + rows[x.r[0][0]][1]));
       del.addEventListener("click", () => { rawAct.s[String(x.t)] = { del: true, t: x.t }; recDel(String(x.t)); saveMine(); paintActivity(); });
       acts.append(open, del);
-      li.append(top, acEl("small", "", `${ar(n)} ${n > 10 ? "آية" : n > 2 ? "آيات" : n === 2 ? "آيتان" : "آية"} · ${acDur(x.d)} · ${when}` + (x.w ? ` · ${ar(x.w)} تنبيه خروج عن الموضع` : "") + (x.h ? ` · لُقّنت ${ar(x.h)} مرة` : "") + (x.j ? ` · فُحصت ${ar(x.j)} آية، ومواضع للمراجعة: ${ar((x.f || []).length)}` : "")), acts);
+      li.append(top, acEl("small", "", `${ar(n)} ${n === 2 ? "آيتان" : ayatWord(n)} · ${acDur(x.d)} · ${when}` + (x.w ? ` · ${ar(x.w)} تنبيه خروج عن الموضع` : "") + (x.h ? ` · لُقّنت ${ar(x.h)} مرة` : "") + (x.j ? ` · فُحصت ${ayatN(x.j)}، ومواضع للمراجعة: ${ar((x.f || []).length)}` : "")), acts);
       if (x.fl && x.fl.length) {   // what was pointed at in this session, and why
         const det = acEl("details", "ac-fl"), ol = acEl("ol"); det.append(acEl("summary", "", `مواضع المراجعة في هذه الجلسة وسبب كل موضع (${ar(x.fl.length)})`));
         x.fl.forEach(([k, cls, has, heard, text]) => { const q = k.split(":"), it = acEl("li"), go = acEl("button", "btn", "اذهب"); go.type = "button";
@@ -8484,7 +8486,7 @@ async function paintActivity() {
       if (!heard) return;
       const li = acEl("li"), top = acEl("div", "top"), strip = acEl("div", "ac-strip");
       for (let a = 0; a < n; a++) { const t = times[g0 + a], c = acEl("i", t === 0 ? "n0" : t === 1 ? "n1" : t <= 3 ? "n2" : ""); c.title = `الآية ${a + 1}: ${t} مرة`; strip.append(c); }
-      top.append(acEl("strong", "", su.name), acEl("small", "", `سُمِّع ${ar(heard)} من ${ar(n)} آية`)); li.append(top, strip); ul.append(li);
+      top.append(acEl("strong", "", su.name), acEl("small", "", `سُمِّع ${ar(heard)} من ${ayatN(n)}`)); li.append(top, strip); ul.append(li);
     }
   });
   if (!ul.children.length) ul.append(acEl("li", "", acTab === "khatma" ? "لا توجد سور بهذه التصفية." : "لم تُسمَّع آيات مع إخفاء الكلمات بعد."));
@@ -9425,7 +9427,7 @@ let findTimer;
 // A surah by its name or number, a juz, a hizb or a page by its number: offered above the ayat found.
 function searchPlaces(query) {
   const q = fold(query).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).trim(), out = [], m = /^(سوره|السوره|جز|الجز|حزب|الحزب|صفحه|الصفحه|ص)?\s*(\d{1,3})$/.exec(q), n = m ? +m[2] : 0, kind = m && m[1] ? m[1].replace(/^ال/, "") : "";   // (the fold drops the hamza of «جزء»)
-  const sur = (k) => { const x = meta.surahs[k]; out.push([`سورة ${x.name}`, `${x.place} · ${ar(x.ayahs)} آية · الصفحة ${ar(x.page)}`, () => jump(x.page)]); };
+  const sur = (k) => { const x = meta.surahs[k]; out.push([`سورة ${x.name}`, `${x.place} · ${ayatN(x.ayahs)} · الصفحة ${ar(x.page)}`, () => jump(x.page)]); };
   if (m) {
     // a bare number: the page first, then the surah, the hizb and the juz (Ahmad, Dec 2026)
     if ((!kind || kind === "صفحه" || kind === "ص") && n >= 1 && n <= 604) out.push([`الصفحة ${ar(n)}`, "", () => jump(n)]);
