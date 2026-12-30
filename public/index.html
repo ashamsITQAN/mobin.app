@@ -703,6 +703,11 @@ body.full .bar #full-open.bar-off{display:inline-flex !important}   /* the way o
 .rp-item:hover{background:var(--tint)}
 .rp-item[aria-pressed="true"]{border:2px solid var(--accent);background:var(--tint)}
 .rp-item[aria-pressed="true"]::after{content:"✓";position:absolute;inset-inline-end:12px;top:50%;transform:translateY(-50%);color:var(--accent);font-weight:700}   /* the chosen one: a mark as well as the colour */
+#rp-list li{position:relative}
+#rp-list li.starred .rp-item{padding-inline-end:84px}#rp-list li.starred .rp-item[aria-pressed="true"]::after{inset-inline-end:58px}
+.rp-star{position:absolute;inset-inline-end:2px;top:2px;bottom:2px;width:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:none;border:0;padding:0;margin:0;font:inherit;font-size:11px;line-height:1.3;color:var(--accent);cursor:pointer}
+.rp-star svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}.rp-star[aria-pressed="true"] svg{fill:currentColor}
+#rp-list li.fav{position:sticky;top:0;z-index:1;background:var(--panel);box-shadow:0 0 0 4px var(--panel)}   /* the favourite: first, and in sight however far the list is moved (Ahmad, 30 Dec 2026) */
 #veil[hidden]{display:none}
 .modal{position:fixed;z-index:5;top:50%;left:50%;transform:translate(-50%,-50%);width:min(720px,calc(100% - 24px));max-height:min(84%,780px);
   background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.28);display:none;flex-direction:column}
@@ -1798,7 +1803,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 </section>
 
 <div id="recpick" hidden><div class="rp-panel" role="dialog" aria-modal="true" aria-labelledby="rp-title">
-  <div class="sh-top"><div class="sh-title"><p class="big plain" id="rp-title">اختر القارئ</p><p class="sub">وتحت كل قارئ مصدر التلاوة</p></div><button class="sh-close" id="rpick-close" type="button" aria-label="إغلاق">×</button></div>
+  <div class="sh-top"><div class="sh-title"><p class="big plain" id="rp-title">اختر القارئ</p><p class="sub" id="rp-sub"></p></div><button class="sh-close" id="rpick-close" type="button" aria-label="إغلاق">×</button></div>
   <ul id="rp-list"></ul>
 </div></div>
 <section id="share" class="modal" role="dialog" aria-label="مشاركة المحتوى" aria-hidden="true">
@@ -4136,19 +4141,30 @@ function rpPaint(sel) {
   if (!r) { b.replaceChildren(Object.assign(document.createElement("b"), { textContent: "…" })); return; }
   b.replaceChildren(...rpLines(r)); b.setAttribute("aria-label", !r.id ? "القارئ: " + r.name : "القارئ: " + rpName(r) + (r.pub ? "، مصدر التلاوة: " + r.pub : "") + "، " + rpTimed(r));
 }
+const RP_STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>';
+// The star beside each reciter makes him the favourite (one at a time; pressed again, there is none): he stands first in every
+// list. It chooses nobody for what is being heard now: that is the press on the name. The settings' own list has no stars.
 function openRecPick(sel) {
-  const ul = $("#rp-list");
-  ul.replaceChildren(...(sel._rpList || []).map((r) => {
+  const ul = $("#rp-list"), own = sel.id === "set-favrec", list = sel._rpList || [], first = list.filter((r) => r.id && r.id === favRec);
+  $("#rp-sub").textContent = "وتحت كل قارئ مصدر التلاوة" + (own ? "" : "، والنجمة تجعله المفضل: يبدأ به التطبيق ويبقى أعلى القائمة");
+  ul.replaceChildren(...[...list.filter((r) => !r.id), ...first, ...list.filter((r) => r.id && r.id !== favRec)].map((r) => {
     const li = document.createElement("li"), bt = document.createElement("button");
     bt.type = "button"; bt.className = "rp-item"; bt.setAttribute("aria-pressed", String(r.id === sel.value)); bt.append(...rpLines(r));
     bt.addEventListener("click", () => {
       closeRecPick();
       if (sel.value !== r.id) { sel.value = r.id; sel.dispatchEvent(new Event("input", { bubbles: true })); sel.dispatchEvent(new Event("change", { bubbles: true })); }
     });
-    li.append(bt); return li;
+    li.append(bt);
+    if (r.id && !own) {
+      const st = document.createElement("button"), on = r.id === favRec; li.classList.add("starred"); li.classList.toggle("fav", on);
+      st.type = "button"; st.className = "rp-star"; st.innerHTML = RP_STAR + (on ? "<span>المفضل</span>" : ""); st.setAttribute("aria-pressed", String(on)); st.setAttribute("aria-label", "القارئ المفضل: " + rpName(r));
+      st.addEventListener("click", () => { favRec = on ? "" : r.id; store.set("favrec", favRec); const top = ul.scrollTop; openRecPick(sel); ul.scrollTop = on ? top : 0; const f = ul.querySelector(".fav .rp-star"); if (f) f.focus({ preventScroll: true }); });
+      li.append(st);
+    }
+    return li;
   }));
   recPick.hidden = false; recPick._from = sel;
-  const cur = ul.querySelector('[aria-pressed="true"]') || ul.querySelector("button");
+  const cur = ul.querySelector('.rp-item[aria-pressed="true"]') || ul.querySelector("button");
   if (cur) { cur.focus({ preventScroll: true }); cur.scrollIntoView({ block: "center" }); }
 }
 function closeRecPick() { if (recPick.hidden) return; recPick.hidden = true; const s = recPick._from; if (s && s._rp) s._rp.focus(); }
@@ -7942,7 +7958,7 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    for new features only (Ahmad, 30 Dec 2026). */
 const NEWS = [
   { n: 70, d: "٣٠ ديسمبر ٢٠٢٦", items: [
-    ["القارئ المفضل", "اختر قارئك المفضل من الإعدادات ← «التسميع والتلاوة»، فيبدأ به التطبيق كلما فتحته: في الاستماع والحفظ والتلقين بالصوت."],
+    ["القارئ المفضل", "اضغط النجمة بجانب قارئك في قائمة القرّاء، أو اختره من الإعدادات ← «التسميع والتلاوة»: يبقى أعلى القائمة دائمًا، ويبدأ به التطبيق كلما فتحته، في الاستماع والحفظ والتلقين بالصوت."],
   ] },
   { n: 69, d: "٣٠ ديسمبر ٢٠٢٦", items: [
     ["الشريط أسفل الشاشة إن شئت", "على الجوال يمكنك أن تنقل شريط الأدوات إلى أسفل الشاشة، قريبًا من إصبعك: من الإعدادات ← «المظهر والتلوين» ← «إعدادات الشريط العلوي» ← «مكان الشريط». وعندها ينعكس السحب: اسحب الصفحة إلى أسفل لملء الشاشة، وإلى أعلى ليعود الشريط."],

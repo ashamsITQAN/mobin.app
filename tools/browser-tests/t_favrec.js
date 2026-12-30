@@ -20,5 +20,14 @@ const REC = [["11", "قارئ أول"], ["22", "قارئ ثانٍ"], ["33", "ق�
   await go(); assert.equal(await rec(), "22"); await set(); assert.equal(await said(), "قارئ ثانٍ");
   // none again: the last one used
   await p.click("#set-favrec-btn"); await p.locator("#rp-list .rp-item").nth(0).click(); await p.evaluate(() => { document.querySelector("#lis-go").click(); }); await p.waitForTimeout(500); await p.evaluate(() => { const s = document.querySelector("#ln-reciter"); s.value = "33"; s.dispatchEvent(new Event("change", { bubbles: true })); }); await go(); assert.equal(await rec(), "33");
+  // the star in the list of a listening: the favourite stands first and stays in sight; who is heard now is not changed
+  const list = () => p.evaluate(() => [...document.querySelectorAll("#rp-list li")].map((x) => x.querySelector("b").textContent + (x.classList.contains("fav") ? "*" : ""))), fav = () => p.evaluate(() => localStorage["iqra-favrec"]);
+  await p.evaluate(() => document.querySelector("#lis-go").click()); await p.click("#ln-reciter-btn"); await p.waitForTimeout(200);
+  assert.deepStrictEqual(await list(), ["قارئ أول", "قارئ ثانٍ", "قارئ ثالث"]); if (out) await p.screenshot({ path: out + "/star0.png" });
+  await p.locator(".rp-star").nth(1).click(); assert.deepStrictEqual(await list(), ["قارئ ثانٍ*", "قارئ أول", "قارئ ثالث"]); assert.equal(await fav(), "22"); assert.equal(await rec(), "33"); assert.ok(await p.isVisible("#recpick")); if (out) await p.screenshot({ path: out + "/star1.png" });
+  await p.addStyleTag({ content: "#recpick .rp-panel{max-height:260px!important}" }); await p.evaluate(() => { document.querySelector("#rp-list").scrollTop = 9999; }); assert.ok(await p.evaluate(() => { const f = document.querySelector(".fav").getBoundingClientRect(), l = document.querySelector("#rp-list").getBoundingClientRect(); return f.top >= l.top - 1 && f.top < l.top + 10; }), "in sight");
+  await p.locator(".fav .rp-star").click(); assert.deepStrictEqual(await list(), ["قارئ أول", "قارئ ثانٍ", "قارئ ثالث"]); assert.equal(await fav(), "");
+  await p.locator(".rp-star").nth(2).click(); await p.locator(".fav .rp-item").click(); assert.equal(await p.isVisible("#recpick"), false); await go(); assert.equal(await rec(), "33"); await set(); assert.equal(await said(), "قارئ ثالث");
+  await p.click("#set-favrec-btn"); assert.equal(await p.locator(".rp-star").count(), 0); assert.deepStrictEqual(await list(), ["آخر قارئ استمعت إليه", "قارئ ثالث", "قارئ أول", "قارئ ثانٍ"]);
   assert.deepStrictEqual(errs, []); console.log("ok favourite reciter"); await b.close();
 })().catch((e) => { console.log("FAILED", e.message.slice(0, 600)); process.exit(1); });
