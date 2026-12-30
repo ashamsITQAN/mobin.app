@@ -11,19 +11,36 @@ import json, os, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 API = "https://api.cms.itqan.dev"
+# The app's key, where the build has it, so that Fanar knows these requests are Mobin's
+HEADERS = {"Accept-Language": "ar", "User-Agent": "iqra-build", "X-Client-Name": "mobin-build"}
+if os.environ.get("ITQAN_API_KEY", "").strip():
+    HEADERS["X-API-Key"] = os.environ["ITQAN_API_KEY"].strip()
 out = sys.argv[1]
 
 
 def get(path):
-    for attempt in range(4):
+    # Fanar's cache tells answers apart by address only, not by language: without a name of our own, Arabic asked for may
+    # come back in English, as another had asked just before (28 Dec 2026: the site went out with no reciters for it).
+    path += "&client=mobin-ar"
+    # Fanar answers 429 (Too Many Requests) when asked too fast: wait as long as it says (Retry-After), or longer each time.
+    for attempt in range(7):
         try:
-            req = urllib.request.Request(API + path, headers={"Accept-Language": "ar", "User-Agent": "iqra-build"})
+            req = urllib.request.Request(API + path, headers=HEADERS)
             with urllib.request.urlopen(req, timeout=180) as r:
                 return json.load(r)
-        except Exception:
-            if attempt == 3:
+        except Exception as e:
+            if attempt == 6:
                 raise
-            time.sleep(5 * (attempt + 1))
+            if getattr(e, "code", None) == 401 and HEADERS.pop("X-API-Key", None):   # a revoked key: go on without one
+                print("::warning::Fanar refused FANAR_API_KEY; read without it")
+                continue
+            wait = 5 * 2 ** attempt
+            if getattr(e, "code", None) == 429:
+                try:
+                    wait = max(wait, int(e.headers.get("Retry-After") or 0))
+                except ValueError:
+                    pass
+            time.sleep(min(wait, 120))
 
 
 recs = [x for x in get("/recitations/?page_size=200")["results"]
@@ -39,8 +56,10 @@ def one(x):
     return row
 
 
-with ThreadPoolExecutor(6) as ex:
+with ThreadPoolExecutor(3) as ex:
     rows = [r for r in ex.map(one, recs) if r["surahs"]]
+if not rows:   # an empty list is a fault, not an answer: without the file the app asks Fanar itself
+    sys.exit("::warning::no Hafs recitations read from Fanar; the list was not written")
 # Timings kept in the app itself (public/timings, listed in data/timings.json; Munajjam's work, as for al-Minshawi, which
 # Fanar has untimed) count as timed too: they carry each ayah's bounds as well as its words and sentences.
 try:

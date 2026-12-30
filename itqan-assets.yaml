@@ -24,6 +24,8 @@ assets:
     version: "^1.0.0"
   muyassar-of-ghareeb-al-quran:
     version: "^1.0.0"
+  tafsir-ghareeb-quran-mukhtasar:
+    version: "^7.0.0"
   benefits-of-the-verses-from-al-mukhtasar:
     version: "^7.0.0"
   surah-objectives-al-mukhtasar:

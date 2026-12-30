@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     # flow view
     pg.evaluate("localStorage.setItem('iqra-view','flow');location.hash='#p4'"); pg.reload(); pg.wait_for_selector('g.word .hit'); pg.wait_for_timeout(1200); print('flow',pg.evaluate("document.querySelectorAll('.art svg text.ruku').length")); pg.screenshot(path='/home/claude/tools/ruku-flow.png')
     pg.evaluate("localStorage.setItem('iqra-view','print')"); pg.reload(); pg.wait_for_selector('g.word .hit'); pg.wait_for_timeout(600)
-    pg.click('#set-open'); pg.wait_for_timeout(300); pg.click('#set-tabs [data-v="look"]'); pg.click('#seg-wmark button[data-v="mut"]'); pg.wait_for_timeout(400)
+    pg.click('#set-open'); pg.wait_for_timeout(300); pg.click('#set-tabs [data-v="look"]'); pg.click('#wm-mut'); pg.wait_for_timeout(400)
     print('choose mut -> ruku',pg.evaluate("localStorage.getItem('iqra-ruku')"),pg.is_checked('#set-ruku'),pg.evaluate("document.querySelectorAll('.art svg text.ruku').length"),errs)
     b.close()
 ims=[Image.open(f'/home/claude/tools/{n}.png') for n in ('ruku-p3','ruku-p50','ruku-flow','ruku-set')]

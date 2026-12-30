@@ -42,11 +42,13 @@ jobs:
           python3 scripts/mushaf1405.py build mushaf-1405-cache public
       - name: Install Fanar assets with itqan-cli
         env:
-          ITQAN_API_KEY: ${{ secrets.ITQAN_API_KEY }}
+          ITQAN_API_KEY: ${{ secrets.FANAR_API_KEY }}
           ITQAN_NO_UPDATE_NOTICE: "1"
         run: |
           pipx install itqan-cli
-          itqan install
+          # (a key pasted with a line's end; and a key Fanar refuses must not stop the site: the assets need none)
+          export ITQAN_API_KEY="$(printf %s "$ITQAN_API_KEY" | tr -d '[:space:]')"
+          itqan install || { echo "::warning::itqan install failed with the key; tried without it"; env -u ITQAN_API_KEY itqan install; }
           python3 scripts/fanar.py fanar-assets public
       # The opening screen's line: line 7 of page 110, copied from the vector page just installed (scripts/splash_line.py)
       - name: Opening screen line
@@ -86,9 +88,36 @@ jobs:
         run: python3 scripts/surah_site.py export surah-site public
       # Every Hafs recitation in Fanar with the surahs it has timed, read each day (the build runs daily), so a recitation timed
       # in Fanar can be memorised in the app the next morning. Without it the app asks Fanar itself.
+      # Word and sentence timings Fanar now serves (include_words, include_sentences), for each recitation it times by the
+      # word and the repository has no files for: written as public/timings/<id>/NNN.json and listed in data/timings.json.
+      # Reading them all takes some 45 minutes, so they are kept between builds: read whole once a day (and when the build is
+      # started by hand), and a change to the app goes out with the kept copy in a few minutes.
+      - uses: actions/cache/restore@v4
+        with:
+          path: fanar-timings
+          key: fanar-timings-none
+          restore-keys: fanar-timings-
+      - name: Word and sentence timings from Fanar
+        id: timings
+        continue-on-error: true
+        env:
+          ITQAN_API_KEY: ${{ secrets.FANAR_API_KEY }}
+        run: python3 scripts/fanar_timings.py public fanar-timings ${{ (github.event_name == 'push' || github.event_name == 'workflow_run') && '--kept' || '' }}
+      - uses: actions/cache/save@v4
+        if: steps.timings.outputs.fresh && steps.timings.outputs.fresh != '0'
+        continue-on-error: true
+        with:
+          path: fanar-timings
+          key: fanar-timings-${{ github.run_id }}
       - name: Recitations and their timings from Fanar
         continue-on-error: true
+        env:
+          ITQAN_API_KEY: ${{ secrets.FANAR_API_KEY }}
         run: python3 scripts/recitations.py public/data/recitations.json
+      # The version each store gives now: the phone apps compare it with their own and tell the reader of an update.
+      - name: Versions in the stores
+        continue-on-error: true
+        run: python3 scripts/store_versions.py public
       # What a reader may keep for use without a connection, with a hash per file: devices fetch only what changed.
       - name: Offline list
         run: python3 scripts/offline.py public

@@ -9,5 +9,6 @@ TMP="$(mktemp -d)"
 curl -fsSL --retry 3 -o "$TMP/q.tar.gz" "https://github.com/quran-ws/quran-svg-elements/releases/download/$QSVG_VERSION/quran-svg-elements-hafs-kfgqpc-letters.tar.gz"
 tar xzf "$TMP/q.tar.gz" -C "$TMP" && rm "$TMP/q.tar.gz"
 python3 scripts/build.py "$TMP/quran-svg-elements-hafs-kfgqpc" public
+python3 scripts/surah_names.py "$TMP/quran-svg-elements-hafs-kfgqpc" public   # the surahs' names as the mushaf draws them, for the head of the page
 if [ -n "${QSVG_DIR:-}" ]; then rm -rf "$QSVG_DIR"; mv "$TMP/quran-svg-elements-hafs-kfgqpc" "$QSVG_DIR"; fi
 rm -rf "$TMP"

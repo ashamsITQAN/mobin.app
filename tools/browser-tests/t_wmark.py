@@ -10,10 +10,11 @@ with sync_playwright() as pw:
     pg=b.new_page(viewport={'width':1000,'height':820}); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.route('**/api.cms.itqan.dev/**',lambda r:r.fulfill(status=404,body='{}')); pg.route('**/dev.surahapp.com/**',api)
     pg.goto('http://localhost:8767/#p3'); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_selector('g.word'); pg.wait_for_timeout(900)
-    cnt=lambda: pg.evaluate("({gh:document.querySelectorAll('#spread g.word.gh').length,mt:document.querySelectorAll('#spread g.word.mt').length,qr:document.querySelectorAll('#spread g.word.qr').length,lines:document.querySelectorAll('.mtu,.qru').length,pressed:[...document.querySelectorAll('#seg-wmark button')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.textContent)})")
-    pg.click('#set-open'); print('default',cnt(), pg.inner_text('#wmark-help'))
-    for v in ['mut','qir','gharib','']:
-        pg.click(f'#seg-wmark button[data-v="{v}"]'); pg.wait_for_timeout(1300); print(v or 'none',cnt(),'|',pg.inner_text('#wmark-help'))
-    pg.click('#seg-wmark button[data-v="qir"]'); pg.keyboard.press('Escape'); pg.wait_for_timeout(800)
+    cnt=lambda: pg.evaluate("({gh:document.querySelectorAll('#spread g.word.gh').length,mt:document.querySelectorAll('#spread g.word.mt').length,qr:document.querySelectorAll('#spread g.word.qr').length,lines:document.querySelectorAll('.mtu,.qru').length,on:[...document.querySelectorAll('#wmark-card .wm-h input')].filter(b=>b.checked).map(b=>b.dataset.v)})")
+    pg.click('#set-open'); print('default',cnt())
+    pg.click('#set-tabs [data-v="look"]')
+    for v in ['mut','qir','gharib','gharib']:   # each turns the one before it off; the last press turns gharib itself off
+        pg.click(f'#wm-{v}'); pg.wait_for_timeout(1300); print(v,cnt())
+    pg.click('#wm-qir'); pg.keyboard.press('Escape'); pg.wait_for_timeout(800)
     pg.locator('g.word[data-word-key="2:7:10"] .hit').first.click(force=True); pg.wait_for_timeout(700); print('qir on, tap word that is also a similar phrase →',pg.inner_text('#sh-big'),'|',pg.evaluate("[...document.querySelectorAll('#tabs button')].find(b=>b.classList.contains('on')||b.getAttribute('aria-selected')==='true')?.textContent"))
     pg.keyboard.press('Escape'); pg.reload(); pg.wait_for_selector('g.word'); pg.wait_for_timeout(1500); print('after reload',cnt()); print(errs); b.close()

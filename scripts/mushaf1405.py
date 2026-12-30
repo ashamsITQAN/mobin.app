@@ -51,6 +51,16 @@ LINE_UNITS = 30600                              # a full line in font units (nat
 K = TEXT_W / LINE_UNITS
 MID = 561.5                                     # a line's middle above its baseline, in font units (median)
 SHORT_GAP = 180                                 # between words of a line that is not full
+# Words the source puts on the wrong line, against the printed page (word -> its line in the print). 36:52:11 «وَصَدَقَ»:
+# the print begins line 13 of page 443 with it (Ahmad's page, 19 Dec 2026); on line 12 it ran the line over its width and
+# the words into one another, and left line 13 short. 8:6:10 «وَهُمْ» begins line 12 of page 177 (his page of 19 Dec; the source has «بَعْدَمَا» as one word, so 8:6 has 11 words there).
+# Words whose glyphs the page font groups otherwise than the source's code_v1 (word -> its number of glyphs in the font).
+# The codes of a page run in order; the font of page 254 draws 13:37:8 «بَعْدَ مَا» as two glyphs, so the source gave every
+# word after it the glyph of the word before it, and its last code (the mark of 13:42) was never drawn (Ahmad's page 254,
+# 19 Dec 2026). The page's codes are given out again in order, with the codes that follow the last one where more are needed.
+CODE_COUNT = {'13:37:8': 2}
+
+LINE_FIX = {'36:52:11': 13, '8:6:10': 12}
 
 def balanced(s, start):
     """The <g …>…</g> that opens at start."""
@@ -86,17 +96,31 @@ def build(cache, pub):
     # word counts per ayah in the current pages, to be sure the word keys mean the same words
     counts = {f'{r[0]}:{r[1]}': len(r[3]) for r in json.load(open(f'{pub}/data/search.json', encoding='utf8'))}
     os.makedirs(f'{pub}/pages-1405', exist_ok=True)
-    pages, firsts, mism = [], {}, []
+    pages, firsts, mism, over = [], {}, [], []
     for p in range(1, 605):
         f = TTFont(f'{cache}/fonts/p{p}.woff2'); gs = f.getGlyphSet(); cmap = f.getBestCmap(); hmtx = f['hmtx']
         verses = json.load(open(f'{cache}/pages/{p:03d}.json', encoding='utf8'))
         nxt = json.load(open(f'{cache}/pages/{p + 1:03d}.json', encoding='utf8'))[0]['verse_key'] if p < 604 else None
+        if any(w['location'] in CODE_COUNT for v in verses for w in v['words']):   # regroup the page's codes (see CODE_COUNT)
+            ws_ = [w for v in verses for w in v['words']]
+            stream = [c for w in ws_ for c in w['code_v1'] if c != ' ']
+            need = sum(CODE_COUNT.get(w['location'], len([c for c in w['code_v1'] if c != ' '])) for w in ws_)
+            while len(stream) < need:
+                stream.append(chr(ord(stream[-1]) + 1)); assert ord(stream[-1]) in cmap, f'page {p} font has no {ord(stream[-1]):x}'
+            at = 0
+            for w in ws_:
+                own = [c for c in w['code_v1'] if c != ' ']
+                n = CODE_COUNT.get(w['location'], len(own))
+                if n != len(own) or at < len(stream) and stream[at:at + n] != own: w['code_v1'] = ''.join(stream[at:at + n])
+                at += n
+            assert at == len(stream), f'CODE_COUNT on page {p} leaves {len(stream) - at} codes'
         lines = {}
         for v in verses:
             nw = sum(1 for w in v['words'] if w['char_type_name'] == 'word')
-            if counts.get(v['verse_key']) != nw: mism.append((v['verse_key'], nw, counts.get(v['verse_key'])))
+            if counts.get(v['verse_key']) != nw:
+                mism.append((v['verse_key'], nw, counts.get(v['verse_key'])))
             for w in v['words']:
-                lines.setdefault(w['line_number'], []).append(w)
+                lines.setdefault(LINE_FIX.get(w['location'], w['line_number']), []).append(w)
         small = p <= 2
         nlines = 8 if small else 15
         k = K * (0.68 if small else 1)
@@ -127,6 +151,10 @@ def build(cache, pub):
             ws = [(w, [cmap[ord(c)] for c in w['code_v1']]) for w in lines[n]]
             nat = sum(hmtx[g][0] for _, gl in ws for g in gl)
             full = not small and nat > 0.86 * LINE_UNITS
+            if full and nat > LINE_UNITS: over.append(f'{p}:{n} {nat}')   # (a line wider than the line: see LINE_FIX)
+            if full and nat > LINE_UNITS * 1.02:   # (clearly over, not a page set wide: its words and its neighbours', for LINE_FIX)
+                for m in (n - 1, n, n + 1):
+                    print(f'  {p}:{m}', ' '.join(f"{w['location']}={w.get('text_uthmani', '')}" for w in lines.get(m, []) if w['char_type_name'] == 'word'))
             gap = (LINE_UNITS - nat) / max(1, len(ws) - 1) if full else SHORT_GAP
             width = (nat + gap * (len(ws) - 1)) * k
             x = (X0 + TEXT_W) if full else (172.0 + width / 2)
@@ -171,6 +199,7 @@ def build(cache, pub):
          'hizb': [dict(r, page=firsts[r['ayah']]) for r in meta['hizb']]}
     json.dump(m, open(f'{pub}/data/meta-1405.json', 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
     if mism: print('word counts that differ from the current pages:', len(mism), mism[:10])
+    print('lines wider than a line (words that may belong on the next one):', len(over), over[:60])
     print('pages-1405 built')
 
 if __name__ == '__main__':

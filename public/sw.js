@@ -3,7 +3,12 @@
 // keep for use without a connection lives in a cache of its own that outlives builds: the page keeps it in step with the
 // sources by the hashes in data/offline.json, and it is read here whenever this build's cache has no copy.
 const CACHE = "iqra-__BUILD__", KEPT = "iqra-offline";
-self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "manifest.webmanifest", "mobin-icon3-192.png"]).catch(() => {}))); });
+// The page itself must be here before this worker takes over: without it the older worker and its copy stay, so a weak
+// connection at the time of a new build never leaves the reader with an app that does not open.
+self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(async (c) => {
+  await c.add(new Request("./", { cache: "reload" }));
+  await Promise.allSettled(["manifest.webmanifest", "mobin-icon3-192.png", "quranlab-key.js", "engine.js?v=__BUILD__", "tikrar.js?v=__BUILD__"].map((f) => c.add(f)));
+})); });
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== KEPT).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 // a kept copy as the page stored it: some are stored compressed to spare the device
 const unkept = (kept) => (!kept || kept.headers.get("x-iqra-enc") !== "gzip" ? kept : new Response(kept.body.pipeThrough(new DecompressionStream("gzip")), { headers: { "Content-Type": kept.headers.get("Content-Type") || "application/octet-stream" } }));
