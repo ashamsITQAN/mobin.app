@@ -1514,7 +1514,6 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     <div class="seg" id="set-sub" role="group" aria-label="نوع المحتوى" style="margin-bottom:8px"><button type="button" data-v="mokhtasar">المختصر</button><button type="button" data-v="word">الكلمة</button><button type="button" data-v="ayah">الآية</button><button type="button" data-v="page">الصفحة</button><button type="button" data-v="surah">السورة</button><button type="button" data-v="offline">دون اتصال</button></div>
     <p class="note" id="set-hint"></p>
     <div class="opt" id="set-lang-row" hidden><h3><label for="set-lang">لغة المختصر</label></h3><select id="set-lang"></select></div>
-    <div class="opt" id="set-rabt-row" hidden><h3><label for="set-rabt">إظهار الربط بين الآيات</label></h3><input id="set-rabt" type="checkbox" class="sw"></div>
     <div id="set-projects"></div>
     <div id="set-offline" hidden>
       <p class="note" style="margin:0 0 8px">نزّل ما تريد ليعمل بلا إنترنت. البحث في المصحف وفهارسه على جهازك من أول فتح، وصفحات المصحف تنزل وحدها إن ثبّتَّ التطبيق على جهازك. وما تنزّله يُحدَّث وحده عند الاتصال كلما تغيّر في مصدره، ولا يُعاد تنزيل إلا ما تغيّر.</p>
@@ -1980,7 +1979,7 @@ async function rukuPaint(svg) {
 }
 let wmark = store.get("wmark", null);
 if (wmark == null) wmark = store.get("qir", "0") === "1" ? "qir" : store.get("mut", "0") === "1" ? "mut" : store.get("gharib", "1") === "1" ? "gharib" : "";
-let showGharib = wmark === "gharib", showRabt = store.get("rabt", "1") === "1", showAyat = store.get("ayat", "1") === "1", showMut = wmark === "mut", showQir = wmark === "qir";
+let showGharib = wmark === "gharib", showAyat = store.get("ayat", "1") === "1", showMut = wmark === "mut", showQir = wmark === "qir";
 const darkMQ = matchMedia("(prefers-color-scheme:dark)"), isDark = () => theme === "dark" || (theme === "auto" && darkMQ.matches);
 function applyTheme() { if (theme === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", theme);
   const b = document.getElementById("theme-go"); if (b) { b.classList.toggle("dark", isDark()); b.setAttribute("aria-label", isDark() ? "الوضع النهاري" : "الوضع الليلي"); } }
@@ -3685,7 +3684,6 @@ async function card(p, key) {
     if (k === "النص" && p.qiraat) { el.append(qirNode(v)); continue; }
     if (k === "النص") { el.append(...richText(v, entry["الهامش"] ? String(entry["الهامش"]).split(/\n+/).filter(Boolean) : null, p.marksWords)); continue; }
     if (k === "الهامش" || (p.marksWords && k === "الكلمات")) continue;
-    if (k === "الربط" && !showRabt) continue;
     if (k === "الربط") {
       const box = document.createElement("div"), t = document.createElement("p");
       box.className = "rabt"; box.setAttribute("aria-label", "الربط بين الآيات");
@@ -6467,7 +6465,7 @@ function plainEntry(entry) {   // the text of an entry with its footnotes number
   const notesOut = []; let n = 0;
   const body = String(entry["النص"] || "").replace(/¬([^¥]*)¥?/g, (m, t) => { t = t.trim(); if (!t) return ""; if (PAGE_MARK.test(t)) return ` \u0001${ar(t)}\u0002 `; n += 1; notesOut.push(`\u0003${ar(n)}\u0004 ${t}`); return `\u0003${ar(n)}\u0004`; }).trim();
   const extra = entry["الهامش"] ? String(entry["الهامش"]).split(/\n+/).filter(Boolean) : [];
-  return { body: [body, ...notesOut, ...extra].join("\n"), rabt: showRabt && entry["الربط"] ? String(entry["الربط"]).trim() : "" };
+  return { body: [body, ...notesOut, ...extra].join("\n"), rabt: entry["الربط"] ? String(entry["الربط"]).trim() : "" };
 }
 async function docMulti(n, bare) {   // bare: the ayahs alone, with no content (Ahmad)
   const p = bare ? null : shown, [su, first] = ctx.ayah.split(":").map(Number), last = Math.min(first + n - 1, meta.surahs[su].ayahs), sections = [];
@@ -9037,7 +9035,6 @@ $("#set-tsstrict").addEventListener("change", (e) => { tsStrict = e.target.check
   if (tsStrict && !tsHide) { tsHide = true; store.set("tshide", "1"); tsClasses(); $("#set-tshide").checked = true; }   // (nothing is shown before it is read: the words are hidden)
   if (tsStrict) $("#ts-jump").hidden = true; });
 $("#set-ayat").addEventListener("change", (e) => { showAyat = e.target.checked; store.set("ayat", showAyat ? "1" : "0"); });
-$("#set-rabt").addEventListener("change", (e) => { showRabt = e.target.checked; store.set("rabt", showRabt ? "1" : "0"); });
 $("#set-tabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; setSec = b.dataset.v; paintSettings(); });
 // «إعدادات الشريط العلوي» is a page of «المظهر والتلوين»: its row there opens it, and its first button goes back to the row.
 $("#opt-bar").addEventListener("click", (e) => { if (e.target.closest(".opt-i, .opt-info")) return; setSec = "bar"; paintSettings(); $("#set-bar").scrollTop = 0; $("#bar-out").focus({ preventScroll: true }); });
@@ -9068,7 +9065,6 @@ const SET_INFO = {
   "set-tsvoice": "في «فاتح»: إذا سكت الإمام وسط قراءته أسمعه التطبيق بصوت قارئ الجملة التي تبدأ بالكلمة التالية، وإن سكت في آخر آية فأول جملة من الآية التالية. يعمل والآيات ظاهرة أو مخفية، فينفع المكفوف أيضًا. لا يلقّن بعد تكبيرة حتى يقرأ الإمام، ولا يلقّن الموضع الواحد مرتين، ولا يُحسب صوت القارئ قراءةً للإمام. القارئ هو الذي اخترته للاستماع إن كانت تلاوته مزمّنة بالكلمة، وإلا أول قارئ مزمّن بالكلمة. ويحسن أن تسمعه في سمّاعة أذن.",
   "set-tsfb": "بعد كل آية تقرؤها كاملة من أولها إلى آخرها مرة واحدة، يشير النموذج الآلي إلى مواضع قد تحتاج مراجعة. إرشاد لا حكم، والمرجع فيه شيخك.",
   "set-lang-row": "لغة «المختصر في تفسير القرآن الكريم» التي تظهر في نافذة الآية.",
-  "set-rabt-row": "يُظهر مع المختصر بيان الربط بين الآية وما قبلها.",
 };
 const NOTE_TO = { "view-help": "seg-view" };   // an explanation written after another row than its own
 function setCompact() {
@@ -9215,15 +9211,14 @@ function paintSettings() {
   // "Offline" sits inside the content section as its last kind, in place of a tab of its own.
   const off = setTab === "offline"; $("#set-offline").hidden = !off; $("#set-hint").hidden = off;
   $("#off-tip").hidden = off || store.get("offtip", "1") !== "1";   // a hint that content can be downloaded for offline use, until the reader dismisses it
-  if (off) { $("#set-lang-row").hidden = true; $("#set-rabt-row").hidden = true; paintOffline(); return; }
+  if (off) { $("#set-lang-row").hidden = true; paintOffline(); return; }
   $("#set-hint").textContent = `اختر ما يظهر في النافذة عند لمس ${{ word: "كلمة", ayah: "رأس آية", page: "رقم صفحة", surah: "ترويسة سورة" }[setTab]}.`;
   const fam = setTab === "mokhtasar";
-  $("#set-lang-row").hidden = true; $("#set-rabt-row").hidden = !fam;
+  $("#set-lang-row").hidden = true;
   if (fam) {
     $("#set-hint").textContent = "مشروعات المختصر في تفسير القرآن الكريم: اللغة وما يظهر منها.";
     const sel = $("#set-lang"), langs = projects.filter((p) => p.group === "mokhtasar");
     sel.replaceChildren(...langs.map((p) => { const o = document.createElement("option"); o.value = p.lang; o.textContent = p.short; o.selected = p.lang === store.get("lang", "ar"); return o; }));
-    $("#set-rabt").checked = showRabt;
   }
   [setTab].forEach((lv) => {
     const list = projects.filter((p) => (fam ? p.family === "mokhtasar" : p.level === lv));
