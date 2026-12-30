@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Sends a build that is already in TestFlight to App Store review, as a version of its own that the owner releases by
-hand after Apple's approval. Only on Ahmad's word, each time (first: 30 Dec 2026, «قدّمها الآن»). Never takes a version
-out of review and never releases one.
+hand after Apple's approval. Only on Ahmad's word, each time (first: 30 Dec 2026, «قدّمها الآن»). Never releases one. A
+version in review stops it, unless «replace» is given: then that one is taken out of review first and this one takes its
+place (his word too: 30 Dec 2026, «قدم النسخة الجديدة للمراجعة بدلا من النسخة الحالية»).
 
-store_submit.py <version> <build number> <what is new, in Arabic>
+store_submit.py <version> <build number> <what is new, in Arabic> [replace]
 Needs ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8, and the packages pyjwt[crypto] and requests."""
 import os, sys, time
 
@@ -27,7 +28,7 @@ def call(method, path, data=None):
 def to(kind, id): return {'data': {'type': kind, 'id': id}}
 
 
-def main(name, number, notes):
+def main(name, number, notes, how=''):
     if not notes.strip(): sys.exit('::error::what is new is empty')
     b = next(iter(call('GET', f'builds?filter[app]={APP}&filter[version]={number}&limit=1')), None)
     if not b or b['attributes']['processingState'] != 'VALID': sys.exit(f'::error::build {number} is not ready')
@@ -38,6 +39,15 @@ def main(name, number, notes):
     state = lambda v: v['attributes'].get('appVersionState') or v['attributes'].get('appStoreState')
     print('::notice::versions', [(v['attributes']['versionString'], state(v)) for v in versions[:5]])
     busy = [v for v in versions if state(v) not in OPEN + DONE]
+    if how == 'replace' and busy and all(state(v) in ('WAITING_FOR_REVIEW', 'IN_REVIEW') for v in busy):
+        for s in call('GET', f'reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&filter[state]=WAITING_FOR_REVIEW,IN_REVIEW'):
+            call('PATCH', f"reviewSubmissions/{s['id']}", {'type': 'reviewSubmissions', 'id': s['id'], 'attributes': {'canceled': True}})
+        for _ in range(40):  # (Apple takes a little while over it)
+            time.sleep(10)
+            versions = call('GET', f'apps/{APP}/appStoreVersions?filter[platform]=IOS&limit=20')
+            busy = [v for v in versions if state(v) not in OPEN + DONE]
+            if not busy: break
+        print('::notice::after taking it out of review', [(v['attributes']['versionString'], state(v)) for v in versions[:3]])
     if busy: sys.exit(f"::error::{busy[0]['attributes']['versionString']} is {state(busy[0])}: nothing was changed")
     v = next((v for v in versions if state(v) in OPEN), None)
     if v and v['attributes']['versionString'] != name:
