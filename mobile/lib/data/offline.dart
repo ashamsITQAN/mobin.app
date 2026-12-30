@@ -14,7 +14,10 @@ import 'projects.dart';
 
 /// What the reader sees: one row, of one or more of the list's packs.
 class OfflineUnit {
-  const OfflineUnit(this.id, this.name, this.packs, this.bytes);
+  const OfflineUnit(this.id, this.name, this.packs, this.bytes, {this.part = 100});
+
+  /// How much of a Surah site's service has come from its source, in a hundred.
+  final int part;
   final String id, name;
   final List<String> packs;
   final int bytes;
@@ -59,27 +62,38 @@ class Offline extends ChangeNotifier {
     await f.writeAsString(jsonEncode({'files': files}));
   }
 
-  /// The rows: the mushaf with its indexes, then each service that has files ([have]: how much of a Surah site's
+  /// The rows: the indexes and the search, the pages of the 1405 print (the 1439 print's are in the app), then each service that has files ([have]: how much of a Surah site's
   /// service the site holds, as data/surah-site.json says).
-  List<OfflineUnit> units(Map<String, dynamic> list, Projects projects, {required bool old, String? Function(String surah)? have}) {
+  List<OfflineUnit> units(Map<String, dynamic> list, Projects projects, {String? Function(String surah)? have}) {
     final packs = _packs(list), seen = <String>{};
-    final out = <(String, String, List<String>)>[
-      ('mushaf', 'المصحف: صفحاته وفهارسه والبحث', [if (old) 'mushaf-1405', 'core'].where(packs.containsKey).toList()),
+    final out = <(String, String, List<String>, int)>[
+      if (packs.containsKey('mushaf-1405')) ('print-1405', 'صفحات طبعة ١٤٠٥', ['mushaf-1405'], 100),
+      if (packs.containsKey('core')) ('mushaf', 'الفهارس والبحث', ['core'], 100),
     ];
     for (final p in projects.all) {
-      final m = RegExp(r'^content/([^/]+)/\{page\}\.json$').firstMatch(p.file ?? ''), d = m != null ? m[1]! : (p.surah != null ? 'surah-${p.surah}' : null);
+      final d = dirOf(p);
       if (d == null || seen.contains(d) || !packs.containsKey(d)) continue;
       seen.add(d);
       final h = p.surah == null ? null : have?.call(p.surah!);
       final part = h == null || h.isEmpty ? 100 : ('1'.allMatches(h).length / h.length * 100).floor();
       // (with the tajweed colours, the printed mushafs' ways of colouring)
-      out.add((d, p.name + (part < 100 ? ' (اكتمل جلبه من المصدر بنسبة ${_ar(part)}٪)' : ''), [d, if (d == 'tajweed' && packs.containsKey('tajweed-schemes')) 'tajweed-schemes']));
+      out.add((d, p.tj ? 'ألوان التجويد' : p.name, [d, if (d == 'tajweed' && packs.containsKey('tajweed-schemes')) 'tajweed-schemes'], part));
     }
     return [
-      for (final (id, name, ps) in out)
-        OfflineUnit(id, name, ps, ps.fold(0, (t, k) => t + _files(list, k).entries.fold(0, (x, e) => x + ((e.value as List)[1] as num).toInt() ~/ (e.key.endsWith('.svg') ? 4 : 1)))),
+      for (final (id, name, ps, part) in out)
+        OfflineUnit(id, name, ps, ps.fold(0, (t, k) => t + _files(list, k).entries.fold(0, (x, e) => x + ((e.value as List)[1] as num).toInt() ~/ (e.key.endsWith('.svg') ? 4 : 1))), part: part),
     ];
   }
+
+  /// The pack a service's text is in (none: it needs none of its own).
+  static String? dirOf(Project p) {
+    final m = RegExp(r'^content/([^/]+)/\{page\}\.json$').firstMatch(p.file ?? '');
+    return m != null ? m[1]! : (p.surah != null ? 'surah-${p.surah}' : (p.tj ? 'tajweed' : null));
+  }
+
+  // the rows whose download the reader stopped: what has come stays
+  final _halt = <String>{};
+  void stop(String id) => _halt.add(id);
 
   /// How many files of a row kept on the phone differ from the list (0: in step); null: not kept.
   Future<int?> stale(Map<String, dynamic> list, OfflineUnit u) async {
@@ -148,10 +162,11 @@ class Offline extends ChangeNotifier {
       return (total: 0, failed: 0);
     }
     var next = 0, done = 0, failed = 0;
+    _halt.remove(u.id);
     busy[u.id] = (0, total);
     notifyListeners();
     Future<void> worker() async {
-      while (next < jobs.length) {
+      while (next < jobs.length && !_halt.contains(u.id)) {
         final (f, h, have) = jobs[next++];
         try {
           await _put(f, h);
@@ -195,12 +210,12 @@ class Offline extends ChangeNotifier {
   }
 
   /// On start with a connection: what is kept is brought up to date with its sources, quietly.
-  Future<void> sync(Projects projects, {required bool old, String? Function(String surah)? have}) async {
+  Future<void> sync(Projects projects, {String? Function(String surah)? have}) async {
     if (_syncing || dir == null || !await Directory('${dir!.path}/__state').exists()) return;
     _syncing = true;
     try {
       final l = await list();
-      for (final u in units(l, projects, old: old, have: have)) {
+      for (final u in units(l, projects, have: have)) {
         if (busy.containsKey(u.id)) continue;
         if (await stale(l, u) != null) await pull(l, u);
       }

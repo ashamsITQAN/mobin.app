@@ -141,7 +141,7 @@ Future<void> main() async {
     opened = true;
     Timer(const Duration(seconds: 6), () async {
       final have = await content.surahHave();
-      await offline.sync(projects, old: edition != null, have: (s) => have[s]);
+      await offline.sync(projects, have: (s) => have[s]);
     });
   }
 

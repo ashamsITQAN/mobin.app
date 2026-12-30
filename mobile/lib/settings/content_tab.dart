@@ -1,15 +1,41 @@
-// «المحتوى»: which services each window shows, chosen by the kind of place (the web app's #set-content and the
-// content part of paintSettings()), and «دون اتصال» as its last kind: what is kept on the phone for use without a
-// connection (the web app's paintOffline()). Measures are the web app's at 390 wide: the section's parts 10 apart,
-// the kinds in a frame that wraps to a second row with thin lines between, a switch for each service.
+// «المحتوى» (Ahmad, 30 Dec 2026: «بحيث تكون مثل طريقة عرض المحتوى… وكلها فوق بعضها مع زر تفعيل أو إيقاف والمختصر عالجه
+// بطريقة ذكية»): the subjects of the content window one above the other, each with its switch; opened, a subject shows
+// its books, each with its own switch and its download. The Mukhtasar has no place of its own: its tafsir is the first
+// of the tafsirs, its rare words are in the language, its aims and benefits with the surah and the page. Held to the web
+// app's paintContent(), cxSections() and paintOffline().
 part of 'settings_sheet.dart';
 
-/// The kinds of the section, in the web app's order: the Mukhtasar's services, those of each kind of place, and
-/// «دون اتصال».
-const contentKinds = [('mokhtasar', 'المختصر'), ('word', 'الكلمة'), ('ayah', 'الآية'), ('page', 'الصفحة'), ('surah', 'السورة'), ('offline', 'دون اتصال')];
+/// One book of a subject: the services it shows or hides together ([books]: those of the rare words, of which one marks
+/// the page; [parts]: each of them shown or not by itself; [fixed]: no switch, only what is brought to the phone).
+typedef _CxItem = ({String key, String name, String sub, List<Project> ps, bool books, bool parts, bool fixed});
+typedef _CxSec = ({String k, String name, String sub, List<_CxItem> items, bool plain, bool count});
 
-const _kindTouch = {'word': 'كلمة', 'ayah': 'رأس آية', 'page': 'رقم صفحة', 'surah': 'ترويسة سورة'};
-const _levelName = {Level.word: 'الكلمة', Level.ayah: 'الآية', Level.surah: 'السورة', Level.page: 'الصفحة'};
+const _cxNames = {
+  'al-mokhtasar': ('المختصر', 'دار المختصر'),
+  'word-meanings': ('معاني المفردات', ''),
+  'irab-word': ('إعراب الكلمات', ''),
+  'irab-nahj': ('النهج القويم في الإعراب', ''),
+  'sarf-word': ('صرف الكلمات', ''),
+  'tajweed': ('أحكام التجويد', 'أحمد الطويل'),
+  'mufassal-tajweed': ('المفصّل في التجويد', ''),
+  'surah-objectives': ('مقاصد السورة', 'من المختصر'),
+  'surah-sciences': ('علوم السورة', 'من الجامع الوجيز'),
+  'page-topics': ('موضوعات الصفحة', 'التفصيل الموضوعي'),
+  'page-benefits': ('فوائد الصفحة', 'من المختصر'),
+};
+
+const _cxIcons = {
+  'mushaf': '<path d="M12 6c-2-1.6-5-2-8-1.6V18c3-.4 6 0 8 1.6 2-1.6 5-2 8-1.6V4.4C17 4 14 4.4 12 6zM12 6v13.6"/>',
+  'tafsir': '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6"/>',
+  'lugha': '<path d="M4 9c0 5 3 7 8 7s8-2 8-7M12 20h.01"/>',
+  'tajweed': '<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4"/>',
+  'qiraat': '<path d="M12 4v6M12 10c0 4-6 3-6 9M12 10c0 4 6 3 6 9M12 10v9"/>',
+  'mut': '<rect x="4" y="4" width="11" height="11" rx="2"/><path d="M9 19h9a2 2 0 0 0 2-2V8"/>',
+  'surah': '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8 7.5h8M8 12h8M8 16h5"/>',
+  'note': '<path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/>',
+  'rec': '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',
+  'more': '<path d="M5 12h.01M12 12h.01M19 12h.01"/>',
+};
 
 /// What the list of «دون اتصال» shows: each row, how many of its files are behind (null: not kept), and whether any
 /// of its files is on the phone.
@@ -23,8 +49,8 @@ mixin _ContentTab on State<SettingsSheet> {
   Widget _note(String text, {double above = 0, double below = 0, Key? key});
   void _change(VoidCallback write);
 
-  /// The kind shown (the web app's setTab: the Mukhtasar first, kept while the app is open).
-  String _kind = 'mokhtasar';
+  /// The subject that is open ('' for none; one at a time), and the book on the phone whose «حذف من الجهاز» is shown.
+  String _cxOpen = '', _cxDel = '';
 
   /// The list of «دون اتصال» once read (null with [_offRead] done: no connection).
   _OffRows? _off;
@@ -187,7 +213,7 @@ mixin _ContentTab on State<SettingsSheet> {
     _OffRows? got;
     try {
       final list = await o.list(), have = await widget.content.surahHave(), rows = <(OfflineUnit, int?, bool)>[];
-      for (final u in o.units(list, projects, old: widget.content.edition != null, have: (s) => have[s])) {
+      for (final u in o.units(list, projects, have: (s) => have[s])) {
         rows.add((u, await o.stale(list, u), await o.some(u)));
       }
       got = (list: list, rows: rows, used: await o.used());
@@ -208,7 +234,17 @@ mixin _ContentTab on State<SettingsSheet> {
     setState(() => _offSay = '');
     final r = await o.pull(list, u).catchError((Object _) => (total: 0, failed: 1));
     await _offLoad();
-    if (mounted && r.failed > 0) setState(() => _offSay = 'تعذّر تنزيل بعض الملفات. اضغط «تنزيل» مرة أخرى لإكمالها.');
+    if (mounted && r.failed > 0) setState(() => _offSay = 'تعذّر تنزيل بعض الملفات. اضغط «أكمل» لإكمالها.');
+  }
+
+  // Every book switched on in a subject and not on the phone, one after another.
+  Future<void> _offAll(List<String> ids) async {
+    for (final id in ids) {
+      final r = _off?.rows.where((x) => x.$1.id == id).firstOrNull;
+      if (r == null || widget.offline!.busy.containsKey(id)) continue;
+      await _offGet(r.$1);
+      if (!mounted || _offSay.isNotEmpty) return;
+    }
   }
 
   Future<void> _offDrop(OfflineUnit u) async {
@@ -216,258 +252,510 @@ mixin _ContentTab on State<SettingsSheet> {
     await _offLoad();
   }
 
+  List<_CxSec> _cxSections(List<Project> all) {
+    final left = [...all];
+    List<Project> take(bool Function(Project p) f) {
+      final got = left.where(f).toList();
+      left.removeWhere(f);
+      return [for (final (_, p) in got.indexed.toList()..sort((a, b) => a.$2.ord != b.$2.ord ? a.$2.ord - b.$2.ord : a.$1 - b.$1)) p];
+    }
+
+    _CxItem one(Project p) {
+      final n = _cxNames[p.id] ?? (p.short ?? p.name, '');
+      return (key: p.id, name: n.$1, sub: n.$2, ps: [p], books: false, parts: false, fixed: false);
+    }
+
+    List<_CxItem> joint(String key, String name, String sub, List<Project> ps, {bool books = false, bool parts = false, bool fixed = false}) => [
+      if (ps.isNotEmpty) (key: key, name: name, sub: sub, ps: ps, books: books, parts: parts, fixed: fixed),
+    ];
+    take((p) => p.player || p.act); // («استماع» has its place with the recitations; the activity has none here)
+    final books = take((p) => p.marksWords && p.file != null), moc = take((p) => p.group == 'mokhtasar'), tj = take((p) => p.tj), intro = take((p) => p.group == 'surah-intro');
+    final qir = take((p) => p.qiraat), mut = take((p) => p.mut), notes = take((p) => p.notes);
+    final tafsir = take((p) => p.group == 'tafsir'), lugha = take((p) => p.group == 'lugha'), tajweed = take((p) => p.group == 'tajweed');
+    final surah = take((p) => p.level == Level.surah), page = take((p) => p.level == Level.page), more = take((p) => true);
+    return <_CxSec>[
+      (k: 'tafsir', name: 'التفاسير', sub: '', items: [...moc.map(one), ...tafsir.map(one)], plain: false, count: true),
+      (
+        k: 'lugha',
+        name: 'اللغة',
+        sub: 'الغريب والمعاني والإعراب والصرف',
+        items: [...joint('gharib', 'الغريب', 'كلماته تُميَّز في المصحف', books, books: true), ...lugha.map(one)],
+        plain: false,
+        count: false,
+      ),
+      // (the colours are turned on in «المظهر والتلوين»: here they are only brought to the phone)
+      (
+        k: 'tajweed',
+        name: 'التجويد',
+        sub: 'الأحكام والمفصّل والألوان',
+        items: [...tajweed.map(one), ...joint('tajweed-colors', 'ألوان التجويد', 'في صفحة المصحف', tj, fixed: true)],
+        plain: false,
+        count: false,
+      ),
+      (k: 'qiraat', name: 'القراءات', sub: 'على مستوى الكلمة', items: joint('qiraat-word', 'القراءات', '', qir), plain: true, count: false),
+      (k: 'mut', name: 'المتشابهات', sub: 'العبارات المتكررة', items: joint('mutashabihat', 'المتشابهات', '', mut), plain: true, count: false),
+      (
+        k: 'surah',
+        name: 'السورة والصفحة',
+        sub: 'المقدمة والمقاصد والموضوعات والفوائد',
+        items: [...joint('surah-intro', 'مقدمة السورة', 'من موسوعة التفسير', intro, parts: true), ...surah.map(one), ...page.map(one)],
+        plain: false,
+        count: false,
+      ),
+      (k: 'more', name: 'محتوى آخر', sub: '', items: more.map(one).toList(), plain: false, count: false), // (a service added later and not placed yet)
+      (k: 'note', name: 'تعليقاتي وتدبراتي', sub: 'ما تكتبه على الآيات والصفحات', items: joint('my-notes', 'تعليقاتي وتدبراتي', '', notes), plain: true, count: false),
+    ].where((x) => x.items.isNotEmpty).toList();
+  }
+
+  bool _cxOn(Iterable<Project> ps) => ps.any((p) => !_hidden.contains(p.id));
+
+  void _cxSet(Iterable<Project> ps, bool on) => _change(() {
+    final h = _hidden;
+    for (final p in ps) {
+      on ? h.remove(p.id) : h.add(p.id);
+    }
+    store.set('hidden', jsonEncode([...h]));
+  });
+
+  // a whole subject: turned on again, it comes back as it was
+  void _cxTurn(_CxSec sec, bool on) {
+    final ps = [
+      for (final x in sec.items)
+        if (!x.fixed) ...x.ps,
+    ];
+    final key = 'cxwas-${sec.k}', h = _hidden;
+    if (!on) {
+      store.set(
+        key,
+        jsonEncode([
+          for (final p in ps)
+            if (h.contains(p.id)) p.id,
+        ]),
+      );
+      return _cxSet(ps, false);
+    }
+    var was = <String>[];
+    try {
+      was = (jsonDecode(store.get(key, '[]')) as List).cast<String>();
+    } catch (_) {}
+    if (ps.every((p) => was.contains(p.id))) was = [];
+    _cxSet(ps.where((p) => !was.contains(p.id)), true);
+  }
+
+  void _cxShow(String k) {
+    setState(() {
+      _cxOpen = _cxOpen == k ? '' : k;
+      _cxDel = '';
+    });
+    if (_cxOpen.isEmpty) return;
+    // (the subject opened stands with its head in sight)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final at = _cxAt.currentContext;
+      if (at == null) return;
+      Scrollable.ensureVisible(at, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      Scrollable.ensureVisible(at, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+    });
+  }
+
+  final _cxAt = GlobalKey();
+
   List<Widget> _content() {
-    final off = _kind == 'offline', tip = !off && store.get('offtip', '1') == '1';
-    return [
-      if (tip) Padding(padding: const EdgeInsets.only(bottom: 10), child: _offTip()),
-      Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: _Kinds(
-          key: const ValueKey('set-sub'),
-          colors: c,
-          names: [for (final k in contentKinds) k.$2],
-          pressed: contentKinds.indexWhere((k) => k.$1 == _kind),
-          onPress: (n) => setState(() {
-            _kind = contentKinds[n].$1;
-            _offSay = '';
-          }),
-        ),
-      ),
-      if (!off)
-        _note(
-          _kind == 'mokhtasar' ? 'مشروعات المختصر في تفسير القرآن الكريم: اللغة وما يظهر منها.' : 'اختر ما يظهر في النافذة عند لمس ${_kindTouch[_kind]}.',
-          above: 4,
-          key: const ValueKey('set-hint'),
-        ),
-      if (off) const SizedBox(key: ValueKey('set-projects')) else _projects(),
-      if (off) _offline(),
-    ];
-  }
-
-  /// The hint that what the app shows can be kept for use without a connection, until the reader puts it away.
-  Widget _offTip() => CustomPaint(
-    key: const ValueKey('off-tip'),
-    painter: _TipEdge(c.paper, c.line, c.accent, Directionality.of(context)),
-    child: Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 9, 11, 9), // (inside its lines: 4 at the start, 1 elsewhere)
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CustomPaint(size: const Size(15.09, 25.2), painter: _DownArrow(c.ink)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ExactText.pieces(
-                  const [(true, 'تلميح:'), (false, ' تستطيع تنزيل محتوى التطبيق (التفاسير والمعاني وغيرها) ليعمل دون إنترنت. اضغط «دون اتصال» في الأزرار أدناه، ثم «تنزيل» بجانب ما تريد.')],
-                  style: _ui.copyWith(fontSize: 13.5),
-                  lineHeight: 21,
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    PlainButton('اذهب إلى «دون اتصال»', key: const ValueKey('off-tip-go'), colors: c, main: true, onTap: () => setState(() => _kind = 'offline')),
-                    PlainButton(
-                      'لا تُظهر هذا التلميح',
-                      key: const ValueKey('off-tip-x'),
-                      colors: c,
-                      onTap: () => setState(() {
-                        store.set('offtip', '0');
-                      }),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-
-  /// A switch for each service of the kind shown; a service offered in several languages has one for all of them.
-  Widget _projects() {
-    final fam = _kind == 'mokhtasar', hidden = _hidden;
-    final list = [
-      for (final p in widget.projects?.all ?? const <Project>[])
-        if (fam ? p.family == 'mokhtasar' : p.level.name == _kind) p,
-    ];
-    if (list.isEmpty) return _note('لا توجد مشروعات لهذا المستوى.', key: const ValueKey('set-projects'));
-    final units = <(String, String, List<Project>)>[];
-    for (final p in list) {
-      if (p.marksWords && p.file != null) {
-        // (every book of the ghareeb under one switch, first of the list: they are shown or hidden together)
-        final at = units.indexWhere((u) => u.$1 == 'gharib');
-        at < 0 ? units.insert(0, ('gharib', 'الغريب', [p])) : units[at].$3.add(p);
-        continue;
-      }
-      if (p.lang == null) {
-        units.add((p.id, p.name + (p.linked ? '' : ' (لم يُربط بعد)'), [p]));
-        continue;
-      }
-      final at = units.indexWhere((u) => u.$1 == 'g-${p.group}');
-      final items = at < 0 ? [p] : [...units[at].$3, p], u = ('g-${p.group}', '${p.groupName} (${_ar(items.length)} لغة)', items);
-      at < 0 ? units.add(u) : units[at] = u;
-    }
-    if (fam) {
-      for (final (n, u) in units.indexed) {
-        final p = u.$3.first;
-        units[n] = (u.$1, '${const {'mokhtasar': 'تفسير المختصر', 'objectives': 'مقاصد السور'}[p.group] ?? 'فوائد الصفحات'} · في نافذة ${_levelName[p.level]}', u.$3);
-      }
-    }
-    return Column(
-      key: const ValueKey('set-projects'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (n, (key, name, items)) in units.indexed) ...[
-          if (n > 0) const SizedBox(height: 6),
-          if (key == 'gharib') _books(items, on: items.any((p) => !hidden.contains(p.id))) else _show(key, name, on: items.any((p) => !hidden.contains(p.id)), items: items),
-        ],
-      ],
-    );
-  }
-
-  /// The books of the ghareeb in one card: their switch, and which of them marks the page (the web app's #gh-books). The
-  /// chosen one has a heavier line round it and «المختار ✓» beside it: not a colour alone.
-  Widget _books(List<Project> books, {required bool on}) {
-    final mine = widget.projects?.gharib(store.gharibBook);
-    return KeyedSubtree(
-      key: _booksKey,
-      child: _card(
-        key: const ValueKey('gh-books'),
-        c,
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _show('gharib', 'الغريب', on: on, items: books, bare: true),
-            ExactText(
-              'اختر الكتاب الذي تُميَّز كلماته في المصحف. وهو الذي يظهر أولًا في نافذة الآية، وبقية الكتب تحته.',
-              style: _ui.copyWith(fontSize: 12.5, color: c.muted),
-              lineHeight: 21.25,
-              onPoint: true,
-            ),
-            const SizedBox(height: 2),
-            for (final p in books) _book(p, identical(p, mine)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _book(Project p, bool chosen) => Padding(
-    padding: const EdgeInsets.only(top: 6),
-    child: Semantics(
-      inMutuallyExclusiveGroup: true,
-      checked: chosen,
-      label: '${p.bookName}، ${p.by ?? ''}',
-      excludeSemantics: true,
-      child: GestureDetector(
-        key: ValueKey('gb-${p.id}'),
-        behavior: HitTestBehavior.opaque,
-        onTap: chosen ? null : () => _change(() => store.set('gharibbook', p.id)),
-        child: Container(
-          padding: EdgeInsets.symmetric(horizontal: chosen ? 9 : 10, vertical: chosen ? 7 : 8),
-          decoration: BoxDecoration(
-            color: chosen ? Color.alphaBlend(c.accent.withValues(alpha: .08), c.panel) : c.paper,
-            border: Border.all(color: chosen ? c.accent : c.line, width: chosen ? 2 : 1),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Row(
-            children: [
-              CustomPaint(size: const Size(20, 20), painter: _RadioDot(chosen, c)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ExactText(p.bookName, style: _ui.copyWith(fontSize: 14), lineHeight: 21, onPoint: true),
-                    if (p.by != null) ExactText(p.by!, style: _ui.copyWith(fontSize: 12, color: c.muted), lineHeight: 18, onPoint: true),
-                  ],
-                ),
-              ),
-              if (chosen) ...[const SizedBox(width: 10), ExactText('المختار ✓', style: _ui.copyWith(fontSize: 12, fontWeight: FontWeight.w600), lineHeight: 18, hug: true)],
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-
-  Widget _show(String key, String name, {required bool on, required List<Project> items, bool bare = false}) => Semantics(
-    container: true,
-    toggled: on,
-    label: name,
-    excludeSemantics: true,
-    child: GestureDetector(
-      key: ValueKey('show-$key'),
-      behavior: HitTestBehavior.opaque,
-      onTap: () => _change(() {
-        final h = _hidden;
-        for (final p in items) {
-          on ? h.add(p.id) : h.remove(p.id);
-        }
-        store.set('hidden', jsonEncode([...h]));
-      }),
-      child: _framed(
-        bare,
-        Row(
-          children: [
-            Expanded(
-              child: ExactText(name, style: _ui.copyWith(fontSize: 14, fontWeight: bare ? FontWeight.w600 : FontWeight.w400), lineHeight: 21),
-            ),
-            const SizedBox(width: 10),
-            SwitchWord(on: on, colors: c),
-            const SizedBox(width: 11),
-            _Switch(on: on, colors: c),
-            const SizedBox(width: 4),
-          ],
-        ),
-      ),
-    ),
-  );
-
-  /// A switch's row in a card of its own, or ([bare]) in the card it heads.
-  Widget _framed(bool bare, Widget row) => bare
-      ? ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 52),
-          child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: row),
-        )
-      : _card(c, minHeight: 52, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), child: row);
-
-  /// «دون اتصال»: each part of the app that can be kept on the phone, with what of it is kept now.
-  Widget _offline() {
-    final o = widget.offline;
+    final o = widget.offline, all = widget.projects?.all ?? const <Project>[], listen = all.where((p) => p.player).toList();
     if (o != null && o.can && !_offRead) scheduleMicrotask(_offLoad);
-    final d = _off;
     final status = _offSay.isNotEmpty
         ? _offSay
         : o == null || !o.can
         ? 'لا يمكن الحفظ للعمل دون اتصال على هذا الجهاز.'
         : !_offRead
         ? ''
-        : d == null
-        ? 'لا يوجد اتصال الآن. ما نزّلته سابقًا يعمل، والقائمة تظهر عند عودة الاتصال.'
-        : 'المستعمل من تخزين التطبيق على هذا الجهاز: ${offSize(d.used)}.';
-    return Column(
-      key: const ValueKey('set-offline'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _note('نزّل ما تريد ليعمل بلا إنترنت. ما تنزّله يُحدَّث وحده عند الاتصال كلما تغيّر في مصدره، ولا يُعاد تنزيل إلا ما تغيّر.', below: 8),
-        Semantics(liveRegion: true, child: _note(status, below: 8, key: const ValueKey('off-status'))),
-        if (d != null)
-          for (final (n, (u, stale, some)) in d.rows.indexed) ...[if (n > 0) const SizedBox(height: 6), _offRow(u, stale, some)],
-        const SizedBox(height: 12),
-        if (widget.kept != null && widget.recitations != null) _recs(),
-        _note(
-          '${widget.kept != null && widget.recitations != null ? 'التسميع' : 'ما لا يُنزَّل بعد: التلاوات الصوتية. والتسميع'} يحتاج اتصالًا في أول تشغيل لتنزيل النموذج. مشاريع موقع سورة (الإعراب، الصرف، القراءات) تُجلب من مصدرها على مراحل، وما لم يكتمل منها يُقرأ مباشرة عند الاتصال.',
+        : _off == null
+        ? 'لا يوجد اتصال الآن. ما نزّلته سابقًا يعمل، وأزرار التنزيل تظهر عند عودة الاتصال.'
+        : 'المستعمل من تخزين التطبيق على هذا الجهاز: ${offSize(_off!.used)}.';
+    final old = widget.content.edition != null;
+    return [
+      _note('افتح القسم لتختار ما يظهر منه، ولتنزّله إلى جهازك فيعمل بلا إنترنت.', key: const ValueKey('cx-intro')),
+      Column(
+        key: const ValueKey('cx'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _cxCard('mushaf', 'المصحف', 'طبعتان: ١٤٣٩ و١٤٠٥', [
+            _cxRow('طبعة ١٤٣٩', 'داخل التطبيق، تعمل بلا إنترنت', now: !old, first: true),
+            ..._cxKept('print-1405', _cxRow('طبعة ١٤٠٥', _cxHas('print-1405') ? 'تعمل بلا إنترنت' : 'غير منزَّلة، تحتاج إنترنت', now: old, unit: 'print-1405')),
+            ..._cxKept('mushaf', _cxRow('الفهارس والبحث', 'للطبعتين', unit: 'mushaf')),
+            const SizedBox(height: 4),
+            _note('والطبعة المعروضة تختارها من «عرض المصحف».'),
+          ]),
+          for (final sec in _cxSections(all)) _cxSection(sec),
+          if ((widget.kept != null && widget.recitations != null) || listen.isNotEmpty)
+            _cxCard('rec', 'التلاوات', 'نزّل قارئًا لتسمعه بلا إنترنت', [
+              if (listen.isNotEmpty) _cxRow('زر «استماع» في نافذة الآية والسورة', '', first: true, show: 'player', on: _cxOn(listen), onTurn: (v) => _cxSet(listen, v)),
+              if (widget.kept != null && widget.recitations != null) _recs(),
+            ]),
+        ],
+      ),
+      Semantics(liveRegion: true, child: _note(status, key: const ValueKey('off-status'))),
+      _note('ما تنزّله يُحدَّث وحده عند الاتصال كلما تغيّر في مصدره، ولا يُعاد تنزيل إلا ما تغيّر. والتسميع يحتاج اتصالًا في أول تشغيل لتنزيل النموذج.'),
+    ];
+  }
+
+  Widget _cxSection(_CxSec sec) {
+    final ps = [
+      for (final x in sec.items)
+        if (!x.fixed) ...x.ps,
+    ];
+    final on = _cxOn(ps), n = sec.items.where((x) => _cxOn(x.ps)).length;
+    final sub = !on ? 'موقوف: لا يظهر في النافذة' : (sec.count ? '${_ar(n)} من ${_ar(sec.items.length)} مفعّلة' : sec.sub);
+    final turn = _cxSwitch('sec-${sec.k}', sec.name, on, (v) => _cxTurn(sec, v));
+    if (sec.plain) return _cxCard(sec.k, sec.name, sub, null, turn: turn, unit: Offline.dirOf(ps.first), onTap: () => _cxTurn(sec, !on));
+    // what is switched on here and not on the phone
+    final left = <OfflineUnit>[
+      for (final d in {
+        for (final x in sec.items)
+          if (x.fixed || _cxOn(x.ps))
+            for (final p in x.ps) ?Offline.dirOf(p),
+      })
+        for (final r in _off?.rows ?? const <(OfflineUnit, int?, bool)>[])
+          if (r.$1.id == d && r.$2 != 0) r.$1,
+    ];
+    final run = left.any((u) => widget.offline!.busy.containsKey(u.id));
+    return _cxCard(sec.k, sec.name, sub, turn: turn, [
+      for (final (i, x) in sec.items.indexed) ..._cxItem(x, first: i == 0),
+      if (left.length > 1 || run)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: _cxPill(
+            run ? 'جارٍ التنزيل…' : 'تنزيل المفعّل كله · ${offSize(left.fold(0, (t, u) => t + u.bytes))}',
+            key: ValueKey('cx-all-${sec.k}'),
+            wide: true,
+            down: !run,
+            onTap: run ? null : () => unawaited(_offAll([for (final u in left) u.id])),
+          ),
         ),
-      ],
+    ]);
+  }
+
+  List<Widget> _cxItem(_CxItem x, {required bool first}) {
+    final on = x.fixed || _cxOn(x.ps), dir = x.books ? null : Offline.dirOf(x.ps.first), part = _off?.rows.where((r) => r.$1.id == dir).firstOrNull?.$1.part ?? 100;
+    final sub = [if (x.sub.isNotEmpty) x.sub, if (part < 100) 'اكتمل جلبه من المصدر بنسبة ${_ar(part)}٪'].join(' · ');
+    final row = _cxRow(x.name, sub, first: first, unit: dir, show: x.fixed ? null : x.key, on: on, onTurn: (v) => _cxSet(x.ps, v));
+    return [
+      ..._cxKept(dir, row),
+      if (on && x.books) KeyedSubtree(key: _booksKey, child: _books(x.ps)),
+      if (on && x.parts)
+        _cxSub(
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final p in x.ps)
+                () {
+                  final has = !_hidden.contains(p.id);
+                  return Semantics(
+                    button: true,
+                    toggled: has,
+                    label: p.short,
+                    excludeSemantics: true,
+                    child: _cxPill('${p.short}${has ? ' ✓' : ''}', key: ValueKey('show-${p.id}'), chosen: has, onTap: () => _cxSet([p], !has)),
+                  );
+                }(),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  // a subject's card: its icon, its name and state, its switch; [body] when it opens
+  Widget _cxCard(String k, String name, String sub, List<Widget>? body, {Widget? turn, String? unit, VoidCallback? onTap}) {
+    final open = body != null && _cxOpen == k;
+    return Padding(
+      key: ValueKey('cx-$k'),
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Container(
+        key: open ? _cxAt : null,
+        decoration: BoxDecoration(
+          color: c.panel,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: open ? c.accent : c.line, width: open ? 2 : 1),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GestureDetector(
+              key: ValueKey('cxh-$k'),
+              behavior: HitTestBehavior.opaque,
+              onTap: body == null ? onTap : () => _cxShow(k),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 58),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: open ? 10 : 11, vertical: open ? 6 : 7),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: MergeSemantics(
+                          child: Semantics(
+                            button: body != null,
+                            expanded: body == null ? null : open,
+                            child: Row(
+                              children: [
+                                ExcludeSemantics(child: MobinIcon('0 0 24 24', _cxIcons[k]!).draw(24, c.accent)),
+                                const SizedBox(width: 9),
+                                Expanded(child: _cxName(name, sub, 15, FontWeight.w600)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      ..._cxDl(unit),
+                      if (turn != null) ...[const SizedBox(width: 9), turn],
+                      if (body != null) ...[
+                        const SizedBox(width: 9),
+                        AnimatedRotation(
+                          turns: open ? .5 : 0,
+                          duration: const Duration(milliseconds: 150),
+                          child: DownMark(size: 15, line: 22, color: c.muted),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (body == null && unit != null) ...[for (final w in _cxKept(unit, null)) Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: w)],
+            if (open) ...[
+              Container(height: 1, color: c.line),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(11, 4, 11, 11),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
+
+  Widget _cxName(String name, String sub, double size, FontWeight weight, {bool off = false}) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        name,
+        style: _ui.copyWith(fontSize: size, height: 1.45, fontWeight: weight, color: off ? c.muted : c.ink),
+      ),
+      if (sub.isNotEmpty) Text(sub, style: _ui.copyWith(fontSize: 12, height: 1.5, color: c.muted)),
+    ],
+  );
+
+  Widget _cxRow(String name, String sub, {bool first = false, bool now = false, String? unit, String? show, bool on = true, ValueChanged<bool>? onTurn}) => Container(
+    constraints: const BoxConstraints(minHeight: 50),
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    decoration: BoxDecoration(
+      border: first ? null : Border(top: BorderSide(color: c.line)),
+    ),
+    child: Row(
+      children: [
+        Expanded(child: _cxName(name, sub, 14, FontWeight.w500, off: !on)),
+        if (now) ...[
+          const SizedBox(width: 9),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              border: Border.all(color: c.line),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text('المعروض الآن ✓', style: _ui.copyWith(fontSize: 12, height: 1.4, fontWeight: FontWeight.w600)),
+          ),
+        ],
+        ..._cxDl(unit),
+        if (show != null) ...[const SizedBox(width: 9), _cxSwitch('show-$show', name, on, onTurn!)],
+      ],
+    ),
+  );
+
+  /// A switch with its state in a word under it.
+  Widget _cxSwitch(String key, String name, bool on, ValueChanged<bool> onTurn) => Semantics(
+    container: true,
+    toggled: on,
+    label: name,
+    excludeSemantics: true,
+    child: GestureDetector(
+      key: ValueKey(key),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onTurn(!on),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 50, minHeight: 46),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _Switch(on: on, colors: c),
+            const SizedBox(height: 2),
+            SwitchWord(on: on, colors: c, minWidth: 0),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _cxPill(String words, {Key? key, bool wide = false, bool plain = false, bool down = false, bool chosen = false, VoidCallback? onTap, String? said}) => Semantics(
+    button: true,
+    enabled: onTap != null,
+    label: said,
+    excludeSemantics: said != null,
+    child: GestureDetector(
+      key: key,
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        constraints: BoxConstraints(minHeight: wide ? 44 : 36),
+        padding: EdgeInsets.symmetric(horizontal: plain ? 2 : 10),
+        decoration: plain
+            ? null
+            : BoxDecoration(
+                border: Border.all(color: wide || chosen ? c.accent : c.line),
+                borderRadius: BorderRadius.circular(wide ? 10 : 999),
+              ),
+        child: Row(
+          mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (down) ...[
+              ExcludeSemantics(child: const MobinIcon('0 0 24 24', '<path d="M12 4v15M5.5 12.5 12 19l6.5-6.5"/>').draw(wide ? 16 : 14, wide ? c.accent : c.ink, stroke: 1.8)),
+              const SizedBox(width: 5),
+            ],
+            Text(
+              words,
+              style: _ui.copyWith(
+                fontSize: wide ? 13 : (chosen ? 12.5 : 12),
+                height: 1.4,
+                fontWeight: wide || plain || chosen ? FontWeight.w600 : FontWeight.w400,
+                color: wide || plain ? c.accent : c.ink,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  (OfflineUnit, int?, bool)? _cxUnit(String? id) => id == null ? null : _off?.rows.where((r) => r.$1.id == id).firstOrNull;
+  bool _cxHas(String id) => _cxUnit(id)?.$2 == 0;
+
+  // the download of a book: its size, how far it has come (pressed: stopped), or that it is on the phone
+  List<Widget> _cxDl(String? id) {
+    final r = _cxUnit(id), o = widget.offline;
+    if (r == null || o == null) return const [];
+    final u = r.$1, busy = o.busy[u.id], key = ValueKey('off-get-${u.id}');
+    final Widget pill;
+    if (busy != null) {
+      pill = _cxPill('إيقاف ${_ar(busy.$1 * 100 ~/ (busy.$2 < 1 ? 1 : busy.$2))}٪', key: key, said: 'إيقاف تنزيل ${u.name}', onTap: () => o.stop(u.id));
+    } else if (r.$2 == 0) {
+      pill = _cxPill('على جهازك ✓', key: key, plain: true, said: '${u.name}: على جهازك. التفاصيل والحذف', onTap: () => setState(() => _cxDel = _cxDel == u.id ? '' : u.id));
+    } else {
+      pill = _cxPill(down: true, r.$3 ? 'أكمل' : offSize(u.bytes), key: key, said: 'تنزيل ${u.name}، نحو ${offSize(u.bytes)}', onTap: () => unawaited(_offGet(u)));
+    }
+    return [const SizedBox(width: 9), pill];
+  }
+
+  // a book's row, and under it, when it was asked for, what takes the book off the phone
+  List<Widget> _cxKept(String? id, Widget? row) => [
+    ?row,
+    if (id != null && _cxDel == id && _cxHas(id))
+      Container(
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        decoration: BoxDecoration(
+          color: c.paper,
+          border: Border.all(color: c.line),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text('نحو ${offSize(_cxUnit(id)!.$1.bytes)}، ومحدَّث ✓', style: _ui.copyWith(fontSize: 12.5, height: 1.5, color: c.muted)),
+            ),
+            const SizedBox(width: 10),
+            PlainButton('حذف من الجهاز', key: ValueKey('off-del-$id'), colors: c, onTap: () => unawaited(_offDrop(_cxUnit(id)!.$1))),
+          ],
+        ),
+      ),
+  ];
+
+  // what stands under a book's row, a line at its start
+  Widget _cxSub(Widget child) => Container(
+    margin: const EdgeInsets.only(bottom: 6),
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(color: Color.alphaBlend(c.ink.withValues(alpha: .05), c.panel), borderRadius: BorderRadius.circular(10)),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      decoration: BoxDecoration(
+        border: BorderDirectional(start: BorderSide(color: c.accent, width: 3)),
+      ),
+      child: child,
+    ),
+  );
+
+  /// The books of the ghareeb under their switch: which of them marks the page (the web app's #gh-books). The chosen
+  /// one says «المختار ✓» too: not a sign's colour alone.
+  Widget _books(List<Project> books) {
+    final mine = widget.projects?.gharib(store.gharibBook);
+    return KeyedSubtree(
+      key: const ValueKey('gh-books'),
+      child: _cxSub(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('الكتاب الذي تُميَّز كلماته في المصحف. وهو الذي يظهر أولًا في نافذة الآية، وبقية الكتب تحته.', style: _ui.copyWith(fontSize: 12, height: 1.7, color: c.muted)),
+            for (final p in books) ..._cxKept(Offline.dirOf(p), _book(p, identical(p, mine))),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _book(Project p, bool chosen) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 46),
+    child: Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            inMutuallyExclusiveGroup: true,
+            checked: chosen,
+            label: '${p.bookName}، ${p.by ?? ''}',
+            excludeSemantics: true,
+            child: GestureDetector(
+              key: ValueKey('gb-${p.id}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: chosen ? null : () => _change(() => store.set('gharibbook', p.id)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    CustomPaint(size: const Size(20, 20), painter: _RadioDot(chosen, c)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _cxName(p.bookName, p.by ?? '', 13.5, FontWeight.w400),
+                          if (chosen)
+                            Text(
+                              'المختار ✓',
+                              style: _ui.copyWith(fontSize: 12, height: 1.5, fontWeight: FontWeight.w600, color: c.accent),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        ..._cxDl(Offline.dirOf(p)),
+      ],
+    ),
+  );
 
   /// «التلاوات»: a recitation's sound kept on the phone, whole or surah by surah (the web app's #offr).
   Widget _recs() {
@@ -497,12 +785,6 @@ mixin _ContentTab on State<SettingsSheet> {
       key: const ValueKey('offr'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(height: 1, color: c.line),
-        const SizedBox(height: 10),
-        Semantics(
-          header: true,
-          child: ExactText('التلاوات', style: _ui.copyWith(fontSize: 15, fontWeight: FontWeight.w700), lineHeight: 22),
-        ),
         const SizedBox(height: 6),
         ExactText.pieces(
           const [
@@ -748,226 +1030,6 @@ mixin _ContentTab on State<SettingsSheet> {
       ),
     );
   }
-
-  Widget _offRow(OfflineUnit u, int? stale, bool some) {
-    final busy = widget.offline!.busy[u.id], have = stale != null;
-    final info = busy != null
-        ? 'جارٍ التنزيل… ${_ar(busy.$1)} من ${_ar(busy.$2)} ملف'
-        : !have
-        ? 'غير منزَّل'
-        : stale > 0
-        ? 'منزَّل، وفيه ${_ar(stale)} ملف يحتاج تحديثًا'
-        : 'منزَّل ومحدَّث ✓';
-    final small = _ui.copyWith(fontSize: 12, color: c.muted);
-    return Container(
-      key: ValueKey('off-${u.id}'),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      decoration: BoxDecoration(
-        color: c.paper,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: c.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: ExactText(u.name, style: _ui.copyWith(fontSize: 14, fontWeight: FontWeight.w600), lineHeight: 21),
-              ),
-              const SizedBox(width: 8),
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: ExactText('نحو ${offSize(u.bytes)}', style: small, lineHeight: 18, hug: true),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 3, bottom: 1),
-            child: Semantics(
-              liveRegion: busy != null,
-              child: ExactText(info, key: ValueKey('off-info-${u.id}'), style: small, lineHeight: 18),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              PlainButton(
-                have ? (stale > 0 ? 'حدّث الآن' : 'تحقق من التحديث') : 'تنزيل',
-                key: ValueKey('off-get-${u.id}'),
-                colors: c,
-                main: !have,
-                off: busy != null,
-                onTap: () => unawaited(_offGet(u)),
-              ),
-              if (have || some) PlainButton('حذف من الجهاز', key: ValueKey('off-del-${u.id}'), colors: c, off: busy != null, onTap: () => unawaited(_offDrop(u))),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 String _ar(Object n) => '$n'.replaceAllMapped(RegExp(r'\d'), (m) => '٠١٢٣٤٥٦٧٨٩'[int.parse(m[0]!)]);
-
-/// The kinds of the section side by side, each as wide as its word with an equal share of what is left of its row;
-/// those that do not fit go to the next row (the web app's #set-sub: flex-wrap, thin lines between).
-class _Kinds extends StatelessWidget {
-  const _Kinds({super.key, required this.colors, required this.names, required this.pressed, required this.onPress});
-  final MobinColors colors;
-  final List<String> names;
-  final int pressed;
-  final ValueChanged<int> onPress;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = colors, scaler = MediaQuery.textScalerOf(context);
-    TextStyle style(bool on) => TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 13, color: on ? c.panel : c.ink);
-    final measured = DefaultTextStyle.of(context).style.merge(style(false));
-    return LayoutBuilder(
-      builder: (context, box) {
-        final room = box.maxWidth - 2;
-        final own = [
-          for (final name in names)
-            () {
-              final p = TextPainter(
-                text: TextSpan(text: name, style: measured),
-                textDirection: TextDirection.rtl,
-                textScaler: scaler,
-              )..layout();
-              final w = p.width + 28;
-              p.dispose();
-              return w;
-            }(),
-        ];
-        // (rows as a browser wraps them: each takes what fits with a point between, then shares what is left)
-        final rows = <List<int>>[];
-        var used = 0.0;
-        for (var k = 0; k < names.length; k++) {
-          if (rows.isEmpty || used + 1 + own[k] > room) {
-            rows.add([k]);
-            used = own[k];
-          } else {
-            rows.last.add(k);
-            used += 1 + own[k];
-          }
-        }
-        Widget button(int k, double w) => Semantics(
-          button: true,
-          selected: k == pressed,
-          label: names[k],
-          excludeSemantics: true,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => onPress(k),
-            child: Container(
-              width: w,
-              height: 33,
-              color: k == pressed ? c.accent : c.paper,
-              alignment: Alignment.center,
-              child: ExactText(names[k], style: style(k == pressed), lineHeight: 19, align: TextAlign.center, onPoint: true, oneLine: true),
-            ),
-          ),
-        );
-        return Container(
-          decoration: BoxDecoration(
-            color: c.line,
-            border: Border.all(color: c.line),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (n, row) in rows.indexed) ...[
-                if (n > 0) const SizedBox(height: 1),
-                Row(
-                  children: [
-                    for (final (i, k) in row.indexed) ...[
-                      if (i > 0) const SizedBox(width: 1),
-                      if (i == row.length - 1) Expanded(child: button(k, double.infinity)) else button(k, own[k] + (room - (row.length - 1) - row.fold(0.0, (t, j) => t + own[j])) / row.length),
-                    ],
-                  ],
-                ),
-              ],
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// The hint's frame: a line round it, and at its start a band 4 wide in the accent, its ends cut aslant into the
-/// line as a browser joins two borders of different colours at a rounded corner.
-class _TipEdge extends CustomPainter {
-  const _TipEdge(this.ground, this.line, this.accent, this.dir);
-  final Color ground, line, accent;
-  final TextDirection dir;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rtl = dir == TextDirection.rtl, w = size.width, h = size.height;
-    final outer = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(8));
-    const thin = Radius.elliptical(4, 7), round = Radius.circular(7);
-    final inner = RRect.fromLTRBAndCorners(
-      rtl ? 1 : 4,
-      1,
-      rtl ? w - 4 : w - 1,
-      h - 1,
-      topLeft: rtl ? round : thin,
-      bottomLeft: rtl ? round : thin,
-      topRight: rtl ? thin : round,
-      bottomRight: rtl ? thin : round,
-    );
-    canvas.drawRRect(outer, Paint()..color = ground);
-    final ring = Path()
-      ..fillType = PathFillType.evenOdd
-      ..addRRect(outer)
-      ..addRRect(inner);
-    canvas.drawPath(ring, Paint()..color = line);
-    final x0 = rtl ? w : 0.0, x1 = rtl ? w - 4 : 4.0;
-    canvas.save();
-    canvas.clipPath(ring);
-    canvas.drawPath(
-      Path()
-        ..moveTo(x0, 0)
-        ..lineTo(x1, 1)
-        ..lineTo(x1, h - 1)
-        ..lineTo(x0, h)
-        ..close(),
-      Paint()..color = accent,
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_TipEdge old) => old.ground != ground || old.line != line || old.accent != accent || old.dir != dir;
-}
-
-/// «⬇» as the web app's phone shows it (drawn, so it is the same on every device): a shaft and a head under it.
-class _DownArrow extends CustomPainter {
-  const _DownArrow(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = color;
-    canvas.drawRect(const Rect.fromLTRB(5.35, 5.5, 9.6, 15.2), paint);
-    canvas.drawPath(
-      Path()
-        ..moveTo(3.1, 15)
-        ..lineTo(11.85, 15)
-        ..lineTo(7.47, 19.2)
-        ..close(),
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_DownArrow old) => old.color != color;
-}

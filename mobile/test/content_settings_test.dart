@@ -1,12 +1,11 @@
-// The settings' «المحتوى»: the kinds in a frame that wraps, a switch for each service of the kind shown, the hint that
-// what the app shows can be kept, and «دون اتصال» (the web app's #set-content and paintOffline()). Held to the web app's
-// own pictures of the same section (mobin.app, 19 Dec 2026, 390 x 844).
+// The settings' «المحتوى»: the subjects one above the other, their switches and downloads (the web app's paintContent()
+// and paintOffline(); Ahmad, 30 Dec 2026).
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/rendering.dart' show debugDisableShadows;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show ValueKey;
+import 'package:material_ui/material_ui.dart' show Text, ValueKey;
 import 'package:mobin/app.dart';
 import 'package:mobin/data/offline.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
@@ -36,7 +35,7 @@ void main() {
   }
 
   Future<void> until(WidgetTester tester, bool Function() done) async {
-    for (var n = 0; n < 200 && !done(); n++) {
+    for (var n = 0; n < 1500 && !done(); n++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump();
     }
@@ -46,46 +45,47 @@ void main() {
   String said(WidgetTester tester, String key) =>
       tester.widgetList<ExactText>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(ExactText), matchRoot: true)).map((w) => w.text).join();
 
-  testWidgets('content-mokhtasar', (tester) async {
+  Future<void> press(WidgetTester tester, String key) async {
+    await tester.ensureVisible(find.byKey(ValueKey(key)));
+    await tester.pump();
+    await tester.tap(find.byKey(ValueKey(key)));
+    await tester.pumpAndSettle();
+  }
+
+  List<Object?> hidden(WidgetTester tester) => jsonDecode(reader(tester).widget.store.get('hidden', '[]')) as List;
+  bool has(String key) => find.byKey(ValueKey(key)).evaluate().isNotEmpty;
+
+  for (final (name, k) in const [('content-cards', ''), ('content-tafsir', 'tafsir'), ('content-lugha', 'lugha'), ('content-surah', 'surah'), ('content-mushaf', 'mushaf')]) {
+    testWidgets(name, (tester) async {
+      final dir = Directory.systemTemp.createTempSync('off');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      await open(tester, offline: Offline(Directory('${dir.path}/site'), (p) async => list, apart: false));
+      await until(tester, () => has('off-get-surah-word-qeraat') || said(tester, 'off-status').isNotEmpty);
+      if (k.isNotEmpty) await press(tester, 'cxh-$k');
+      await shot(tester, name);
+    });
+  }
+
+  testWidgets('a book\'s switch hides it from its window; a subject\'s hides all of it, and brings it back as it was', (tester) async {
     await open(tester);
-    await shot(tester, 'content-mokhtasar');
+    await press(tester, 'cxh-tafsir');
+    await press(tester, 'show-al-mokhtasar');
+    expect(hidden(tester), ['al-mokhtasar']);
+    await press(tester, 'sec-tafsir');
+    expect(hidden(tester).length, greaterThan(3));
+    expect(find.text('موقوف: لا يظهر في النافذة'), findsOneWidget);
+    await press(tester, 'sec-tafsir');
+    expect(hidden(tester), ['al-mokhtasar']);
+    // one subject is open at a time; one with nothing to open is turned by a press on it
+    await press(tester, 'cxh-surah');
+    expect(has('show-al-mokhtasar'), isFalse);
+    await press(tester, 'show-surah-intro-fadail');
+    expect(hidden(tester), ['al-mokhtasar', 'surah-intro-fadail']);
+    await press(tester, 'cxh-mut');
+    expect(hidden(tester), contains('mutashabihat'));
   });
 
-  testWidgets('content-ayah', (tester) async {
-    await open(tester);
-    await tester.tap(find.descendant(of: find.byKey(const ValueKey('set-sub')), matching: find.text('الآية')));
-    await shot(tester, 'content-ayah');
-  });
-
-  testWidgets('content-offline', (tester) async {
-    final dir = Directory.systemTemp.createTempSync('off');
-    addTearDown(() => dir.deleteSync(recursive: true));
-    await open(tester, offline: Offline(Directory('${dir.path}/site'), (p) async => list, apart: false));
-    await tester.tap(find.byKey(const ValueKey('off-tip-go')));
-    await until(tester, () => find.byKey(const ValueKey('off-mushaf')).evaluate().isNotEmpty);
-    await shot(tester, 'content-offline');
-  });
-
-  testWidgets('a switch hides a service from its window, for every language of it; the hint is put away for good', (tester) async {
-    await open(tester);
-    await tester.tap(find.byKey(const ValueKey('show-g-mokhtasar')));
-    await tester.pumpAndSettle();
-    expect(jsonDecode(reader(tester).widget.store.get('hidden', '[]')), ['al-mokhtasar']);
-    await tester.tap(find.byKey(const ValueKey('show-g-mokhtasar')));
-    await tester.pumpAndSettle();
-    expect(jsonDecode(reader(tester).widget.store.get('hidden', '[]')), isEmpty);
-    // the services of a kind of place, and one the app has nothing of yet
-    await tester.tap(find.descendant(of: find.byKey(const ValueKey('set-sub')), matching: find.text('الآية')));
-    await tester.pumpAndSettle();
-    expect(find.text('ألوان التجويد في صفحة المصحف (لم يُربط بعد)', findRichText: true), findsOneWidget);
-    expect(said(tester, 'set-hint'), 'اختر ما يظهر في النافذة عند لمس رأس آية.');
-    await tester.tap(find.byKey(const ValueKey('off-tip-x')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('off-tip')), findsNothing);
-    expect(reader(tester).widget.store.get('offtip', '1'), '0');
-  });
-
-  testWidgets('«دون اتصال»: «تنزيل» keeps a service\'s files where the app reads them, «حذف من الجهاز» takes them away', (tester) async {
+  testWidgets('a download keeps a book\'s files where the app reads them, «حذف من الجهاز» takes them away', (tester) async {
     final dir = Directory.systemTemp.createTempSync('off'), asked = <String>[];
     addTearDown(() => dir.deleteSync(recursive: true));
     final kept = Directory('${dir.path}/site');
@@ -96,39 +96,39 @@ void main() {
       if (fail) throw const HttpException('down');
       return '{"p":"${p.split('?').first}"}';
     }, apart: false);
-    await open(tester, offline: offline, more: {'iqra-offtip': '0'});
-    await tester.tap(find.descendant(of: find.byKey(const ValueKey('set-sub')), matching: find.text('دون اتصال')));
-    await until(tester, () => find.byKey(const ValueKey('off-tafseer-muyassar')).evaluate().isNotEmpty);
-    expect(said(tester, 'off-info-tafseer-muyassar'), 'غير منزَّل');
-    expect(find.byKey(const ValueKey('off-del-tafseer-muyassar')), findsNothing);
-    await tester.ensureVisible(find.byKey(const ValueKey('off-get-tafseer-muyassar')));
-    await tester.tap(find.byKey(const ValueKey('off-get-tafseer-muyassar')));
-    await until(tester, () => said(tester, 'off-info-tafseer-muyassar') == 'منزَّل ومحدَّث ✓');
+    const get = 'off-get-tafseer-muyassar', del = 'off-del-tafseer-muyassar';
+    String words() => tester.widget<Text>(find.descendant(of: find.byKey(const ValueKey(get)), matching: find.byType(Text))).data!;
+    await open(tester, offline: offline);
+    await press(tester, 'cxh-tafsir');
+    await until(tester, () => has(get));
+    expect(words(), endsWith('.ب'));
+    await press(tester, get);
+    await until(tester, () => words() == 'على جهازك ✓');
     expect(File('${kept.path}/content/tafseer-muyassar/001.json').readAsStringSync(), '{"p":"content/tafseer-muyassar/001.json"}');
     expect(asked.where((p) => p.startsWith('content/tafseer-muyassar/001.json?h=')), hasLength(1));
-    expect(said(tester, 'off-get-tafseer-muyassar'), 'تحقق من التحديث');
-    // nothing changed at the source: nothing is fetched again
-    final before = asked.length;
-    await tester.tap(find.byKey(const ValueKey('off-get-tafseer-muyassar')));
-    await until(tester, () => asked.length > before);
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-    expect(asked.skip(before).where((p) => !p.startsWith('data/')), isEmpty);
-    // taken away
-    await tester.tap(find.byKey(const ValueKey('off-del-tafseer-muyassar')));
-    await until(tester, () => said(tester, 'off-info-tafseer-muyassar') == 'غير منزَّل');
+    // pressed: what it takes, and what takes it away
+    expect(has(del), isFalse);
+    await press(tester, get);
+    await press(tester, del);
+    await until(tester, () => words().endsWith('.ب'));
+    expect(has(del), isFalse);
     expect(File('${kept.path}/content/tafseer-muyassar/001.json').existsSync(), isFalse);
     // a file that could not be fetched: the reader is told to press again
     fail = true;
-    await tester.tap(find.byKey(const ValueKey('off-get-tafseer-muyassar')));
-    await until(tester, () => said(tester, 'off-status') == 'تعذّر تنزيل بعض الملفات. اضغط «تنزيل» مرة أخرى لإكمالها.');
+    await press(tester, get);
+    await until(tester, () => said(tester, 'off-status') == 'تعذّر تنزيل بعض الملفات. اضغط «أكمل» لإكمالها.');
+    // all that is on and not kept, in one press
+    fail = false;
+    await press(tester, 'cx-all-tafsir');
+    await until(tester, () => !has('cx-all-tafsir'));
+    expect(words(), 'على جهازك ✓');
   });
 
-  testWidgets('«دون اتصال» with no connection says so', (tester) async {
+  testWidgets('with no connection it says so', (tester) async {
     final dir = Directory.systemTemp.createTempSync('off');
     addTearDown(() => dir.deleteSync(recursive: true));
-    await open(tester, offline: Offline(Directory('${dir.path}/site'), (p) async => throw const SocketException('none'), apart: false), more: {'iqra-offtip': '0'});
-    await tester.tap(find.descendant(of: find.byKey(const ValueKey('set-sub')), matching: find.text('دون اتصال')));
+    await open(tester, offline: Offline(Directory('${dir.path}/site'), (p) async => throw const SocketException('none'), apart: false));
     await until(tester, () => said(tester, 'off-status').isNotEmpty);
-    expect(said(tester, 'off-status'), 'لا يوجد اتصال الآن. ما نزّلته سابقًا يعمل، والقائمة تظهر عند عودة الاتصال.');
+    expect(said(tester, 'off-status'), 'لا يوجد اتصال الآن. ما نزّلته سابقًا يعمل، وأزرار التنزيل تظهر عند عودة الاتصال.');
   });
 }

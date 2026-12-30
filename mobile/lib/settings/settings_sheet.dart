@@ -39,6 +39,8 @@ import '../sync/quran_id.dart';
 import 'bar_tab.dart';
 import 'contact_form.dart';
 import '../mushaf/page_source.dart';
+import '../ui/dot.dart';
+import '../ui/icons.dart';
 import '../ui/ornament.dart';
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
@@ -938,11 +940,11 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
     }
   });
 
-  /// «الكتاب»: to the books of the ghareeb in «المحتوى» ← «الآية».
+  /// «الكتاب»: to the books of the ghareeb in «المحتوى» ← «اللغة».
   @override
   final _booksKey = GlobalKey();
   void _toBooks() {
-    setState(() => _kind = 'ayah');
+    setState(() => _cxOpen = 'lugha');
     widget.onTab(SettingsTab.content);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final at = _booksKey.currentContext;

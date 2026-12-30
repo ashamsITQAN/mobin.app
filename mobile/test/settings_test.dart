@@ -122,7 +122,7 @@ void main() {
     expect(key('ct-form'), findsOneWidget);
     await tester.tap(find.text('المحتوى'));
     await tester.pumpAndSettle();
-    expect(key('set-sub'), findsOneWidget);
+    expect(key('cx'), findsOneWidget);
   });
 
   testWidgets('a switch: the whole row turns it, it says «مفعّل» or «موقوف», and it is kept under the web app\'s key', (tester) async {

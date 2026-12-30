@@ -227,7 +227,8 @@ void main() {
       await tester.pumpAndSettle();
       tester.widget<SettingsSheet>(find.byType(SettingsSheet)).onTab(SettingsTab.content);
       await tester.pumpAndSettle();
-      await tester.tap(find.descendant(of: find.byKey(const ValueKey('set-sub')), matching: find.text('دون اتصال')));
+      await tester.ensureVisible(find.byKey(const ValueKey('cxh-rec')));
+      await tester.tap(find.byKey(const ValueKey('cxh-rec')));
       await until(tester, () => has('offr-rec'));
     }
 
