@@ -34,12 +34,16 @@ on:
       testers_build:
         description: "Only that, for a build already sent (its number), or «look» to read how the last builds stand; builds nothing"
         default: ""
+      submit:
+        # (only on Ahmad's word, each time; the release after Apple's approval stays his own press)
+        description: "Only that: send this build (its number, already in TestFlight) of `version` to App Store review, with `notes`; builds nothing"
+        default: ""
       notes:
-        description: "What is new, in Arabic, for the testers"
+        description: "What is new, in Arabic, for the testers (or for the store, with `submit`)"
         default: ""
 concurrency:
   # (writing the page does not stop a build)
-  group: mobile-ios-${{ github.ref }}${{ (inputs.page || inputs.testers_build) && '-page' || '' }}
+  group: mobile-ios-${{ github.ref }}${{ (inputs.page || inputs.testers_build || inputs.submit) && '-page' || '' }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -47,7 +51,7 @@ jobs:
   # The same app for a real iPhone, NOT signed: an .ipa that a tool on the owner's computer (Sideloadly on Windows) signs
   # with his own Apple ID and installs over a cable. Apple's free signing lasts 7 days; nothing here is sent to Apple.
   ios-device-unsigned:
-    if: ${{ !inputs.store && !inputs.page && !inputs.testers_build }}
+    if: ${{ !inputs.store && !inputs.page && !inputs.testers_build && !inputs.submit }}
     runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 60
     steps:
@@ -78,7 +82,7 @@ jobs:
   # App Store Connect API key's .p8 file, role Admin, so that Xcode makes the certificate and the profile by itself) and
   # QURANLAB_MOBILE_KEY (Quran Lab's production key of mobin.app).
   ios-store:
-    if: ${{ inputs.store && !inputs.page && !inputs.testers_build }}
+    if: ${{ inputs.store && !inputs.page && !inputs.testers_build && !inputs.submit }}
     runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 90
     env:
@@ -197,3 +201,21 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: python3 mobile/store/ios/page.py
+
+  # A build of TestFlight sent to App Store review with the same key (no signing in to App Store Connect).
+  store-submit:
+    if: ${{ inputs.submit }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q 'pyjwt[crypto]' requests
+      - name: To App Store review
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          VERSION: ${{ inputs.version }}
+          BUILD: ${{ inputs.submit }}
+          NOTES: ${{ inputs.notes }}
+        run: python3 mobile/tool/store_submit.py "$VERSION" "$BUILD" "$NOTES"
