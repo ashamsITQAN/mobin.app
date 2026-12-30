@@ -1,5 +1,6 @@
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import 'audio/player.dart';
 import 'recite/ear.dart';
@@ -178,6 +179,23 @@ class _MobinAppState extends State<MobinApp> {
         // So is its weight: the phone's «bold text» does not reach a web page either, and with it every word grew
         // wider than its box (names cut to «إعداداتي المحف…», the choice of a select gone, the lines of a list over
         // each other, the recitation bar's words missing: Ahmad's phone, 19 Dec 2026).
+        // The phone's own buttons (or its gestures' line) stand over the app with nothing behind them, and the app's own
+        // ground goes on under them: Android else lays a dark or a white band of its own there, a wide one under the
+        // three buttons (Ahmad, 30 Dec 2026: «اجعل التطبيق فوق أزرار التنقل بحيث تظهر أزرار التنقل شفافة»). With no band
+        // to lean on, the buttons and the clock are drawn dark on the day's ground and light on the night's, whatever
+        // the phone itself is set to. (The opening screen's ground is light, day and night.)
+        final room = MediaQuery.viewPaddingOf(context), under = room.bottom > 0 || room.left > 0 || room.right > 0;
+        final marks = dark && !_opening ? Brightness.light : Brightness.dark;
+        final bars = SystemUiOverlayStyle(
+          statusBarColor: const Color(0x00000000),
+          statusBarIconBrightness: marks,
+          systemStatusBarContrastEnforced: false,
+          // (an old Android, before 10, keeps the app above its buttons: their band stays as the phone draws it)
+          systemNavigationBarColor: under ? const Color(0x00000000) : null,
+          systemNavigationBarDividerColor: under ? const Color(0x00000000) : null,
+          systemNavigationBarIconBrightness: under ? marks : null,
+          systemNavigationBarContrastEnforced: false,
+        );
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling, boldText: false),
           child: _Look(
@@ -186,21 +204,24 @@ class _MobinAppState extends State<MobinApp> {
             choose: choose,
             toggle: () => choose(dark ? 'light' : 'dark'),
             // (where the reader writes: the marker and what is selected in the app's own colours)
-            child: TextSelectionTheme(
-              data: TextSelectionThemeData(cursorColor: colors.ink, selectionColor: colors.tintStrong, selectionHandleColor: colors.accent),
-              child: DefaultTextStyle(
-                style: TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 15, color: colors.ink),
-                child: _opening
-                    ? Stack(
-                        textDirection: TextDirection.rtl,
-                        children: [
-                          child!,
-                          Positioned.fill(
-                            child: SplashScreen(page: widget.opening!, onDone: () => setState(() => _opening = false)),
-                          ),
-                        ],
-                      )
-                    : child!,
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: bars,
+              child: TextSelectionTheme(
+                data: TextSelectionThemeData(cursorColor: colors.ink, selectionColor: colors.tintStrong, selectionHandleColor: colors.accent),
+                child: DefaultTextStyle(
+                  style: TextStyle(fontFamily: 'IBM Plex Sans Arabic', fontSize: 15, color: colors.ink),
+                  child: _opening
+                      ? Stack(
+                          textDirection: TextDirection.rtl,
+                          children: [
+                            child!,
+                            Positioned.fill(
+                              child: SplashScreen(page: widget.opening!, onDone: () => setState(() => _opening = false)),
+                            ),
+                          ],
+                        )
+                      : child!,
+                ),
               ),
             ),
           ),

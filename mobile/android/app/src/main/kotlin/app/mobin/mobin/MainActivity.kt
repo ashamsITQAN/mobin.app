@@ -34,6 +34,8 @@ class MainActivity : AudioServiceActivity() {
         // taken by the system for its "back" gesture, which draws the app away. The middle of each edge is the page's
         // (the system allows 200dp of an edge at most); back keeps the rest of the edge above and below it.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // no band of the system's own behind its buttons, from the first instant (lib/app.dart says the rest)
+            window.isNavigationBarContrastEnforced = false
             val root = window.decorView
             root.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
                 val d = resources.displayMetrics.density

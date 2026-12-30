@@ -33,6 +33,8 @@ import 'ui/news_window.dart' show versionWords;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // the app has the whole screen, under the phone's clock and its buttons, on every Android from 10 on (15 does so itself)
+  if (Platform.isAndroid) unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   final store = await Store.open();
   store.set('lang', 'ar'); // the app is in Arabic (as the web app sets it when it starts)
   final printed = Meta.parse(await rootBundle.loadString('assets/data/meta.json'));
