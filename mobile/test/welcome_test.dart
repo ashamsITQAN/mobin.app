@@ -132,9 +132,9 @@ void main() {
     });
 
     testWidgets('one thing to a page, «تم» on the last; then counted as seen', (tester) async {
-      final since = news[4].n; // (the numbers may skip: what is new on the site alone has none here)
+      final since = news.map((x) => x.n).firstWhere((n) => newsSince(n).length >= 3); // (fixes and designs do not count: far enough back for three features)
       await pumpApp(tester, page: 3, more: {...quiet, 'iqra-news': '$since'});
-      final n = newsSince(since).length; // (the features of the four entries since then: an entry may hold more than one)
+      final n = newsSince(since).length; // (an entry may hold more than one)
       expect(n, inInclusiveRange(3, 9));
       String digit(int v) => String.fromCharCode(0x660 + v);
       final r = reader(tester);
@@ -324,8 +324,8 @@ void main() {
   });
 
   test('the news is the site\'s, word for word', () {
-    expect(newsTop, 72);
-    expect(newsDays().first.$1, '٣٠ ديسمبر ٢٠٢٦');
+    expect(newsTop, 73);
+    expect(newsDays().first.$1, '٣١ ديسمبر ٢٠٢٦');
     expect(welcomePages, hasLength(7));
   });
 }

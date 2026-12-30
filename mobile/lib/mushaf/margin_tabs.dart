@@ -1,4 +1,4 @@
-// The small squares outside the page, level with the line where a quarter of a hizb begins, a prostration falls or a
+// The small marks outside the page, in the ayah's own ornament made taller, level with the line where a quarter of a hizb begins, a prostration falls or a
 // pause without breath is made (the web app's marginTabs and .mtab). Beside the page where the screen has room for
 // them; on a phone held upright there is none, and they are seen only in the strip that opens while a finger holds
 // the page aside to turn it (gapShow).
@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/meta.dart';
 import '../ui/colors.dart';
+import '../ui/ornament.dart';
 import 'page_data.dart';
 import 'page_layout.dart';
 
@@ -15,6 +16,10 @@ import 'page_layout.dart';
 /// (Ahmad, 19 Dec 2026, from islamqa.info/ar/answers/298693): ماليه هلك, and the end of al-Anfal joined to at-Tawba.
 /// The word's key, and whether the pause may be left.
 const sakt = [('18:1:11', false), ('36:52:6', false), ('75:27:2', false), ('83:14:2', false), ('69:28:4', true), ('8:75:22', true)];
+
+/// The fifteen prostrations, as the 1439 print's pages mark them; the 1405 print's files carry no such mark, so there the
+/// sign stands level with the end of the ayah (Ahmad, 31 Dec 2026).
+const sajd = ['7:206', '13:15', '16:50', '17:109', '19:58', '22:18', '22:77', '25:60', '27:26', '32:15', '38:24', '41:38', '53:62', '84:21', '96:19'];
 
 class MarginTab {
   const MarginTab(this.y, this.big, {this.small, this.smallFirst = false, this.word = false});
@@ -60,6 +65,12 @@ List<MarginTab> marginItems(MushafPage page, Meta meta, PageLayout layout) {
     final y = middle(g);
     if (y != null) out.add(MarginTab(y, 'سجدة', word: true));
   }
+  if (oldMark && page.root.byClass('sajdah-mark').isEmpty) {
+    for (final k in sajd) {
+      final w = words.entries.where((e) => e.key.startsWith('$k:')).lastOrNull, y = w == null ? null : middle(w.value);
+      if (y != null) out.add(MarginTab(y, 'سجدة', word: true));
+    }
+  }
   for (final (k, may) in sakt) {
     final w = words[k], y = w == null ? null : middle(w);
     if (y != null) out.add(MarginTab(y, 'سكتة', small: may ? 'جائزة' : null, word: true));
@@ -67,20 +78,20 @@ List<MarginTab> marginItems(MushafPage page, Meta meta, PageLayout layout) {
   return out;
 }
 
-/// The squares at their places on a page [height] high, given where their lines are on it: in order down the page,
-/// kept 27 from its top and its foot, and never over one another.
-List<MarginTab> placeTabs(Iterable<MarginTab> onPage, double height, [double half = 27]) {
-  final sorted = [...onPage]..sort((a, b) => a.y.compareTo(b.y));
-  var last = -1e9;
-  return [
-    for (final t in sorted)
-      () {
-        var y = math.max(half, math.min(height - half, t.y));
-        if (y - half < last + 5) y = last + 5 + half;
-        last = y + half;
-        return t.at(y);
-      }(),
-  ];
+/// The marks at their places on a page [height] high, given where their lines are on it: in order down the page, each
+/// [half] its height from the page's top and its foot at least, and never over one another.
+List<MarginTab> placeTabs(Iterable<MarginTab> onPage, double height, [double half = 41]) {
+  final sorted = [...onPage]..sort((a, b) => a.y.compareTo(b.y)), ys = <double>[];
+  for (final t in sorted) {
+    final y = math.max(half, math.min(height - half, t.y));
+    ys.add(ys.isEmpty ? y : math.max(y, ys.last + half * 2 + 5));
+  }
+  var end = height - half;
+  for (var i = ys.length - 1; i >= 0; i--) {
+    ys[i] = math.min(ys[i], end);
+    end = ys[i] - half * 2 - 5;
+  }
+  return [for (final (i, t) in sorted.indexed) t.at(ys[i])];
 }
 
 /// The size of a square beside a page with [room] between its edge and the screen's, or null where there is no room
@@ -90,7 +101,7 @@ double? tabSize(double room, [double full = 54]) {
   return s < 40 ? null : math.min(full, s);
 }
 
-/// One square, [size] wide and high.
+/// One mark, [size] wide: the ayah's own ornament made taller, of the print that is shown.
 class MarginSquare extends StatelessWidget {
   const MarginSquare({super.key, required this.tab, required this.colors, this.size = 50});
   final MarginTab tab;
@@ -100,25 +111,44 @@ class MarginSquare extends StatelessWidget {
   /// Its size beside a page of the measure [k] (BoxedPage.boxK): 54, and less beside a small page.
   static double fullSize(double k) => (54 * math.max(.78, k)).roundToDouble();
 
+  /// How high it stands when [size] wide.
+  static double highOf(double size) => (size * 1.63).roundToDouble();
+
   @override
   Widget build(BuildContext context) {
-    final em = size < 50 ? 16 * .86 : 16.0;
+    final em = size < 50 ? 13.8 : 16.0;
     TextStyle style(double s, {bool bold = false}) =>
         TextStyle(fontFamily: 'Amiri', fontSize: s, height: 1.15, leadingDistribution: TextLeadingDistribution.even, fontWeight: bold ? FontWeight.w700 : FontWeight.w400, color: colors.ink);
-    final big = Text(tab.big, textAlign: TextAlign.center, textDirection: tab.word ? TextDirection.rtl : TextDirection.ltr, style: style(em * (tab.word ? .95 : 1.2), bold: true));
-    final small = tab.small == null ? null : Text(tab.small!, textAlign: TextAlign.center, style: style(em * (tab.word ? .9 : .78)));
+    final big = Text(tab.big, textAlign: TextAlign.center, textDirection: tab.word ? TextDirection.rtl : TextDirection.ltr, style: style(em * (tab.word ? .92 : 1.2), bold: true));
+    final small = tab.small == null ? null : Text(tab.small!, textAlign: TextAlign.center, style: style(em * .72));
     return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: Color.alphaBlend(colors.banner, colors.panel),
-          border: Border.all(color: colors.mark),
-          borderRadius: BorderRadius.circular(9),
-          boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, .16), offset: Offset(0, 2), blurRadius: 6.06)],
+      child: CustomPaint(
+        painter: _TallPainter(colors.mark, Color.alphaBlend(colors.banner, colors.panel), oldMark),
+        child: Container(
+          width: size,
+          height: highOf(size),
+          padding: EdgeInsets.only(top: em * (oldMark ? .19 : .31)),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [if (small != null && tab.smallFirst) small, big, if (small != null && !tab.smallFirst) small]),
         ),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, spacing: 1, children: [if (small != null && tab.smallFirst) small, big, if (small != null && !tab.smallFirst) small]),
       ),
     );
   }
+}
+
+class _TallPainter extends CustomPainter {
+  _TallPainter(this.line, this.fill, this.old);
+  final Color line, fill;
+  final bool old;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final under = tallOrnament(Offset.zero & size, silhouette: true);
+    if (!debugDisableShadows) canvas.drawPath(under.shift(const Offset(0, 2)), const BoxShadow(color: Color.fromRGBO(0, 0, 0, .14), blurRadius: 4.33).toPaint());
+    canvas
+      ..drawPath(under, Paint()..color = fill)
+      ..drawPath(tallOrnament(Offset.zero & size), Paint()..color = line);
+  }
+
+  @override
+  bool shouldRepaint(_TallPainter o) => o.line != line || o.fill != fill || o.old != old;
 }

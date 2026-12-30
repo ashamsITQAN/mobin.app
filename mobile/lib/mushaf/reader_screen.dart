@@ -4065,7 +4065,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       children: [
         for (final t in placeTabs(onPage, h))
           Positioned(
-            top: _shellTop + t.y - 25,
+            top: _shellTop + t.y - 41,
             left: right ? stage.maxWidth - (spine ? PageShell.leafOuter : 4) + x + 14 : (spine ? PageShell.leafOuter : 4) + x - 14 - 50,
             child: MarginSquare(tab: t, colors: c),
           ),

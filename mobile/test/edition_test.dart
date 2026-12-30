@@ -67,7 +67,7 @@ void main() {
   });
 
   // the page's number and the surahs' headers stand in this print's own ayah mark (Ahmad, 30 Dec 2026)
-  for (final (page, dark) in [(121, false), (604, false), (604, true)]) {
+  for (final (page, dark) in [(121, false), (604, false), (604, true), (598, false)]) {
     final name = 'ed-$page${dark ? '-night' : ''}';
     testWidgets(name, (tester) async {
       debugDisableShadows = false;
@@ -76,7 +76,9 @@ void main() {
       final printed = fixtureMeta(), old = Meta.parse(File('test/fixtures/1405/meta-1405.json').readAsStringSync());
       final content = fixtureContent()..edition = Edition('1405', old, printed);
       final source = PageSource(PageSource.site('pages-1405', null, (path) async => File('test/fixtures/1405/${path.split('/').last}').readAsStringSync(), apart: false));
-      await pumpApp(tester, page: page, more: {...quiet, 'iqra-mushaf': '1405', if (dark) 'iqra-theme': 'dark'}, meta: old, source: source, content: content);
+      // (598 on a wide screen: the prostration's mark beside it, which this print's files do not carry)
+      await pumpApp(tester, page: page, size: page == 598 ? const Size(1280, 900) : const Size(390, 844), more: {...quiet, 'iqra-mushaf': '1405', if (dark) 'iqra-theme': 'dark'}, meta: old, source: source, content: content);
+      if (page == 598) expect(find.text('سجدة'), findsOneWidget);
       await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/$name.png'));
       debugDisableShadows = true;
     });

@@ -558,10 +558,10 @@ class BoxedPage extends StatelessWidget {
                 // (placed as the browser places them: by a share of the height inside the line round the box, from its
                 // top, and 14 from that line's inner edge)
                 final height = heightFor(artHeight);
-                for (final t in placeTabs(onPage, height, MarginSquare.fullSize(k) / 2)) {
+                for (final t in placeTabs(onPage, height, MarginSquare.highOf(size) / 2)) {
                   squares.add(
                     Positioned(
-                      top: 1 + t.y * (height - 2) / height - size / 2,
+                      top: 1 + t.y * (height - 2) / height - MarginSquare.highOf(size) / 2,
                       left: right ? width - 1 + 14 : 1 - 14 - size,
                       child: MarginSquare(tab: t, colors: colors, size: size),
                     ),
