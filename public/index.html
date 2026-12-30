@@ -1419,7 +1419,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
         <button type="button" data-v="auto">تلقائي</button><button type="button" data-v="1">صفحة</button><button type="button" data-v="2">صفحتان</button>
       </div></div>
     <div class="opt" id="book-row"><h3><label for="set-book">شكل الكتاب</label><p>الصفحة تغمق نحو الكعب كالكتاب المفتوح، والصفحة الواحدة ورقة داخل حدّ تظهر عند طرفها حافة الأوراق، وتنطوي تحت إصبعك حين تقلّبها إلى صفحتين جديدتين. وعلى الحاسب والجهاز اللوحي تتصل الصفحتان بخط واحد، والتقليب باللمس أو بالأسهم كتقليب ورقة حقيقية.</p></h3><input id="set-book" type="checkbox" class="sw"></div>
-    <div class="opt" id="nextw-row"><h3><span class="wm-s nw" id="nextw-pic" aria-hidden="true"></span><label for="set-nextw">مفتاح الصفحة التالية</label><p>أول كلمة من الصفحة التالية، كما هي في المصحف، تظهر في الزاوية اليسرى أسفل الصفحة، لتصل آخر الصفحة بما بعدها قبل أن تقلّبها.</p></h3><input id="set-nextw" type="checkbox" class="sw"></div>
+    <div class="opt" id="nextw-row"><h3><span class="wm-s nw" id="nextw-pic" aria-hidden="true"></span><label for="set-nextw">مفتاح الصفحة التالية</label><p>أول كلمة من الصفحة التالية (أو كلمتان إن كانت الأولى قصيرة)، كما هي في المصحف، تظهر في الزاوية اليسرى أسفل الصفحة، لتصل آخر الصفحة بما بعدها قبل أن تقلّبها.</p></h3><input id="set-nextw" type="checkbox" class="sw"></div>
     <div class="opt" id="bturn-row"><h3>التقليب في شكل الكتاب<p>«طيّ الورقة»: تنطوي الورقة تحت إصبعك كورقة حقيقية. «انزلاق»: تتحرك الصفحات جنبًا إلى جنب بلا طيّ.</p></h3>
       <div class="seg" id="seg-bturn" role="group" aria-label="التقليب في شكل الكتاب"><button type="button" data-v="fold">طيّ الورقة</button><button type="button" data-v="slide">انزلاق</button></div>
     </div>
@@ -2063,18 +2063,24 @@ function ornPath(x, y, w, h, bg) {
 const ornSVG = (w, h) => `<svg class="orn" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path class="o-bg" d="${ornPath(0, 0, w, h, 1)}"/><path class="o-ln" d="${ornPath(0, 0, w, h)}"/></svg>`;
 
 /* «مفتاح الصفحة التالية» (Ahmad, 30 Dec 2026): the first word of the page after this one, in the mushaf's own drawing (without
-   the sign of a quarter that may stand before it), at the foot's left corner. Off until the reader turns it on. */
+   the sign of a quarter that may stand before it), at the foot's left corner. Off until the reader turns it on. A word of three
+   letters or fewer (قل، إلا، كان) says too little alone: the word after it in the ayah comes with it (Ahmad, the same day). */
+const shortWord = (g) => (g.dataset.rasmUthmani || "").replace(/[^\u0621-\u063A\u0641-\u064A\u0671]/g, "").length <= 3;
 let nextWord = store.get("nextw", "0") === "1";
 const nextGot = new Map();   // page -> { svg, w, h } in the page's own units
 async function firstWordOf(n) {
   if (nextGot.has(n)) return nextGot.get(n);
   const doc = new DOMParser().parseFromString(await getSVG(n), "image/svg+xml"), lines = [...doc.querySelectorAll("#content g.line")].filter((l) => l.querySelector("g.word")).sort((a, b) => a.dataset.line - b.dataset.line);
-  let g = lines.length && lines[0].querySelector("g.word"); if (!g) return null;
-  const up = []; for (let e = g.parentNode; e && e.nodeName === "g"; e = e.parentNode) if (e.getAttribute("transform")) up.push(e.getAttribute("transform"));
-  g = document.importNode(g, true); g.querySelectorAll(".division-mark,.sajdah-mark").forEach((x) => x.remove());
-  const paths = [...g.querySelectorAll("path")].map((p) => { const t = []; for (let e = p; e && e !== g.parentNode; e = e.parentNode) if (e.getAttribute && e.getAttribute("transform")) t.unshift(e.getAttribute("transform")); return `<path${t.length ? ` transform="${t.join(" ")}"` : ""} d="${p.getAttribute("d")}" fill-rule="evenodd"/>`; });
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), all = up.reverse().join(" ");
-  svg.innerHTML = `<g><g${all ? ` transform="${all}"` : ""}>${paths.join("")}</g></g>`; stageBox.append(svg);
+  const g = lines.length && lines[0].querySelector("g.word"); if (!g) return null;
+  const [su, ay, wd] = (g.dataset.wordKey || "").split(":"), then = shortWord(g) && lines[0].querySelector(`g.word[data-word-key="${su}:${ay}:${+wd + 1}"]`);
+  const drawn = [g, then].filter(Boolean).map((word) => {
+    const up = []; for (let e = word.parentNode; e && e.nodeName === "g"; e = e.parentNode) if (e.getAttribute("transform")) up.unshift(e.getAttribute("transform"));
+    const w = document.importNode(word, true); w.querySelectorAll(".division-mark,.sajdah-mark").forEach((x) => x.remove());
+    const paths = [...w.querySelectorAll("path")].map((p) => { const t = [...up]; let i = up.length; for (let e = p; e; e = e.parentNode) if (e.getAttribute && e.getAttribute("transform")) t.splice(i, 0, e.getAttribute("transform")); return `<path${t.length ? ` transform="${t.join(" ")}"` : ""} d="${p.getAttribute("d")}" fill-rule="evenodd"/>`; });
+    return paths.join("");
+  });
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.innerHTML = `<g>${drawn.join("")}</g>`; stageBox.append(svg);
   const b = svg.firstChild.getBBox(), inner = svg.innerHTML; svg.remove(); if (!b.width) return null;
   const v = { w: b.width + 1, h: b.height + 1, svg: `<svg viewBox="${(b.x - 0.5).toFixed(2)} ${(b.y - 0.5).toFixed(2)} ${(b.width + 1).toFixed(2)} ${(b.height + 1).toFixed(2)}" aria-hidden="true">${inner}</svg>` };
   nextGot.set(n, v); return v;
@@ -2087,7 +2093,7 @@ async function paintNext(n, root) {
   let v = null; try { v = await firstWordOf(n + 1); } catch (e) {}
   if (!v || !nextWord || !foot.isConnected || foot.querySelector(".nextw")) return;
   const el = document.createElement("span"); el.className = "nextw"; el.setAttribute("role", "img"); el.setAttribute("aria-label", "أول كلمة من الصفحة التالية");
-  el.innerHTML = wordPic(v, Math.min(render.fit ? 0.86 : 1, (foot.clientHeight - 5) / v.h)); foot.append(el);
+  el.innerHTML = wordPic(v, Math.min(render.fit ? 0.86 : 1, (foot.clientHeight - 5) / v.h, (foot.clientWidth / 2 - 50) / v.w)); foot.append(el);
 }
 
 /* ---------- layout: one page on a phone, two on a tablet or desktop ---------- */
