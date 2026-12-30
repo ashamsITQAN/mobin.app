@@ -6,14 +6,7 @@ part of 'space_window.dart';
 const _naskh = 'Amiri';
 
 /// «٣ آيات» and its kin, as the web app counts them.
-String ayatWord(int n) =>
-    '${ar(n)} ${n > 10
-        ? 'آية'
-        : n > 2
-        ? 'آيات'
-        : n == 2
-        ? 'آيتان'
-        : 'آية'}';
+String ayatWord(int n) => n == 2 ? '٢ آيتان' : ayatN(n);
 
 /// «٨:٠٠ م» (the browser's ar-EG hour and minutes).
 String fmtTime(int ms) {
@@ -356,7 +349,7 @@ mixin _ActivityTabs on State<SpaceWindow>, _GoalsTab {
     final words = StringBuffer('${ayatWord(n)} · ${spanOfTime((x['d'] as num? ?? 0).toInt())} · ${fmtDate(t)}، ${fmtTime(t)}');
     if ((x['w'] as num? ?? 0) > 0) words.write(' · ${ar(x['w'] as num)} تنبيه خروج عن الموضع');
     if ((x['h'] as num? ?? 0) > 0) words.write(' · لُقّنت ${ar(x['h'] as num)} مرة');
-    if ((x['j'] as num? ?? 0) > 0) words.write(' · فُحصت ${ar(x['j'] as num)} آية، ومواضع للمراجعة: ${ar(f)}');
+    if ((x['j'] as num? ?? 0) > 0) words.write(' · فُحصت ${ayatN((x['j'] as num).toInt())}، ومواضع للمراجعة: ${ar(f)}');
     final g0 = ((r.first as List)[0] as num).toInt();
     final open = _openFlags.contains(id);
     return _item(key: ValueKey('session-$id'), [
@@ -898,7 +891,7 @@ mixin _ActivityTabs on State<SpaceWindow>, _GoalsTab {
         if (heard == 0) continue;
         list.add(
           _item(key: ValueKey('map-surah-$sn'), [
-            _top(name, ExactText('سُمِّع ${ar(heard)} من ${ar(count)} آية', style: _ui.copyWith(fontSize: 12.5, color: c.muted), lineHeight: 19, hug: true)),
+            _top(name, ExactText('سُمِّع ${ar(heard)} من ${ayatN(count)}', style: _ui.copyWith(fontSize: 12.5, color: c.muted), lineHeight: 19, hug: true)),
             const SizedBox(height: 6),
             ClipRRect(
               borderRadius: BorderRadius.circular(3),

@@ -128,13 +128,22 @@ class NumberFrame extends StatelessWidget {
   );
 }
 
+final _notLetters = RegExp('[^\u0621-\u063A\u0641-\u064A\u0671]');
+
 /// The first word of [page] as the mushaf draws it, without the sign of a quarter that may stand before it: its box in the
-/// page's units and its outlines.
+/// page's units and its outlines. A word of three letters or fewer (قل، إلا، كان) says too little alone: the word after it in
+/// the ayah comes with it (Ahmad, 30 Dec 2026).
 (ui.Rect, List<ui.Path>)? firstWordOf(MushafPage page) {
-  MNode? word;
+  MNode? word, then;
   for (final l in page.lines.toList()..sort((a, b) => (int.tryParse(a['data-line'] ?? '') ?? 0).compareTo(int.tryParse(b['data-line'] ?? '') ?? 0))) {
     word = l.byClass('word').firstOrNull;
-    if (word != null) break;
+    if (word == null) continue;
+    final key = (word['data-word-key'] ?? '').split(':');
+    if (key.length == 3 && (word['data-rasm-uthmani'] ?? '').replaceAll(_notLetters, '').length <= 3) {
+      final next = '${key[0]}:${key[1]}:${(int.tryParse(key[2]) ?? 0) + 1}';
+      then = l.byClass('word').where((w) => w['data-word-key'] == next).firstOrNull;
+    }
+    break;
   }
   if (word == null) return null;
   ui.Rect? box;
@@ -149,6 +158,7 @@ class NumberFrame extends StatelessWidget {
   }
 
   walk(word);
+  if (then != null) walk(then);
   return box == null ? null : (box!.inflate(.5), paths);
 }
 

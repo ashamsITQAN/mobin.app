@@ -831,7 +831,7 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
           'مفتاح الصفحة التالية',
           on: _on('nextw', false),
           onTurn: (v) => _change(() => _set('nextw', v)),
-          info: const ['أول كلمة من الصفحة التالية، كما هي في المصحف، تظهر في الزاوية اليسرى أسفل الصفحة، لتصل آخر الصفحة بما بعدها قبل أن تقلّبها.'],
+          info: const ['أول كلمة من الصفحة التالية (أو كلمتان إن كانت الأولى قصيرة)، كما هي في المصحف، تظهر في الزاوية اليسرى أسفل الصفحة، لتصل آخر الصفحة بما بعدها قبل أن تقلّبها.'],
           picture: _nextPicture(),
         ),
       _pick(

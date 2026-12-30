@@ -136,6 +136,9 @@ class MobinColors {
 /// Western digits written as the Arabic-Indic ones the app shows everywhere.
 String ar(Object v) => v.toString().replaceAllMapped(RegExp(r'\d'), (m) => '٠١٢٣٤٥٦٧٨٩'[int.parse(m[0]!)]);
 
+/// A count of ayat as Arabic says it: ٧ آيات، ١٠٩ آيات, but ١١ آية (Ahmad, 30 Dec 2026).
+String ayatN(int n) => '${ar(n)} ${n % 100 >= 3 && n % 100 <= 10 ? 'آيات' : 'آية'}';
+
 /// Digits as a reader may type them (Arabic-Indic or Persian) made Western, and anything that is not a digit dropped.
 String westernDigits(String v) =>
     v.replaceAllMapped(RegExp('[٠-٩]'), (m) => '${m[0]!.codeUnitAt(0) - 0x660}').replaceAllMapped(RegExp('[۰-۹]'), (m) => '${m[0]!.codeUnitAt(0) - 0x6f0}').replaceAll(RegExp('[^0-9]'), '');

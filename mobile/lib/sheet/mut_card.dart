@@ -65,7 +65,7 @@ class MutList extends StatelessWidget {
           ),
           OnPoint(
             child: ExactText(
-              'وردت هذه العبارة أو ما يشبهها ${ar(g.times)} مرة في ${ar(g.ayat)} آية.',
+              'وردت هذه العبارة أو ما يشبهها ${ar(g.times)} مرة في ${ayatN(g.ayat)}.',
               style: TextStyle(fontFamily: _ui, fontSize: 13, color: c.muted, fontWeight: FontWeight.w400),
               lineHeight: 19,
             ),

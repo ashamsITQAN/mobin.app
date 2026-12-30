@@ -82,6 +82,16 @@ void main() {
     await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/next-word-003.png'));
   });
 
+  test('the next page\'s key is as wide as the web\'s: a short first word brings the one after it', () async {
+    // (the web app's own firstWordOf on these pages, to the nearest unit: «إن الذين» on 3, «مثلهم» on 4, «تلك الرسل» on 42)
+    const want = {2: (17, 20), 3: (49, 32), 4: (42, 24), 42: (71, 27), 176: (49, 27), 186: (33, 27), 293: (43, 32), 443: (36, 26), 567: (28, 24), 604: (43, 27)};
+    for (final MapEntry(key: n, value: (w, h)) in want.entries) {
+      final (box, _) = firstWordOf(await fixturePages().page(n))!;
+      expect(box.width, closeTo(w, 1.6), reason: 'page $n');
+      expect(box.height, closeTo(h, 1.6), reason: 'page $n');
+    }
+  });
+
   testWidgets('held sideways, and on a tablet, the bar is at the top all the same', (tester) async {
     for (final s in const [Size(772, 360), Size(820, 1180)]) {
       await pumpApp(tester, page: 176, size: s, more: foot);

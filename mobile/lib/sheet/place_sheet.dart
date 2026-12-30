@@ -528,7 +528,7 @@ class PlaceSheetState extends State<PlaceSheet> {
         parts.add(words);
       case CardMut(:final groups):
         for (final g in groups) {
-          parts.add('﴿${g.phrase}﴾\nوردت هذه العبارة أو ما يشبهها ${ar(g.times)} مرة في ${ar(g.ayat)} آية.');
+          parts.add('﴿${g.phrase}﴾\nوردت هذه العبارة أو ما يشبهها ${ar(g.times)} مرة في ${ayatN(g.ayat)}.');
           for (final r in g.rows) {
             parts.add('${r.where}\n${r.words.join(' ')}');
           }
@@ -746,7 +746,7 @@ class PlaceSheetState extends State<PlaceSheet> {
           _ => '',
         }}',
       ),
-      Level.surah => (meta.surahName(place.surah), '${ar(meta.surahs[place.surah]!.ayahs)} آية'),
+      Level.surah => (meta.surahName(place.surah), ayatN(meta.surahs[place.surah]!.ayahs)),
       Level.page => ('الصفحة ${ar(place.page)}', divisionName(meta, meta.page(place.page))),
     };
     void later() => widget.onToast(PlaceSheet.later);
@@ -1141,10 +1141,7 @@ class PlaceSheetState extends State<PlaceSheet> {
                                 )
                               : const SizedBox(),
                         ),
-                        if (listen) ...[
-                          const SizedBox(width: 8),
-                          listenButton,
-                        ],
+                        if (listen) ...[const SizedBox(width: 8), listenButton],
                       ],
                     ),
                   )

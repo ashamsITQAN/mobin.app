@@ -2,7 +2,7 @@
 // planName, segText, planCur, planView's status, goalState, goalTitle), over the same `activity` (rawAct.plans,
 // rawAct.goals, rawAct.gd) so a backup file or the Drive copy means the same in both. Every ayah is named by its place
 // in the whole mushaf counted from 0 (the web app's "g", as in data/search.json).
-import '../ui/colors.dart' show ar;
+import '../ui/colors.dart' show ar, ayatN;
 import 'dates.dart';
 import 'meta.dart';
 
@@ -239,7 +239,7 @@ int periodStart(String per, int now) {
 String goalTitle(Map<String, dynamic> gl) {
   if (gl['kind'] == 'task') return '${gl['title'] ?? ''}';
   final n = (gl['n'] as num?)?.toInt() ?? 0, title = '${gl['title'] ?? ''}';
-  return '${title.isNotEmpty ? title : (gl['kind'] == 'hifz' ? 'تسميع من الحفظ' : 'تلاوة بالنظر')}: ${ar(n)} ${n >= 3 && n <= 10 ? 'آيات' : 'آية'}';
+  return '${title.isNotEmpty ? title : (gl['kind'] == 'hifz' ? 'تسميع من الحفظ' : 'تلاوة بالنظر')}: ${ayatN(n)}';
 }
 
 String goalPeriod(Map<String, dynamic> gl) => gl['per'] == 'week'

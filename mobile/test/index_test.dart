@@ -46,7 +46,7 @@ void main() {
     expect(find.text('من ص ١'), findsOneWidget);
     expect(find.text('سورة الفاتحة'), findsWidgets);
     expect(find.text('مكية'), findsWidgets);
-    expect(find.text('٧ آية'), findsOneWidget);
+    expect(find.text('٧ آيات'), findsOneWidget);
     expect(find.text('أنت هنا'), findsOneWidget);
     expect(find.text('يبدأ في أثناء سورة البقرة من الآية ١٤٢'), findsOneWidget); // the second juz begins inside a surah
     expect(find.text('سورة الناس', skipOffstage: false), findsOneWidget);

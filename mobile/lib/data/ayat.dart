@@ -243,7 +243,7 @@ class Ayat {
   List<PlaceHit> places(Meta meta, String query) {
     final q = _asked(query);
     final out = <PlaceHit>[], m = _number.firstMatch(q);
-    void surah(SurahMeta x) => out.add(PlaceHit('سورة ${x.name}', '${x.place} · ${ar(x.ayahs)} آية · الصفحة ${ar(x.page)}', x.page));
+    void surah(SurahMeta x) => out.add(PlaceHit('سورة ${x.name}', '${x.place} · ${ayatN(x.ayahs)} · الصفحة ${ar(x.page)}', x.page));
     if (m != null) {
       // a bare number: the page first, then the surah, the hizb and the juz
       final n = int.parse(m[2]!), kind = (m[1] ?? '').replaceFirst(_al, ''); // (the fold drops the hamza of «جزء»)

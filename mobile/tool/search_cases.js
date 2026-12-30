@@ -5,7 +5,7 @@
 const fs = require('fs');
 const html = fs.readFileSync(process.argv[2], 'utf8'), more = process.argv.slice(3);
 const cut = (from, to) => { const a = html.indexOf(from), b = html.indexOf(to, a); if (a < 0 || b < 0) throw new Error('not found: ' + from); return html.slice(a, b); };
-const code = cut('const MARKS = /', 'const findBox') + cut('function searchPlaces', 'const recentQ');
+const code = cut('const ayatWord', '\n') + '\n' + cut('const MARKS = /', 'const findBox') + cut('function searchPlaces', 'const recentQ');
 const meta = JSON.parse(fs.readFileSync('test/fixtures/meta.json', 'utf8'));
 function run(rowsFile) {
   const rows = JSON.parse(fs.readFileSync(rowsFile, 'utf8'));

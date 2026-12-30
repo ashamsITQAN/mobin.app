@@ -6,6 +6,9 @@ const at = src.indexOf('const NEWS = ['), end = src.indexOf('\n];', at);
 // what is new on the site alone (58: the mushaf kept in the browser; this app carries it in itself; 65: the way from the site to the store)
 const siteOnly = new Set([58, 65]);
 const NEWS = Function('return ' + src.slice(at + 'const NEWS = '.length, end + 3))().filter((x) => !siteOnly.has(x.n));
+// what is new in the phone's app alone, told with the entry of the same day
+const phoneOnly = { 69: [['الساعة والأزرار في الجوال', 'الساعة والبطارية ظاهرتان نهارًا وليلًا وفي ملء الشاشة، وأزرار التنقل في أندرويد شفافة فوق الصفحة. ولك أن تخفي شريط الحالة في ملء الشاشة من الإعدادات ← المظهر والتلوين، فتظهر الساعة بين اسم السورة ورقم الجزء.']] };
+for (const x of NEWS) x.items.push(...(phoneOnly[x.n] || []));
 const q = (s) => "'" + s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\$/g, '\\$') + "'";
 let out = '// Made by tool/news.js from the web app\'s NEWS: do not edit by hand.\n// ignore_for_file: lines_longer_than_80_chars\n\n';
 out += "import 'news_entry.dart';\n\nconst news = <NewsEntry>[\n";

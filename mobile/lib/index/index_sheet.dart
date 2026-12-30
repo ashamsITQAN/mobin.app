@@ -445,7 +445,7 @@ class _IndexSheetState extends State<IndexSheet> {
                 onTap: () => widget.onJump(s.page),
                 under: Padding(
                   padding: const EdgeInsets.only(top: 2),
-                  child: Wrap(spacing: 4, runSpacing: 4, children: [_pill(s.place), _pill('${ar(s.ayahs)} آية'), if (marked) _pill('أنت هنا', now: true)]),
+                  child: Wrap(spacing: 4, runSpacing: 4, children: [_pill(s.place), _pill(ayatN(s.ayahs)), if (marked) _pill('أنت هنا', now: true)]),
                 ),
               ),
               'surah-${s.number}',

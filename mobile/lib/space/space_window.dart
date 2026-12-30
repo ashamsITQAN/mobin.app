@@ -305,7 +305,7 @@ class _SpaceWindowState extends State<SpaceWindow> with _GoalsTab, _ActivityTabs
         if (r is List && r.length == 2) n += (r[1] as num).toInt() - (r[0] as num).toInt() + 1;
       }
     }
-    return count > 0 ? '${ar(n)} آية · ${spanOfTime(d)} · ${ar(count)} جلسة' : 'لا جلسات';
+    return count > 0 ? '${ayatN(n)} · ${spanOfTime(d)} · ${ar(count)} جلسة' : 'لا جلسات';
   }
 
   // ---------- «نظرة عامة» ----------

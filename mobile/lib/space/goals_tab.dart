@@ -204,7 +204,7 @@ mixin _GoalsTab on State<SpaceWindow> {
         ),
       ),
       if (cur >= 0) ExactText(_m.segText(segs[cur]), style: _ui.copyWith(fontSize: 15), lineHeight: 22),
-      if (got > 0 && cur >= 0) ExactText('قرأت من هذا الورد ${ar(got)} من ${ar(segs[cur][1] - segs[cur][0] + 1)} آية.', style: small, lineHeight: 19),
+      if (got > 0 && cur >= 0) ExactText('قرأت من هذا الورد ${ar(got)} من ${ayatN(segs[cur][1] - segs[cur][0] + 1)}.', style: small, lineHeight: 19),
       if (how[kind] case final h?) ExactText(h, style: small, lineHeight: 19),
       // the recorded khatma: what was kept of the reader's voice over the current wird (and over each wird of the calendar)
       if (kind == 'voice' && cur >= 0) ?_recsOver('plan-$id', _goalRows, _goalSessions, segs[cur][0], segs[cur][1], 'تسجيلاتك في هذا الورد'),
