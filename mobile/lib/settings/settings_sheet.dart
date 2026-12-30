@@ -253,10 +253,16 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
     return ['word-meanings'];
   }
 
+  /// How many of «جديد التطبيق» are shown: back to the last seven whenever the tab is opened.
+  int _newsMost = newsFirst;
+
   @override
   void didUpdateWidget(SettingsSheet oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.tab != widget.tab) _showTab();
+    if (oldWidget.tab != widget.tab) {
+      _newsMost = newsFirst;
+      _showTab();
+    }
     if (oldWidget.rules != widget.rules) _showRules();
   }
 
@@ -1799,7 +1805,15 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
       SettingsTab.recite => _recite(),
       SettingsTab.mine => _mine(),
       SettingsTab.content when widget.projects != null => _content(),
-      SettingsTab.news => newsSection(c, version: widget.version, onAbout: widget.onAbout, update: widget.update, onUpdate: widget.onUpdate),
+      SettingsTab.news => newsSection(
+        c,
+        version: widget.version,
+        onAbout: widget.onAbout,
+        update: widget.update,
+        onUpdate: widget.onUpdate,
+        most: _newsMost,
+        onMore: () => setState(() => _newsMost += newsMore),
+      ),
       SettingsTab.contact when widget.web != null => [
         ContactForm(
           colors: c,

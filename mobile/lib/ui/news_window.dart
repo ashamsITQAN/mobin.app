@@ -15,25 +15,36 @@ import 'window.dart';
 /// One thing new: its title and its words, and the date it came (none in the settings, under the date's own head).
 typedef NewsItem = ({String title, String text, String date});
 
+/// How many things there are in all.
+final newsCount = news.fold(0, (s, x) => s + x.items.length);
+
+/// The list opens on the last seven things, and «المزيد» brings twenty more at a time (Ahmad, 30 Dec 2026).
+const newsFirst = 7, newsMore = 20;
+
 /// The number of the newest entry: what a reader has seen is kept as the number of the last one seen ('news').
 int get newsTop => news.first.n;
 
-/// What came after entry [seen] (all, with [all]), one item after another.
+/// The features that came after entry [seen], one after another (with [all]: everything, what was mended too).
 List<NewsItem> newsSince(int seen, {bool all = false, List<NewsEntry> from = news}) => [
   for (final x in from)
     if (all || x.n > seen)
-      for (final (t, d) in x.items) (title: t, text: d, date: x.date),
+      for (final (i, (t, d)) in x.items.indexed)
+        if (all || !x.quiet.contains(i)) (title: t, text: d, date: x.date),
 ];
 
-/// The items grouped by their date, in order (entries of one day stand together).
-List<(String, List<(String, String)>)> newsDays([List<NewsEntry> from = news]) {
+/// The newest [most] items grouped by their date, in order (entries of one day stand together).
+List<(String, List<(String, String)>)> newsDays({List<NewsEntry> from = news, int? most}) {
   final days = <(String, List<(String, String)>)>[];
+  var room = most ?? newsCount;
   for (final x in from) {
+    if (room <= 0) break;
+    final items = x.items.take(room).toList();
+    room -= items.length;
     final g = days.where((d) => d.$1 == x.date).firstOrNull;
     if (g == null) {
-      days.add((x.date, [...x.items]));
+      days.add((x.date, items));
     } else {
-      g.$2.addAll(x.items);
+      g.$2.addAll(items);
     }
   }
   return days;
@@ -175,7 +186,7 @@ String aboutLine(String? version) => version == null || version.isEmpty ? 'نس�
 String versionWords(String name, String build, String package) => '${ar(name)}${build.isEmpty ? '' : ' (${ar(build)})'}${package.endsWith('.preview') ? ' · نسخة تجريبية' : ''}';
 
 /// The settings' «جديد التطبيق»: about the app and its number, a word on what follows, then every day with what it added.
-List<Widget> newsSection(MobinColors c, {String? version, VoidCallback? onAbout, AppUpdate? update, VoidCallback? onUpdate}) {
+List<Widget> newsSection(MobinColors c, {String? version, VoidCallback? onAbout, AppUpdate? update, VoidCallback? onUpdate, int most = newsFirst, VoidCallback? onMore}) {
   final ui = TextStyle(fontFamily: windowFace, color: c.ink, fontWeight: FontWeight.w400);
   return [
     if (update != null)
@@ -225,7 +236,7 @@ List<Widget> newsSection(MobinColors c, {String? version, VoidCallback? onAbout,
       key: const ValueKey('news-all'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final (i, (day, items)) in newsDays().indexed)
+        for (final (i, (day, items)) in newsDays(most: most).indexed)
           Padding(
             key: ValueKey('nw-day-$i'),
             padding: const EdgeInsets.only(bottom: 16),
@@ -243,6 +254,7 @@ List<Widget> newsSection(MobinColors c, {String? version, VoidCallback? onAbout,
               ],
             ),
           ),
+        if (newsCount > most) PlainButton('المزيد (بقي ${ar(newsCount - most)})', key: const ValueKey('news-more'), colors: c, side: 14, onTap: onMore),
       ],
     ),
   ];

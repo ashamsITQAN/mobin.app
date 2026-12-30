@@ -13,6 +13,7 @@ import 'package:mobin/settings/settings_sheet.dart';
 import 'package:mobin/sheet/note_card.dart';
 import 'package:mobin/ui/exact_text.dart';
 import 'package:mobin/data/news.dart';
+import 'package:mobin/data/news_entry.dart';
 import 'package:mobin/ui/news_window.dart';
 import 'package:mobin/ui/welcome.dart';
 
@@ -131,9 +132,9 @@ void main() {
     });
 
     testWidgets('one thing to a page, «تم» on the last; then counted as seen', (tester) async {
-      final since = news[3].n; // (the numbers may skip: what is new on the site alone has none here)
+      final since = news[4].n; // (the numbers may skip: what is new on the site alone has none here)
       await pumpApp(tester, page: 3, more: {...quiet, 'iqra-news': '$since'});
-      final n = newsSince(since).length; // (the things of the three entries since then: an entry may hold more than one)
+      final n = newsSince(since).length; // (the features of the four entries since then: an entry may hold more than one)
       expect(n, inInclusiveRange(3, 9));
       String digit(int v) => String.fromCharCode(0x660 + v);
       final r = reader(tester);
@@ -175,6 +176,50 @@ void main() {
       await settle(tester);
       expect(reader(tester).widget.store.get('news', ''), '$newsTop');
       await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/set-news.png'));
+    });
+
+    testWidgets('the last seven things, and «المزيد» for what came before them', (tester) async {
+      await pumpApp(tester, page: 3, more: quiet);
+      reader(tester).setSettings(true);
+      await settle(tester);
+      void tab(SettingsTab t) => tester.widget<SettingsSheet>(find.byType(SettingsSheet)).onTab(t);
+      int shown() => find.descendant(of: find.byKey(const ValueKey('news-all')), matching: find.byType(NewsCard)).evaluate().length;
+      tab(SettingsTab.news);
+      await settle(tester);
+      expect(shown(), 7);
+      final more = find.byKey(const ValueKey('news-more'));
+      await tester.ensureVisible(more);
+      await settle(tester);
+      await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/set-news-more.png'));
+      await tester.tap(more);
+      await settle(tester);
+      expect(shown(), 27);
+      while (more.evaluate().isNotEmpty) {
+        await tester.ensureVisible(more);
+        await settle(tester);
+        await tester.tap(more);
+        await settle(tester);
+      }
+      expect(shown(), newsCount);
+      tab(SettingsTab.look);
+      await settle(tester);
+      tab(SettingsTab.news);
+      await settle(tester);
+      expect(shown(), 7);
+    });
+
+    test('the window at the opening tells of new features only', () {
+      expect([for (final x in newsSince(67)) x.title], ['الشريط أسفل الشاشة إن شئت', 'مفتاح الصفحة التالية']);
+      expect(
+        newsSince(
+          68,
+          from: const [
+            NewsEntry(69, '', [('إصلاح', 'وصف')], {0}),
+          ],
+        ),
+        isEmpty,
+      );
+      expect(newsSince(0, all: true), hasLength(newsCount));
     });
   });
 
