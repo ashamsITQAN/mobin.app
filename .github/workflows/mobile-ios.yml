@@ -26,9 +26,20 @@ on:
         description: "Only write the App Store page's draft (mobile/store/ios: texts, pictures, notes for the reviewer); builds nothing"
         type: boolean
         default: false
+      testers:
+        # (Ahmad, 30 Dec 2026: «ارفع النسخ واجعلها للاختبار مباشرة»)
+        description: "Give the build to TestFlight's outside testers once Apple has processed it (through Apple's beta review)"
+        type: boolean
+        default: false
+      testers_build:
+        description: "Only that, for a build already sent (its number), or «look» to read how the last builds stand; builds nothing"
+        default: ""
+      notes:
+        description: "What is new, in Arabic, for the testers"
+        default: ""
 concurrency:
   # (writing the page does not stop a build)
-  group: mobile-ios-${{ github.ref }}${{ inputs.page && '-page' || '' }}
+  group: mobile-ios-${{ github.ref }}${{ (inputs.page || inputs.testers_build) && '-page' || '' }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -36,7 +47,7 @@ jobs:
   # The same app for a real iPhone, NOT signed: an .ipa that a tool on the owner's computer (Sideloadly on Windows) signs
   # with his own Apple ID and installs over a cable. Apple's free signing lasts 7 days; nothing here is sent to Apple.
   ios-device-unsigned:
-    if: ${{ !inputs.store && !inputs.page }}
+    if: ${{ !inputs.store && !inputs.page && !inputs.testers_build }}
     runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 60
     steps:
@@ -67,7 +78,7 @@ jobs:
   # App Store Connect API key's .p8 file, role Admin, so that Xcode makes the certificate and the profile by itself) and
   # QURANLAB_MOBILE_KEY (Quran Lab's production key of mobin.app).
   ios-store:
-    if: ${{ inputs.store && !inputs.page }}
+    if: ${{ inputs.store && !inputs.page && !inputs.testers_build }}
     runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 90
     env:
@@ -153,6 +164,24 @@ jobs:
             sleep 60
           done
           echo "::notice::Sent version $BUILD_NAME ($BUILD_NUMBER). It shows in App Store Connect, TestFlight, once Apple has processed it."
+
+  # The build given to the outside testers in TestFlight. The App Store itself is not touched.
+  testers:
+    needs: ios-store
+    if: ${{ !cancelled() && (inputs.testers_build || (inputs.testers && needs.ios-store.result == 'success')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q 'pyjwt[crypto]' requests
+      - name: To the testers
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          BUILD: ${{ inputs.testers_build || github.run_number }}
+          NOTES: ${{ inputs.notes }}
+        run: python3 mobile/tool/testflight.py "$([ "$BUILD" = look ] && echo look || echo send)" "$BUILD" 'المجرّبون' "$NOTES"
 
   # The App Store page's draft, written with the same key. Nothing is sent for review from here.
   store-page:
