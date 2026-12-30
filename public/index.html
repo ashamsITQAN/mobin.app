@@ -217,7 +217,7 @@ body.full .fs{display:grid}
 .page.lt{box-shadow:-1px 0 0 var(--line),-3px 0 0 var(--paper),-4px 0 0 var(--line),-6px 0 0 var(--paper),-7px 0 0 var(--line),-13px 3px 14px rgba(0,0,0,.22)}
 /* a phone held sideways: the mushaf's page alone, without the box that makes it a book's leaf (Ahmad, 19 Dec 2026: the page's edges are for a tablet) */
 body.bare #stage{background:var(--paper)}body.bare .page,body.bare .page.rt,body.bare .page.lt{border-color:var(--paper);border-radius:0;box-shadow:none}body.bare .page::after{display:none}
-.head{height:57px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-family:var(--naskh);font-size:17px;color:color-mix(in srgb,var(--ink) 60%,var(--muted));flex:none}   /* the top margin is one and a half of the foot (38), so the bar over a full screen covers the margin, not the text; the surah and juz in it larger and darker (Ahmad, Dec 2026) */
+.head{height:var(--box-h,57px);display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-family:var(--naskh);font-size:17px;color:color-mix(in srgb,var(--ink) 60%,var(--muted));flex:none}   /* the top margin is one and a half of the foot (38), so the bar over a full screen covers the margin, not the text; the surah and juz in it larger and darker (Ahmad, Dec 2026) */
 .head button,.foot button{background:none;border:0;padding:4px 8px;border-radius:6px;color:inherit}
 .head button:hover,.foot button:hover{background:var(--tint)}
 .head button.wait{color:transparent}.head button.drawn{display:flex;align-items:center;padding:2px 8px}.head button.drawn svg{display:block;height:var(--name-h,28px);width:auto;fill:currentColor}   /* the surah's name as the mushaf draws it (headName), as large as the name drawn inside the page (nameHigh) */
@@ -227,12 +227,12 @@ body.fit .head button.drawn{padding:0 6px}
 .art svg{display:block;width:100%;height:100%;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .art svg g.prs .hit,.art svg g.ayah-fragment.prs g.word .hit{fill:var(--tint)}.art svg .banner.prs{fill:var(--tint)}
 .art .wait{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted)}
-.foot{height:38px;display:flex;align-items:center;justify-content:center;padding:0 14px;flex:none}
+.foot{height:var(--box-f,38px);display:flex;align-items:center;justify-content:center;padding:0 14px;flex:none}
 /* The number sits in the middle of the foot, and a small arrow beside its box points to the page's own side of the
    spread (right-hand page or left-hand page), with the box's shadow falling the same way. */
 /* the page's number in the ayah's own ornament (ornSVG): its upper part at both ends (Ahmad, 30 Dec 2026) */
 .foot{position:relative}
-.foot button{position:relative;display:grid;place-items:center;height:30px;padding:0 6px;font-family:var(--naskh);font-size:15.5px;line-height:1;color:var(--ink)}
+.foot button{position:relative;display:grid;place-items:center;height:min(30px,var(--box-f,38px));padding:0 6px;font-family:var(--naskh);font-size:var(--num,15.5px);line-height:1;color:var(--ink)}
 .foot button:hover{background:none}
 .orn{display:block;overflow:visible}.orn .o-bg{fill:transparent}.orn .o-ln{fill:var(--mark)}
 .foot button>*{grid-area:1/1}.foot button b{font-weight:400;position:relative}
@@ -1858,7 +1858,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 
 <script>
 (() => {
-const RATIO = 345 / 550, FURN = 57 + 38 + 4;
+const RATIO = 345 / 550, FURN = 57 + 38 + 4, FULL_W = 440;
 let dockOn = false, dockTimer;   // the three tools that float on a phone (setDock is further down, and the tour calls it early)
 // The three tools (my space, memorising, recitation) stand in the top bar everywhere. On a phone the search box leaves
 // the bar and becomes one floating button, "search and navigate", at the foot of the screen, near the thumb and the
@@ -2118,22 +2118,28 @@ function measure() {
   // the tablet held sideways (Ahmad, 24 Dec 2026, a Samsung tablet: «لا يملأ الشاشة ويترك فيها فراغات محيطة بالصفحة»،
   // «المفروض يستعرض الصفحتين في الوضع الأفقي فقط»: by its width alone it was given a computer's window, two small pages).
   if (tabletUp()) return fit();
-  const two = Math.min(h - FURN, ((w - 6) / 2 - 14) / RATIO);
+  const tall = roomFor(h), two = Math.min(h - FURN, ((w - 6) / 2 - 14) / RATIO);   // (tall: the drawing's height when the page fills the screen's)
   const fitTwo = ((w - 6) / 2 - 14) / RATIO;
   // "Two pages" holds only while both fit on screen in full; once a page would run off the screen, show one.
-  if (mode === "2" && w >= 700 && h - FURN >= 400) return { cols: 2, artH: Math.min(fitTwo, h - FURN) };
+  if (mode === "2" && w >= 700 && h - FURN >= 400) return { cols: 2, artH: Math.min(fitTwo, tall) };
   // a wide screen of modest height (a tablet in landscape, a short window) still takes two pages, each as tall as the screen
   // allows, rather than one page taller than the screen (Ahmad's Huawei tablet, Dec 2026)
-  if (mode === "auto" && w >= 700 && two >= 360) return { cols: 2, artH: two };
+  if (mode === "auto" && w >= 700 && two >= 360) return { cols: 2, artH: Math.min(fitTwo, tall) };
   // a tablet held sideways shows the two pages of the open mushaf, «تلقائي» or «صفحتان», each as tall as the screen allows (Ahmad, 19 Dec 2026)
-  if (mode !== "1" && w >= 700 && tabletSide()) return { cols: 2, artH: Math.min(fitTwo, h - FURN) };
+  if (mode !== "1" && w >= 700 && tabletSide()) return { cols: 2, artH: Math.min(fitTwo, tall) };
   // a phone held sideways with «صفحتان» chosen shows the two pages as a tablet does, the book with them (Ahmad, 19 Dec 2026: to try the tablet's look on a phone)
   if (phoneTwo() && w >= 500) return { cols: 2, artH: fitTwo };   // (each as wide as half the screen: the stage scrolls, as it does for one page on a phone held sideways)
   let one = (Math.min(w, 620) - 14) / RATIO;
   if (w < 700 && h > w * 1.25) return fit();
-  if (h - FURN >= 460 || (w >= 700 && h - FURN >= 300)) one = Math.min(one, h - FURN);   // on a wide screen a page is never cut by the screen's foot
+  if (h - FURN >= 460 || (w >= 700 && h - FURN >= 300)) one = Math.min(one, tall);   // on a wide screen a page is never cut by the screen's foot
   return { cols: 1, artH: one };
 }
+// A boxed page's head and foot keep their share of the page: 57 and 38 beside a drawing 440 wide or more, as on a computer,
+// and less by the same measure on a smaller one (Ahmad, 30 Dec 2026, his Huawei tablet, 1000 by 600, whose pages are 300
+// wide: «الجزء المخصص للصورة من فوق كبير جدا»، «والجزء المخصص للرقم أكبر من العادة»). What they give up goes to the page.
+const boxK = (artH) => view === "print" ? Math.min(1, artH * RATIO / FULL_W) : 1;
+const boxHead = (artH) => Math.round(57 * boxK(artH)), boxFoot = (artH) => Math.round(38 * boxK(artH));
+function roomFor(h) { let a = Math.max(h - FURN, (h - 4) / (1 + (57 + 38) * RATIO / FULL_W)); if (a * RATIO > FULL_W) a = h - FURN; return a - Math.max(0, a + boxHead(a) + boxFoot(a) + 4 - h); }   // (the last: what rounding adds)
 // The height of a page's head and foot. On an upright phone the foot is as tall as the floating page-turning bar,
 // which lies over it: printed page number underneath, bar on top, and nothing moves when the bar comes and goes.
 // The drawn name at the head of a page is as large as the surah's name drawn inside the page (Ahmad, 24 Dec 2026: «حجم خط اسم
@@ -2146,14 +2152,14 @@ const fitHead = (artW) => Math.max(34, nameHigh(artW, true));
 // height, as on a phone (18 beside a name of 36), and never smaller than they were (Ahmad, 24 Dec 2026, a tablet held
 // upright: «اسم الجزء ورقمه صغير غير متناسب مع حجم خط الصفحة ولا اسم السورة»).
 function setNameHigh(pg, h) {
-  const least = render.fit ? 18 : 17, writ = Math.max(least, Math.round(h / 2));
-  pg.style.setProperty("--name-h", h + "px"); pg.style.setProperty("--writ", writ + "px"); pg.style.setProperty("--wk", writ / least);
+  const least = render.fit ? 18 : Math.max(13, Math.round(17 * (view === "print" ? Math.min(1, ((parseFloat(pg.style.width) || 1e3) - 14) / 370) : 1))), base = render.fit ? 18 : 17, writ = Math.max(least, Math.round(h / 2));
+  pg.style.setProperty("--name-h", h + "px"); pg.style.setProperty("--writ", writ + "px"); pg.style.setProperty("--wk", writ / base);
 }
 // Once a page is laid out its own measure is known (a page trimmed or enlarged, or held to the screen's height, is not
 // drawn at the measure guessed from its width): the name takes it, within the head.
 function nameFit(art, svg) {
   const pg = art.closest(".page"), vb = svg.viewBox.baseVal, w = art.clientWidth, h = art.clientHeight; if (!pg || !vb.width || !vb.height || !w || !h) return;
-  const head = pg.querySelector(".head").clientHeight || (render.fit ? 34 : 57);
+  const head = pg.querySelector(".head").clientHeight || (render.fit ? 34 : boxHead(render.artH));
   setNameHigh(pg, Math.round(Math.min(render.fit ? head : head - 2, Math.max(18, 31.54 * Math.min(w / vb.width, h / vb.height)))));
 }
 function firstOfSpread(n) { return cols === 2 && n % 2 === 0 ? n - 1 : n; }
@@ -2208,17 +2214,19 @@ function pageShell(n, artH, artW) {
   const el = document.createElement("article");
   el.className = "page";
   el.style.width = Math.round(artW ? artW + 6 : artH * RATIO + 14) + "px";
-  if (n > meta.last) { el.classList.add("blank"); el.style.height = Math.round(artH + FURN) + "px"; return el; }
+  if (n > meta.last) { el.classList.add("blank"); el.style.height = Math.round(artH) + boxHead(artH) + boxFoot(artH) + 2 + "px"; return el; }
   const pm = pageMeta(n), s = pm.surahs[0];
   el.dataset.page = n; el.classList.add(n % 2 ? "rt" : "lt");   // odd pages sit on the right of the open mushaf
-  setNameHigh(el, Math.min(render.fit ? 1e3 : 55, nameHigh(artW || artH * RATIO, render.fit)));   // (a boxed page's head is 57 high)
+  setNameHigh(el, Math.min(render.fit ? 1e3 : boxHead(artH) - 2, nameHigh(artW || artH * RATIO, render.fit)));
   if (render.fit) el.style.setProperty("--head-h", fitHead(artW) + "px");
+  else if (boxK(artH) < 1) { el.style.setProperty("--box-h", boxHead(artH) + "px"); el.style.setProperty("--box-f", boxFoot(artH) + "px"); el.style.setProperty("--num", Math.max(12, 15.5 * boxK(artH)).toFixed(1) + "px"); }
+  const ornK = render.fit ? 0 : Math.max(0.74, boxK(artH));   // (the number stays easy to read on a small page)
   // The page's bookmark sits by the spine: beside the juz on a right-hand page, beside the surah's name on a left-hand one (Ahmad)
   const mark = `<button type="button" class="pmark" data-pmark="${n}" aria-pressed="false" aria-label="علامة على الصفحة" title="ضع علامة على هذه الصفحة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v17l-5-3.8-5 3.8z"/></svg></button>`;
   const sur = `<button type="button" data-surah="${s}" title="مشروعات السورة">${surahName(s)}</button>`, juz = `الجزء ${ar(pm.juz)}`;
   el.innerHTML = (n % 2 ? `<div class="head">${sur}<span class="hj"><span class="juz">${juz}</span>${mark}</span></div>` : `<div class="head"><span class="hj">${mark}${sur}</span><span class="juz">${juz}</span></div>`) + `
     <div class="art" style="height:${Math.round(artH)}px"><div class="wait">جارٍ تحميل الصفحة…</div></div>
-    <div class="foot"><button type="button" data-pnum="${n}" title="مشروعات الصفحة" aria-label="الصفحة ${n}">${render.fit ? ornSVG(55.5, 25) : ornSVG(62, 28)}<b>${ar(n)}</b></button></div>`;
+    <div class="foot"><button type="button" data-pnum="${n}" title="مشروعات الصفحة" aria-label="الصفحة ${n}">${render.fit ? ornSVG(55.5, 25) : ornSVG(+(62 * ornK).toFixed(1), +(28 * ornK).toFixed(1))}<b>${ar(n)}</b></button></div>`;
   headName(el.querySelector(".head button[data-surah]"), s);
   return el;
 }
@@ -2799,7 +2807,7 @@ function marginTabs(n, svg) {
   const room = pageEl.classList.contains("rt") ? sr.right - pr.right : pr.left - sr.left;
   // No room beside the page (a phone): the square waits just outside the page's outer edge and is seen in the empty strip
   // that opens while a finger moves the page to turn it, and stays there while the finger rests (Ahmad, 12 Dec 2026).
-  const gap = Math.floor(room - 24) < 40, size = gap ? 50 : Math.min(54, Math.floor(room - 24));   // 14px from the page, 10px from the edge
+  const gap = Math.floor(room - 24) < 40, full = Math.round(54 * Math.max(0.78, render.fit ? 1 : boxK(render.artH))), size = gap ? 50 : Math.min(full, Math.floor(room - 24)), half = gap ? 27 : full / 2;   // 14px from the page, 10px from the edge
   if (!pr.height) return;
   (meta.rub || []).filter((r) => r.page === n).forEach((r) => {
     const w = svg.querySelector(`g.word[data-word-key="${r.ayah}:1"]`); if (!w) return;
@@ -2812,7 +2820,7 @@ function marginTabs(n, svg) {
     const t = document.createElement("span"), b = document.createElement("b"), sm = document.createElement("small");
     t.className = "mtab" + (it.cls || ""); b.textContent = it.big; sm.textContent = it.small || "";
     if (it.first === "small") t.append(sm, b); else if (it.small) t.append(b, sm); else t.append(b);
-    let y = Math.max(27, Math.min(pr.height - 27, it.y)); if (y - 27 < last + 5) y = last + 5 + 27; last = y + 27;   // two on one page never overlap
+    let y = Math.max(half, Math.min(pr.height - half, it.y)); if (y - half < last + 5) y = last + 5 + half; last = y + half;   // two on one page never overlap
     t.style.top = (y / pr.height) * 100 + "%"; t.style.width = t.style.height = size + "px"; if (size < 50) t.style.fontSize = "0.86em";
     if (gap) t.classList.add("gap", pageEl.classList.contains("rt") ? "gap-r" : "gap-l");   // a right-hand page has it on its right, a left-hand page on its left (Ahmad)
     pageEl.append(t);
@@ -8010,6 +8018,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    An item ending in 0 (a mended fault, a change of design) is told in the settings' list alone: the window at the opening is
    for new features only (Ahmad, 30 Dec 2026). */
 const NEWS = [
+  { n: 72, d: "٣٠ ديسمبر ٢٠٢٦", items: [
+    ["الصفحتان على التابلت الصغير", "صار أعلى الصفحة وأسفلها ومربع الحزب بجانبها على قدر الصفحة، فكبر خط المصحف وأخذ مكان الفراغ.", 0],
+  ] },
   { n: 71, d: "٣٠ ديسمبر ٢٠٢٦", items: [
     ["صفحة «المحتوى» الجديدة", "في الإعدادات ← «المحتوى» صارت الأقسام فوق بعضها كما في نافذة الآية: لكل قسم مفتاحه، ولكل كتاب مفتاحه وزر تنزيله. ومصحف ١٤٠٥ يُنزَّل من هنا أيضًا، وإن لم يكن هو المعروض.", 0],
   ] },
