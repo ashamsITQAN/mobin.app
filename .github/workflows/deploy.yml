@@ -28,18 +28,10 @@ jobs:
       - name: Tajweed colouring (quran.ws quran-tajweed)
         continue-on-error: true
         run: ./scripts/tajweed.sh "${{ runner.temp }}/qsvg" public
-      # The 1405 print as an optional view (scripts/mushaf1405.py): its page fonts and words are kept between builds, so a
-      # build downloads them once; the pages are drawn from them and from the current pages' titles and basmala.
-      - uses: actions/cache@v4
-        with:
-          path: mushaf-1405-cache
-          key: mushaf-1405-v1
+      # The 1405 print as an optional view: quran.ws's own pages of it, divided into letters (scripts/mushaf1405.py)
       - name: Mushaf 1405
         continue-on-error: true
-        run: |
-          pip install --quiet fonttools brotli
-          python3 scripts/mushaf1405.py fetch mushaf-1405-cache
-          python3 scripts/mushaf1405.py build mushaf-1405-cache public
+        run: python3 scripts/mushaf1405.py public
       - name: Install Fanar assets with itqan-cli
         env:
           ITQAN_API_KEY: ${{ secrets.FANAR_API_KEY }}
