@@ -35,15 +35,14 @@ class ReciterLines extends StatelessWidget {
           onPoint: true,
         ),
         if (reciter.source.isNotEmpty) ...[SizedBox(height: gap), ExactText(reciter.source, style: small, lineHeight: 16.875, hug: true, onPoint: true)],
-        SizedBox(height: gap),
-        ExactText(timed, style: small.copyWith(color: c.mut), lineHeight: 16.875, hug: true, onPoint: true),
+        if (timed.isNotEmpty) ...[SizedBox(height: gap), ExactText(timed, style: small.copyWith(color: c.mut), lineHeight: 16.875, hug: true, onPoint: true)],
       ],
     );
   }
 }
 
 /// What a screen reader says of a reciter.
-String reciterSaid(Reciter r, String timed) => '${r.short}${r.source.isEmpty ? '' : '، مصدر التلاوة: ${r.source}'}، $timed';
+String reciterSaid(Reciter r, String timed) => '${r.short}${r.source.isEmpty ? '' : '، مصدر التلاوة: ${r.source}'}${timed.isEmpty ? '' : '، $timed'}';
 
 /// The button that shows the reciter chosen and opens the list (the web app's .rp-btn).
 class ReciterButton extends StatelessWidget {
@@ -90,8 +89,8 @@ class ReciterButton extends StatelessWidget {
                 // «▾» 10 from the button's end, in the middle of its height
                 PositionedDirectional(
                   end: -20,
-                  top: 0,
-                  bottom: 0,
+                  top: -2, // (the sign's line is a point higher than a name alone)
+                  bottom: -2,
                   child: Center(child: DownMark(size: 15, line: 22, color: c.muted)),
                 ),
               ],
@@ -208,8 +207,8 @@ class _ReciterListState extends State<ReciterList> {
                 if (on)
                   PositionedDirectional(
                     end: -24,
-                    top: 0,
-                    bottom: 0,
+                    top: -2, // (the sign's line is a point higher than a name alone)
+                    bottom: -2,
                     child: Center(
                       child: ExactText(
                         '✓',

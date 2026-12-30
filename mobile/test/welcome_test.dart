@@ -209,7 +209,7 @@ void main() {
     });
 
     test('the window at the opening tells of new features only', () {
-      expect([for (final x in newsSince(67)) x.title], ['الشريط أسفل الشاشة إن شئت', 'مفتاح الصفحة التالية']);
+      expect([for (final x in newsSince(67)) x.title], ['القارئ المفضل', 'الشريط أسفل الشاشة إن شئت', 'مفتاح الصفحة التالية']);
       expect(
         newsSince(
           68,
@@ -324,7 +324,7 @@ void main() {
   });
 
   test('the news is the site\'s, word for word', () {
-    expect(newsTop, 69);
+    expect(newsTop, 70);
     expect(newsDays().first.$1, '٣٠ ديسمبر ٢٠٢٦');
     expect(welcomePages, hasLength(7));
   });

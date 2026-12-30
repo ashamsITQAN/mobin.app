@@ -3465,6 +3465,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                       setState(_reground);
                                       _mark(_page);
                                       tasmee.choices();
+                                      recital.favour();
                                     },
                                     onShare: openSharing,
                                     onToast: toast,
@@ -3777,7 +3778,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     print: _sharePrint,
                                     reciters: (_) => recitations.reciters(),
                                     video: widget.sounds == null ? null : _shareVideo,
-                                    rvKept: widget.store.get('rvreciter', ''),
+                                    rvKept: widget.store.get('rvreciter', widget.store.get('favrec', '')),
                                     onRv: (v) => widget.store.set('rvreciter', v),
                                     timed: () async {
                                       final fine = await recitations.fineSurahs().catchError((Object _) => const <String, List<int>>{});

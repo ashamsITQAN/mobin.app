@@ -461,7 +461,6 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
   }
 
   /// A setting turned on or off: a press anywhere on its row turns it, and the row says which it is in a word.
-  @override
   Widget _tile(String id, String name, {required bool on, required ValueChanged<bool> onTurn, required List<String> info, bool first = false, Widget? picture}) => Semantics(
     container: true,
     toggled: on,
@@ -1110,8 +1109,39 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
     ];
   }
 
+  /// «القارئ المفضل»: the reciter every opening of the app begins with, chosen from the list of reciters.
+  Widget _favourite() {
+    if (!_recRead) scheduleMicrotask(_recLoad);
+    const none = Reciter(id: '', name: 'آخر قارئ استمعت إليه', timed: false);
+    final fav = store.get('favrec', ''), list = _recList;
+    String timed(Reciter r) => r.id.isEmpty ? '' : _recTimed(r);
+    final now = fav.isEmpty ? none : list?.where((r) => r.id == fav).firstOrNull ?? (list == null ? null : none);
+    return _frame(
+      id: 'favrec',
+      first: false,
+      parts: [
+        _name('favrec', 'القارئ المفضل'),
+        ReciterButton(
+          key: const ValueKey('set-favrec'),
+          reciter: now,
+          timed: now == null ? '' : timed(now),
+          colors: c,
+          onTap: () {
+            if (list != null) widget.onReciters?.call([none, ...list], now!.id, timed, (id) => _change(() => store.set('favrec', id)));
+          },
+        ),
+        if (list == null && _recNoList) _note('تعذّر جلب قائمة القرّاء. تحقق من الاتصال ثم أعد فتح الإعدادات.', key: const ValueKey('favrec-note')),
+        if (_info.contains('favrec'))
+          _explain(const [
+            'يبدأ به التطبيق كلما فتحته: في الاستماع والحفظ وتلقين «فاتح» بالصوت. وإن اخترت قارئًا آخر أثناء الاستماع بقي معك حتى تغلق التطبيق، ثم يعود المفضل. وإن لم تختر مفضلًا بدأ بآخر قارئ استمعت إليه.',
+          ]),
+      ],
+    );
+  }
+
   List<Widget> _recite() => [
     _note('زر «تسميع» في الشريط العلوي يشغّل اللاقط ويتابع قراءتك في المصحف.', below: 6),
+    if (widget.recitations != null) _favourite(),
     _tile(
       'tshide',
       'إخفاء الكلمات حتى تُقرأ',

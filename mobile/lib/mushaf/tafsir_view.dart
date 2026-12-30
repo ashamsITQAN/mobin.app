@@ -156,7 +156,7 @@ class _TafsirBodyState extends State<TafsirBody> {
     }
     final words = {for (final w in page.root.byClass('word')) w['data-word-key']};
     final chosen = [for (final id in tvSetOf(widget.store)) ?tvProj(widget.projects, id, book: widget.store.gharibBook)];
-    final ayat = widget.store.get('ayat', '1') == '1', rabt = widget.store.get('rabt', '1') == '1';
+    final ayat = widget.store.get('ayat', '1') == '1';
     final list = <Widget>[];
     for (final key in keys) {
       final s = int.parse(key.split(':')[0]), a = int.parse(key.split(':')[1]);
@@ -201,7 +201,7 @@ class _TafsirBodyState extends State<TafsirBody> {
                               )
                             : snap.data is CardWords
                             ? _TvWords(rows: (snap.data as CardWords).rows, qiraat: p.qiraat, colors: c)
-                            : ContentCard(project: p, body: snap.data!, colors: c, ayat: ayat, rabt: rabt, bare: true),
+                            : ContentCard(project: p, body: snap.data!, colors: c, ayat: ayat, bare: true),
                       );
                     },
                   ),

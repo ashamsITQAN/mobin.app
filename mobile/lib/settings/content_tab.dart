@@ -20,7 +20,6 @@ mixin _ContentTab on State<SettingsSheet> {
   Store get store;
   TextStyle get _ui;
   GlobalKey get _booksKey;
-  Widget _tile(String id, String name, {required bool on, required ValueChanged<bool> onTurn, required List<String> info});
   Widget _note(String text, {double above = 0, double below = 0, Key? key});
   void _change(VoidCallback write);
 
@@ -81,10 +80,12 @@ mixin _ContentTab on State<SettingsSheet> {
   /// What is on the phone, and the reciters to choose from.
   Future<void> _recLoad() async {
     final k = widget.kept, r = widget.recitations;
-    if (k == null || r == null) return;
+    if (r == null) return;
     _recRead = true;
-    final have = await k.all();
-    if (mounted) setState(() => _recHave = have);
+    if (k != null) {
+      final have = await k.all();
+      if (mounted) setState(() => _recHave = have);
+    }
     try {
       final list = await r.reciters(), fine = await r.fineSurahs();
       if (mounted) {
@@ -237,17 +238,6 @@ mixin _ContentTab on State<SettingsSheet> {
           _kind == 'mokhtasar' ? 'مشروعات المختصر في تفسير القرآن الكريم: اللغة وما يظهر منها.' : 'اختر ما يظهر في النافذة عند لمس ${_kindTouch[_kind]}.',
           above: 4,
           key: const ValueKey('set-hint'),
-        ),
-      if (_kind == 'mokhtasar')
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: _tile(
-            'set-rabt-row',
-            'إظهار الربط بين الآيات',
-            on: store.get('rabt', '1') == '1',
-            onTurn: (v) => _change(() => store.set('rabt', v ? '1' : '0')),
-            info: const ['يُظهر مع المختصر بيان الربط بين الآية وما قبلها.'],
-          ),
         ),
       if (off) const SizedBox(key: ValueKey('set-projects')) else _projects(),
       if (off) _offline(),

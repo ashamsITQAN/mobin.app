@@ -442,7 +442,8 @@ void main() {
       await pumpApp(tester, page: 3, more: const {'iqra-ayat': '0', 'iqra-rabt': '0', 'iqra-wmark': ''});
       reader(tester).open(ayah, Level.ayah);
       await tester.pumpAndSettle();
-      expect(rabt, findsNothing);
+      await press(tester, 'sub-al-mokhtasar');
+      expect(rabt, findsOneWidget); // (always there since 30 Dec 2026, whatever an older copy kept: Ahmad)
       expect(reader(tester).marks.isEmpty, isTrue);
       await press(tester, 'sub-tafsir-ibn-katheer');
       expect(text(tester).doc.text.whereType<Quote>(), isEmpty);

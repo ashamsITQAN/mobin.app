@@ -565,7 +565,21 @@ class Recital extends ChangeNotifier {
   List<Reciter>? _list;
 
   /// The settings kept for the next listening and the next memorising.
-  late Hz hz = Hz.read(store);
+  late Hz hz = _favoured(Hz.read(store));
+
+  // «القارئ المفضل» of the settings ('' for the last one heard): each opening of the app begins with him; another one
+  // chosen on the way stays till the app is closed (Ahmad, 30 Dec 2026).
+  late String _favourite = store.get('favrec', '');
+  Hz _favoured(Hz h) => _favourite.isEmpty ? h : h.copyWith(reciter: _favourite);
+
+  /// The settings changed: a favourite just chosen is the reciter from now on.
+  void favour() {
+    final f = store.get('favrec', '');
+    if (f == _favourite) return;
+    _favourite = f;
+    if (f.isNotEmpty) keep(_favoured(hz));
+  }
+
   void keep(Hz c) {
     hz = c;
     c.save(store);

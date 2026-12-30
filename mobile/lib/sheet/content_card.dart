@@ -94,7 +94,6 @@ class ContentCard extends StatelessWidget {
     required this.body,
     required this.colors,
     required this.ayat,
-    required this.rabt,
     this.picked,
     this.reveal = 0,
     this.onPick,
@@ -108,8 +107,8 @@ class ContentCard extends StatelessWidget {
   final CardBody body;
   final MobinColors colors;
 
-  /// The reader's choices: the Quran's words set apart in the text, and «الربط» shown.
-  final bool ayat, rabt;
+  /// The reader's choice: the Quran's words set apart in the text.
+  final bool ayat;
 
   /// For the rows of words: the word chosen, a count that changes when its row is to be shown, and a touch on a row.
   final String? picked;
@@ -196,7 +195,6 @@ class ContentCard extends StatelessWidget {
         }
         if (k == 'الهامش' || (p.marksWords && k == 'الكلمات')) continue;
         if (k == 'الربط') {
-          if (!rabt) continue;
           rows.add(
             Padding(
               padding: EdgeInsets.only(top: bare ? 8 : 16),

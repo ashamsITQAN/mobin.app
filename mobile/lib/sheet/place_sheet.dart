@@ -521,7 +521,7 @@ class PlaceSheetState extends State<PlaceSheet> {
     }
     final b = s.body;
     if (b == null) return null;
-    final parts = <String>[], rabt = widget.store.get('rabt', '1') == '1', books = s.books.length > 1 ? s.books : const <(Project, CardBody)>[];
+    final parts = <String>[], books = s.books.length > 1 ? s.books : const <(Project, CardBody)>[];
     if (_namesBooks(s)) parts.add(p.bookName);
     switch (b) {
       case CardWord(:final words):
@@ -545,7 +545,7 @@ class PlaceSheetState extends State<PlaceSheet> {
           parts.add([for (final r in rows) '${r.word}: ${(r.text ?? '').replaceAll(RegExp(r'\s*\n\s*'), ' ')}'].join('\n'));
         }
       case CardEntry(:final entry):
-        final e = plainEntry(entry, rabt: rabt), fields = <String>[];
+        final e = plainEntry(entry), fields = <String>[];
         // (every book of the ghareeb shown, each under its name)
         if (e.body.isNotEmpty) parts.add(e.body);
         if (e.rabt.isNotEmpty) parts.add(e.rabt);
@@ -559,7 +559,7 @@ class PlaceSheetState extends State<PlaceSheet> {
     }
     for (final (q, b) in books.skip(1)) {
       final text = switch (b) {
-        CardEntry(:final entry) => plainEntry(entry, rabt: rabt).body,
+        CardEntry(:final entry) => plainEntry(entry).body,
         CardWord(:final words) => words,
         _ => '',
       };
@@ -595,7 +595,7 @@ class PlaceSheetState extends State<PlaceSheet> {
   Future<ShareDoc> _docMulti(Project p, Place at, int n) async {
     final meta = widget.meta, all = await widget.ayat.load(), a = at.ayah!.split(':'), su = int.parse(a[0]), first = int.parse(a[1]);
     final shown = _shown?.books ?? const <(Project, CardBody)>[], books = p.marksWords && shown.length > 1 ? shown : const <(Project, CardBody)>[];
-    final last = math.min(first + n - 1, meta.surahs[su]!.ayahs), rabt = widget.store.get('rabt', '1') == '1', sections = <ShareSection>[];
+    final last = math.min(first + n - 1, meta.surahs[su]!.ayahs), sections = <ShareSection>[];
     for (var i = first; i <= last; i++) {
       final key = '$su:$i', page = all.row(key)?.page;
       if (page == null) break;
@@ -616,7 +616,7 @@ class PlaceSheetState extends State<PlaceSheet> {
         }
         if (got.isNotEmpty) e = {'النص': got.join('\n')};
       }
-      final pe = e == null ? null : plainEntry(e is Map<String, dynamic> ? e : {'النص': '$e'}, rabt: rabt);
+      final pe = e == null ? null : plainEntry(e is Map<String, dynamic> ? e : {'النص': '$e'});
       sections.add(ShareSection(key: key, page: page, body: pe?.body ?? 'لا يوجد محتوى لهذه الآية.', rabt: pe?.rabt ?? ''));
     }
     final to = sections.isEmpty ? first : int.parse(sections.last.key.split(':')[1]);
@@ -1038,7 +1038,6 @@ class PlaceSheetState extends State<PlaceSheet> {
           body: body,
           colors: c,
           ayat: widget.store.get('ayat', '1') == '1',
-          rabt: widget.store.get('rabt', '1') == '1',
           picked: _picked,
           reveal: _reveal,
           onPick: (k) => setState(() => _picked = k),

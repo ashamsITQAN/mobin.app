@@ -104,7 +104,7 @@ final pageMark = RegExp(r'^ج\s*\d+\s*ص\s*\d+$');
 
 /// The text of a service's entry with its footnotes numbered and listed beneath, and its link to what follows (the
 /// web app's plainEntry): footnote numbers wrapped in \u0003…\u0004, a book's page marks in \u0001…\u0002.
-({String body, String rabt}) plainEntry(Map<String, dynamic> entry, {bool rabt = true}) {
+({String body, String rabt}) plainEntry(Map<String, dynamic> entry) {
   final notes = <String>[];
   var n = 0;
   final body = '${entry['النص'] ?? ''}'.replaceAllMapped(RegExp('¬([^¥]*)¥?'), (m) {
@@ -116,12 +116,11 @@ final pageMark = RegExp(r'^ج\s*\d+\s*ص\s*\d+$');
     return '\u0003${ar(n)}\u0004';
   }).trim();
   final extra = entry['الهامش'] == null ? const <String>[] : '${entry['الهامش']}'.split(RegExp(r'\n+')).where((x) => x.isNotEmpty).toList();
-  return (body: [body, ...notes, ...extra].join('\n'), rabt: rabt && entry['الربط'] != null ? '${entry['الربط']}'.trim() : '');
+  return (body: [body, ...notes, ...extra].join('\n'), rabt: entry['الربط'] != null ? '${entry['الربط']}'.trim() : '');
 }
 
 /// The marks of footnotes and pages as plain writing: [ج ١ ص ٢] and (١).
-String plainMarks(String t) =>
-    t.replaceAllMapped(RegExp('\u0001([^\u0002]*)\u0002'), (m) => '[${m[1]}]').replaceAllMapped(RegExp('\u0003\\(?([^\u0004)]*)\\)?\u0004'), (m) => '(${m[1]})');
+String plainMarks(String t) => t.replaceAllMapped(RegExp('\u0001([^\u0002]*)\u0002'), (m) => '[${m[1]}]').replaceAllMapped(RegExp('\u0003\\(?([^\u0004)]*)\\)?\u0004'), (m) => '(${m[1]})');
 
 /// The writing of [d] (the web app's docText): the ayah, the place, the service, the text, and the signature.
 /// [ayahPlain] gives an ayah's words on its page ("" when they cannot be read).
@@ -148,12 +147,7 @@ Future<String> docText(ShareDoc d, Future<String> Function(int page, String key)
     final out = ['[${d.title}]', if (d.source.isNotEmpty) d.source, ''];
     for (final s in secs) {
       final t = await ayah(s.page, s.key);
-      out.addAll([
-        '${t.isNotEmpty ? '﴿$t﴾ ' : ''}(${s.key.split(':')[1]})',
-        if (s.body.isNotEmpty) plainMarks(s.body),
-        if (s.rabt.isNotEmpty) '◂ ${plainMarks(s.rabt)}',
-        if (!d.bare) '',
-      ]);
+      out.addAll(['${t.isNotEmpty ? '﴿$t﴾ ' : ''}(${s.key.split(':')[1]})', if (s.body.isNotEmpty) plainMarks(s.body), if (s.rabt.isNotEmpty) '◂ ${plainMarks(s.rabt)}', if (!d.bare) '']);
     }
     if (d.bare) out.add('');
     return '${out.join('\n')}— ${[d.foot, app].where((x) => x.isNotEmpty).join(' · ')}';
