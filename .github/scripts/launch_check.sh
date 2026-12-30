@@ -51,15 +51,16 @@ P
 )"
 # The clock over the app, with the phone's look and the app's look alike and opposed: in each of the four, the ground of the
 # clock's strip and the darkest and lightest dot in it (the clock and the signs must stand out from the ground).
+n=0
 clock() {
-  sleep 4; adb exec-out screencap > screen.raw
+  sleep 4; adb exec-out screencap > screen.raw; n=$((n + 1)); adb exec-out screencap -p > "screen-$n.png"
   python3 - "$1" <<'P'
 import struct, sys
 d = open('screen.raw', 'rb').read()
 w, h = struct.unpack('<II', d[:8])
 head = len(d) - w * h * 4
 lum = lambda x, y: sum(d[head + (y * w + x) * 4:][:3]) // 3
-strip = [lum(x, y) for y in range(8, 56) for x in range(w)]
+strip = [lum(x, y) for y in range(8, 110) for x in range(w)]
 print(sys.argv[1], '| ground', lum(3, 4), '| darkest', min(strip), '| lightest', max(strip), '| page', lum(3, h // 2))
 P
 }

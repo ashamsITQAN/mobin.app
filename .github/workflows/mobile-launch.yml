@@ -49,6 +49,14 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
+          profile: pixel_6
           target: google_apis
           disable-animations: true
           script: bash .github/scripts/launch_check.sh mobile/build/app/outputs/flutter-apk/app-release.apk mobin.app.preview
+      # what the screen showed at each step of the check, to be looked at
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: screen-*.png
+          if-no-files-found: ignore
