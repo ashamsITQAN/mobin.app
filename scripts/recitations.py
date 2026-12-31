@@ -7,7 +7,7 @@ memorising in the app the next morning, surah by surah, without each device aski
 Output: [{id, reciter, riwayah, title, publisher, surahs: [n, ...], timed: [n, ...]}], timed recitations first.
 If Fanar cannot be read the file is left as it was and the app asks Fanar itself, as it did before.
 """
-import json, os, sys, time, urllib.request
+import json, os, re, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 API = "https://api.cms.itqan.dev"
@@ -47,11 +47,17 @@ recs = [x for x in get("/recitations/?page_size=200")["results"]
         if x.get("riwayah") and "حفص" in x["riwayah"]["name"] and (x.get("surahs_count") or 0) > 0]
 
 
+def title(x):
+    """The recitation's title without its reciter's name: a list shows the title after the name, to tell two recitations of
+    one reciter apart (Ahmad, 31 Dec 2026: al-Husary's name stood twice in both of his)."""
+    return re.sub(r"\s+لل(?:قارئ|شيخ)(?:\s+الشيخ)?\s+" + re.escape(x["reciter"]["name"]), "", x.get("name") or "").strip()
+
+
 def one(x):
     tracks = get(f"/recitations/{x['id']}/?page_size=114")["results"]
     have = sorted({t["surah_number"] for t in tracks if t.get("audio_url")})
     timed = sorted({t["surah_number"] for t in tracks if t.get("audio_url") and t.get("ayahs_timings")})
-    row = {"id": str(x["id"]), "reciter": x["reciter"]["name"], "riwayah": x["riwayah"]["name"], "title": x.get("name") or "",
+    row = {"id": str(x["id"]), "reciter": x["reciter"]["name"], "riwayah": x["riwayah"]["name"], "title": title(x),
            "publisher": (x.get("publisher") or {}).get("name") or "", "surahs": have, "timed": timed}
     return row
 
