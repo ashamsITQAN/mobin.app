@@ -76,6 +76,13 @@ void main() {
     }
   });
 
+  // (1.0.14's first trial, 1 Jan 2027: the page's border asked `debugDisposed` as it was drawn. Tests answer it; a phone's build throws.)
+  test('nothing asks what only a test build can answer', () {
+    for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
+      expect(f.readAsStringSync(), isNot(matches(RegExp(r'\.debug(Disposed|NeedsPaint|NeedsLayout|Layer)\b'))), reason: f.path);
+    }
+  });
+
   testWidgets('a theme is chosen in the settings; its border is hidden on a phone until it is asked for', (t) async {
     await open(t, '');
     reader(t).setSettings(true);

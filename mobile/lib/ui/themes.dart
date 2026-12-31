@@ -346,7 +346,7 @@ class _ImagePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final im = image;
-    if (im == null || im.debugDisposed) return;
+    if (im == null) return;
     canvas.drawImageRect(im, Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()), Offset.zero & size, Paint()..filterQuality = FilterQuality.medium);
   }
 
