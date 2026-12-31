@@ -83,10 +83,6 @@ class PageShell extends StatelessWidget {
   /// The page stands in its theme's border; and the room it has is opening or closing at this moment.
   final bool framed, moving;
 
-  /// What the border took from each side when a page of this width last stood still: kept while its room changes, so that the
-  /// writing does not tremble.
-  static final _rested = <String, Offset>{};
-
   /// The hour in the head, while the phone's own clock is put away.
   final HeadClock? clock;
 
@@ -237,8 +233,8 @@ class PageShell extends StatelessWidget {
             final headWidth = box.maxWidth - left - rightSide - 6, artWidth = box.maxWidth - artLeft - artRight;
             final headH = source.drawsNames ? fitHead(headWidth) : headHeight;
             // (the theme's border goes round the page's writing, from the head to the foot and from side to side)
-            final around = Size((box.maxWidth - left - rightSide).roundToDouble(), (box.maxHeight - top - headH - bottom - footHeight).roundToDouble());
-            final border = framed ? _borderRoom(wearing, around, moving: moving) : null;
+            final around = Size((box.maxWidth - left - rightSide).roundToDouble(), box.maxHeight - top - headH - bottom - footHeight); // (not rounded at each step: its foot would tremble)
+            final stand = framed ? wearing?.border?.stand(around.width, around.height) : null, border = stand?.room(around.width);
             // (the drawing's own room: inside the gold line above and the 7 points clear below)
             final artRoom = border == null
                 ? Size(artWidth, box.maxHeight - top - headH - bottom - footHeight - 8)
@@ -294,7 +290,7 @@ class PageShell extends StatelessWidget {
                     left: left,
                     width: around.width,
                     height: around.height,
-                    child: PageBorder(art: wearing!, dark: colors.dark, moving: moving),
+                    child: PageBorder(art: wearing!, stand: stand!, dark: colors.dark, moving: moving),
                   ),
                 Positioned(
                   key: const ValueKey('page-art'),
@@ -386,16 +382,10 @@ class PageShell extends StatelessWidget {
   }
 }
 
-/// What the border of [art] takes from each side of a page's place [box] (the web app's ornRoom); nothing where it has none.
-Offset? _borderRoom(OrnArt? art, Size box, {bool moving = false}) {
-  if (art?.border == null) return null;
-  final key = '${art!.theme.key} ${box.width}', was = PageShell._rested[key];
-  if (moving && was != null) return was;
-  final inside = art.border!.plan(box.width, box.height)?.inside;
-  if (inside == null) return null;
-  final r = Offset(inside.left.ceilToDouble() + 1, inside.top.ceilToDouble() + 1);
-  if (!moving) PageShell._rested[key] = r;
-  return r;
+/// What a border planned for a page's place [box] takes from each of its sides (the web app's ornRoom); nothing where there is none.
+Offset? _borderRoom(OrnArt? art, Size box) {
+  final inside = art?.border?.plan(box.width, box.height)?.inside;
+  return inside == null ? null : Offset(inside.left.ceilToDouble() + 1, inside.top.ceilToDouble() + 1);
 }
 
 /// The page on a screen wider than a phone held upright (the web app's .page): a box with a line round it and round
@@ -424,6 +414,7 @@ class BoxedPage extends StatelessWidget {
     this.body,
     this.bare = false,
     this.framed = false,
+    this.moving = false,
     this.across,
   });
   final int number;
@@ -432,6 +423,9 @@ class BoxedPage extends StatelessWidget {
   /// The page stands in its theme's border, wider for it: its own width, and the paper left outside the border on each side
   /// ([sizeFor]).
   final bool framed;
+
+  /// The room it has is opening or closing at this moment.
+  final bool moving;
   final (double, double)? across;
 
   /// «مفتاح الصفحة التالية»: the first word of the page after this one, at the foot's left corner.
@@ -475,8 +469,14 @@ class BoxedPage extends StatelessWidget {
   /// allows (its lines' width is .607 of their height as printed), with paper outside the border (Ahmad, 31 Dec 2026: «لو عرضت
   /// الصفحة شوية لتستوعب الإطار وتترك فراغا أبيض خارج إطار الزخرفة»; the web app's ornPage). [stage] is the screen's width, for
   /// [n] pages.
+  ///
+  /// A page made higher or lower on the same screen keeps its shape, so that its border only grows with it.
   static (double, double) sizeFor(double artHeight, double stage, int n) {
-    final base = artHeight * ratio + 14, h = artHeight.roundToDouble();
+    final base = artHeight * ratio + 14, h = artHeight.roundToDouble(), was = _sized;
+    if (was != null && identical(was.art, wearing) && was.stage == stage && was.n == n) {
+      final k = artHeight / was.high, wide = was.wide * k;
+      if (k == 1 || ((k - 1).abs() < .2 && wide <= math.max(base, math.min(base * 1.22, (stage - 176) / n)) + 1)) return (wide.roundToDouble(), (was.out * k).roundToDouble());
+    }
     if (_borderRoom(wearing, Size(base.roundToDouble() - 2, h)) == null) return (base.roundToDouble(), 0);
     // (176: the marks beside the pages keep their place)
     final most = math.max(base, math.min(base * 1.22, (stage - 176) / n)), out = (artHeight * (most > base * 1.04 ? .026 : .01)).roundToDouble();
@@ -486,8 +486,12 @@ class BoxedPage extends StatelessWidget {
       if (q == null) break;
       b = .607 * (h - 2 * q.dy) + 2 * q.dx;
     }
-    return (math.min(most, math.max(base, b + 2 * out + 2)).roundToDouble(), out);
+    final wide = math.min(most, math.max(base, b + 2 * out + 2)).roundToDouble();
+    _sized = (art: wearing!, stage: stage, n: n, high: artHeight, wide: wide, out: out);
+    return (wide, out);
   }
+
+  static ({OrnArt art, double stage, int n, double high, double wide, double out})? _sized;
 
   /// Its height: the head, the drawing, the foot and the line round it.
   static double heightFor(double artHeight) => boxHead(artHeight) + artHeight.roundToDouble() + boxFoot(artHeight) + 2;
@@ -610,7 +614,7 @@ class BoxedPage extends StatelessWidget {
               final page = snap.data;
               var art = artHeight.roundToDouble();
               // (the border: the page is trimmed of its margins and its lines fill the height, as on a phone)
-              final around = Size(wide - 2 - 2 * outside, art), border = framed && !grows ? _borderRoom(wearing, around) : null;
+              final around = Size(wide - 2 - 2 * outside, art), stand = framed && !grows ? wearing?.border?.stand(around.width, around.height, scaled: true) : null, border = stand?.room(around.width);
               final layout = page == null
                   ? null
                   : border != null
@@ -652,7 +656,7 @@ class BoxedPage extends StatelessWidget {
                       left: 1 + outside,
                       width: around.width,
                       height: around.height,
-                      child: PageBorder(art: wearing!, dark: colors.dark),
+                      child: PageBorder(art: wearing!, stand: stand!, dark: colors.dark, moving: moving),
                     ),
                   Padding(
                     padding: const EdgeInsets.all(1),

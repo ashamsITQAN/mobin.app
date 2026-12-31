@@ -258,17 +258,15 @@ MobinColors dressed(MobinColors c) {
 class BorderPictures {
   static final _made = <String, ui.Image>{};
   static final _making = <String, Future<ui.Image?>>{};
-  static String _key(OrnArt a, ui.Size s, double dots, bool dark) => '${a.theme.key} ${s.width} ${s.height} $dots $dark';
+  static String key(OrnArt a, BorderStand b, double dots, bool dark) => '${a.theme.key} ${identityHashCode(b)} $dots $dark';
 
-  static ui.Image? peek(OrnArt a, ui.Size s, double dots, bool dark) => _made[_key(a, s, dots, dark)];
+  static ui.Image? peek(String key) => _made[key];
 
-  static Future<ui.Image?> draw(OrnArt a, ui.Size s, double dots, bool dark) {
-    final key = _key(a, s, dots, dark);
+  static Future<ui.Image?> draw(OrnArt a, BorderStand b, double dots, bool dark) {
+    final key = BorderPictures.key(a, b, dots, dark), s = b.size, plan = b.plan;
     if (_made[key] case final have?) return Future.value(have);
     return _making[key] ??= () async {
       try {
-        final plan = a.border?.plan(s.width, s.height);
-        if (plan == null) return null;
         final tones = <String, ui.Color>{}, w = (s.width * dots).round(), h = (s.height * dots).round(), done = <(ui.Rect, ui.Image)>[];
         Future<ui.Image> draw(int w, int h, void Function(ui.Canvas c) ink) async {
           final rec = ui.PictureRecorder();
@@ -305,11 +303,12 @@ class BorderPictures {
   }
 }
 
-/// A page's border in its place. While the page's room opens or closes ([moving]) the border it had is kept, drawn to the
-/// place's measure, and the right one is made when it has come to rest.
+/// A page's border in its place ([stand]): one picture of it, its sides drawn out to the place's height, so that nothing of it
+/// changes as the page's room opens or closes ([moving]).
 class PageBorder extends StatefulWidget {
-  const PageBorder({super.key, required this.art, required this.dark, this.moving = false});
+  const PageBorder({super.key, required this.art, required this.stand, required this.dark, this.moving = false});
   final OrnArt art;
+  final BorderStand stand;
   final bool dark, moving;
 
   /// The page is looked at from near: the border is drawn finer (twice the screen's dots).
@@ -321,12 +320,15 @@ class PageBorder extends StatefulWidget {
 
 class _PageBorderState extends State<PageBorder> {
   ui.Image? _image;
+  BorderStand? _of; // the border the image is of
   String? _wanted;
+  int _failed = 0;
 
-  void _hold(ui.Image? made) {
+  void _hold(ui.Image? made, BorderStand? of) {
     final now = made?.clone();
     _image?.dispose();
     _image = now;
+    _of = of;
   }
 
   @override
@@ -335,17 +337,25 @@ class _PageBorderState extends State<PageBorder> {
     super.dispose();
   }
 
-  void _want(ui.Size size, double dots) {
-    final a = widget.art, dark = widget.dark, key = '${a.theme.key} $size $dots $dark';
-    if (_wanted == key || (widget.moving && _image != null)) return;
-    if (BorderPictures.peek(a, size, dots, dark) case final have?) {
+  void _want(double dots) {
+    final a = widget.art, dark = widget.dark, stand = widget.stand, key = BorderPictures.key(a, stand, dots, dark);
+    if (_wanted == key || (widget.moving && identical(_of, stand))) return;
+    if (BorderPictures.peek(key) case final have?) {
       _wanted = key;
-      return _hold(have);
+      return _hold(have, stand);
     }
-    if (_wanted != null && !_wanted!.startsWith('${a.theme.key} ')) _hold(null); // (another theme's border is not left up)
+    if (!identical(_of, stand)) _hold(null, null); // (another border is not left up: the writing would not stand inside it)
     _wanted = key;
-    BorderPictures.draw(a, size, dots, dark).then((im) {
-      if (mounted && _wanted == key && im != null) setState(() => _hold(im));
+    void failed() {
+      if (mounted && _wanted == key && _failed++ < 2) setState(() => _wanted = null);
+    }
+
+    BorderPictures.draw(a, stand, dots, dark).then((im) {
+      if (im == null) return failed();
+      if (mounted && _wanted == key) setState(() => _hold(im, stand));
+    }, onError: (Object e) {
+      debugPrint('page border: $e');
+      failed();
     });
   }
 
@@ -354,29 +364,35 @@ class _PageBorderState extends State<PageBorder> {
     valueListenable: PageBorder.near,
     builder: (context, near, _) => LayoutBuilder(
       builder: (context, box) {
-        final size = box.biggest, dots = MediaQuery.devicePixelRatioOf(context);
-        if (size.isFinite && !size.isEmpty) _want(size, near ? math.min(dots * 2.2, 4096 / size.longestSide) : dots);
+        final size = box.biggest, stand = widget.stand, k = size.width / stand.size.width, dots = MediaQuery.devicePixelRatioOf(context) * k;
+        if (size.isFinite && !size.isEmpty) _want(near ? math.min(dots * 2.2, 4096 / stand.size.longestSide) : dots);
         return RepaintBoundary(
-          child: CustomPaint(size: size, painter: _ImagePainter(_image)),
+          child: CustomPaint(size: size, painter: _BorderPainter(_image, stand)),
         );
       },
     ),
   );
 }
 
-class _ImagePainter extends CustomPainter {
-  _ImagePainter(this.image);
+class _BorderPainter extends CustomPainter {
+  _BorderPainter(this.image, this.stand);
   final ui.Image? image;
+  final BorderStand stand;
 
   @override
   void paint(Canvas canvas, Size size) {
     final im = image;
     if (im == null) return;
-    canvas.drawImageRect(im, Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()), Offset.zero & size, Paint()..filterQuality = FilterQuality.medium);
+    final w = im.width.toDouble(), h = im.height.toDouble(), k = size.width / w, cut = (stand.cut * w / stand.size.width).ceilToDouble(), middle = (w / 2).floorToDouble();
+    canvas
+      ..save()
+      ..scale(k)
+      ..drawImageNine(im, Rect.fromLTRB(middle, cut, middle + 1, h - cut), Rect.fromLTWH(0, 0, w, size.height / k), Paint()..filterQuality = FilterQuality.medium)
+      ..restore();
   }
 
   @override
-  bool shouldRepaint(_ImagePainter old) => !identical(old.image, image);
+  bool shouldRepaint(_BorderPainter old) => !identical(old.image, image) || !identical(old.stand, stand);
 }
 
 /// A drawing of a theme filling its place.

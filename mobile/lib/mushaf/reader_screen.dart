@@ -4312,6 +4312,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     Widget boxedPage(int n) => BoxedPage(
       key: ValueKey(n),
       framed: framed,
+      moving: _refit.isAnimating || _footFit.isAnimating,
       across: framed ? across : null,
       tabs: tabs,
       number: n,
