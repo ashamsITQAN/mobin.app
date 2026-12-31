@@ -2198,7 +2198,10 @@ function ornDress(svg) {
     o.parentNode.insertBefore(ornUse("orn-head", b.x, n.y + n.height / 2 - h / 2, b.width, h), o.parentNode.querySelector(".banner")); o.classList.add("om");
   });
 }
-// What is shared keeps the page's own ornament, in one ink.
+// What is shared keeps the page's own ayah mark, in one ink, and has no border: fine colours are crushed where it is posted
+// (Ahmad, 31 Dec 2026: «الألوان تسحق مع النشر في برامج التواصل»، «يكفي الترويسة»). Only the surah's header is the theme's, in
+// its day colours, in its own proportions.
+const ornShareHead = () => (ornD ? { w: ornD.head.w, svg: ornD.head.svg.replace(/(\bid="|url\(#|href="#)([^")]+)/g, "$1$2-s") } : null);   // (its own names: by night the page's copy has other colours)
 const ornBare = (c) => { c.querySelectorAll(".ou").forEach((n) => n.remove()); c.querySelectorAll(".om").forEach((n) => n.classList.remove("om")); };
 const ornHead = () => (ornD ? `<svg class="oth" viewBox="0 0 ${ornD.head.w} 100" aria-hidden="true"><use href="#orn-head" width="${ornD.head.w}" height="100"/></svg>` : ornSVG(260, 42));
 function ornHour() { if (!ornD) return; ornSymbols(); document.querySelectorAll(".art.framed[data-frame]").forEach((a) => { const [, , w, h] = a.dataset.frame.split(","); ornFrame(a, +w, +h); }); }   // day to night and back
@@ -3495,6 +3498,15 @@ async function step(dir) {
 
 /* The ayah exactly as printed: its ink is copied from the page, line by line. Each line keeps the size
    it has in the mushaf and is centred in the block. */
+// The printed line an ayah's mark stands on. The 1405 print puts some at the head of the line after the ayah's last word (5:33,
+// 7:153); counted with the ayah's last line, the mark made its strip, and with it every strip of a share, two lines tall
+// (Ahmad, 31 Dec 2026: «الأسطر متباعدة جدا بالطول»).
+function markLine(mk, lines) {
+  const m = mk.getBoundingClientRect(), y = (m.top + m.bottom) / 2; let best = null, far = Infinity;
+  lines.forEach((l) => { const h = l.querySelector("g.word > .hit"), bs = (h ? [h] : [...l.querySelectorAll("g.word")]).map((n) => n.getBoundingClientRect()); if (!bs.length) return;   // (the unseen printed copy has no touch areas: its words' ink)
+    const d = Math.abs((Math.min(...bs.map((b) => b.top)) + Math.max(...bs.map((b) => b.bottom))) / 2 - y); if (d < far) { far = d; best = l; } });
+  return best;
+}
 function ayahBlock(key, activeWord, root) {
   if (!root && (view !== "print" || render.fit) && inkBox.querySelector(`g.ayah-fragment[data-ayah-key="${key}"]`)) {   // the printed copy, wearing the colours of the page on screen
     root = inkBox;
@@ -3526,6 +3538,8 @@ function ayahBlock(key, activeWord, root) {
   // One strip per printed line. Some pages carry one fragment per word, so fragments are gathered by line first.
   const rows = [];
   frags.forEach((f) => { const ln = f.closest("g.line") || f.parentNode, last = rows[rows.length - 1]; if (last && last.ln === ln) last.fs.push(f); else rows.push({ ln, fs: [f] }); });
+  const endMark = frags[0].ownerSVGElement.querySelector(`g.ayah-mark[data-ayah-key="${key}"]`), endLine = endMark && markLine(endMark, [...endMark.ownerSVGElement.querySelectorAll("g.line")]);
+  if (endLine && endLine !== rows[rows.length - 1].ln && rows.every((x) => x.ln.matches("g.line"))) rows.push({ ln: endLine, fs: [endMark] });   // the mark alone on the line after: a piece of its own
   // A short ayah printed across two lines (two or three words) is shown on one line when it fits (Ahmad): its pieces then
   // stand side by side, each cut to the full height of its printed line, so that they keep one baseline.
   const geo = rows.map((row, i) => {
@@ -3534,7 +3548,7 @@ function ayahBlock(key, activeWord, root) {
     let L = Infinity, T = Infinity, R = -Infinity, B = -Infinity;
     const grow = (n) => { const m = n.getBoundingClientRect(); L = Math.min(L, m.left); T = Math.min(T, m.top); R = Math.max(R, m.right); B = Math.max(B, m.bottom); };
     row.fs.forEach(grow);
-    const mk = i === rows.length - 1 ? svg.querySelector(`g.ayah-mark[data-ayah-key="${key}"]`) : null;
+    const mk = i === rows.length - 1 && row.fs[0] !== endMark ? svg.querySelector(`g.ayah-mark[data-ayah-key="${key}"]`) : null;
     if (mk) grow(mk);
     // for one line: the ink alone across (not the touch areas, which reach halfway to the next word), and the line's
     // channel up and down (the touch areas share it on every line, so the pieces keep one baseline)
@@ -6211,7 +6225,10 @@ async function paintDoc(d, pageH) {
         const x0 = Math.max(0, (m.left - sr.left) * f), y0 = Math.max(0, (m.top - sr.top) * f), x1 = Math.min(x.w, (m.right - sr.left) * f), y1 = Math.min(x.h, (m.bottom - sr.top) * f);
         return { key: w.dataset.wordKey || "", ayah: +k.split(":")[1], strip: si, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
       }).filter((b) => b.w > 0 && b.h > 0);
-      if (kind === "hdr") {
+      if (kind === "hdr" && ornD) {
+        const o = ornShareHead(), w = inner - 40, h = Math.round((w * 100) / o.w), im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w * 2}" height="${h * 2}" viewBox="0 0 ${o.w} 100" preserveAspectRatio="none">${o.svg}</svg>`); });
+        const f = Math.min(1, h / 1.5 / x.h); items.push({ h: h + 16, draw: (g, y) => { g.drawImage(im, P + 20, y + 6, w, h); g.drawImage(x.im, (W - x.w * f) / 2, y + 6 + (h - x.h * f) / 2, x.w * f, x.h * f); } });
+      } else if (kind === "hdr") {
         items.push({ h: x.h + 40, draw: (g, y) => { const at = [P + 20, y + 6, inner - 40, x.h + 24]; g.fillStyle = "#f7f1e1"; g.fill(new Path2D(ornPath(...at, 1))); g.fillStyle = "#a67c2e"; g.fill(new Path2D(ornPath(...at))); g.drawImage(x.im, (W - x.w) / 2, y + 18, x.w, x.h); } });
         items.push({ h: 22, draw: () => {} });
       } else items.push({ h: x.h + (kind === "basm" ? 14 : 6), draw: (g, y) => { g.drawImage(x.im, (W - x.w) / 2, y, x.w, x.h); rel.forEach((b) => boxes.push({ ...b, x: b.x + (W - x.w) / 2, y: b.y + y, foot: y + x.h })); } });
@@ -6301,8 +6318,8 @@ function printDoc(d) {
       inkAyah(c, ""); c.querySelectorAll("[class]").forEach((n) => n.removeAttribute("class"));
       c.removeAttribute("style"); c.removeAttribute("height"); c.removeAttribute("class"); c.removeAttribute("data-kind"); c.setAttribute("width", Math.min(100, (r.width / full) * 100).toFixed(2) + "%");
       if (kind === "hdr") {   // the name inside the ornament's frame, one drawing 1000 wide
-        const h = mk("div", "hdr"), nw = (r.width / full) * 1000, nh = nw * (r.height / r.width), H = nh + 44, f = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" width="100%" viewBox="0 0 1000 ${H.toFixed(2)}"><path d="${ornPath(0, 0, 1000, H, 1)}" fill="#f7f1e1"/><path d="${ornPath(0, 0, 1000, H)}" fill="#a67c2e"/></svg>`, "image/svg+xml").documentElement;
-        c.setAttribute("x", ((1000 - nw) / 2).toFixed(2)); c.setAttribute("y", 22); c.setAttribute("width", nw.toFixed(2)); c.setAttribute("height", nh.toFixed(2));
+        const h = mk("div", "hdr"), nw = (r.width / full) * 1000, nh = nw * (r.height / r.width), o = ornShareHead(), H = o ? 100000 / o.w : nh + 44, z = o ? Math.min(1, H / 1.5 / nh) : 1, f = new DOMParser().parseFromString(o ? `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100%" viewBox="0 0 1000 ${H.toFixed(2)}"><g transform="scale(${1000 / o.w})">${o.svg}</g></svg>` : `<svg xmlns="http://www.w3.org/2000/svg" width="100%" viewBox="0 0 1000 ${H.toFixed(2)}"><path d="${ornPath(0, 0, 1000, H, 1)}" fill="#f7f1e1"/><path d="${ornPath(0, 0, 1000, H)}" fill="#a67c2e"/></svg>`, "image/svg+xml").documentElement;
+        c.setAttribute("x", ((1000 - nw * z) / 2).toFixed(2)); c.setAttribute("y", ((H - nh * z) / 2).toFixed(2)); c.setAttribute("width", (nw * z).toFixed(2)); c.setAttribute("height", (nh * z).toFixed(2));
         const fr = document.importNode(f, true); fr.append(c); h.append(fr); q.append(h);
       } else q.append(c);
     });
@@ -6616,14 +6633,12 @@ async function rangeBlock(su, from, to) {
   const bs = from === 1 && su !== 1 && su !== 9 ? head.querySelector(`g.basmalah[data-sid="${su}"]`) : null;
   if (bs && bs.closest("g.line")) strips.push({ kind: "basm", line: bs.closest("g.line"), items: [bs.closest("g.line")] });
   for (const pg of pages) {
-    const scope = await scopeOf(pg), lastLine = {};
-    [...scope.querySelectorAll("g.ayah-fragment")].forEach((f) => { if (want.has(f.dataset.ayahKey)) lastLine[f.dataset.ayahKey] = f.closest("g.line"); });
-    [...scope.querySelectorAll("g.line")].sort((a, b) => a.dataset.line - b.dataset.line).forEach((line) => {
-      const frags = [...line.querySelectorAll("g.ayah-fragment")].filter((f) => want.has(f.dataset.ayahKey));
-      if (!frags.length) return;
-      const keys = [...new Set(frags.map((f) => f.dataset.ayahKey))];
-      const marks = keys.filter((k) => lastLine[k] === line).map((k) => scope.querySelector(`g.ayah-mark[data-ayah-key="${k}"]`)).filter(Boolean);
-      const full = [...line.querySelectorAll("g.word")].every((w) => { const f = w.closest("g.ayah-fragment"); return f && want.has(f.dataset.ayahKey); });
+    const scope = await scopeOf(pg), all = [...scope.querySelectorAll("g.line")].sort((a, b) => a.dataset.line - b.dataset.line), lineOf = new Map();
+    scope.querySelectorAll("g.ayah-mark").forEach((m) => { if (want.has(m.dataset.ayahKey)) lineOf.set(m, markLine(m, all)); });
+    all.forEach((line) => {
+      const frags = [...line.querySelectorAll("g.ayah-fragment")].filter((f) => want.has(f.dataset.ayahKey)), marks = [...lineOf.keys()].filter((m) => lineOf.get(m) === line);
+      if (!frags.length && !marks.length) return;
+      const full = frags.length > 0 && [...line.querySelectorAll("g.word")].every((w) => { const f = w.closest("g.ayah-fragment"); return f && want.has(f.dataset.ayahKey); });
       strips.push({ kind: full ? "full" : "part", line, items: [...frags, ...marks] });
     });
   }
@@ -8169,6 +8184,10 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    An item ending in 0 (a mended fault, a change of design) is told in the settings' list alone: the window at the opening is
    for new features only (Ahmad, 30 Dec 2026). */
 const NEWS = [
+  { n: 77, d: "٣١ ديسمبر ٢٠٢٦", items: [
+    ["ترويسة السورة في المشاركة", "ما تشاركه من الآيات صورةً أو PDF أو فيديو صارت ترويسة سورته بزخرفة السمة التي اخترتها. أما إطار الصفحة فلا يظهر فيه.", 0],
+    ["أسطر مصحف ١٤٠٥ في المشاركة", "كانت الأسطر تتباعد في بعض المواضع حين يقع رقم الآية في أول السطر التالي، فعادت متقاربة كما في المصحف.", 0],
+  ] },
   { n: 76, d: "٣١ ديسمبر ٢٠٢٦", items: [
     ["زخرفة المصحف", "ثماني سمات من زخارف المصاحف المطبوعة في مجمع الملك فهد، منها مصحف ١٤٤١ ومصحف ١٤٠٥ والمصحفان الفاخران. كل سمة تغيّر رأس الآية وترويسة السورة وعلامات الهامش، ومعها إطار للصفحة تظهره أو تخفيه. اختر من الإعدادات ← عرض المصحف ← «زخرفة المصحف»."],
   ] },
