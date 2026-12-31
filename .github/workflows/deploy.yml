@@ -110,6 +110,30 @@ jobs:
       - name: Versions in the stores
         continue-on-error: true
         run: python3 scripts/store_versions.py public
+      # The downloads each store counts, for stats.html (scripts/store_downloads.py). A store not set up yet is left out.
+      - name: A token to read Google Play's install files
+        id: play
+        if: vars.PLAY_REPORTS_BUCKET != ''
+        continue-on-error: true
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.PLAY_REPORTS_PROVIDER }}
+          service_account: ${{ vars.PLAY_REPORTS_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/devstorage.read_only
+          create_credentials_file: false
+      - name: Downloads from the stores
+        continue-on-error: true
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_VENDOR_NUMBER: ${{ secrets.ASC_VENDOR_NUMBER }}
+          PLAY_REPORTS_BUCKET: ${{ vars.PLAY_REPORTS_BUCKET }}
+          PLAY_TOKEN: ${{ steps.play.outputs.access_token }}
+        run: |
+          pip install -q 'pyjwt[crypto]' || true
+          python3 scripts/store_downloads.py public
       # What a reader may keep for use without a connection, with a hash per file: devices fetch only what changed.
       - name: Offline list
         run: python3 scripts/offline.py public

@@ -33,6 +33,7 @@ for drawn in ("surah-names", "juz-names"):   # the surahs' and the juz' drawn na
             add("core", os.path.join(drawn, name))
 skip = {"offline.json"}
 for name in sorted(os.listdir(os.path.join(root, "data"))):
+    if name == "downloads.json": continue   # (the statistics page only, new every day)
     if name.endswith(".json") and name not in skip:
         add("core", os.path.join("data", name))
 content = os.path.join(root, "content")
