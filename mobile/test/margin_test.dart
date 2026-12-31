@@ -49,6 +49,22 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  // (Ahmad, 1 Jan 2027: «علامة الربع في وضعية تقليب الصفحة العادي ليس طي الورق… لا تظهر»)
+  testWidgets('«شكل الكتاب» with the pages sliding: they stand on the table between two leaves', (tester) async {
+    await pumpApp(tester, page: 293, more: const {'iqra-book': '1', 'iqra-bookturn': 'slide'});
+    expect(squares(tester), isEmpty);
+    final g = await tester.startGesture(const Offset(200, 420));
+    await g.moveBy(const Offset(-30, 0));
+    await g.moveBy(const Offset(-90, 0));
+    await tester.pump();
+    final s = squares(tester);
+    expect(s.map((x) => x.$1), ['سجدة', 'سكتة']);
+    expect(s[0].$2.center.dx, moreOrLessEquals(390 + 32 - 120, epsilon: .01));
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(squares(tester), isEmpty);
+  });
+
   for (final (size, page, want) in [
     (const Size(1280, 900), 293, [('سجدة', 1123.0, 345.8), ('سكتة', 1123.0, 680.36)]),
     (const Size(1280, 900), 567, [('سكتةجائزة', 1123.0, 674.0)]),

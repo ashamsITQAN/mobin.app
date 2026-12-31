@@ -896,7 +896,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           d,
           k,
           _turnPages(d).take(_cols).where(_inBook).toList(),
-          stage.width + (k == TurnKind.side ? 0 : (framed ? BookGap.width : (spine ? 16 : 0))),
+          stage.width + (k == TurnKind.side ? 0 : (framed || (spine && !_isBoxed) ? BookGap.width : (spine ? 16 : 0))),
           framed: framed && k == TurnKind.gap,
         );
       }
@@ -2867,9 +2867,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       d.asked = true;
       final stage = _stageKey.currentContext?.findRenderObject();
       d.turn = _canGo(dir) && _turnNow == null && stage is RenderBox ? _turnOpen(dir, stage.globalToLocal(d.at)) : null;
-      // (the margin's squares stand in the book's edges, or in the strip beside a page that turns plainly)
+      // (the margin's squares stand in the book's edges, on the table between two leaves, or in the strip beside a page that
+      // turns plainly)
       final t = d.turn;
-      _gap.value = t == null || (t.kind != TurnKind.fold && t.sides.first.kind == TurnKind.gap && (t.sides.first.framed || view != 'print') && !spine);
+      _gap.value = t == null || (t.kind != TurnKind.fold && t.sides.first.kind == TurnKind.gap && (t.sides.first.framed || spine || view != 'print'));
     }
     final t = d.turn;
     if (t == null) {
@@ -4113,7 +4114,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         for (final t in placeTabs(onPage, h, MarginSquare.highOf(50) / 2))
           Positioned(
             top: _shellTop + t.y - MarginSquare.highOf(50) / 2,
-            left: right ? stage.maxWidth - (spine ? PageShell.leafOuter : 4) + x + 14 : (spine ? PageShell.leafOuter : 4) + x - 14 - 50,
+            left: spine ? (right ? stage.maxWidth + BookGap.width / 2 : -BookGap.width / 2) + x - 25 : (right ? stage.maxWidth + 10 + x : x - 60),
             child: MarginSquare(tab: t, colors: c),
           ),
       ],
