@@ -261,6 +261,7 @@ g.ayah-mark.om [data-kind="ayah_mark_ornament"],.art svg path.bn-orn.om{fill:tra
 .art.framed{border-block:0;background:none}body.fit .art.framed{padding-bottom:0}
 .page.sel .foot button b{text-decoration:underline;text-underline-offset:3px}body.num-bare .page .foot .orn{visibility:hidden}.page .foot .orn.own+b{font-size:.9em;transform:translateY(.13em)}
 .art.framed::before{content:"";position:absolute;inset:calc(-1 * var(--fy)) calc(-1 * var(--fx));background:var(--orn-frame,none) center/100% 100% no-repeat;pointer-events:none}
+.art.framed.drawn-out::before{box-sizing:border-box;background:none;border:1px solid transparent;border-image:var(--orn-frame,none) var(--fcut) / calc(var(--fcut) * 1px) stretch}
 .mtab.ot{padding:0}.mtab.ot:not(.gap){display:block}.mtab.ot>span{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}.mtab.ot svg{filter:none}
 .tv-quote .ayah-block svg:has(.ou){overflow:visible}.tv-surah svg.oth{display:block;width:min(340px,86vw);height:auto}
 .art svg .banner{fill:var(--banner);pointer-events:all;cursor:pointer}.art svg path.bn-orn{fill:var(--mark);pointer-events:none}
@@ -2184,6 +2185,17 @@ function ornFrame(el, w, h) {
   ornFrames.get(key).then((u) => { if (el.dataset.frame === key) el.style.setProperty("--orn-frame", `url("${u}")`); }, () => {});
   el.dataset.frame = key;
 }
+// On a phone the border is planned once for the page's width and kept as the room opens and closes (full screen, a bar at the foot):
+// its top, its foot and its corners stay the same, and its two sides are drawn a little longer or shorter (Ahmad, 1 Jan 2027: «هناك
+// اهتزاز عند الدخول في الانتقال لملء الشاشة والخروج منه مع إطارات الصفحات»). h: the height it was planned for; cut: where its sides begin.
+const ornStands = [];
+function ornStand(w, h) {
+  if (view !== "print" || !ornD || !ornD.frame || !ornF || !ornFrameOn()) return null;
+  const was = ornStands.find((s) => s.k === ornK && s.w === w && Math.abs((h - 2 * s.cut) / (s.h - 2 * s.cut) - 1) < 0.15); if (was) return was;
+  const room = ornRoom(w, h); if (!room) return null;
+  const g = ornD.frame.slices, l = ornF.layout(g, ornBox(w, h)), start = g.run ? ((l.side || []).includes("mid-side") ? g.run.axis_side : g.axis) : g.axis_side ?? g.axis;
+  const s = { k: ornK, w, h, room, cut: Math.ceil(Math.max(l.slots[0].y, l.y + l.scale * start)) }; ornStands.unshift(s); ornStands.length = Math.min(ornStands.length, 8); return s;
+}
 // The page's drawing goes inside its border: what the border takes from each side of a box w by h.
 function ornRoom(w, h) {
   if (view !== "print" || !ornD || !ornD.frame || !ornF || !ornFrameOn()) return null;
@@ -2417,8 +2429,8 @@ function pageShell(n, artH, artW) {
     <div class="foot"><button type="button" data-pnum="${n}" title="مشروعات الصفحة" aria-label="الصفحة ${n}">${ornD ? ornNum(render.fit ? 25 : +(28 * numK).toFixed(1)) : render.fit ? ornSVG(55.5, 25) : ornSVG(+(62 * numK).toFixed(1), +(28 * numK).toFixed(1))}<b>${ar(n)}</b></button></div>`;
   headName(el.querySelector(".head button[data-surah]"), `surah-names/${pad(s)}.svg`, surahName(s));
   headName(el.querySelector(".head .juz"), `juz-names/${String(pm.juz).padStart(2, "0")}.svg`, juz);
-  const fw = Math.round(parseFloat(el.style.width)) - (render.fit ? 0 : 2) - 2 * own.out, fh = Math.round(artH), room = ornRoom(fw, fh);
-  if (room) { const a = el.querySelector(".art"); a.classList.add("framed"); a.style.margin = `${room.y}px ${room.x + own.out}px`; a.style.height = fh - 2 * room.y + "px"; a.style.setProperty("--fx", room.x + "px"); a.style.setProperty("--fy", room.y + "px"); ornFrame(a, fw, fh); }
+  const fw = Math.round(parseFloat(el.style.width)) - (render.fit ? 0 : 2) - 2 * own.out, fh = Math.round(artH), stands = render.fit ? ornStand(fw, fh) : null, room = stands ? stands.room : ornRoom(fw, fh);
+  if (room) { const a = el.querySelector(".art"); a.classList.add("framed"); a.style.margin = `${room.y}px ${room.x + own.out}px`; a.style.height = fh - 2 * room.y + "px"; a.style.setProperty("--fx", room.x + "px"); a.style.setProperty("--fy", room.y + "px"); if (stands && stands.h !== fh) { a.classList.add("drawn-out"); a.style.setProperty("--fcut", stands.cut); } ornFrame(a, fw, stands ? stands.h : fh); }
   return el;
 }
 
