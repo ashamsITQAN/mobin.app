@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'dart:async';
 import 'dart:io';
 
@@ -97,6 +98,28 @@ Future<void> main() async {
     }
     oldMark = edition != null;
     await wear(store);
+    if (store.get('diag', '') != '') {
+      Future<void> tryIt(String name, int w, int h, void Function(ui.Canvas c) ink) async {
+        final r = ui.PictureRecorder();
+        ink(ui.Canvas(r));
+        debugPrint('DIAG $name start');
+        final im = await r.endRecording().toImage(w, h);
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+        debugPrint('DIAG $name done ${im.width}');
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+      }
+
+      final star = ui.Path()
+        ..moveTo(10, 10)
+        ..cubicTo(90, 0, 0, 90, 90, 90)
+        ..lineTo(20, 60)
+        ..close();
+      await tryIt('rect 100', 100, 100, (c) => c.drawRect(const ui.Rect.fromLTWH(0, 0, 50, 50), ui.Paint()));
+      await tryIt('rect page', 1080, 1900, (c) => c.drawRect(const ui.Rect.fromLTWH(0, 0, 50, 50), ui.Paint()));
+      await tryIt('path 100', 100, 100, (c) => c.drawPath(star, ui.Paint()));
+      await tryIt('path strip', 200, 300, (c) => c.drawPath(star, ui.Paint()));
+      await tryIt('mark', 200, 300, (c) => c.drawPicture(wearing!.ink(dark: false).mark));
+    }
     // the page that holds the ayah the reader was at, in the print just chosen
     final at = store.get('mushaf-at', '');
     if (at.isNotEmpty) {
