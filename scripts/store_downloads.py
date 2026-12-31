@@ -6,7 +6,7 @@ store_downloads.py <public dir>
   App Store   Apple's daily sales report (first downloads and downloads again, by iPhone/iPad; updates are not counted).
               ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 and ASC_VENDOR_NUMBER.
   Google Play the monthly install files in the developer's bucket (3 to 7 days late, by Google's own word).
-              PLAY_REPORTS_BUCKET (pubsite_prod_rev_...) and PLAY_TOKEN (scope devstorage.read_only).
+              PLAY_REPORTS_BUCKET (pubsite_prod_...) and PLAY_TOKEN (scope devstorage.read_only).
 A store whose settings are missing, or that does not answer, keeps the numbers published before. The days already
 published are read from the live site, so only the last ones are asked for again."""
 import csv, datetime as dt, gzip, io, json, os, sys, time, urllib.error, urllib.parse, urllib.request

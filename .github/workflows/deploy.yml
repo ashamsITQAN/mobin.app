@@ -110,15 +110,15 @@ jobs:
       - name: Versions in the stores
         continue-on-error: true
         run: python3 scripts/store_versions.py public
-      # The downloads each store counts, for stats.html (scripts/store_downloads.py). A store not set up yet is left out.
+      # The downloads each store counts, for stats.html (scripts/store_downloads.py). The Google account only
+      # reads reports, and takes runs of the main branch only: it has nothing to do with the one that uploads the app.
       - name: A token to read Google Play's install files
         id: play
-        if: vars.PLAY_REPORTS_BUCKET != ''
         continue-on-error: true
         uses: google-github-actions/auth@v3
         with:
-          workload_identity_provider: ${{ vars.PLAY_REPORTS_PROVIDER }}
-          service_account: ${{ vars.PLAY_REPORTS_ACCOUNT }}
+          workload_identity_provider: projects/211770488344/locations/global/workloadIdentityPools/github-read/providers/mobin-site
+          service_account: play-stats@mobin-518204.iam.gserviceaccount.com
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/devstorage.read_only
           create_credentials_file: false
@@ -129,7 +129,7 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           ASC_VENDOR_NUMBER: ${{ secrets.ASC_VENDOR_NUMBER }}
-          PLAY_REPORTS_BUCKET: ${{ vars.PLAY_REPORTS_BUCKET }}
+          PLAY_REPORTS_BUCKET: pubsite_prod_5910822007665015316
           PLAY_TOKEN: ${{ steps.play.outputs.access_token }}
         run: |
           pip install -q 'pyjwt[crypto]' || true
