@@ -150,8 +150,7 @@ class OrnArt {
   static Future<OrnArt> _load(OrnTheme theme, Future<String> Function(String key) read) async {
     final d = jsonDecode(await read(theme.key)) as Map<String, dynamic>, mark = d['mark'] as Map, head = d['head'] as Map, tab = d['tab'] as Map, ink = _rect(mark['ink'] as List);
     Future<OrnInk> make({required bool dark}) async {
-      Future<ui.Picture> draw(String box, String svg) async =>
-          (await vg.loadPicture(SvgStringLoader('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="$box">$svg</svg>'), null)).picture;
+      Future<ui.Picture> draw(String box, String svg) async => (await vg.loadPicture(SvgStringLoader('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="$box">$svg</svg>'), null)).picture;
       String tone(Object? svg) => dark ? (svg as String).replaceAllMapped(_hexes, (m) => nightTone(m[0]!)) : svg as String;
       final page = '#${((dark ? theme.page.$2 : theme.page.$1) & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
       final [m, h, t] = await Future.wait([
@@ -249,7 +248,10 @@ MobinColors dressed(MobinColors c) {
   final art = wearing;
   if (art == null) return c;
   final t = art.theme;
-  return (_dressed[c] ??= {})[t.key] ??= c.dress(line: Color(c.dark ? t.line.$2 : t.line.$1), page: art.page(dark: c.dark));
+  return (_dressed[c] ??= {})[t.key] ??= c.dress(
+    line: Color(c.dark ? t.line.$2 : t.line.$1),
+    page: art.page(dark: c.dark),
+  );
 }
 
 /// The borders drawn, as pictures of the screen's own dots: the last few, for the pages of one screen share one.
@@ -267,10 +269,33 @@ class BorderPictures {
       try {
         final plan = a.border?.plan(s.width, s.height);
         if (plan == null) return null;
-        final rec = ui.PictureRecorder(), c = ui.Canvas(rec)..scale(dots), tones = <String, ui.Color>{};
-        a.border!.paint(c, plan, (hex) => tones[hex] ??= _colour(dark ? nightTone(hex) : hex));
-        final picture = rec.endRecording(), image = await picture.toImage((s.width * dots).round(), (s.height * dots).round());
-        picture.dispose();
+        final tones = <String, ui.Color>{}, w = (s.width * dots).round(), h = (s.height * dots).round(), done = <(ui.Rect, ui.Image)>[];
+        Future<ui.Image> draw(int w, int h, void Function(ui.Canvas c) ink) async {
+          final rec = ui.PictureRecorder();
+          ink(ui.Canvas(rec));
+          final picture = rec.endRecording(), image = await picture.toImage(w, h);
+          picture.dispose();
+          return image;
+        }
+
+        for (final r in a.border!.parts(plan, s.width, s.height, dots)) {
+          if (r.isEmpty) continue;
+          final part = await draw(r.width.toInt(), r.height.toInt(), (c) {
+            c
+              ..translate(-r.left, -r.top)
+              ..scale(dots);
+            a.border!.paint(c, plan, (hex) => tones[hex] ??= _colour(dark ? nightTone(hex) : hex), only: ui.Rect.fromLTRB(r.left / dots, r.top / dots, r.right / dots, r.bottom / dots));
+          });
+          done.add((r, part));
+        }
+        final image = await draw(w, h, (c) {
+          for (final (r, part) in done) {
+            c.drawImage(part, r.topLeft, ui.Paint());
+          }
+        });
+        for (final (_, part) in done) {
+          part.dispose();
+        }
         if (_made.length > 3) _made.remove(_made.keys.first)!.dispose();
         return _made[key] = image;
       } finally {
