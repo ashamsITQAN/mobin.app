@@ -2181,6 +2181,15 @@ function ornRoom(w, h) {
   if (view !== "print" || !ornD || !ornD.frame || !ornF || !ornFrameOn()) return null;
   try { const s = ornF.layout(ornD.frame.slices, ornBox(w, h)).slots[0]; return { x: Math.ceil(s.x) + 1, y: Math.ceil(s.y) + 1 }; } catch (e) { return null; }
 }
+// A page with a border, where the screen has room beside it: wide enough that the writing inside is as large as the height allows
+// (its lines' width is 0.607 of their height as printed), with white paper outside the border (Ahmad, 31 Dec 2026: «لو عرضت الصفحة
+// شوية لتستوعب الإطار وتترك فراغا أبيض خارج إطار الزخرفة لأن الزخرفة في الكتاب ليست على حافة الورقة»). w: the page's; out: the white at each side.
+function ornPage(artH, fit, n) {
+  const base = artH * RATIO + 14, h = Math.round(artH); if (fit || !ornRoom(Math.round(base) - 2, h)) return { w: Math.round(base), out: 0 };
+  const most = Math.max(base, Math.min(base * 1.22, (stage.clientWidth - 176) / n)), out = Math.round(artH * (most > base * 1.04 ? 0.026 : 0.01));   // (176: the marks beside the pages keep their place)
+  let b = base - 2 - 2 * out; for (let i = 0; i < 3; i++) { const q = ornRoom(Math.round(b), h); if (!q) break; b = 0.607 * (h - 2 * q.y) + 2 * q.x; }
+  return { w: Math.round(Math.min(most, Math.max(base, b + 2 * out + 2))), out };
+}
 const ornUse = (id, x, y, w, h) => { const u = document.createElementNS("http://www.w3.org/2000/svg", "use"); Object.entries({ href: "#" + id, x, y, width: w, height: h }).forEach(([k, v]) => u.setAttribute(k, typeof v === "number" ? +v.toFixed(3) : v)); u.setAttribute("class", "ou"); return u; };
 // A page dressed in the theme: each ayah's mark about its number, and each surah's header about its name.
 function ornDress(svg) {
@@ -2309,7 +2318,7 @@ function firstOfSpread(n) { return cols === 2 && n % 2 === 0 ? n - 1 : n; }
 function pageSurah(p) { const ks = Object.keys(meta.surahs).sort((a, b) => a - b).filter((k) => meta.surahs[k].page <= p); return ks.length ? meta.surahs[ks[ks.length - 1]].name : ""; }
 async function render() {
   const m = measure();
-  cols = m.cols; render.artH = m.artH; render.fit = !!m.fit; render.artW = m.artW || 0;
+  cols = m.cols; render.artH = m.artH; render.fit = !!m.fit; render.artW = m.artW || 0; render.ornW = m.fit ? 0 : ornPage(m.artH, false, cols).w;
   document.body.classList.toggle("fit", render.fit); document.body.classList.toggle("one", cols === 1); document.body.classList.toggle("book", bookOn()); document.body.classList.toggle("spine", spineOn());
   if (render.last !== cur) stage.scrollTop = 0;   // a page turned starts at its top (also a printed page taller than the screen, held sideways: Ahmad, 19 Dec 2026)
   document.body.classList.toggle("bare", phoneDev() && sideways() && !phoneTwo());
@@ -2354,7 +2363,7 @@ async function render() {
 function pageShell(n, artH, artW) {
   const el = document.createElement("article");
   el.className = "page";
-  el.style.width = Math.round(artW ? artW + 6 : artH * RATIO + 14) + "px";
+  const own = artW ? { w: Math.round(artW + 6), out: 0 } : ornPage(artH, render.fit, cols); el.style.width = own.w + "px";
   if (n > meta.last) { el.classList.add("blank"); el.style.height = Math.round(artH) + boxHead(artH) + boxFoot(artH) + 2 + "px"; return el; }
   const pm = pageMeta(n), s = pm.surahs[0];
   el.dataset.page = n; el.classList.add(n % 2 ? "rt" : "lt");   // odd pages sit on the right of the open mushaf
@@ -2369,8 +2378,8 @@ function pageShell(n, artH, artW) {
     <div class="art" style="height:${Math.round(artH)}px"><div class="wait">جارٍ تحميل الصفحة…</div></div>
     <div class="foot"><button type="button" data-pnum="${n}" title="مشروعات الصفحة" aria-label="الصفحة ${n}">${render.fit ? ornSVG(55.5, 25) : ornSVG(+(62 * ornK).toFixed(1), +(28 * ornK).toFixed(1))}<b>${ar(n)}</b></button></div>`;
   headName(el.querySelector(".head button[data-surah]"), s);
-  const fw = Math.round(parseFloat(el.style.width)) - (render.fit ? 0 : 2), fh = Math.round(artH), room = ornRoom(fw, fh);
-  if (room) { const a = el.querySelector(".art"); a.classList.add("framed"); a.style.margin = `${room.y}px ${room.x}px`; a.style.height = fh - 2 * room.y + "px"; a.style.setProperty("--fx", room.x + "px"); a.style.setProperty("--fy", room.y + "px"); ornFrame(a, fw, fh); }
+  const fw = Math.round(parseFloat(el.style.width)) - (render.fit ? 0 : 2) - 2 * own.out, fh = Math.round(artH), room = ornRoom(fw, fh);
+  if (room) { const a = el.querySelector(".art"); a.classList.add("framed"); a.style.margin = `${room.y}px ${room.x + own.out}px`; a.style.height = fh - 2 * room.y + "px"; a.style.setProperty("--fx", room.x + "px"); a.style.setProperty("--fy", room.y + "px"); ornFrame(a, fw, fh); }
   return el;
 }
 
@@ -4151,7 +4160,7 @@ $("#next").addEventListener("click", () => go(1));
 function refit(from) {   // from: where the pages stood before the change, when it has already moved them
   if (!meta) return;
   const m = measure();
-  if (m.cols !== cols || Math.abs(m.artH - (render.artH || 0)) > 2 || Math.abs((m.artW || 0) - (render.artW || 0)) > 2) { render.flipFrom = from || spread.getBoundingClientRect(); render(); }
+  if (m.cols !== cols || Math.abs(m.artH - (render.artH || 0)) > 2 || Math.abs((m.artW || 0) - (render.artW || 0)) > 2 || Math.abs((m.fit ? 0 : ornPage(m.artH, false, m.cols).w) - render.ornW) > 2) { render.flipFrom = from || spread.getBoundingClientRect(); render(); }
 }
 /* Full screen: hides the bars; uses the browser's own full screen where it is offered (not on iPhone). */
 function setFull(on) {
