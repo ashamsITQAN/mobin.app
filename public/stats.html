@@ -40,6 +40,10 @@ td.bar{min-width:120px}.bar i{display:inline-block;height:10px;background:var(--
 <div class="cards" id="dlcards"></div>
 <div id="dldev"></div>
 </section>
+<h2>الختمات</h2>
+<p class="note">بدأ عدّها في ١ يناير ٢٠٢٧ في الموقع، وتطبيقا الجوال يُضافان مع إصدار قادم. تُعدّ الختمة حين تتم في «مساحتي»، وختمة المراجعة تدور على ما يحفظه القارئ وحده.</p>
+<div class="cards" id="khcards"></div>
+<ol class="top" id="khkinds"></ol>
 <h2>تفاصيل المدة</h2>
 <div class="cards" id="more"></div>
 <h2>أكثر المحتوى استعراضًا</h2>
@@ -103,6 +107,9 @@ function paint() {
   else ol.replaceChildren(...views.slice(0, 15).map(([id, n]) => { const li = document.createElement("li"), nm = document.createElement("span"), v = document.createElement("span"), bar = document.createElement("i"); nm.textContent = names[id] || id; v.className = "n bar"; v.textContent = fmt(n); bar.style.width = Math.round(90 * n / vtop) + "px"; v.append(bar); li.append(nm, v); return li; }));
   // the kind the app was opened from: the phone apps say theirs, and the rest of the devices opened the site
   bars(document.getElementById("devs"), [["تطبيق أندرويد", tot.andr || 0], ["تطبيق الآيفون والآيباد", tot.ios || 0], ["الموقع mobin.app", Math.max(0, sum("devices") - (tot.andr || 0) - (tot.ios || 0))]], "لا أعداد في هذه المدة.");
+  const KH = [["kr", "تلاوة"], ["kl", "سماع"], ["kh", "تسميع من الحفظ"], ["ko", "صوتية (قراءة يتابعها التطبيق)"], ["kv", "مراجعة"], ["km", "حفظ"]], khs = KH.map(([k, t]) => [t, tot[k] || 0]);
+  document.getElementById("khcards").replaceChildren(card(khs.reduce((t, x) => t + x[1], 0), "ختمة تمّت"), card(tot.kn || 0, "خطة ختمة بدأت"));
+  bars(document.getElementById("khkinds"), khs, "لا ختمات تامّة في هذه المدة بعد.");
   const top = Math.max(1, ...days.map((d) => d.pages || 0));
   document.getElementById("rows").replaceChildren(...days.map((d) => {
     const tr = document.createElement("tr");

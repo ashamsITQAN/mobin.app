@@ -4763,7 +4763,7 @@ function lkFlush() {
   const last = g0 + fresh[fresh.length - 1] - 1;
   Object.assign(lk, moveOn(lk, g0 + st.a - 1, g0 + st.b - 1, last, !S.lkIn));
   S.lkIn = true; lk.t = Date.now();
-  if (have.size >= ayahTotal) { lk.n = (lk.n || 0) + 1; lk.done = []; } else lk.done = ranges(have);
+  if (have.size >= ayahTotal) { lk.n = (lk.n || 0) + 1; lk.done = []; if (!planOf("listen")) statEv("kl"); } else lk.done = ranges(have);
   saveMine(); mePaint();
 }
 document.addEventListener("visibilitychange", lkFlush); addEventListener("pagehide", lkFlush);
@@ -5480,7 +5480,7 @@ const segText = ([a, b]) => `من ${posName(a)} (ص ${ar(gPage(a))}) إلى ${po
 function planMark(pl, i, done) {
   if (done) pl.done[i] = Date.now(); else delete pl.done[i];
   if (done && planCur(pl) < 0) {   // the khatma is complete: count it, and the next one starts tomorrow on the same division
-    pl.n = (pl.n || 0) + 1; if (pl.kind === "read") rawAct.rn = (rawAct.rn || 0) + 1;
+    pl.n = (pl.n || 0) + 1; statEv(STAT_KH[pl.kind]); if (pl.kind === "read") rawAct.rn = (rawAct.rn || 0) + 1;
     pl.done = {}; pl.start = dayOf(Date.now()) + DAY; toast("تمّت الختمة. تقبّل الله منك، والختمة التالية تبدأ غدًا.");
   }
   planTouch();
@@ -5579,7 +5579,7 @@ function planForm() {
     if (k === "rev") { const s1 = Math.min(+rFrom.value, +rTo.value), s2 = Math.max(+rFrom.value, +rTo.value), range = [surahFirst[s1], surahFirst[s2] + meta.surahs[s2].ayahs - 1]; segs = planClip(segs, range); extra = { range }; }
     if (k === "mem") { if (dir === "end") segs = planBack(segs); extra = { dir }; }
     rawAct.plans.push({ id: "p" + Date.now().toString(36), kind: k, tpl: tp, days: d, start: st, segs, done: {}, hl: k === "read" && hcb.checked, n: 0, ...(mem ? { unit: un, every } : {}), ...extra });
-    planTouch(); toast("بدأت الخطة. تجد ورد اليوم هنا وفي «نظرة عامة».");
+    statEv("kn"); planTouch(); toast("بدأت الخطة. تجد ورد اليوم هنا وفي «نظرة عامة».");
   });
   const r1 = acEl("div", "plan-row"); r1.append(acEl("label", "", "الختمة"), kind);
   const r2 = acEl("div", "plan-row"); r2.append(acEl("label", "", "تبدأ يوم"), start);
@@ -8704,15 +8704,21 @@ function recBox(list, rows, title) {
   });
   return det;
 }
+// Khatmas recited from memory without a plan: as many as the ayah recited fewest times (as «الختمة» ← «تسميع» counts them).
+function hifzKhatmas(total) {
+  const t = new Uint16Array(total); Object.values(rawAct.s).forEach((x) => { if (x && x.k === "h" && x.r) x.r.forEach(([a, b]) => { for (let g = a; g <= b && g < total; g++) t[g] += 1; }); });
+  return t.reduce((m, v) => Math.min(m, v), Infinity);
+}
 function actSave() {   // called when a take ends: one session, if at least one whole ayah was read
   if (!FOL.gs || !FOL.gs.size) return;
-  const r = ranges(FOL.gs), id = String(FOL.t0);
+  const r = ranges(FOL.gs), id = String(FOL.t0), byHeart = FOL.kind === "h" && !planOf("hifz"), h0 = byHeart ? hifzKhatmas(FOL.rows.length) : 0;
   rawAct.s[id] = { t: FOL.t0, d: Math.max(1, Math.round((Date.now() - FOL.t0) / 1000)), k: FOL.kind, r, w: FOL.notes || 0, j: FOL.judged || 0, f: FOL.fb ? [...FOL.fb.keys()] : [], h: FOL.hints || 0,
     // each place to look at again, with why the engine pointed at it: [word key, kind, what the ayah has, what was heard, the word]
     fl: FOL.fb ? [...FOL.fb].flatMap(([k, l]) => l.map((f) => [k, f.cls, f.has || "", f.heard || "", f.text || ""])).slice(0, 300) : [] };
+  const hDone = byHeart && hifzKhatmas(FOL.rows.length) > h0; if (hDone) statEv("kh");
   const kh = rawAct.kh, all = new Set(); (kh.done || []).forEach(([a, b]) => { for (let g = a; g <= b; g++) all.add(g); }); FOL.gs.forEach((g) => all.add(g));
   kh.last = r[r.length - 1][1]; kh.t = Date.now();
-  if (all.size >= FOL.rows.length) { kh.n = (kh.n || 0) + 1; kh.done = []; } else kh.done = ranges(all);
+  if (all.size >= FOL.rows.length) { kh.n = (kh.n || 0) + 1; kh.done = []; if (!hDone && !planOf("voice") && !planOf("hifz")) statEv("ko"); } else kh.done = ranges(all);
   FOL.gs = new Set(); saveMine();
   planAuto(FOL.kind, r);   // the recorded khatma's wird (words shown) or revision's (hidden), as far as this session read it
   statSession(rawAct.s[id]);
@@ -8912,12 +8918,15 @@ async function backupLoad(file, note) {
      cv contents viewed, and c.<project id> the views of each content (the name of the content, never the place)
      sha an ayah shared alone   shr ayat shared with a reciter's voice   shc shared with a content or a note
      nt comments written   nv voice comments recorded   tg tags added   rp memorisation sessions with repetition
+     kn khatmas planned; and the khatmas completed (Ahmad, 1 Jan 2027), by kind (STAT_KH): kr reading   kl listening
+     kh from memory   kv revision   ko read aloud   km memorising. Where a plan of the kind is kept, its own end is
+     counted and not also that of the count kept without a plan.
    Sent from mobin.app only, in the background when the app is hidden. No switch and no exception (Ahmad, 8 Dec 2026). */
 const STATS_URL = "https://mobin-stats.a-shams.workers.dev";
 const statOn = true;   // always on, no switch (Ahmad, 8 Dec 2026: plain counts like a site's visit counter; a switch only worries the reader)
 store.set("stats", "");
 const statDay = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
-const STAT_KEYS = ["o", "p", "s", "rs", "rm", "l"], STAT_EV = /^(ar|at|ah|ls|pl|cv|sha|shr|shc|nt|nv|tg|rp)$|^c\.[A-Za-z0-9_-]{1,60}$/;
+const STAT_KEYS = ["o", "p", "s", "rs", "rm", "l"], STAT_EV = /^(ar|at|ah|ls|pl|cv|sha|shr|shc|nt|nv|tg|rp|kn|kr|kl|kh|kv|ko|km)$|^c\.[A-Za-z0-9_-]{1,60}$/;
 function statQ() { let q; try { q = JSON.parse(store.get("statq", "{}")) || {}; } catch (e) { q = {}; } return q; }
 function statSend(q) {
   if (!statOn || location.hostname !== "mobin.app" || !q.d) return;
@@ -8935,6 +8944,7 @@ function statAdd(add, ev) {
   if (ev) { q.e = q.e || {}; Object.entries(ev).forEach(([k, v]) => { if (STAT_EV.test(k)) q.e[k] = (q.e[k] || 0) + v; }); }
   store.set("statq", JSON.stringify(q)); return q;
 }
+const STAT_KH = { read: "kr", listen: "kl", hifz: "kh", rev: "kv", voice: "ko", mem: "km" };
 const statEv = (k, n = 1) => { if (n > 0) statAdd({}, { [k]: n }); };
 function statFlush() { if (!statOn) return; statPlayCut(); const q = statAdd({}); if (q) { statSend(q); store.set("statq", JSON.stringify(q)); } }
 // pages read: a clock for each page shown, that runs only while nothing covers the page and the reader is there
