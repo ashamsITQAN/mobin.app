@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مبين – القرآن الكريم</title>
+<!-- The page a visitor meets the first time (Ahmad, 31 Dec 2026): public/index.html sends them here once; see docs/HANDOFF.md -->
+<meta name="description" content="تطبيق قرآن عصري وذكي وخفيف: مصحف محاكٍ للكتاب المطبوع بجودة خط فائقة، وتسميع بلا إنترنت، وتلقين للحفظ بطريقة مبتكرة. للآيفون والآيباد وأندرويد والمتصفح.">
+<link rel="canonical" href="https://mobin.app/landing/">
+<meta name="theme-color" content="#f6e3c4">
+<link rel="icon" type="image/png" sizes="192x192" href="../mobin-icon3-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="../mobin-icon3-180.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="تطبيق مبين">
+<meta property="og:url" content="https://mobin.app/landing/">
+<meta property="og:image" content="https://mobin.app/mobin-card.png?v=4">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:#f6e3c4;color:#123b31;font:17px/1.75 "IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;overflow-x:clip}
+img,video{display:block;max-width:100%}
+a{color:inherit}
+h1,h2,h3,p{margin:0}
+:focus-visible{outline:3px solid #a17a22;outline-offset:3px}
+.wrap{max-width:1400px;margin-inline:auto;padding-inline:max(16px,4vw)}
+
+/* the first screen: morning light over a desk */
+.hero{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(90% 75% at 34% 34%,#fffaf0 0%,#fbeed6 45%,#f1dab4 100%)}
+.hero::before{content:"";position:absolute;z-index:-1;inset:auto 0 0;height:var(--desk);background:linear-gradient(#b89c80,#a08467);border-top:2px solid #cdb497}
+.hero .wrap{max-width:1720px;display:grid;grid-template:"m s" 1fr "v s" auto "t s" auto/minmax(320px,5.3fr) minmax(0,10fr);gap:0 clamp(20px,3vw,56px);min-height:min(100svh,880px);padding-block:32px 40px}
+.hero{--desk:23%}
+.say{grid-area:t;display:flex;flex-direction:column;align-items:center;text-align:center;gap:20px;padding-block:0 clamp(120px,24svh,206px)}
+.mark{grid-area:m;align-self:end;justify-self:center;width:clamp(140px,13vw,240px);margin:0}
+.mark svg{width:100%;display:block;overflow:visible}
+/* the sentence stands under the logo, in one line, with the sound beside it (Ahmad, 29 Dec 2026) */
+.verse{grid-area:v;position:relative;display:flex;align-items:center;justify-content:center;gap:12px;margin:20px 0 34px;width:100%}
+.ayah{flex:1}
+.ayah .line{position:relative;color:#014a39;margin-inline:auto}
+.line svg{width:100%;height:100%;display:block;overflow:visible}
+.hear{flex:none}
+.verse .who{position:absolute;top:calc(100% + 5px);inset-inline:0;text-align:center}
+#ink{position:absolute;width:900px;height:130px;visibility:hidden;pointer-events:none;inset:0 auto auto 0}
+/* the gleam runs from right to left, the way the line is read, for as long as the page is open */
+.shine{position:absolute;inset:0;background:linear-gradient(80deg,rgba(255,226,150,0) 40%,#ffe9a8 47%,#f2b93b 50%,#ffe9a8 53%,rgba(255,226,150,0) 60%) no-repeat;background-size:300% 100%;-webkit-mask:var(--m) center/100% 100% no-repeat;mask:var(--m) center/100% 100% no-repeat;animation:run 3.6s ease-in-out infinite}
+@keyframes run{0%{background-position:0 0}75%,100%{background-position:100% 0}}
+.voice{flex:none;width:44px;height:44px;border-radius:50%;border:1.5px solid #0d6858;background:#fffaf0;color:#0d6858;cursor:pointer;display:grid;place-items:center;padding:0}
+.voice svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.voice .on{display:none}
+.voice.play{background:#0d6858;color:#fff}.voice.play .on{display:inline}.voice.play .off{display:none}
+.who{font-size:14px;line-height:1.5;color:#40554a}
+.about{font-size:clamp(17px,1.35vw,19px);max-width:27em}
+.go{display:flex;flex-direction:column;gap:12px;width:100%;max-width:420px;text-align:start}
+.stores{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.b{display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;padding:8px 14px;border-radius:14px;text-decoration:none;font-weight:600;line-height:1.3}
+.b svg{flex:none;width:28px;height:28px;fill:currentColor}
+.b{white-space:nowrap}.b small{display:block;font-size:13px;font-weight:400}
+.store{background:#10201b;color:#fff}
+.store:hover{background:#000}
+.main{background:#0d6858;color:#fff;font-size:19px;min-height:62px;box-shadow:0 10px 24px -12px #0d3b31}
+.main:hover{background:#0a5447}
+.main svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* the three devices, all measured by the scene's own width */
+.scene{grid-area:s;container-type:inline-size;position:relative;align-self:end}
+.set{position:relative;height:65cqw}
+.dev{position:absolute}
+.dev>.s{overflow:hidden;background:#a8927b}
+.dev img,.dev video{width:100%;height:100%;object-fit:cover}
+.dev::after{content:"";position:absolute;z-index:-1;inset:auto -3% -1.6cqw;height:3.4cqw;border-radius:50%;background:radial-gradient(closest-side,rgba(52,33,16,.6),rgba(52,33,16,0))}
+.lap{width:71cqw;left:17cqw;top:0}
+.lap .s{border:1cqw solid #1d2321;border-bottom-width:1.4cqw;border-radius:1.6cqw 1.6cqw 0 0;aspect-ratio:16/10;box-sizing:content-box;width:69cqw}
+.lap .base{position:relative;height:2.1cqw;margin-inline:-4cqw;border-radius:.4cqw .4cqw 2cqw 2cqw;background:linear-gradient(#eceae5,#bdb8af 55%,#8e887e)}
+.lap .base::before{content:"";position:absolute;top:0;left:50%;translate:-50%;width:11cqw;height:.7cqw;border-radius:0 0 .8cqw .8cqw;background:#a49e94}
+/* the tablet lies on its side: two facing pages of the book (Ahmad, 31 Dec 2026) */
+/* the three small ones stand on one line before the computer */
+.tab{width:35cqw;left:0;top:40.2cqw}
+.tab .s{border:1cqw solid #1d2321;border-radius:2cqw;aspect-ratio:1280/800;box-sizing:content-box;width:33cqw}
+/* a phone of today: thin even bezel, deep round corners, the island; the page stands clear of the corners, as the app does on it */
+.ph{width:var(--w);left:83.5cqw;top:28.5cqw;--w:15.8cqw}
+.phone{position:relative;border:calc(var(--w)*.026) solid #0d100f;border-radius:calc(var(--w)*.17);aspect-ratio:402/874;overflow:hidden;background:#a8927b;box-sizing:border-box}
+.phone::after{content:"";position:absolute;top:1.55%;left:50%;translate:-50%;width:30%;height:4.1%;border-radius:99px;background:#0d100f}
+.tab .s,.ph .s{box-shadow:0 0 0 .2cqw #a3a7a2,0 1.4cqw 3cqw -1cqw rgba(40,24,10,.55)}
+
+/* a phone held sideways, two facing pages */
+.wd{width:var(--l);left:41cqw;top:46.9cqw;--l:35cqw;--w:calc(var(--l)*402/874)}
+.wd .phone{aspect-ratio:874/402;width:100%}
+.wd .phone::after{top:50%;left:1.55%;translate:0 -50%;width:4.1%;height:30%}
+.wd .s{box-shadow:0 0 0 .2cqw #a3a7a2,0 1.4cqw 3cqw -1cqw rgba(40,24,10,.55)}
+
+/* four screens */
+.more{background:#0b4a3d;color:#fbf1dc;padding-block:clamp(48px,6vw,88px) 0}
+.more h2{font-size:clamp(26px,3vw,38px);line-height:1.3;text-wrap:balance}
+.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(18px,3vw,44px);margin-top:clamp(28px,3.5vw,52px)}
+.four article{display:flex;flex-direction:column}
+.four h3{font-size:22px;line-height:1.4;color:#f3cf7c}
+.four p{font-size:16px;line-height:1.7;margin-bottom:22px}
+.four .cut{--w:100cqw;margin-top:auto;container-type:inline-size;aspect-ratio:402/600;overflow:hidden}
+.four .phone{width:100%;--w:100cqw;box-shadow:none;border-color:#0d100f;outline:1.5px solid #5d7f74;outline-offset:-1.5px}
+.four img{width:100%}
+
+footer{background:#a08467;background:linear-gradient(#ead2ab,#f6e3c4);padding-block:clamp(36px,4vw,56px)}
+footer .wrap{display:grid;grid-template-columns:1fr auto;align-items:center;gap:24px 40px}
+footer .go{width:min(100%,620px);max-width:none;display:grid;grid-template-columns:1fr 1.7fr}
+footer .main{font-size:17px;min-height:58px}
+footer .fm{width:110px}
+footer nav{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:15px;margin-top:10px}
+footer nav a{padding-block:8px}
+
+@media (max-width:1000px){
+  .hero{--desk:22%}
+  .hero .wrap{display:flex;flex-direction:column;align-items:center;min-height:0;padding-block:36px 44px;gap:20px}
+  .say{align-items:center;text-align:center;padding:0 0 14px;max-width:620px;width:100%}
+  .mark{align-self:center;width:clamp(150px,24vw,200px)}
+  .verse{max-width:640px;margin:0 0 26px}
+  .scene{width:100%}
+  .go{max-width:480px}
+  .four{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .four article:nth-child(-n+2){padding-bottom:0}
+  .four .cut{aspect-ratio:402/520}
+  footer .wrap{grid-template-columns:1fr;justify-items:center;text-align:center}
+  footer nav{justify-content:center}
+  footer .fm{margin-inline:auto}
+}
+@media (max-width:640px){
+  .hero{--desk:29%}
+  .hero .wrap{padding-block:20px 34px;gap:16px}
+  .say{gap:13px}
+  .mark{width:112px}
+  .verse{flex-direction:column;gap:4px;margin-bottom:0}.ayah{flex:none;width:100%}
+  .hear{display:flex;align-items:center;gap:10px}.verse .who{position:static}.verse .who:empty{display:none}
+  .about{font-size:16px;line-height:1.65}
+  .main{order:-1}
+  .hero .stores{order:1}
+  /* a narrow screen: the computer takes the whole width and the other two stand before it, under its book */
+  .set{height:140cqw}
+  .lap{width:94cqw;left:3cqw}.lap .s{width:91.8cqw;border-width:1.1cqw}.lap .base{margin-inline:-3cqw;height:3cqw}
+  .tab{width:60cqw;left:2cqw;top:67cqw}.tab .s{width:57.4cqw;border-width:1.3cqw;border-radius:3cqw}
+  .ph{--w:32.2cqw;left:65.8cqw;top:67cqw}
+  .wd{--l:60cqw;left:2cqw;top:109.4cqw}
+  .four{gap:28px 14px}
+  .four h3{font-size:20px}.four p{font-size:15px;margin-bottom:16px}
+  footer .go{display:flex}
+}
+@media (max-width:359px){.stores{grid-template-columns:1fr}}
+/* the stores' own badges; where one cannot be fetched, the plain button under it is shown */
+.b.off{background:none!important;box-shadow:none!important;padding:0;min-height:0}
+.off>:not(.bdg){display:none!important}
+.bdg{width:auto;height:54px}
+.stores:has(.off){justify-items:center;align-items:center}
+/* on a phone or a tablet: its own store alone, as the chief button, and the site after it */
+.b i{display:none;font-style:normal}
+.on-ios .and,.on-and .ios{display:none}
+:is(.on-ios,.on-and) .stores{grid-template-columns:1fr;order:-1}
+:is(.on-ios,.on-and) .store{background:#0d6858;font-size:18px;min-height:62px;box-shadow:0 10px 24px -12px #0d3b31}
+:is(.on-ios,.on-and) .store i{display:inline}:is(.on-ios,.on-and) .store small{display:none}
+:is(.on-ios,.on-and) .bdg{height:64px}
+:is(.on-ios,.on-and) .main{order:0;background:transparent;color:#0d4a3e;font-size:17px;min-height:54px;box-shadow:inset 0 0 0 1.5px #0d6858}
+:is(.on-ios,.on-and) footer .go{display:flex}
+@media (prefers-reduced-motion:reduce){.shine{animation:none;display:none}}
+</style>
+</head>
+<body>
+<div id="ink" aria-hidden="true">@@LINE@@</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mk" viewBox="8 112 655 492">@@LOGO@@</symbol>
+  <symbol id="ap" viewBox="0 0 24 24"><path d="M17.05 12.54c-.03-2.6 2.12-3.85 2.22-3.91-1.21-1.77-3.09-2.01-3.76-2.04-1.6-.16-3.12.94-3.93.94-.81 0-2.06-.92-3.39-.89-1.74.03-3.35 1.01-4.25 2.57-1.81 3.14-.46 7.8 1.3 10.35.86 1.25 1.89 2.65 3.24 2.6 1.3-.05 1.79-.84 3.36-.84s2.01.84 3.39.81c1.4-.02 2.28-1.27 3.14-2.53.99-1.45 1.4-2.85 1.42-2.93-.03-.01-2.72-1.04-2.74-4.13ZM14.46 4.91c.72-.87 1.2-2.07 1.07-3.27-1.03.04-2.28.69-3.02 1.55-.66.77-1.24 2-1.09 3.17 1.15.09 2.33-.58 3.04-1.45Z"/></symbol>
+  <symbol id="an" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7.1 5.3 5.6 2.7a.5.5 0 0 1 .87-.5L8 4.85a10.6 10.6 0 0 1 8 0l1.53-2.65a.5.5 0 0 1 .87.5l-1.5 2.6A9.6 9.6 0 0 1 22 13.5v.5H2v-.5a9.6 9.6 0 0 1 5.1-8.2ZM7.5 11a1.1 1.1 0 1 0 0-2.2 1.1 1.1 0 0 0 0 2.2Zm9 0a1.1 1.1 0 1 0 0-2.2 1.1 1.1 0 0 0 0 2.2Z" transform="translate(0 4)"/></symbol>
+  <symbol id="ar" viewBox="0 0 24 24"><path d="M20 12H4m6-6-6 6 6 6"/></symbol>
+</svg>
+
+<script>
+// Which store is this visitor's? An iPad calls itself a Mac, but a Mac has no touch screen
+{ const u = navigator.userAgent, os = /android/i.test(u) ? "and" : /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 0) ? "ios" : ""; if (os) document.documentElement.classList.add("on-" + os); }
+</script>
+<header class="hero"><div class="wrap">
+  <h1 class="mark"><svg viewBox="0 0 655 492" role="img" aria-label="مبين – القرآن الكريم"><use href="#mk"/></svg></h1>
+  <div class="verse">
+    <div class="ayah" role="img" aria-label="قد جاءكم من الله نور وكتاب مبين"><div class="line"></div></div>
+    <div class="hear"><button class="voice" id="voice" type="button" aria-label="استمع إلى الجملة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z"/><path class="on" d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg></button><p class="who" id="who" aria-live="polite"></p></div>
+  </div>
+  <div class="say">
+    <p class="about">تطبيق قرآن عصري وذكي وخفيف: مصحف محاكٍ للكتاب المطبوع بجودة خط فائقة، وتسميع بلا إنترنت، وتلقين للحفظ بطريقة مبتكرة.</p>
+    <div class="go">
+      <div class="stores">
+        <a class="b store ios off" href="https://apps.apple.com/app/id6851667647" aria-label="تنزيل من App Store للآيفون والآيباد"><img class="bdg" src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/ar-ar?releaseDate=1798416000" width="144" height="48" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('off');this.remove()"><svg aria-hidden="true"><use href="#ap"/></svg><span><i>تنزيل التطبيق من </i>App Store<small>للآيفون والآيباد</small></span></a>
+        <a class="b store and off" href="https://play.google.com/store/apps/details?id=mobin.app" aria-label="تنزيل من Google Play لأجهزة أندرويد"><img class="bdg" src="../google-play-ar.svg" width="162" height="48" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('off');this.remove()"><svg aria-hidden="true"><use href="#an"/></svg><span><i>تنزيل التطبيق من </i>Google Play<small>لأجهزة أندرويد</small></span></a>
+      </div>
+      <a class="b main" href="../">المتابعة إلى الموقع<svg aria-hidden="true"><use href="#ar"/></svg></a>
+    </div>
+  </div>
+  <div class="scene"><div class="set">
+    <div class="dev lap"><div class="s"><video id="fold" src="fold.mp4" poster="desk.webp" muted loop playsinline preload="auto" aria-label="مبين على الحاسب: صفحتان متقابلتان بشكل الكتاب، والورقة تنطوي عند التقليب"></video></div><div class="base"></div></div>
+    <div class="dev tab"><div class="s"><img src="tablet.webp" alt="مبين على الجهاز اللوحي بشكل الكتاب: صفحتان متقابلتان بألوان التجويد فيهما أول سورة يس، وطرف الورقة مطوي"></div></div>
+    <div class="dev ph"><div class="s phone"><img src="listen.webp" alt="مبين على الهاتف: استماع إلى سورة الملك والكلمة المقروءة مظللة"></div></div>
+    <div class="dev wd"><div class="s phone"><img src="wide.webp" alt="مبين على الهاتف بالعرض: صفحتان متقابلتان من آخر المرسلات وأول النبأ"></div></div>
+  </div></div>
+</div></header>
+
+<main class="more"><div class="wrap">
+  <h2>المصحف كما طُبع، ومعه ما يعينك على الحفظ والفهم</h2>
+  <div class="four">
+    <article><h3>سمّع</h3><p>سمّع غيبًا أو بنظرك، والتطبيق يُظهر ما تقرؤه. بلا إنترنت ولا اشتراكات.</p><div class="cut"><div class="phone"><img src="recite.webp" alt="التسميع: الكلمات تظهر كلما قُرئت" loading="lazy"></div></div></article>
+    <article><h3>تدبّر</h3><p>سبعة تفاسير بلمسة على الآية، ومعها اللغة والقراءات والمتشابهات.</p><div class="cut"><div class="phone"><img src="tafsir.webp" alt="نافذة التفسير لآية من سورة البقرة" loading="lazy"></div></div></article>
+    <article><h3>الموضوعات</h3><p>التفصيل الموضوعي على الصفحة: ترى أين يبدأ كل موضوع وأين ينتهي.</p><div class="cut"><div class="phone"><img src="topics.webp" alt="صفحة من سورة الفرقان مقسمة إلى موضوعاتها" loading="lazy"></div></div></article>
+    <article><h3>ليلًا</h3><p>وضع ليلي للصفحة كلها، وزر واحد ينقلك بين النهار والليل.</p><div class="cut"><div class="phone"><img src="night.webp" alt="سورة الملك في الوضع الليلي" loading="lazy"></div></div></article>
+  </div>
+</div></main>
+
+<footer><div class="wrap">
+  <div><svg class="fm" viewBox="0 0 655 492" aria-hidden="true"><use href="#mk"/></svg>
+    <nav aria-label="روابط"><a href="https://mobin.app/privacy.html">الخصوصية</a><a href="https://mobin.app/" dir="ltr">mobin.app</a></nav></div>
+  <div class="go">
+    <a class="b main" href="../">المتابعة إلى الموقع</a>
+    <div class="stores">
+      <a class="b store ios off" href="https://apps.apple.com/app/id6851667647" aria-label="تنزيل من App Store للآيفون والآيباد"><img class="bdg" src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/ar-ar?releaseDate=1798416000" width="144" height="48" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('off');this.remove()"><svg aria-hidden="true"><use href="#ap"/></svg><span><i>تنزيل التطبيق من </i>App Store</span></a>
+      <a class="b store and off" href="https://play.google.com/store/apps/details?id=mobin.app" aria-label="تنزيل من Google Play لأجهزة أندرويد"><img class="bdg" src="../google-play-ar.svg" width="162" height="48" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('off');this.remove()"><svg aria-hidden="true"><use href="#an"/></svg><span><i>تنزيل التطبيق من </i>Google Play</span></a>
+    </div>
+  </div>
+</div></footer>
+<script>
+{
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches, v = document.getElementById("fold");
+  if (!still) v.play().catch(() => {});   // where the phone refuses, the picture of the half-turned leaf stays
+  // The line of the mushaf, and the same letters as the mask the gleam runs through
+  const svg = document.querySelector("#ink svg"), b = svg.getBBox(), m = 3, w = b.width + 2 * m, h = b.height + 2 * m, box = document.querySelector(".ayah .line"), shine = document.createElement("div");
+  svg.setAttribute("viewBox", `${b.x - m} ${b.y - m} ${w} ${h}`); shine.className = "shine"; box.style.aspectRatio = `${w}/${h}`;
+  const k = svg.cloneNode(true); k.setAttribute("width", w * 6); k.setAttribute("height", h * 6);
+  box.style.setProperty("--m", `url("data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(k).replace(/currentColor/g, "#000"))}")`);
+  const ink = document.getElementById("ink"); box.append(svg, shine); ink.remove();
+}
+{
+  // The sentence in a reciter's voice: another one each time the page opens, only from those who recited it as a sentence of its own
+  const voices = [["40", "أحمد العبيدي"], ["193", "أسامة أبو زيد"], ["182", "أنس الميمان"], ["35", "إبراهيم بن سعيد الدوسري"], ["11", "بدر التركي"], ["36", "بريك القرني"], ["13", "حسن الدغريري"], ["41", "سامي السلمي"], ["14", "ظفر القليب"], ["127", "عاطف مفتاح عبد الجواد"], ["130", "عبد الرحمن السويد"], ["42", "عبد الرحمن العليان"], ["43", "عبد العزيز التركي"], ["192", "عبد الله البعيجان"], ["44", "عبد الله الخلف"], ["129", "عبد الله السحيباني"], ["197", "عبد الله بن عبد المحسن القرافي"], ["45", "عبد الملك المسعود"], ["37", "عمر النبراوي"], ["124", "عمر النعيم"], ["12", "ماجد الزامل"], ["16", "محمد الزبيدي"], ["131", "محمد صديق المنشاوي"], ["132", "محمود خليل الحصري"], ["199", "محمود خليل الحصري"], ["134", "محمود علي البنا"], ["133", "مصطفى إسماعيل"], ["15", "ناصر العصفور"], ["38", "ناصر باحاج"], ["39", "يوسف بن سعيد الدوسري"]];
+  const keep = (k, v) => { try { if (v === undefined) return localStorage.getItem("mobin-landing-" + k); localStorage.setItem("mobin-landing-" + k, v); } catch (e) {} return null; };
+  const btn = document.getElementById("voice"), who = document.getElementById("who"), sound = new Audio(); sound.preload = "auto";
+  let now = null;
+  const choose = () => { const last = now ? now[0] : keep("last"), rest = voices.filter((x) => x[0] !== last); now = rest[Math.floor(Math.random() * rest.length)]; sound.src = `voices/${now[0]}.mp3`; };
+  const paint = () => { const on = !sound.paused && !sound.ended; btn.classList.toggle("play", on); btn.setAttribute("aria-label", on ? "أوقف الصوت" : "استمع إلى الجملة"); who.textContent = on ? "بصوت القارئ " + now[1] : ""; };
+  const start = () => sound.play().then(() => { keep("last", now[0]); leave(); });
+  ["playing", "pause", "ended"].forEach((e) => sound.addEventListener(e, paint));
+  sound.addEventListener("ended", choose);   // a further press brings another reciter
+  // Browsers refuse sound before the visitor's first touch: then it begins with that touch, wherever it falls (but not on a link or the button itself)
+  const touch = (e) => { if (!e.target.closest || !e.target.closest("a,button")) start().catch(() => {}); };
+  const leave = () => ["pointerup", "keydown"].forEach((e) => document.removeEventListener(e, touch));
+  btn.addEventListener("click", () => { leave(); if (!sound.paused) { sound.pause(); sound.currentTime = 0; keep("mute", "1"); } else { keep("mute", "0"); start().catch(() => {}); } });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) sound.pause(); });
+  choose();
+  if (keep("mute") !== "1") { ["pointerup", "keydown"].forEach((e) => document.addEventListener(e, touch)); if (!document.hidden) start().catch(() => {}); }
+}
+</script>
+</body>
+</html>

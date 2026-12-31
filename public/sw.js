@@ -21,6 +21,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (u.origin !== location.origin) return;
+  if (u.pathname.includes("/landing/")) return;   // the first visit's page, seen once: never kept, and never taken for the app's own page
   if (u.searchParams.has("h")) return;   // a file being fetched for keeping: always from the network
   if (r.mode === "navigate" || u.pathname.endsWith("version.json") || u.pathname.endsWith("data/offline.json")) {
     // only the app itself is kept as "./": the site's other pages (privacy, statistics, a reader's message) are kept as themselves

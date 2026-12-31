@@ -32,6 +32,11 @@ try { (() => { const q = new URLSearchParams(location.search); if (!/^app\./.tes
   const to = "app.mobin://qid" + location.search; window.stop();
   document.documentElement.innerHTML = '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مبين</title></head><body dir="rtl" style="margin:0;padding:56px 22px;text-align:center;font:17px/1.8 system-ui,sans-serif;background:#fbfcf8;color:#1b2321"><p>ارجع إلى تطبيق «مبين» ليُكمل الدخول إلى حسابك في Quran.com.</p><p><a id="go" style="display:inline-block;padding:10px 24px;border-radius:10px;background:#0d6858;color:#fff;text-decoration:none">العودة إلى التطبيق</a></p></body>';
   document.getElementById("go").href = to; location.replace(to); })(); } catch (e) {}</script>
+<script>/* A visitor's first time (Ahmad, 31 Dec 2026): the landing page, once; after that the mushaf opens at once. Not for a link to a
+   place in the mushaf (a hash or a query), the installed app, a browser that keeps nothing, or the machines that read pages. */
+try { (() => { const k = "mobin-landing-seen", L = localStorage; if (location.search || location.hash || L.getItem(k) || Object.keys(L).some((x) => x.startsWith("iqra-"))) return;
+  if (navigator.standalone || matchMedia("(display-mode: standalone),(display-mode: fullscreen)").matches || navigator.webdriver || /bot|crawl|spider|slurp|externalhit|whatsapp|telegram|preview|lighthouse/i.test(navigator.userAgent)) return;
+  L.setItem(k, "1"); if (L.getItem(k) !== "1") return; window.stop(); location.replace("landing/"); })(); } catch (e) {}</script>
 <script src="quranlab-key.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
