@@ -34,7 +34,7 @@ import 'share/share_window.dart' show PhoneSender;
 import 'sync/files.dart';
 import 'ui/news_window.dart' show versionWords;
 import 'ui/ornament.dart' show oldMark;
-import 'ui/themes.dart' show wear;
+import 'ui/themes.dart' show wear, wearing;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
