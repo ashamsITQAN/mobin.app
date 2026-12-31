@@ -158,10 +158,6 @@ footer nav a{padding-block:8px}
 :is(.on-ios,.on-and) .bdg{height:64px}
 :is(.on-ios,.on-and) .main{order:0;background:transparent;color:#0d4a3e;font-size:17px;min-height:54px;box-shadow:inset 0 0 0 1.5px #0d6858}
 :is(.on-ios,.on-and) footer .go{display:flex}
-/* Google Play until the app is public there: no link, dashed, «قريبًا»; on Android the way on to the site is then the chief button */
-.soon{min-width:min(100%,162px);border:1.5px dashed #5d7268;color:#2a4a40;min-height:54px;padding-block:4px}
-.on-and .stores:has(.soon){order:1;justify-items:stretch}
-.on-and .go:has(.soon) .main{background:#0d6858;color:#fff;font-size:19px;min-height:62px;box-shadow:0 10px 24px -12px #0d3b31}
 @media (prefers-reduced-motion:reduce){.shine{animation:none;display:none}}
 </style>
 </head>
@@ -189,7 +185,7 @@ footer nav a{padding-block:8px}
     <div class="go">
       <div class="stores">
         <a class="b store ios off" href="https://apps.apple.com/app/id6851667647" aria-label="تنزيل من App Store للآيفون والآيباد"><img class="bdg" src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/ar-ar?releaseDate=1798416000" width="144" height="48" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('off');this.remove()"><svg aria-hidden="true"><use href="#ap"/></svg><span><i>تنزيل التطبيق من </i>App Store<small>للآيفون والآيباد</small></span></a>
-        <span class="b soon and"><svg aria-hidden="true"><use href="#an"/></svg><span>أندرويد<small>قريبًا</small></span></span>
+        <a class="b store and off" href="https://play.google.com/store/apps/details?id=mobin.app" aria-label="تنزيل من Google Play لأجهزة أندرويد"><img class="bdg" src="../google-play-ar.svg" width="162" height="48" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('off');this.remove()"><svg aria-hidden="true"><use href="#an"/></svg><span><i>تنزيل التطبيق من </i>Google Play<small>لأجهزة أندرويد</small></span></a>
       </div>
       <a class="b main" href="../">المتابعة إلى الموقع<svg aria-hidden="true"><use href="#ar"/></svg></a>
     </div>
@@ -219,7 +215,7 @@ footer nav a{padding-block:8px}
     <a class="b main" href="../">المتابعة إلى الموقع</a>
     <div class="stores">
       <a class="b store ios off" href="https://apps.apple.com/app/id6851667647" aria-label="تنزيل من App Store للآيفون والآيباد"><img class="bdg" src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/ar-ar?releaseDate=1798416000" width="144" height="48" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('off');this.remove()"><svg aria-hidden="true"><use href="#ap"/></svg><span><i>تنزيل التطبيق من </i>App Store</span></a>
-      <span class="b soon and"><svg aria-hidden="true"><use href="#an"/></svg><span>أندرويد<small>قريبًا</small></span></span>
+      <a class="b store and off" href="https://play.google.com/store/apps/details?id=mobin.app" aria-label="تنزيل من Google Play لأجهزة أندرويد"><img class="bdg" src="../google-play-ar.svg" width="162" height="48" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('off');this.remove()"><svg aria-hidden="true"><use href="#an"/></svg><span><i>تنزيل التطبيق من </i>Google Play</span></a>
     </div>
   </div>
 </div></footer>

@@ -13,12 +13,10 @@ const { chromium, devices } = require("playwright"), at = process.argv[2] || "ht
     (async () => { ok("a link to a page of the mushaf", !landed(await go(await open(), "#p50"))); })(),
     (async () => { ok("a link with a query", !landed(await go(await open(), "?x=1"))); })(),
     (async () => { ok("a robot: the site itself", !landed(await go(await open({ userAgent: "Mozilla/5.0 (compatible; Googlebot/2.1)" })))); })(),
-    ...[["iphone", devices["iPhone 15"], "apps.apple.com"], ["pixel", devices["Pixel 7"], ""], ["computer", { viewport: { width: 1440, height: 900 } }, "apps.apple.com"], ["badge-lost", devices["iPhone 15"], "apps.apple.com"]].map(async ([n, d, want]) => {
+    ...[["iphone", devices["iPhone 15"], "apps.apple.com"], ["pixel", devices["Pixel 7"], "play.google.com"], ["computer", { viewport: { width: 1440, height: 900 } }, "apps.apple.com play.google.com"], ["badge-lost", devices["iPhone 15"], "apps.apple.com"]].map(async ([n, d, want]) => {
       const c = await open(d); if (at.includes("localhost")) await c.route(/toolbox\.marketingtools/, (r) => (n === "badge-lost" ? r.abort() : r.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><rect width="120" height="40" rx="7"/><text x="12" y="26" fill="#fff" font-size="13">test badge</text></svg>' })));
       const p = await go(c); const got = await p.evaluate(() => [[...document.querySelectorAll(".hero .stores a")].filter((a) => a.offsetHeight).map((a) => a.host).join(" "), document.documentElement.scrollWidth - innerWidth, [...document.images].filter((i) => i.loading !== "lazy" && !(i.complete && i.naturalWidth) && i.offsetHeight).map((i) => i.src).join(), !document.querySelector("#fold").error, [...document.querySelectorAll(".hero .stores a")].filter((a) => a.offsetHeight).map((a) => a.innerText).join("|")]);
       ok(n + ": its stores, no overflow, no lost picture", got[0] === want && got[1] <= 0 && !got[2] && got[3], JSON.stringify(got));
-      const soon = await p.evaluate(() => { const e = document.querySelector(".hero .soon"); return !!(e && e.offsetHeight); });   // Google Play: «قريبًا» until it is public
-      ok(n + ": Android «قريبًا» where it belongs", soon === (n === "pixel" || n === "computer"));
       if (pics) await p.screenshot({ path: `${pics}/land-${n}.png` });
     }),
   ]);
