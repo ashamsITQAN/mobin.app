@@ -25,6 +25,7 @@ const THEMES = ["m1441", "m1405", "m1405c", "m1405g", "m1414", "m1443", "m1440",
     a.forEach((x) => { assert.equal(x.framed, !!o.frame, "framed"); assert(x.marks.length ? x.marks.every(Boolean) : true, "every ayah's mark is the theme's");
       x.marks.forEach(([u, q]) => { assert(q[0] > u[0] - 1 && q[2] < u[2] + 1 && q[1] > u[1] && q[3] < u[3], "the number inside its mark " + JSON.stringify([u, q])); assert(u[2] - u[0] > 8 && u[3] - u[1] < 60, "the mark's size " + JSON.stringify(u)); });
       assert.equal(x.uses.length, x.heads, "each header dressed");
+      if (o.frame && !n.includes("page-1")) assert(x.ink[2] - x.ink[0] > 0.93 * (x.art[2] - x.art[0]), "the writing fills the border " + JSON.stringify([x.ink, x.art]));
       if (o.frame) assert(x.ink[0] >= x.art[0] - 1 && x.ink[2] <= x.art[2] + 1 && x.ink[1] >= x.art[1] - 2 && x.ink[3] <= x.art[3] + 2, "the writing inside the border " + JSON.stringify(x)); });
     await done(p, n); }];
   const cases = [];

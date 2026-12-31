@@ -2111,15 +2111,17 @@ const ornSVG = (w, h) => `<svg class="orn" width="${w}" height="${h}" viewBox="0
    surah's header, the marks beside the page and the page's border of one printed mushaf, from quran.ws's quran-assets
    (tools/ornaments/build.mjs makes the files, one for each theme, fetched only when it is chosen). They are vectors kept once in
    the document (#orn-ink) and used wherever they stand; by night each colour keeps its hue and changes its lightness.
-   field: the inside of the ayah's mark, for a reader's own mark there; c: the theme's colour for the page's thin lines. */
+   field: the inside of the ayah's mark, for a reader's own mark there; c: the theme's colour for the page's thin lines;
+   thin: the wide borders of the two premium prints are drawn at this part of their printed width, for the writing's sake (Ahmad's
+   picture, 31 Dec 2026: small writing in a wide border). */
 const ORNS = [
   { k: "", name: "زخرفة مبين" },
   { k: "m1441", name: "مصحف ١٤٤١", field: [27, 19], c: ["#2f8230", "#6fbf68"] },
   { k: "m1405", name: "مصحف ١٤٠٥", field: [21, 16], c: ["#85703a", "#c9b27c"] },
   { k: "m1405c", name: "١٤٠٥ الملوّن", field: [21, 16], c: ["#94713c", "#cfae7c"], noFrame: 1 },
   { k: "m1405g", name: "١٤٠٥ الأخضر", field: [25, 25], c: ["#4f8a68", "#85c29c"] },
-  { k: "m1414", name: "الفاخر ١٤١٤", field: [23, 23], c: ["#98764f", "#c9a684"] },
-  { k: "m1443", name: "الفاخر ١٤٤٣", field: [26, 18], c: ["#4d8a6e", "#7cba9b"] },
+  { k: "m1414", name: "الفاخر ١٤١٤", field: [23, 23], c: ["#98764f", "#c9a684"], thin: 0.5 },
+  { k: "m1443", name: "الفاخر ١٤٤٣", field: [26, 18], c: ["#4d8a6e", "#7cba9b"], thin: 0.6 },
   { k: "m1440", name: "الكبير ١٤٤٠", field: [26, 18], c: ["#1779a8", "#4fb0e0"] },
   { k: "yasin", name: "ربع يس ١٤٤٠", field: [27, 19], c: ["#178263", "#3fc69b"] },
 ];
@@ -2154,18 +2156,19 @@ async function ornSet(k, draw = true) {
   ornD = d; ornSymbols(); if (draw) { besideDrop(); render(); }
   return true;
 }
+const ornBox = (w, h) => { const o = { width: w, height: h }, thin = ornOf(ornK).thin; return thin ? { ...o, scale: ornF.layout(ornD.frame.slices, o).scale * thin } : o; };   // (what frame.js is asked for)
 // The border for a box, as an address of its drawing; drawn in a worker, and kept while the theme, the hour and the size last.
 function ornFrame(el, w, h) {
   const key = [ornK, isDark() ? 1 : 0, w, h].join();
   if (!ornFrames.has(key)) {
     if (ornFrames.size > 7) { const [old, p] = ornFrames.entries().next().value; ornFrames.delete(old); p.then((u) => setTimeout(() => URL.revokeObjectURL(u), 4000), () => {}); }
-    const { slices, pieces } = ornD.frame, own = Object.fromEntries(Object.entries(pieces).map(([n, t]) => [n, ornTone(t)]));
+    const { slices, pieces } = ornD.frame, box = ornBox(w, h), own = Object.fromEntries(Object.entries(pieces).map(([n, t]) => [n, ornTone(t)]));
     const p = new Promise((res, rej) => {
-      const here = () => setTimeout(() => { try { res(ornF.markup(slices, own, { width: w, height: h })); } catch (e) { rej(e); } });
+      const here = () => setTimeout(() => { try { res(ornF.markup(slices, own, box)); } catch (e) { rej(e); } });
       try {
         if (!ornWork) { ornWork = new Worker(ORN_DIR + "worker.js" + VQ, { type: "module" }); ornWork.jobs = new Map(); ornWork.onmessage = (e) => { const j = ornWork.jobs.get(e.data.id); ornWork.jobs.delete(e.data.id); if (j) (e.data.svg ? j.res(e.data.svg) : j.here()); }; ornWork.onerror = () => { ornWork.dead = 1; ornWork.jobs.forEach((j) => j.here()); ornWork.jobs.clear(); }; }
         if (ornWork.dead) { here(); return; }
-        ornWork.jobs.set(key, { res, here }); ornWork.postMessage({ id: key, slices, pieces: own, w, h });
+        ornWork.jobs.set(key, { res, here }); ornWork.postMessage({ id: key, slices, pieces: own, box });
       } catch (e) { here(); }
     }).then((t) => URL.createObjectURL(new Blob([t], { type: "image/svg+xml" })));
     p.catch(() => ornFrames.delete(key)); ornFrames.set(key, p);
@@ -2176,7 +2179,7 @@ function ornFrame(el, w, h) {
 // The page's drawing goes inside its border: what the border takes from each side of a box w by h.
 function ornRoom(w, h) {
   if (view !== "print" || !ornD || !ornD.frame || !ornF || !ornFrameOn()) return null;
-  try { const s = ornF.layout(ornD.frame.slices, { width: w, height: h }).slots[0]; return { x: Math.ceil(s.x) + 1, y: Math.ceil(s.y) + 1 }; } catch (e) { return null; }
+  try { const s = ornF.layout(ornD.frame.slices, ornBox(w, h)).slots[0]; return { x: Math.ceil(s.x) + 1, y: Math.ceil(s.y) + 1 }; } catch (e) { return null; }
 }
 const ornUse = (id, x, y, w, h) => { const u = document.createElementNS("http://www.w3.org/2000/svg", "use"); Object.entries({ href: "#" + id, x, y, width: w, height: h }).forEach(([k, v]) => u.setAttribute(k, typeof v === "number" ? +v.toFixed(3) : v)); u.setAttribute("class", "ou"); return u; };
 // A page dressed in the theme: each ayah's mark about its number, and each surah's header about its name.
@@ -2386,7 +2389,7 @@ async function fillPage(n, root = spread) {   // root: the pages on screen, or a
   if (view === "tafsir") return fillTafsir(n, art, svg);
   art.replaceChildren(svg);
   if (view === "flow") { keepInk(n, svg); reflow(svg, art); }
-  else if (render.fit) { if (root === spread) keepInk(n, svg); fitPage(svg, art, art.classList.contains("framed") ? art.clientHeight : render.artH); }
+  else if (render.fit || art.classList.contains("framed")) { if (root === spread) keepInk(n, svg); fitPage(svg, art, art.classList.contains("framed") ? art.clientHeight : render.artH); }   // (inside a border the page is trimmed of its margins and its lines fill the height, on a wide screen too)
   nameFit(art, svg);
   decorate(svg);
   markTopics(svg);
@@ -3501,6 +3504,7 @@ async function step(dir) {
 // The printed line an ayah's mark stands on. The 1405 print puts some at the head of the line after the ayah's last word (5:33,
 // 7:153); counted with the ayah's last line, the mark made its strip, and with it every strip of a share, two lines tall
 // (Ahmad, 31 Dec 2026: «الأسطر متباعدة جدا بالطول»).
+const moved = () => view !== "print" || render.fit || !!spread.querySelector(".art.framed");   // the lines on screen are not where the mushaf prints them
 function markLine(mk, lines) {
   const m = mk.getBoundingClientRect(), y = (m.top + m.bottom) / 2; let best = null, far = Infinity;
   lines.forEach((l) => { const h = l.querySelector("g.word > .hit"), bs = (h ? [h] : [...l.querySelectorAll("g.word")]).map((n) => n.getBoundingClientRect()); if (!bs.length) return;   // (the unseen printed copy has no touch areas: its words' ink)
@@ -3508,7 +3512,7 @@ function markLine(mk, lines) {
   return best;
 }
 function ayahBlock(key, activeWord, root) {
-  if (!root && (view !== "print" || render.fit) && inkBox.querySelector(`g.ayah-fragment[data-ayah-key="${key}"]`)) {   // the printed copy, wearing the colours of the page on screen
+  if (!root && moved() && inkBox.querySelector(`g.ayah-fragment[data-ayah-key="${key}"]`)) {   // the printed copy, wearing the colours of the page on screen
     root = inkBox;
     inkBox.querySelectorAll(`g.ayah-fragment[data-ayah-key="${key}"] g.word`).forEach((w) => { const live = spread.querySelector(`g.word[data-word-key="${w.dataset.wordKey}"]`); if (live) { ["gh", "mt", "qr"].forEach((c) => w.classList.toggle(c, live.classList.contains(c)));
       const lp = live.querySelectorAll("path"), wp = w.querySelectorAll("path"); if (lp.length === wp.length) wp.forEach((x, i) => { if (lp[i].dataset.tj) x.dataset.tj = lp[i].dataset.tj; else delete x.dataset.tj; }); } });   // and the tajweed colours, letter by letter
@@ -6608,8 +6612,8 @@ const stageClip = document.createElement("div"), stageBox = document.createEleme
 stageClip.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;contain:strict;visibility:hidden;pointer-events:none"; stageClip.setAttribute("aria-hidden", "true");
 stageBox.style.cssText = "position:absolute;left:0;top:0;width:520px"; stageClip.append(stageBox); document.body.append(stageClip);
 async function rootOfPage(n) {   // the page as shown, or an unseen copy of it laid out off screen
-  if ((view !== "print" || render.fit) && inkBox.querySelector(`[data-page="${n}"] g.word`)) { await tjCopy(inkBox.querySelector(`[data-page="${n}"]`), n); return inkBox; }
-  if (view === "print" && !render.fit && spread.querySelector(`.page[data-page="${n}"] .art svg g.word`)) return spread;
+  if (moved() && inkBox.querySelector(`[data-page="${n}"] g.word`)) { await tjCopy(inkBox.querySelector(`[data-page="${n}"]`), n); return inkBox; }
+  if (!moved() && spread.querySelector(`.page[data-page="${n}"] .art svg g.word`)) return spread;
   const box = document.createElement("div"), doc = new DOMParser().parseFromString(await getSVG(n), "image/svg+xml"), svg = document.importNode(doc.documentElement, true);
   svg.removeAttribute("width"); svg.removeAttribute("height"); svg.style.cssText = "display:block;width:100%;height:100%";
   box.style.cssText = "width:420px;height:" + 420 / RATIO + "px"; box.append(svg); stageBox.append(box);
