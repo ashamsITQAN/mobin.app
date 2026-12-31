@@ -2330,8 +2330,9 @@ function roomFor(h) { let a = Math.max(h - FURN, (h - 4) / (1 + (57 + 38) * RATI
 // The drawn name at the head of a page is as large as the surah's name drawn inside the page (Ahmad, 24 Dec 2026: «حجم خط اسم
 // السورة يكون بنفس حجم اسم السورة في الصفحة نفسها»): the name's frame is 31.54 of the page's units high (surah_names.py's
 // 23.654 at the page's own 4/3), and the page's width is 345 of them as printed, about 333 on a phone held upright, where
-// its side margins are trimmed (fitPage). On such a phone the head, 34 high, grows to hold the name.
-const nameHigh = (artW, fit) => Math.round(Math.max(18, artW * 31.54 / (fit ? 333 : 345)));
+// its side margins are trimmed (fitPage). Since 31 Dec 2026 both names at the head are 15% smaller than that (Ahmad: «أصغر 15 من
+// خط الصفحة»): 26.81. On such a phone the head, 34 high, grows to hold the name.
+const nameHigh = (artW, fit) => Math.round(Math.max(18, artW * 26.81 / (fit ? 333 : 345)));
 const fitHead = (artW) => Math.max(34, nameHigh(artW, true));
 // The name's height on a page, and with it the size of «الجزء» and of the page's bookmark beside it: half the name's
 // height, as on a phone (18 beside a name of 36), and never smaller than they were (Ahmad, 24 Dec 2026, a tablet held
@@ -2345,7 +2346,7 @@ function setNameHigh(pg, h) {
 function nameFit(art, svg) {
   const pg = art.closest(".page"), vb = svg.viewBox.baseVal, w = art.clientWidth, h = art.clientHeight; if (!pg || !vb.width || !vb.height || !w || !h) return;
   const head = pg.querySelector(".head").clientHeight || (render.fit ? 34 : boxHead(render.artH));
-  setNameHigh(pg, Math.round(Math.min(render.fit ? head : head - 2, Math.max(18, 31.54 * Math.min(w / vb.width, h / vb.height)))));
+  setNameHigh(pg, Math.round(Math.min(render.fit ? head : head - 2, Math.max(18, 26.81 * Math.min(w / vb.width, h / vb.height)))));
 }
 function firstOfSpread(n) { return cols === 2 && n % 2 === 0 ? n - 1 : n; }
 
@@ -8230,7 +8231,7 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    for new features only (Ahmad, 30 Dec 2026). */
 const NEWS = [
   { n: 77, d: "٣١ ديسمبر ٢٠٢٦", items: [
-    ["اسم الجزء بخط المصحف", "صار اسم الجزء أعلى الصفحة مرسومًا كما في المصحف المطبوع، من «الجزء الأول» إلى «الجزء الثلاثون»، بخط اسم السورة وحجمه.", 0],
+    ["اسم الجزء بخط المصحف", "صار اسم الجزء أعلى الصفحة مرسومًا كما في المصحف المطبوع، من «الجزء الأول» إلى «الجزء الثلاثون»، بخط اسم السورة وحجمه، وهما أصغر قليلًا من خط الصفحة.", 0],
     ["ترويسة السورة في المشاركة", "ما تشاركه من الآيات صورةً أو PDF أو فيديو صارت ترويسة سورته ورؤوس آياته بزخرفة السمة التي اخترتها. أما إطار الصفحة فلا يظهر فيه.", 0],
     ["لون الصفحة ورقمها في سمات الزخرفة", "صارت خلفية الصفحة في كل سمة من اللون الفاتح في زخرفتها، وعلامات الجزء والحزب بلون الصفحة، ورقم الصفحة في زخرفة علامة الآية من السمة نفسها.", 0],
     ["أسطر مصحف ١٤٠٥ في المشاركة", "كانت الأسطر تتباعد في بعض المواضع حين يقع رقم الآية في أول السطر التالي، فعادت متقاربة كما في المصحف.", 0],
