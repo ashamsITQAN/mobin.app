@@ -17,9 +17,9 @@ f=/data/data/$app/shared_prefs/FlutterSharedPreferences.xml
 open() { adb shell am start -n "$app/app.mobin.mobin.MainActivity"; sleep 20; }
 put() { adb shell am force-stop "$app"; sleep 1
   adb shell "grep -v 'iqra-$1\"' $f | sed 's#</map>#<string name=\"flutter.iqra-$1\">$2</string></map>#' > /data/local/tmp/p.xml && cat /data/local/tmp/p.xml > $f"; }
-log() { echo "== $1 pid $(adb shell pidof $app)"; adb logcat -d | grep -E 'flutter|Fatal|FATAL|DEBUG' | tail -25; adb logcat -c; }
+log() { adb get-state >/dev/null 2>&1 || { echo "emulator gone at $1"; exit 0; }; echo "== $1 pid $(adb shell pidof $app)"; adb logcat -d | grep -E 'flutter|Fatal|FATAL|DEBUG' | tail -25; adb logcat -c; }
 open; adb shell input keyevent KEYCODE_BACK; sleep 3; adb logcat -c
 put page 50; put ornament m1441; open; shot 1; log "theme, no border"
 put ornframe-m1441 1; open; shot 2; log "1441 border"
-put ornament m1443; put ornframe-m1443 1; put book 1; open; shot 3; log "1443 border, book"
+n=3; for t in m1443 m1405g m1414; do put ornament $t; put ornframe-$t 1; put book 1; open; shot $n; log "$t border, book"; n=$((n+1)); done
 exit 0

@@ -103,9 +103,7 @@ class BorderArt {
         if (size > longest && count + short >= 2) break;
         if (count + short == 0 || (count.isOdd && short.isOdd)) continue;
         _Row some(String name, int n) => List.filled(n, name);
-        final row = count.isOdd
-            ? [...some('edge-short', short ~/ 2), ...some('edge', count), ...some('edge-short', short ~/ 2)]
-            : [...some('edge', count ~/ 2), ...some('edge-short', short), ...some('edge', count ~/ 2)];
+        final row = count.isOdd ? [...some('edge-short', short ~/ 2), ...some('edge', count), ...some('edge-short', short ~/ 2)] : [...some('edge', count ~/ 2), ...some('edge-short', short), ...some('edge', count ~/ 2)];
         out.add((_length(row, upright), row));
       }
     }
@@ -359,9 +357,50 @@ class BorderArt {
     return _Layer(int.parse(_attr(head, 'data-layer')!), _attr(head, 'data-part') ?? '', _attr(head, pen == null ? 'fill' : 'stroke'), pen, shapes);
   }
 
-  /// Draws the border, its colours as [tone] gives them.
-  void paint(ui.Canvas canvas, BorderPlan plan, ui.Color Function(String hex) tone) {
-    final stack = <String, _Joined>{}, places = _placed(plan).toList();
+  /// The ink of a piece, its pens' width with it.
+  late final Map<String, ui.Rect> _ink = _pieces.map((name, layers) {
+    ui.Rect? all;
+    for (final l in layers) {
+      for (final s in l.shapes) {
+        final r = s.along.getBounds().inflate((l.pen ?? 0) * 4 + 1);
+        all = all?.expandToInclude(r) ?? r;
+      }
+    }
+    return MapEntry(name, all ?? ui.Rect.zero);
+  });
+
+  static ui.Rect _at(ui.Rect r, _M m) {
+    final xs = [
+      for (final p in [r.topLeft, r.topRight, r.bottomLeft, r.bottomRight]) m.$1 * p.dx + m.$3 * p.dy + m.$5,
+    ];
+    final ys = [
+      for (final p in [r.topLeft, r.topRight, r.bottomLeft, r.bottomRight]) m.$2 * p.dx + m.$4 * p.dy + m.$6,
+    ];
+    return ui.Rect.fromLTRB(xs.reduce(math.min), ys.reduce(math.min), xs.reduce(math.max), ys.reduce(math.max));
+  }
+
+  /// The box cut into places to be drawn one after the other, in whole dots ([dots] to a point): a border holds up to 80 000
+  /// curves, and a phone's graphics are not to be handed them all at once (an emulator's fell over at 25 000). The free room inside
+  /// is in none of them.
+  List<ui.Rect> parts(BorderPlan plan, double width, double height, double dots) {
+    final w = (width * dots).round(), h = (height * dots).round(), i = plan.inside;
+    final l = math.min(w, (i.left * dots).ceil() + 1), t = math.min(h, (i.top * dots).ceil() + 1), r = math.max(l, (i.right * dots).floor() - 1), b = math.max(t, (i.bottom * dots).floor() - 1);
+    List<(int, int)> cut(int from, int to, int n) => [for (var k = 0; k < n; k++) (from + (to - from) * k ~/ n, from + (to - from) * (k + 1) ~/ n)];
+    ui.Rect rect(int l, int t, int r, int b) => ui.Rect.fromLTRB(l.toDouble(), t.toDouble(), r.toDouble(), b.toDouble());
+    return [
+      for (final (x, y) in cut(0, w, 5)) ...[rect(x, 0, y, t), rect(x, b, y, h)],
+      for (final (x, y) in cut(t, b, 7)) ...[rect(0, x, l, y), rect(r, x, w, y)],
+    ];
+  }
+
+  /// Draws the border, its colours as [tone] gives them; of a border drawn part by part, what touches [only].
+  void paint(ui.Canvas canvas, BorderPlan plan, ui.Color Function(String hex) tone, {ui.Rect? only}) {
+    final seen = only == null ? null : ui.Rect.fromLTRB((only.left - plan.x) / plan.scale, (only.top - plan.y) / plan.scale, (only.right - plan.x) / plan.scale, (only.bottom - plan.y) / plan.scale);
+    final stack = <String, _Joined>{},
+        places = [
+          for (final (name, m) in _placed(plan))
+            if (seen == null || seen.overlaps(_at(_ink[name]!, m))) (name, m),
+        ];
     for (final (name, m) in places) {
       final mirrored = m.$1 * m.$4 - m.$2 * m.$3 < 0, matrix = _matrix(m);
       for (final layer in _pieces[name]!) {
@@ -402,10 +441,7 @@ class BorderArt {
         if (colours.length < 2) continue;
         canvas.drawPath(
           path,
-          ui.Paint()
-            ..shader = g.linear
-                ? ui.Gradient.linear(ui.Offset(m.$5, m.$6), ui.Offset(m.$5 + m.$1, m.$6 + m.$2), colours, g.stops)
-                : ui.Gradient.radial(ui.Offset.zero, 1, colours, g.stops, ui.TileMode.clamp, _matrix(m)),
+          ui.Paint()..shader = g.linear ? ui.Gradient.linear(ui.Offset(m.$5, m.$6), ui.Offset(m.$5 + m.$1, m.$6 + m.$2), colours, g.stops) : ui.Gradient.radial(ui.Offset.zero, 1, colours, g.stops, ui.TileMode.clamp, _matrix(m)),
         );
       }
     }
