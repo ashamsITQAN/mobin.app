@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:ui' show Color, VoidCallback;
 
 import 'plans.dart';
+import 'stats.dart';
 import 'store.dart';
 
 /// The colours a note or a tag can be highlighted in, with their names (the web app's NOTE_COLS).
@@ -376,6 +377,7 @@ class Mine {
     lk['t'] = now ?? DateTime.now().millisecondsSinceEpoch;
     if (have.length >= total) {
       lk['n'] = ((lk['n'] as num?)?.toInt() ?? 0) + 1;
+      if (planOf('listen') == null) stats?.khatma('listen'); // (a plan counts its own end)
       lk['done'] = <dynamic>[];
     } else {
       final sorted = have.toList()..sort(), out = <List<int>>[];
@@ -423,8 +425,26 @@ class Mine {
       return out;
     }
 
+    // khatmas recited from memory without a plan: as many as the ayah recited fewest times (the web's hifzKhatmas)
+    int byHeart() {
+      final t = List<int>.filled(total, 0);
+      for (final x in _act['s'] is Map ? (_act['s'] as Map).values : const <dynamic>[]) {
+        if (x is! Map || x['k'] != 'h' || x['r'] is! List) continue;
+        for (final y in x['r'] as List) {
+          if (y is! List || y.length != 2 || y[0] is! num || y[1] is! num) continue;
+          for (var g = (y[0] as num).toInt(); g <= (y[1] as num).toInt() && g < total; g++) {
+            t[g]++;
+          }
+        }
+      }
+      return t.fold(1 << 30, (m, v) => v < m ? v : m);
+    }
+
+    final heart = kind == 'h' && planOf('hifz') == null, h0 = heart ? byHeart() : 0;
     final r = stretches(ayat), s = _act['s'] is Map<String, dynamic> ? _act['s'] as Map<String, dynamic> : (_act['s'] = <String, dynamic>{});
     s['$t0'] = {'t': t0, 'd': seconds, 'k': kind, 'r': r, 'w': notes, 'j': judged, 'f': flagged, 'h': hints, 'fl': flags.take(300).toList()};
+    final hDone = heart && byHeart() > h0;
+    if (hDone) stats?.khatma('hifz');
     final kh = _act['kh'] is Map<String, dynamic> ? {...(_act['kh'] as Map<String, dynamic>)} : <String, dynamic>{'n': 0, 'done': <dynamic>[], 'last': -1, 't': 0}, all = <int>{...ayat};
     for (final x in kh['done'] is List ? kh['done'] as List : const []) {
       if (x is List && x.length == 2 && x[0] is num && x[1] is num) {
@@ -437,6 +457,7 @@ class Mine {
     kh['t'] = now ?? DateTime.now().millisecondsSinceEpoch;
     if (all.length >= total) {
       kh['n'] = ((kh['n'] as num?)?.toInt() ?? 0) + 1;
+      if (!hDone && planOf('voice') == null && planOf('hifz') == null) stats?.khatma('voice');
       kh['done'] = <dynamic>[];
     } else {
       kh['done'] = stretches(all);
@@ -492,6 +513,7 @@ class Mine {
     }
     if (done && planCur(pl) < 0) {
       pl['n'] = ((pl['n'] as num?)?.toInt() ?? 0) + 1;
+      stats?.khatma('${pl['kind']}');
       if (pl['kind'] == 'read') _act['rn'] = ((_act['rn'] as num?)?.toInt() ?? 0) + 1;
       pl['done'] = <String, dynamic>{};
       pl['start'] = dayOf(at) + day;

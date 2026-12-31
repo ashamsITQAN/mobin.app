@@ -47,7 +47,7 @@ class Stats {
   final DateTime Function() now;
 
   static const keys = ['o', 'p', 's', 'rs', 'rm', 'l'];
-  static final events = RegExp(r'^(ar|at|ah|ls|pl|cv|sha|shr|shc|nt|nv|tg|rp|ios|andr)$|^c\.[A-Za-z0-9_-]{1,60}$');
+  static final events = RegExp(r'^(ar|at|ah|ls|pl|cv|sha|shr|shc|nt|nv|tg|rp|kn|kr|kl|kh|kv|ko|km|ios|andr)$|^c\.[A-Za-z0-9_-]{1,60}$');
 
   /// Letters a second, and how long a page may stand with nothing touching the screen (as the site has them).
   static const pace = 8, idle = 5 * 60000;
@@ -184,6 +184,9 @@ class Stats {
   }
 
   // ---------- the rest ----------
+
+  /// A khatma completed, by its kind (the plans' own names; the web's STAT_KH). A plan begun is `kn`.
+  void khatma(String kind) => ev(const {'read': 'kr', 'listen': 'kl', 'hifz': 'kh', 'rev': 'kv', 'voice': 'ko', 'mem': 'km'}[kind] ?? '');
 
   /// A sitting of «تسميع»: the ayat read whole, each by its place in the mushaf counted from 0.
   Future<void> session(int seconds, Set<int> ayat) async {

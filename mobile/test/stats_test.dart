@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:mobin/data/mine.dart';
 import 'package:mobin/data/place.dart';
 import 'package:mobin/data/stats.dart';
 import 'package:mobin/data/store.dart';
@@ -195,5 +196,24 @@ void main() {
     expect(sum('cv', 'e'), 1);
     expect(sent.any((x) => (x['e'] as Map).keys.any((k) => '$k'.startsWith('c.'))), isTrue);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  test('khatmas completed, by kind: a plan at its end, and the counts kept without a plan', () async {
+    stats = s;
+    addTearDown(() => stats = null);
+    final mine = Mine(await Store.open());
+    Map<String, dynamic> plan(String k) => {'id': k, 'kind': k, 'start': 0, 'segs': [[0, 1], [2, 3]], 'done': <String, dynamic>{}, 'n': 0};
+    for (final k in ['read', 'listen', 'hifz', 'rev', 'voice', 'mem']) {
+      final p = plan(k);
+      mine.planMark(p, 0, true);
+      mine.planMark(p, 1, true);
+    }
+    mine.listened([0, 1, 2], 4);
+    mine.listened([3], 4);
+    mine.session(t0: 1, seconds: 1, kind: 'r', ayat: {0, 1, 2, 3}, total: 4);
+    mine.session(t0: 2, seconds: 1, kind: 'h', ayat: {0, 1, 2}, total: 4);
+    mine.session(t0: 3, seconds: 1, kind: 'h', ayat: {3}, total: 4); // (from memory: not also as read aloud)
+    await s.flush();
+    expect(sent.single['e'], {'ios': 1, 'kr': 1, 'kl': 2, 'kh': 2, 'kv': 1, 'ko': 2, 'km': 1});
   });
 }

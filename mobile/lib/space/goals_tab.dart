@@ -574,6 +574,7 @@ mixin _GoalsTab on State<SpaceWindow> {
       if (byUnit) ...{'unit': un, 'every': _pEvery},
       ...extra,
     }, now: _now);
+    stats?.ev('kn');
     widget.onPlans?.call();
     setState(() => _planFormOpen = false);
     _say('بدأت الخطة. تجد ورد اليوم هنا وفي «نظرة عامة».');
