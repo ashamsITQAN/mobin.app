@@ -233,7 +233,8 @@ Future<bool> wear(Store store) async {
     if (store.get('ornament', '') != key) return false; // (another was chosen meanwhile)
     wearing = art;
     return true;
-  } catch (_) {
+  } catch (e) {
+    debugPrint('theme $key: $e'); // (seen in the phone's log; the page keeps what it wore)
     return false;
   }
 }
@@ -345,7 +346,7 @@ class _ImagePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final im = image;
-    if (im == null || im.debugDisposed) return;
+    if (im == null) return;
     canvas.drawImageRect(im, Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()), Offset.zero & size, Paint()..filterQuality = FilterQuality.medium);
   }
 
