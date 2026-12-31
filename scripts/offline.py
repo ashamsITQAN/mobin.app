@@ -26,11 +26,11 @@ if os.path.isdir(p1405):
     for name in sorted(os.listdir(p1405)):
         if name.endswith(".svg"):
             add("mushaf-1405", os.path.join("pages-1405", name))
-names = os.path.join(root, "surah-names")   # the surahs' drawn names at the head of the page (scripts/surah_names.py): with either print
-if os.path.isdir(names):
-    for name in sorted(os.listdir(names)):
+for drawn in ("surah-names", "juz-names"):   # the surahs' and the juz' drawn names at the head of the page: with either print
+    names = os.path.join(root, drawn)
+    for name in sorted(os.listdir(names)) if os.path.isdir(names) else []:
         if name.endswith(".svg"):
-            add("core", os.path.join("surah-names", name))
+            add("core", os.path.join(drawn, name))
 skip = {"offline.json"}
 for name in sorted(os.listdir(os.path.join(root, "data"))):
     if name.endswith(".json") and name not in skip:

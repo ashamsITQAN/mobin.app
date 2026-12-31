@@ -226,7 +226,7 @@ body.bare #stage{background:var(--paper)}body.bare .page,body.bare .page.rt,body
 .head{height:var(--box-h,57px);display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-family:var(--naskh);font-size:17px;color:color-mix(in srgb,var(--ink) 60%,var(--muted));flex:none}   /* the top margin is one and a half of the foot (38), so the bar over a full screen covers the margin, not the text; the surah and juz in it larger and darker (Ahmad, Dec 2026) */
 .head button,.foot button{background:none;border:0;padding:4px 8px;border-radius:6px;color:inherit}
 .head button:hover,.foot button:hover{background:var(--tint)}
-.head button.wait{color:transparent}.head button.drawn{display:flex;align-items:center;padding:2px 8px}.head button.drawn svg{display:block;height:var(--name-h,28px);width:auto;fill:currentColor}   /* the surah's name as the mushaf draws it (headName), as large as the name drawn inside the page (nameHigh) */
+.head :is(button,.juz).wait{color:transparent}.head .juz.drawn{display:flex;align-items:center;padding:0 4px}.head .juz.drawn svg{display:block;height:var(--name-h,28px);width:auto;fill:currentColor}.head button.drawn{display:flex;align-items:center;padding:2px 8px}.head button.drawn svg{display:block;height:var(--name-h,28px);width:auto;fill:currentColor}   /* the surah's name as the mushaf draws it (headName), as large as the name drawn inside the page (nameHigh) */
 body.fit .head button.drawn{padding:0 6px}
 .art{position:relative;border-block:1px solid var(--mark);margin-inline:6px}
 .art.opens{border-top-color:transparent}   /* a page that opens with a surah's banner: no gold line above it */
@@ -2074,18 +2074,20 @@ const surahName = (s) => "سورة " + meta.surahs[s].name;
 // At the head of a page the surah's name stands as the mushaf draws it (surah-names/NNN.svg, cut by scripts/surah_names.py from
 // the quran.ws page where the surah begins).  The written name stays the button's name for a screen reader, and is what shows
 // where the drawing cannot be fetched.
+// The juz's name likewise (Ahmad, 31 Dec 2026: «عبارات الجزء الأول الجزء الثاني… مثل أسماء السور»): juz-names/NN.svg, as the mushaf of
+// 1441 prints it at the head of its pages (tools/ornaments/juz-names.mjs).
 const nameInk = new Map(), nameGot = new Map();
-const getName = (s) => {
-  if (!nameGot.has(s)) nameGot.set(s, fetch(`surah-names/${pad(s)}.svg${VQ}`).then((r) => { if (!r.ok) throw new Error("name " + s); return r.text(); })
-    .then((t) => { if (!/^<svg [^>]*><path [^>]*\/><\/svg>\s*$/.test(t)) throw new Error("name " + s); nameInk.set(s, t.replace("<svg ", '<svg aria-hidden="true" ')); return nameInk.get(s); })
-    .catch((e) => { nameGot.delete(s); throw e; }));
-  return nameGot.get(s);
+const getName = (f) => {
+  if (!nameGot.has(f)) nameGot.set(f, fetch(f + VQ).then((r) => { if (!r.ok) throw new Error("name " + f); return r.text(); })
+    .then((t) => { if (!/^<svg [^>]*><path [^>]*\/><\/svg>\s*$/.test(t)) throw new Error("name " + f); nameInk.set(f, t.replace("<svg ", '<svg aria-hidden="true" ')); return nameInk.get(f); })
+    .catch((e) => { nameGot.delete(f); throw e; }));
+  return nameGot.get(f);
 };
-function headName(btn, s) {
-  btn.setAttribute("aria-label", surahName(s));
-  if (nameInk.has(s)) { btn.classList.add("drawn"); btn.innerHTML = nameInk.get(s); return; }
-  btn.classList.add("wait");   // the written name keeps the place, unseen, until the drawing comes or is known not to
-  getName(s).then((ink) => { btn.classList.add("drawn"); btn.innerHTML = ink; }, () => {}).then(() => btn.classList.remove("wait"));
+function headName(el, f, said) {
+  el.setAttribute("aria-label", said);
+  if (nameInk.has(f)) { el.classList.add("drawn"); el.innerHTML = nameInk.get(f); return; }
+  el.classList.add("wait");   // the written name keeps the place, unseen, until the drawing comes or is known not to
+  getName(f).then((ink) => { el.classList.add("drawn"); el.innerHTML = ink; }, () => {}).then(() => el.classList.remove("wait"));
 }
 
 /* The ayah's own ornament as a frame of any width (Ahmad, 30 Dec 2026): the upper part of the mark that carries an ayah's number,
@@ -2407,10 +2409,11 @@ function pageShell(n, artH, artW) {
   // The page's bookmark sits by the spine: beside the juz on a right-hand page, beside the surah's name on a left-hand one (Ahmad)
   const mark = `<button type="button" class="pmark" data-pmark="${n}" aria-pressed="false" aria-label="علامة على الصفحة" title="ضع علامة على هذه الصفحة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v17l-5-3.8-5 3.8z"/></svg></button>`;
   const sur = `<button type="button" data-surah="${s}" title="مشروعات السورة">${surahName(s)}</button>`, juz = `الجزء ${ar(pm.juz)}`;
-  el.innerHTML = (n % 2 ? `<div class="head">${sur}<span class="hj"><span class="juz">${juz}</span>${mark}</span></div>` : `<div class="head"><span class="hj">${mark}${sur}</span><span class="juz">${juz}</span></div>`) + `
+  el.innerHTML = (n % 2 ? `<div class="head">${sur}<span class="hj"><span class="juz" role="img">${juz}</span>${mark}</span></div>` : `<div class="head"><span class="hj">${mark}${sur}</span><span class="juz" role="img">${juz}</span></div>`) + `
     <div class="art" style="height:${Math.round(artH)}px"><div class="wait">جارٍ تحميل الصفحة…</div></div>
     <div class="foot"><button type="button" data-pnum="${n}" title="مشروعات الصفحة" aria-label="الصفحة ${n}">${ornD ? ornNum(render.fit ? 25 : +(28 * numK).toFixed(1)) : render.fit ? ornSVG(55.5, 25) : ornSVG(+(62 * numK).toFixed(1), +(28 * numK).toFixed(1))}<b>${ar(n)}</b></button></div>`;
-  headName(el.querySelector(".head button[data-surah]"), s);
+  headName(el.querySelector(".head button[data-surah]"), `surah-names/${pad(s)}.svg`, surahName(s));
+  headName(el.querySelector(".head .juz"), `juz-names/${String(pm.juz).padStart(2, "0")}.svg`, juz);
   const fw = Math.round(parseFloat(el.style.width)) - (render.fit ? 0 : 2) - 2 * own.out, fh = Math.round(artH), room = ornRoom(fw, fh);
   if (room) { const a = el.querySelector(".art"); a.classList.add("framed"); a.style.margin = `${room.y}px ${room.x + own.out}px`; a.style.height = fh - 2 * room.y + "px"; a.style.setProperty("--fx", room.x + "px"); a.style.setProperty("--fy", room.y + "px"); ornFrame(a, fw, fh); }
   return el;
@@ -8227,6 +8230,7 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    for new features only (Ahmad, 30 Dec 2026). */
 const NEWS = [
   { n: 77, d: "٣١ ديسمبر ٢٠٢٦", items: [
+    ["اسم الجزء بخط المصحف", "صار اسم الجزء أعلى الصفحة مرسومًا كما في المصحف المطبوع، من «الجزء الأول» إلى «الجزء الثلاثون»، بخط اسم السورة وحجمه.", 0],
     ["ترويسة السورة في المشاركة", "ما تشاركه من الآيات صورةً أو PDF أو فيديو صارت ترويسة سورته ورؤوس آياته بزخرفة السمة التي اخترتها. أما إطار الصفحة فلا يظهر فيه.", 0],
     ["لون الصفحة ورقمها في سمات الزخرفة", "صارت خلفية الصفحة في كل سمة من اللون الفاتح في زخرفتها، وعلامات الجزء والحزب بلون الصفحة، ورقم الصفحة في زخرفة علامة الآية من السمة نفسها.", 0],
     ["أسطر مصحف ١٤٠٥ في المشاركة", "كانت الأسطر تتباعد في بعض المواضع حين يقع رقم الآية في أول السطر التالي، فعادت متقاربة كما في المصحف.", 0],
