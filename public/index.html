@@ -255,10 +255,11 @@ body.fit .nextw{left:9px}
 .art svg .hit{fill:transparent;pointer-events:all;cursor:pointer}
 /* «زخرفة المصحف»: a printed mushaf's own ornaments (ornSet). The page's ornament stays in the drawing, unseen, for what is shared. */
 body.ornt :is(#spread,#beside,#gapbox){--mark:var(--orn-c);--banner:transparent}
+body.ornt:not(.x) :is(#stage,#beside,#gapbox){--paper:var(--orn-p);--bk-paper:var(--orn-p);--bk-leaf:var(--orn-p)}body.ornt.bar-foot.fit:not(.spine){background:var(--orn-p)}body.ornt.spine.bare{--bk-paper:var(--orn-p)}
 g.ayah-mark.om [data-kind="ayah_mark_ornament"],.art svg path.bn-orn.om{fill:transparent !important}
 .art svg use.ou,.ayah-block svg use.ou{pointer-events:none}
 .art.framed{border-block:0;background:none}body.fit .art.framed{padding-bottom:0}
-.page:not(.sel):has(.art.framed) .foot .orn{visibility:hidden}   /* inside a border the page's number stands plain (Ahmad, 31 Dec 2026: «لو عرض المستخدم الإطار اجعل رقم الصفحة بلا إطار») */
+.page.sel .foot button b{text-decoration:underline;text-underline-offset:3px}.page:has(.art.framed) .foot .orn.own{visibility:hidden}.page:not(:has(.art.framed)) .foot .orn.own+b{font-size:.82em;transform:translateY(.17em)}   /* inside a border the page's number stands plain (Ahmad, 31 Dec 2026: «لو عرض المستخدم الإطار اجعل رقم الصفحة بلا إطار») */
 .art.framed::before{content:"";position:absolute;inset:calc(-1 * var(--fy)) calc(-1 * var(--fx));background:var(--orn-frame,none) center/100% 100% no-repeat;pointer-events:none}
 .mtab.ot{display:block;padding:0}.mtab.ot>span{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}.mtab.ot svg{filter:none}
 .tv-quote .ayah-block svg:has(.ou){overflow:visible}.tv-surah svg.oth{display:block;width:min(340px,86vw);height:auto}
@@ -2113,18 +2114,20 @@ const ornSVG = (w, h) => `<svg class="orn" width="${w}" height="${h}" viewBox="0
    (tools/ornaments/build.mjs makes the files, one for each theme, fetched only when it is chosen). They are vectors kept once in
    the document (#orn-ink) and used wherever they stand; by night each colour keeps its hue and changes its lightness.
    field: the inside of the ayah's mark, for a reader's own mark there; c: the theme's colour for the page's thin lines;
+   p: the page's colour, by day and by night: the light colour of the theme's ornament (Ahmad, 31 Dec 2026: «اجعل خلفية الصفحة في كل ثيم
+   هي اللون الفاتح في الزخرفة»، «مثل مصاحف مجمع الملك فهد»);
    thin: the wide borders of the two premium prints are drawn at this part of their printed width, for the writing's sake (Ahmad's
    picture, 31 Dec 2026: small writing in a wide border). */
 const ORNS = [
   { k: "", name: "زخرفة مبين" },
-  { k: "m1441", name: "مصحف ١٤٤١", field: [27, 19], c: ["#2f8230", "#6fbf68"] },
-  { k: "m1405", name: "مصحف ١٤٠٥", field: [21, 16], c: ["#85703a", "#c9b27c"] },
-  { k: "m1405c", name: "١٤٠٥ الملوّن", field: [21, 16], c: ["#94713c", "#cfae7c"], noFrame: 1 },
-  { k: "m1405g", name: "١٤٠٥ الأخضر", field: [25, 25], c: ["#4f8a68", "#85c29c"] },
-  { k: "m1414", name: "الفاخر ١٤١٤", field: [23, 23], c: ["#98764f", "#c9a684"], thin: 0.5 },
-  { k: "m1443", name: "الفاخر ١٤٤٣", field: [26, 18], c: ["#4d8a6e", "#7cba9b"], thin: 0.6 },
-  { k: "m1440", name: "الكبير ١٤٤٠", field: [26, 18], c: ["#1779a8", "#4fb0e0"] },
-  { k: "yasin", name: "ربع يس ١٤٤٠", field: [27, 19], c: ["#178263", "#3fc69b"] },
+  { k: "m1441", name: "مصحف ١٤٤١", field: [27, 19], c: ["#2f8230", "#6fbf68"], p: ["#e6f2dd", "#18211a"] },
+  { k: "m1405", name: "مصحف ١٤٠٥", field: [21, 16], c: ["#85703a", "#c9b27c"], p: ["#eaf5e0", "#19211a"] },
+  { k: "m1405c", name: "١٤٠٥ الملوّن", field: [21, 16], c: ["#94713c", "#cfae7c"], p: ["#e3f2f4", "#162022"], noFrame: 1 },
+  { k: "m1405g", name: "١٤٠٥ الأخضر", field: [25, 25], c: ["#4f8a68", "#85c29c"], p: ["#deede0", "#17211b"] },
+  { k: "m1414", name: "الفاخر ١٤١٤", field: [23, 23], c: ["#98764f", "#c9a684"], p: ["#f0fbea", "#18211a"], thin: 0.62 },
+  { k: "m1443", name: "الفاخر ١٤٤٣", field: [26, 18], c: ["#4d8a6e", "#7cba9b"], p: ["#e8f3ec", "#18201d"], thin: 0.6 },
+  { k: "m1440", name: "الكبير ١٤٤٠", field: [26, 18], c: ["#1779a8", "#4fb0e0"], p: ["#e8f6fe", "#161f25"] },
+  { k: "yasin", name: "ربع يس ١٤٤٠", field: [27, 19], c: ["#178263", "#3fc69b"], p: ["#e8f5ee", "#16211d"] },
 ];
 const ORN_DIR = "ornaments/", ornGot = new Map(), ornFrames = new Map();
 let ornK = store.get("ornament", ""), ornD = null, ornF = null, ornWork = null;   // the theme chosen; its file once here; their layout code; the worker that draws borders
@@ -2141,8 +2144,8 @@ function ornNight(hex) {
 const ornTone = (t) => (isDark() ? t.replace(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b(?=")/gi, ornNight) : t);
 function ornSymbols() {
   const d = ornD; document.body.classList.toggle("ornt", !!d); if (!d) { ornInk.replaceChildren(); return; }
-  document.documentElement.style.setProperty("--orn-c", ornOf(ornK).c[isDark() ? 1 : 0]);
-  ornInk.innerHTML = ornTone(`<symbol id="orn-mark" viewBox="0 0 ${d.mark.w} 100">${d.mark.svg}</symbol><symbol id="orn-head" viewBox="0 0 ${d.head.w} 100" preserveAspectRatio="none">${d.head.svg}</symbol><symbol id="orn-tab" viewBox="${d.tab.box}">${d.tab.svg}</symbol>`);
+  document.documentElement.style.setProperty("--orn-c", ornOf(ornK).c[isDark() ? 1 : 0]); document.documentElement.style.setProperty("--orn-p", ornOf(ornK).p[isDark() ? 1 : 0]);
+  ornInk.innerHTML = ornTone(`<symbol id="orn-mark" viewBox="0 0 ${d.mark.w} 100">${d.mark.svg}</symbol><symbol id="orn-head" viewBox="0 0 ${d.head.w} 100" preserveAspectRatio="none">${d.head.svg}</symbol><symbol id="orn-num" viewBox="0 0 ${d.num.w} 100">${d.num.svg}</symbol><symbol id="orn-tab" viewBox="${d.tab.box}"><path style="fill:var(--orn-p)" d="${d.tab.shape}"/>${d.tab.svg}</symbol>`);
 }
 // The theme's file, and with it the code that lays its border out. A copy is kept for use without a connection.
 function ornLoad(k) {
@@ -2232,6 +2235,12 @@ function ornPast(mk) {
   const [, , w, h] = ornD.mark.ink; return Math.max(0, (w * Math.min((b.height * 1.08) / h, (b.width * 1.3) / w) - b.width) / 2 + 1);
 }
 const ornBare = (c) => { c.querySelectorAll(".ou").forEach((n) => n.remove()); c.querySelectorAll(".om").forEach((n) => n.classList.remove("om")); };
+// The page's number in the theme's own ayah mark, upright and made wider (tools/ornaments/build.mjs, widen; Ahmad, 31 Dec 2026:
+// «إطار لرقم الصفحة من الثيم نفسه»، «مش لازم تنيم العلامة وتمطها ممكن تضيف العرض للعلامة وهي على وضعها»). h: the height of its drawing.
+function ornNum(h) {
+  const m = ornD.mark, k = h / m.ink[3], up = (m.ink[1] + m.ink[3] / 2 - m.cy) * k;   // (the number stands in the mark's middle, which is not that of its ink)
+  return `<svg class="orn own" style="transform:translateY(${up.toFixed(2)}px)" width="${((ornD.num.w - 20) * k).toFixed(1)}" height="${h}" viewBox="10 ${m.ink[1]} ${ornD.num.w - 20} ${m.ink[3]}" aria-hidden="true"><use href="#orn-num" width="${ornD.num.w}" height="100"/></svg>`;
+}
 const ornHead = () => (ornD ? `<svg class="oth" viewBox="0 0 ${ornD.head.w} 100" aria-hidden="true"><use href="#orn-head" width="${ornD.head.w}" height="100"/></svg>` : ornSVG(260, 42));
 function ornHour() { if (!ornD) return; ornSymbols(); document.querySelectorAll(".art.framed[data-frame]").forEach((a) => { const [, , w, h] = a.dataset.frame.split(","); ornFrame(a, +w, +h); }); }   // day to night and back
 
@@ -2387,13 +2396,13 @@ function pageShell(n, artH, artW) {
   setNameHigh(el, Math.min(render.fit ? 1e3 : boxHead(artH) - 2, nameHigh(artW || artH * RATIO, render.fit)));
   if (render.fit) el.style.setProperty("--head-h", fitHead(artW) + "px");
   else if (boxK(artH) < 1) { el.style.setProperty("--box-h", boxHead(artH) + "px"); el.style.setProperty("--box-f", boxFoot(artH) + "px"); el.style.setProperty("--num", Math.max(12, 15.5 * boxK(artH)).toFixed(1) + "px"); }
-  const ornK = render.fit ? 0 : Math.max(0.74, boxK(artH));   // (the number stays easy to read on a small page)
+  const numK = render.fit ? 0 : Math.max(0.74, boxK(artH));   // (the number stays easy to read on a small page)
   // The page's bookmark sits by the spine: beside the juz on a right-hand page, beside the surah's name on a left-hand one (Ahmad)
   const mark = `<button type="button" class="pmark" data-pmark="${n}" aria-pressed="false" aria-label="علامة على الصفحة" title="ضع علامة على هذه الصفحة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v17l-5-3.8-5 3.8z"/></svg></button>`;
   const sur = `<button type="button" data-surah="${s}" title="مشروعات السورة">${surahName(s)}</button>`, juz = `الجزء ${ar(pm.juz)}`;
   el.innerHTML = (n % 2 ? `<div class="head">${sur}<span class="hj"><span class="juz">${juz}</span>${mark}</span></div>` : `<div class="head"><span class="hj">${mark}${sur}</span><span class="juz">${juz}</span></div>`) + `
     <div class="art" style="height:${Math.round(artH)}px"><div class="wait">جارٍ تحميل الصفحة…</div></div>
-    <div class="foot"><button type="button" data-pnum="${n}" title="مشروعات الصفحة" aria-label="الصفحة ${n}">${render.fit ? ornSVG(55.5, 25) : ornSVG(+(62 * ornK).toFixed(1), +(28 * ornK).toFixed(1))}<b>${ar(n)}</b></button></div>`;
+    <div class="foot"><button type="button" data-pnum="${n}" title="مشروعات الصفحة" aria-label="الصفحة ${n}">${ornD ? ornNum(render.fit ? 29 : +(35 * numK).toFixed(1)) : render.fit ? ornSVG(55.5, 25) : ornSVG(+(62 * numK).toFixed(1), +(28 * numK).toFixed(1))}<b>${ar(n)}</b></button></div>`;
   headName(el.querySelector(".head button[data-surah]"), s);
   const fw = Math.round(parseFloat(el.style.width)) - (render.fit ? 0 : 2) - 2 * own.out, fh = Math.round(artH), room = ornRoom(fw, fh);
   if (room) { const a = el.querySelector(".art"); a.classList.add("framed"); a.style.margin = `${room.y}px ${room.x + own.out}px`; a.style.height = fh - 2 * room.y + "px"; a.style.setProperty("--fx", room.x + "px"); a.style.setProperty("--fy", room.y + "px"); ornFrame(a, fw, fh); }
@@ -8212,6 +8221,7 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
 const NEWS = [
   { n: 77, d: "٣١ ديسمبر ٢٠٢٦", items: [
     ["ترويسة السورة في المشاركة", "ما تشاركه من الآيات صورةً أو PDF أو فيديو صارت ترويسة سورته ورؤوس آياته بزخرفة السمة التي اخترتها. أما إطار الصفحة فلا يظهر فيه.", 0],
+    ["لون الصفحة ورقمها في سمات الزخرفة", "صارت خلفية الصفحة في كل سمة من اللون الفاتح في زخرفتها، وعلامات الجزء والحزب بلون الصفحة، ورقم الصفحة داخل علامة الآية من السمة نفسها.", 0],
     ["أسطر مصحف ١٤٠٥ في المشاركة", "كانت الأسطر تتباعد في بعض المواضع حين يقع رقم الآية في أول السطر التالي، فعادت متقاربة كما في المصحف.", 0],
   ] },
   { n: 76, d: "٣١ ديسمبر ٢٠٢٦", items: [
