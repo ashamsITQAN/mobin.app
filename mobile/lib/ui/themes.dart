@@ -233,7 +233,8 @@ Future<bool> wear(Store store) async {
     if (store.get('ornament', '') != key) return false; // (another was chosen meanwhile)
     wearing = art;
     return true;
-  } catch (_) {
+  } catch (e) {
+    debugPrint('theme $key: $e'); // (seen in the phone's log; the page keeps what it wore)
     return false;
   }
 }
