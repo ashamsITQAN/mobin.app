@@ -2402,7 +2402,7 @@ function pageShell(n, artH, artW) {
   const sur = `<button type="button" data-surah="${s}" title="مشروعات السورة">${surahName(s)}</button>`, juz = `الجزء ${ar(pm.juz)}`;
   el.innerHTML = (n % 2 ? `<div class="head">${sur}<span class="hj"><span class="juz">${juz}</span>${mark}</span></div>` : `<div class="head"><span class="hj">${mark}${sur}</span><span class="juz">${juz}</span></div>`) + `
     <div class="art" style="height:${Math.round(artH)}px"><div class="wait">جارٍ تحميل الصفحة…</div></div>
-    <div class="foot"><button type="button" data-pnum="${n}" title="مشروعات الصفحة" aria-label="الصفحة ${n}">${ornD ? ornNum(render.fit ? 29 : +(35 * numK).toFixed(1)) : render.fit ? ornSVG(55.5, 25) : ornSVG(+(62 * numK).toFixed(1), +(28 * numK).toFixed(1))}<b>${ar(n)}</b></button></div>`;
+    <div class="foot"><button type="button" data-pnum="${n}" title="مشروعات الصفحة" aria-label="الصفحة ${n}">${ornD ? ornNum(render.fit ? 28 : +(33 * numK).toFixed(1)) : render.fit ? ornSVG(55.5, 25) : ornSVG(+(62 * numK).toFixed(1), +(28 * numK).toFixed(1))}<b>${ar(n)}</b></button></div>`;
   headName(el.querySelector(".head button[data-surah]"), s);
   const fw = Math.round(parseFloat(el.style.width)) - (render.fit ? 0 : 2) - 2 * own.out, fh = Math.round(artH), room = ornRoom(fw, fh);
   if (room) { const a = el.querySelector(".art"); a.classList.add("framed"); a.style.margin = `${room.y}px ${room.x + own.out}px`; a.style.height = fh - 2 * room.y + "px"; a.style.setProperty("--fx", room.x + "px"); a.style.setProperty("--fy", room.y + "px"); ornFrame(a, fw, fh); }
