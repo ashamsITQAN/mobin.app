@@ -17,8 +17,42 @@ const SITE = [
 ];
 let s = src.replace(/^# .*\n+/, "");
 for (const [a, b] of SITE) { const t = s.replace(a, b); if (t === s) throw new Error("not found in article.md, mend SITE: " + a); s = t; }
+// The phone's apps draw the same text themselves, from data/about.json (mobile/lib/ui/article.dart): without the ways to
+// get the app, which their reader has, and without a store's name (Apple refuses an app that names another's).
+const APP = [
+  [/- \*\*آيفون وآيباد:\*\*[\s\S]*?\(https:\/\/mobin\.app\/\)\n\n/, ""],
+  ["وهو منشور للجميع في آب ستور وGoogle Play، ومعه الموقع", "وهو منشور للجميع على الجوال وفي الموقع"],
+  ["على الآيفون والأندرويد والمتصفح", "على الجوال والمتصفح"],
+  ["، ويُعدّ معه نوع التطبيق: آيفون أو أندرويد", "، ويُعدّ معه نوع التطبيق"],
+  [/\n\[App Store\].*\n?/, "\n"],
+  ["@@TOC@@\n", ""],
+];
 // a picture's own size keeps its place while it loads
 const size = (f) => { const b = fs.readFileSync(path.join(pub, "article", f)); for (let i = 2; ;) { const m = b[i + 1]; if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; i += 2 + b.readUInt16BE(i + 2); } };
+let a = s;
+for (const [x, b] of APP) { const t = a.replace(x, b); if (t === a) throw new Error("not found, mend APP: " + x); a = t; }
+if (/Google Play|أندرويد|App Store|آب ستور/.test(a)) throw new Error("a store is named in the apps' text: " + a.match(/.{30}(Google Play|أندرويد|App Store|آب ستور).{30}/));
+{
+  // words: ["plain", ["b", "heavy"], ["a", "link", "address"]]
+  const words = (t) => { const out = []; let b = false, link = null; for (const c of t.children) { if (c.type === "strong_open") b = true; else if (c.type === "strong_close") b = false; else if (c.type === "link_open") link = c.attrGet("href"); else if (c.type === "link_close") link = null; else { const x = c.type === "softbreak" || c.type === "hardbreak" ? "\n" : c.content; if (x) out.push(link ? ["a", x, link] : b ? ["b", x] : x); } } return out; };
+  const out = []; let list = 0, num = 0, quote = false, table = null;
+  const T = M.parse(a, {});
+  T.forEach((t, i) => {
+    if (t.type === "bullet_list_open") list++; else if (t.type === "bullet_list_close") list--;
+    else if (t.type === "ordered_list_open") { list++; num = 1; } else if (t.type === "ordered_list_close") { list--; num = 0; }
+    else if (t.type === "blockquote_open") quote = true; else if (t.type === "blockquote_close") quote = false;
+    else if (t.type === "table_open") out.push({ k: "table", rows: (table = []) }); else if (t.type === "table_close") table = null;
+    else if (t.type === "tr_open") table.push([]);
+    else if (t.type === "hr") out.push({ k: "hr" });
+    else if (t.type === "inline") {
+      const p = T[i - 1], img = t.children.find((c) => c.type === "image");
+      if (table) table[table.length - 1].push(words(t));
+      else if (img) { const f = img.attrGet("src").split("/").pop(), [w, h] = size(f); out.push({ k: "img", src: f, w, h, alt: img.content }); }
+      else out.push({ k: /^h/.test(p.tag) ? p.tag : quote ? "quote" : list ? "li" : "p", t: words(t), ...(list && num ? { n: num++ } : {}) });
+    } else if (/^(fence|code)/.test(t.type)) throw new Error("the apps do not draw " + t.type);
+  });
+  fs.writeFileSync(path.join(pub, "data", "about.json"), JSON.stringify({ blocks: out }));
+}
 const toc = []; let n = 0;
 let h = M.render(s)
   .replace(/<h2>(.*?)<\/h2>/g, (_, t) => { toc.push(`<li><a href="#art-${++n}">${t.replace(/^[٠-٩]+\. /, "").replace(/:.*/, "")}</a></li>`); return `<h2 id="art-${n}">${t}</h2>`; })
