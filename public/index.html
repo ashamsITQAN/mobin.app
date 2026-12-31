@@ -745,9 +745,11 @@ body.full .bar #full-open.bar-off{display:inline-flex !important}   /* the way o
 /* the news section of the settings (Ahmad): every addition, grouped by its date, newest first */
 button.news-one{width:100%;font:inherit;color:inherit;text-align:start;cursor:pointer}
 .news-one .ab-go{color:var(--accent);font-size:14px;font-weight:600}
-/* the stores (Ahmad, 28 Dec 2026): Apple's own Arabic badge, and beside it Google Play's (published 31 Dec 2026) */
+/* the stores (Ahmad, 28 Dec 2026): Apple's own Arabic badge, and beside it Google Play's; «قريبًا» in its place until the app is public there */
 .stores{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .stores a{box-sizing:border-box;height:48px;min-width:144px;border-radius:8px;display:flex;align-items:center;justify-content:center;text-decoration:none;line-height:1.25;background:#000;color:#fff;font:600 15px var(--ui);direction:rtl}.stores a img{height:48px;display:block}
+.stores .st-soon{box-sizing:border-box;width:144px;height:48px;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:9px;line-height:1.25;border:1.5px dashed var(--muted);color:var(--muted);font:600 15px var(--ui)}
+.stores .st-soon small{display:block;font-size:12.5px;font-weight:400}.stores .st-soon svg{width:26px;height:26px;fill:currentColor;flex:none}
 .ab-top .stores{margin-inline:-50px}
 #news-about .stores{justify-content:flex-start;margin:10px 0 0}
 /* «حول التطبيق»: the logo, the sources, and how the app is built */
@@ -8040,7 +8042,7 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    for new features only (Ahmad, 30 Dec 2026). */
 const NEWS = [
   { n: 74, d: "٣١ ديسمبر ٢٠٢٦", items: [
-    ["«مبين» في Google Play", "صار لمبين تطبيق لأجهزة أندرويد في متجر Google Play. تجد زر تنزيله بجانب زر App Store في الإعدادات ← «جديد التطبيق»، وفي صفحة «حول التطبيق»."],
+    ["نسخة أندرويد قريبًا", "نسخة أندرويد من مبين عند Google للمراجعة، وسيعمل زرها بجانب زر App Store حين تصير متاحة للجميع.", 0],
   ] },
   { n: 73, d: "٣١ ديسمبر ٢٠٢٦", items: [
     ["علامات الجزء والحزب والسجدة والسكتة", "العلامات التي بجانب الصفحة صارت بزخرفة رأس الآية: نقشها العلوي في الأعلى والسفلي في الأسفل، ولكل طبعة من المصحف زخرفتها. وصارت علامة السجدة تظهر في مصحف ١٤٠٥ أيضًا.", 0],
@@ -8320,13 +8322,16 @@ const aboutLine = () => `نسخة الموقع · رقم الإصدار: ${ar(NE
 const aboutBox = $("#about");
 // The stores' two buttons, each its store's official Arabic badge, never redrawn. Apple's is shown from Apple's address as its marketing
 // tool gives it, and asked for only when the place it stands in opens; Google Play's stands beside the page (google-play-ar.svg, without
-// the empty border round it). With no picture the link says it in words.
+// the empty border round it). With no picture the link says it in words. The app is not public in Google Play yet (Google's review, 31 Dec 2026):
+// until PLAY is true, «أندرويد – قريبًا» stands there with no link.
+const PLAY = false;
 const STORES = [
   ["https://apps.apple.com/app/id6851667647", "تنزيل من App Store", " للآيفون والآيباد", 144, "https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/ar-ar?releaseDate=1798416000"],
   ["https://play.google.com/store/apps/details?id=mobin.app", "تنزيل من Google Play", " لأجهزة أندرويد", 162, "google-play-ar.svg"],
 ];
 function paintStores(box) {
   if (!box.firstChild) STORES.forEach(([page, words, whom, width, badge]) => {
+    if (!PLAY && page.includes("play.google")) return box.insertAdjacentHTML("beforeend", '<span class="st-soon"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7.1 5.3 5.6 2.7a.5.5 0 0 1 .87-.5L8 4.85a10.6 10.6 0 0 1 8 0l1.53-2.65a.5.5 0 0 1 .87.5l-1.5 2.6A9.6 9.6 0 0 1 22 13.5v.5H2v-.5a9.6 9.6 0 0 1 5.1-8.2ZM7.5 11a1.1 1.1 0 1 0 0-2.2 1.1 1.1 0 0 0 0 2.2Zm9 0a1.1 1.1 0 1 0 0-2.2 1.1 1.1 0 0 0 0 2.2Z" transform="translate(0 4)"/></svg><b>أندرويد<small>قريبًا</small></b></span>');
     const a = document.createElement("a"), im = new Image(width, 48);
     a.href = page; a.target = "_blank"; a.rel = "noopener"; a.setAttribute("aria-label", words + whom);
     im.alt = ""; im.referrerPolicy = "no-referrer"; im.onerror = () => { a.textContent = words; }; im.src = badge; a.append(im); box.append(a);
