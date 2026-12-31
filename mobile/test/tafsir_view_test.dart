@@ -57,6 +57,8 @@ void main() {
     reader(tester).setSettings(true);
     await tester.pumpAndSettle();
     expect(key('group-tv'), findsOneWidget);
+    await tester.ensureVisible(key('tv-tafseer-muyassar'));
+    await tester.pumpAndSettle();
     await tester.tap(key('tv-tafseer-muyassar'));
     await tester.ensureVisible(key('tv-word-meanings'));
     await tester.pumpAndSettle();

@@ -38,10 +38,12 @@ import '../sync/files.dart';
 import '../sync/quran_id.dart';
 import 'bar_tab.dart';
 import 'contact_form.dart';
+import '../mushaf/page_data.dart' show MNode;
 import '../mushaf/page_source.dart';
 import '../ui/dot.dart';
 import '../ui/icons.dart';
 import '../ui/ornament.dart';
+import '../ui/themes.dart';
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
 import '../ui/news_window.dart';
@@ -446,7 +448,7 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
           Positioned(
             left: 60,
             top: 9,
-            child: NumberFrame(number: n, size: const Size(46, 21), letters: 12, ink: c.ink, line: c.mark),
+            child: PageNumberFrame(number: n, size: const Size(46, 21), letters: 12, colors: dressed(c)),
           ),
           if (source != null)
             Positioned(
@@ -766,6 +768,106 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
     );
   }
 
+  /// «زخرفة المصحف»: the themes, each with its picture; whether the page's border is shown in the one chosen; and whether the
+  /// page's number stands in a frame.
+  Widget _ornaments(String view) {
+    final chosen = ornTheme(store.get('ornament', '')), key = chosen?.key ?? '', small = _ui.copyWith(fontSize: 14, height: 1.45, fontWeight: FontWeight.w600);
+    final wide = MediaQuery.sizeOf(context).width > 700;
+    Widget shown(String id, bool on, ValueChanged<bool> turn) => Segments(key: ValueKey('seg-$id'), colors: c, names: const ['إظهار', 'إخفاء'], pressed: on ? 0 : 1, onPress: (n) => _change(() => turn(n == 0)));
+    Widget theme(String k, String name, Widget picture) {
+      final on = k == key;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          label: name,
+          excludeSemantics: true,
+          child: GestureDetector(
+            key: ValueKey('orn-$k'),
+            behavior: HitTestBehavior.opaque,
+            onTap: on ? null : () => _change(() => store.set('ornament', k)),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 88),
+              padding: EdgeInsets.fromLTRB(on ? 4 : 6, on ? 7 : 9, on ? 4 : 6, on ? 5 : 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFCFCF8), // (the themes are shown as by day)
+                border: Border.all(color: on ? MobinColors.light.accent : c.line, width: on ? 3 : 1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  picture,
+                  const SizedBox(height: 7),
+                  Text(
+                    on ? '✓ $name' : name,
+                    textAlign: TextAlign.center,
+                    style: _ui.copyWith(fontSize: 12.5, height: 1.3, fontWeight: FontWeight.w600, color: MobinColors.light.ink),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final gold = MobinColors.light.mark, ring = _ring();
+    final all = [
+      theme(
+        '',
+        ownThemeName,
+        Column(
+          children: [
+            SizedBox(height: 14, width: double.infinity, child: CustomPaint(painter: OrnamentPainter(gold))),
+            const SizedBox(height: 6),
+            SizedBox(height: 30, width: 30, child: ring == null ? null : CustomPaint(painter: _RingPainter(ring.$1, ring.$2, gold))),
+          ],
+        ),
+      ),
+      for (final t in ornThemes) theme(t.key, t.name, AspectRatio(aspectRatio: 300 / 140, child: Image.asset('assets/ornaments/${t.key}.webp', fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox.shrink()))),
+    ];
+    return _frame(
+      id: 'ornament',
+      first: false,
+      parts: [
+        _name('ornament', 'زخرفة المصحف', said: false),
+        if (_info.contains('ornament')) _explain(const ['كل سمة تغيّر رأس الآية وترويسة السورة وعلامات الهامش معًا، بزخرفة مصحف مطبوع في مجمع الملك فهد. ونص المصحف لا يتغيّر.']),
+        for (var i = 0; i < all.length; i += 3)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: all.sublist(i, i + 3)),
+            ),
+          ),
+        if (chosen != null) ...[
+          const SizedBox(height: 4),
+          Text('إطار الصفحة', style: small),
+          if (chosen.bordered) shown('ornfr', store.get('ornframe-$key', wide ? '1' : '0') == '1', (v) => store.set('ornframe-$key', v ? '1' : '0')),
+          _note(
+            !chosen.bordered
+                ? 'لا إطار لهذه الطبعة في مصدر الزخارف.'
+                : view == 'print'
+                ? 'في سمة «${chosen.name}»'
+                : 'يظهر في العرض المطابق للمطبوع.',
+            below: 2,
+          ),
+        ],
+        const SizedBox(height: 4),
+        Text('إطار رقم الصفحة', style: small),
+        shown('ornnf', store.get('numframe', '1') != '0', (v) => store.set('numframe', v ? '1' : '0')),
+      ],
+    );
+  }
+
+  /// The ayah's mark of the page that is open, as the mushaf draws it.
+  (Rect, Path)? _ring() {
+    for (final n in widget.pages?.peek(widget.page)?.root.all ?? const <MNode>[]) {
+      if (n['data-kind'] == 'ayah_mark_ornament' && n.path != null && n.box != null) return (n.box!, n.path!);
+    }
+    return null;
+  }
+
   List<Widget> _mushaf() {
     final view = store.get('view', 'print'), touch = store.get('touch', 'ayah'), byWord = touch == 'word', quick = _on('wtapon', true);
     final shown = wordTap;
@@ -785,6 +887,7 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
         },
         info: const ['كلاهما مصحف المدينة من مجمع الملك فهد. طبعة ١٤٠٥ القديمة تختلف عن الحالية في رسم الحروف، وفي بداية ٣٦ صفحة من ٦٠٤.'],
       ),
+      _ornaments(view),
       _pick(
         'view',
         'طريقة عرض المصحف',
@@ -2160,6 +2263,26 @@ class Segments extends StatelessWidget {
       ),
     );
   }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.box, this.path, this.color);
+  final Rect box;
+  final Path path;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = math.min(size.width / box.width, size.height / box.height);
+    canvas
+      ..translate(size.width / 2, size.height / 2)
+      ..scale(k)
+      ..translate(-box.center.dx, -box.center.dy)
+      ..drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => old.path != path || old.color != color;
 }
 
 /// A dashed line across the top, 1 thick: dashes of 3 with 2 between, spread so that the line ends on a dash.

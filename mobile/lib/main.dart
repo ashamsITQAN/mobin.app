@@ -33,6 +33,7 @@ import 'share/share_window.dart' show PhoneSender;
 import 'sync/files.dart';
 import 'ui/news_window.dart' show versionWords;
 import 'ui/ornament.dart' show oldMark;
+import 'ui/themes.dart' show wear;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -95,6 +96,7 @@ Future<void> main() async {
       }
     }
     oldMark = edition != null;
+    await wear(store);
     // the page that holds the ayah the reader was at, in the print just chosen
     final at = store.get('mushaf-at', '');
     if (at.isNotEmpty) {
@@ -109,7 +111,7 @@ Future<void> main() async {
         key: UniqueKey(),
         meta: meta,
         // (the head of every page carries the surah's name as the mushaf draws it, in either print)
-        source: PageSource(edition == null ? null : PageSource.site('pages-1405', kept, site.fetchNow), PageSource.bundledName),
+        source: PageSource(edition == null ? null : PageSource.site('pages-1405', kept, site.fetchNow), PageSource.bundledName, PageSource.bundledJuz),
         ayat: AyatSource(null, null, edition?.pageOf),
         projects: projects,
         content: content,

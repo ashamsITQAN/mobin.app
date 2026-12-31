@@ -15,3 +15,7 @@ cp public/data/meta.json public/data/search.json public/data/projects.json publi
 python3 mobile/tool/seed.py mobile/assets/data/projects.json mobile/assets/seed
 # the article «تعرّف على مبين», for a first reading with no connection (read again from the site after)
 cp public/data/about.json "mobile/assets/seed/data~about.json"
+# the ornaments of printed mushafs («زخرفة المصحف») and the juz's names as the mushaf draws them, as the web app has them
+mkdir -p mobile/assets/ornaments mobile/assets/juz-names
+cp public/ornaments/*.json public/ornaments/*.webp mobile/assets/ornaments/
+cp public/juz-names/*.svg mobile/assets/juz-names/

@@ -70,6 +70,7 @@ import '../sheet/place_sheet.dart';
 import '../sheet/report_window.dart';
 import '../ui/bar_order.dart';
 import '../ui/top_bar.dart';
+import '../ui/themes.dart';
 import '../ui/tips.dart';
 import '../ui/tour.dart';
 import '../ui/about_window.dart';
@@ -2964,12 +2965,14 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     // let go at (or near) its own size, the page stands exactly as it was
     if (_zoom.value.getMaxScaleOnAxis() < 1.02) _zoom.value = Matrix4.identity();
     final z = _zoom.value.getMaxScaleOnAxis() > 1.001;
+    PageBorder.near.value = z;
     if (z != _zoomed) setState(() => _zoomed = z);
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = widget.colors, meta = widget.meta;
+    // ([pc]: the page's own colours, in the theme of ornaments it wears)
+    final c = widget.colors, pc = dressed(c), meta = widget.meta;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _wirdWatch(); // (the page shown, or the plans, may have changed)
       if (mounted) _statusBar();
@@ -3061,7 +3064,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       },
       child: Scaffold(
         resizeToAvoidBottomInset: false, // the keyboard comes over the page; the page is not fitted again for it
-        backgroundColor: c.paper,
+        backgroundColor: pc.paper,
         body: SafeArea(
           top: !raised,
           maintainBottomViewPadding: true, // the keyboard comes over the foot of the screen: the page stays as it stands
@@ -3123,7 +3126,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                 // browser then draws the page's boxes and its drawing on the nearest dot of the screen,
                                 // and the head's words on the nearest whole point ([PageShell.headShift]).
                                 _stageWidth = stage.maxWidth;
-                                if (boxed) return _turnStack(stage.biggest, c, _boxedStage(stage, c), _boxedBeside);
+                                if (boxed) return _turnStack(stage.biggest, pc, _boxedStage(stage, pc), _boxedBeside);
                                 final size = stage.biggest;
                                 final barRoom = _barRoom, foot = _foot, rest = stage.maxHeight - foot;
                                 // «شكل الكتاب»: the page is a leaf in a frame, the table showing 9 above and below it, less
@@ -3147,12 +3150,13 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                 final bottom = atRest ? stage.maxHeight - top - headH - footHeight - room : spare + foot + frameBottom;
                                 _shellTop = top;
                                 _shellBottom = bottom;
+                                final framed = _framed;
                                 Widget shell(int n, bool shown) => PageShell(
                                   key: ValueKey(n),
                                   number: n,
                                   meta: meta,
                                   source: widget.source,
-                                  colors: leafOn ? c.book : c,
+                                  colors: leafOn ? pc.book : pc,
                                   side: 4,
                                   top: top,
                                   bottom: bottom,
@@ -3168,8 +3172,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   onButtonDown: () => _onButton = true,
                                   nextWord: _nextWord,
                                   clock: clock,
+                                  framed: framed,
+                                  moving: _refit.isAnimating || _footFit.isAnimating,
                                 );
-                                return _turnStack(size, c, shell(_page, true), (n) => shell(n, false));
+                                return _turnStack(size, pc, shell(_page, true), (n) => shell(n, false));
                               },
                             ),
                           ),
@@ -3179,7 +3185,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                       // the moving (and fading) page, and moved with it
                       Positioned.fill(
                         child: IgnorePointer(
-                          child: AnimatedBuilder(animation: Listenable.merge([_dx, _gap]), builder: (context, _) => _gapTabs(context, stage, c)),
+                          child: AnimatedBuilder(animation: Listenable.merge([_dx, _gap]), builder: (context, _) => _gapTabs(context, stage, pc)),
                         ),
                       ),
                       // («شكل الكتاب» on one upright page: the shade toward the spine lies on the leaf itself, in [PageShell])
@@ -3206,7 +3212,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                       right: 0,
                                       bottom: 0,
                                       height: _footBars,
-                                      child: ColoredBox(key: const ValueKey('foot-ground'), color: _round(c) ?? c.bg),
+                                      child: ColoredBox(key: const ValueKey('foot-ground'), color: _round(pc) ?? c.bg),
                                     ),
                                     Opacity(
                                       opacity: t,
@@ -3268,7 +3274,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                       right: 0,
                                       bottom: 0,
                                       height: _footBars,
-                                      child: ColoredBox(key: const ValueKey('foot-ground'), color: _round(c) ?? c.bg),
+                                      child: ColoredBox(key: const ValueKey('foot-ground'), color: _round(pc) ?? c.bg),
                                     ),
                                     Opacity(
                                       opacity: t,
@@ -3498,6 +3504,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     onTheme: (v) => widget.onThemeChoice?.call(v),
                                     onChanged: () {
                                       _wake();
+                                      wear(widget.store).then((anew) {
+                                        if (anew && mounted) setState(() {});
+                                      });
                                       setState(_reground);
                                       _mark(_page);
                                       tasmee.choices();
@@ -4053,7 +4062,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           ),
           // «شكل الكتاب», one upright page: the room the phone keeps for itself at the foot is part of the table the leaf
           // lies on, and so is the room at the top once full screen has taken the bar away
-        ).onTable(_round(c), safe, veiled: _veiled, top: _full || barFoot, sideTop: _full ? 0 : safe.top + _barHeight, under: _barStrip(c)),
+        ).onTable(_round(pc), safe, veiled: _veiled, top: _full || barFoot, sideTop: _full ? 0 : safe.top + _barHeight, under: _barStrip(c)),
       ),
     );
   }
@@ -4068,6 +4077,10 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
 
   /// The stage of a view whose page scrolls down (the flow and the ayah-and-tafsir views).
   final _stageScroll = ScrollController();
+
+  /// The theme's border stands round the page («إطار الصفحة»): at first shown on a wide screen and hidden on a phone, where it
+  /// takes from the writing's size. Only round the page as printed.
+  bool get _framed => view == 'print' && wearing?.border != null && borderOn(widget.store, MediaQuery.sizeOf(context).width);
 
   bool _fits(BoxConstraints stage) {
     if (view != 'print') return false; // (those views are pages that scroll down, as on a wider screen)
@@ -4097,9 +4110,9 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        for (final t in placeTabs(onPage, h))
+        for (final t in placeTabs(onPage, h, MarginSquare.highOf(50) / 2))
           Positioned(
-            top: _shellTop + t.y - 41,
+            top: _shellTop + t.y - MarginSquare.highOf(50) / 2,
             left: right ? stage.maxWidth - (spine ? PageShell.leafOuter : 4) + x + 14 : (spine ? PageShell.leafOuter : 4) + x - 14 - 50,
             child: MarginSquare(tab: t, colors: c),
           ),
@@ -4294,8 +4307,11 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     // the book's look joins the two pages at the spine (not on a phone: the web app's bookOn())
     final joined = _cols == 2 && spine && (screen.shortestSide >= 600 || phoneTwo);
     double? tabs; // (the squares beside the pages, once the room beside them is known)
+    final framed = _framed, across = framed ? BoxedPage.sizeFor(art, stage.maxWidth, _cols) : (BoxedPage.widthFor(art), 0.0);
     Widget boxedPage(int n) => BoxedPage(
       key: ValueKey(n),
+      framed: framed,
+      across: framed ? across : null,
       tabs: tabs,
       number: n,
       meta: widget.meta,
@@ -4344,7 +4360,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     );
     _boxedBeside = boxedPage;
     Widget page(int n) => RepaintBoundary(key: _shotKey(n), child: boxedPage(n));
-    final shown = _shown, frame = BoxedPage.widthFor(art) * shown.length + (shown.length - 1) * (spine ? 0 : 6) + 28;
+    final shown = _shown, frame = across.$1 * shown.length + (shown.length - 1) * (spine ? 0 : 6) + 28;
     if (frame != _frame) {
       _frame = frame; // (the bar was built before the stage: it is built again)
       WidgetsBinding.instance.addPostFrameCallback((_) {

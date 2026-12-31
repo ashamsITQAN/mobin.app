@@ -93,6 +93,27 @@ class PageLayout {
   static final _measures = Expando<_Measure>();
 }
 
+/// The line of writing the end mark of an ayah stands level with: the 1405 print draws some of them at the head of the line after
+/// the ayah's last words (Ahmad, 31 Dec 2026: «الأسطر متباعدة جدا بالطول»; the web app's markLine).
+MNode? markLine(MushafPage page, MNode mark) {
+  MNode? best;
+  var far = double.infinity;
+  if (mark.box == null) return null;
+  for (final l in page.root.byClass('line')) {
+    Rect? band;
+    for (final w in l.byClass('word')) {
+      if (w.box != null) band = band?.expandToInclude(w.box!) ?? w.box;
+    }
+    if (band == null) continue;
+    final d = (band.center.dy - mark.box!.center.dy).abs();
+    if (d < far) {
+      far = d;
+      best = l;
+    }
+  }
+  return best;
+}
+
 /// What the fitting needs of a page and never changes: its lines of writing in order, the marks that go with them, and
 /// the box of all its ink.
 class _Measure {

@@ -1,5 +1,6 @@
 // «آية وتفسير» (the web app's fillTafsir()): the page as one long column, each ayah as printed with the short content
 // the reader chose under it. A touch on the ayah opens its window; the surah's name, at its start, the surah's.
+import 'dart:math' as math;
 import 'dart:convert';
 
 import 'package:flutter/gestures.dart';
@@ -17,6 +18,7 @@ import '../sheet/content_card.dart';
 import '../sheet/rich_text.dart';
 import '../sheet/word_rows.dart' show WordRow, QirText;
 import '../ui/ornament.dart';
+import '../ui/themes.dart';
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
 import '../ui/on_point.dart';
@@ -292,7 +294,7 @@ class _SurahButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = colors;
+    final c = colors, art = wearing, wide = art == null ? 260.0 : math.min(340.0, MediaQuery.sizeOf(context).width * .86);
     return Center(
       child: Semantics(
         button: true,
@@ -300,10 +302,10 @@ class _SurahButton extends StatelessWidget {
           key: const ValueKey('tv-surah'),
           onTap: onTap,
           child: CustomPaint(
-            painter: OrnamentPainter(c.mark, c.banner),
+            painter: art == null ? OrnamentPainter(c.mark, c.banner) : OrnPainter(art.ink(dark: c.dark).head, Size(art.headWide, 100)),
             child: SizedBox(
-              width: 260,
-              height: 42,
+              width: wide,
+              height: art == null ? 42 : wide * 100 / art.headWide,
               child: Center(
                 child: OnPoint(
                   child: ExactText(

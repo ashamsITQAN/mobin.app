@@ -6,10 +6,12 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../mushaf/page_data.dart';
+import '../mushaf/page_layout.dart' show markLine;
 import '../mushaf/page_painter.dart' show MarkInk, PageMarks;
 import '../ui/colors.dart';
 import '../ui/on_point.dart';
 import '../ui/start_box.dart';
+import '../ui/themes.dart';
 
 /// One strip of the block: the part of the page it shows, how wide it is in the block, and the ink it holds.
 class AyahStrip {
@@ -35,7 +37,7 @@ class AyahInk {
   static final _made = Expando<Map<String, AyahInk?>>();
 
   /// The printed copy of [ayah] ("2:7") from [page]; nothing when the page holds none of it.
-  static AyahInk? of(MushafPage page, String ayah) => (_made[page] ??= {}).putIfAbsent(ayah, () => _make(page, ayah));
+  static AyahInk? of(MushafPage page, String ayah) => (_made[page] ??= {}).putIfAbsent('$ayah ${wearing?.theme.key ?? ''}', () => _make(page, ayah));
 
   static AyahInk? _make(MushafPage page, String key) {
     final frags = page.root.byClass('ayah-fragment').where((f) => f['data-ayah-key'] == key).toList();
@@ -63,6 +65,10 @@ class AyahInk {
       return null;
     }
 
+    // (the mark alone on the line after: a piece of its own)
+    final end = markOf(), endLine = end == null ? null : markLine(page, end), apart = endLine != null && !identical(endLine, rows.last.$1) && rows.every((r) => r.$1.cls == 'line');
+    if (apart) rows.add((endLine, [end!]));
+
     // (On a phone the web app takes the ink from a copy of the page as printed, which has none of the page's touch
     // bands: a line's piece is as high as its own ink, and it is the ink that is measured.)
     final geo = <_Geo>[];
@@ -72,10 +78,12 @@ class AyahInk {
         for (final x in n.all) {
           if (x.path != null && x.box != null) all = all?.expandToInclude(x.box!) ?? x.box;
         }
+        // (a theme's own mark may reach past the page's)
+        if (n.cls == 'ayah-mark' && all != null) all = all!.expandToInclude(wearing?.inkOf(n) ?? all!);
       }
 
       row.$2.forEach(grow);
-      final mk = i == rows.length - 1 ? markOf() : null;
+      final mk = i == rows.length - 1 && !apart ? end : null;
       if (mk != null) grow(mk);
       if (all == null) continue;
       geo.add(_Geo(row.$2, mk, all!, (all!.width) / content.width * 100));
@@ -199,6 +207,7 @@ class _StripPainter extends CustomPainter {
   final MobinColors colors;
   final String? word;
   final PageMarks marks;
+  final OrnArt? art = wearing;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -222,7 +231,9 @@ class _StripPainter extends CustomPainter {
         }
       }
       if (tj != null) at = int.tryParse(n['data-at'] ?? '') ?? at;
+      if (art != null && n.cls == 'ayah-mark') art!.drawMark(canvas, n, dark: colors.dark);
       if (n.path != null) {
+        if (art != null && n['data-kind'] == 'ayah_mark_ornament') return;
         canvas.drawPath(n.path!, n['data-kind'] == 'ayah_mark_ornament' ? gold : (inks?.letter(tj, at) ?? p));
         return;
       }
@@ -239,5 +250,5 @@ class _StripPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_StripPainter old) => old.strip != strip || old.colors != colors || old.word != word || !identical(old.marks, marks);
+  bool shouldRepaint(_StripPainter old) => old.strip != strip || old.colors != colors || old.word != word || !identical(old.marks, marks) || !identical(old.art, art);
 }

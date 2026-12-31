@@ -19,6 +19,7 @@ import '../mushaf/page_layout.dart';
 import '../mushaf/page_painter.dart' show PageMarks;
 import '../sheet/ayah_block.dart';
 import '../ui/ornament.dart';
+import '../ui/themes.dart';
 import '../ui/colors.dart' show ar;
 import 'share_doc.dart';
 
@@ -239,8 +240,14 @@ class _Piece {
   final boxes = <(String, int, Rect)>[];
 
   /// Each outline under the piece with the paint it is drawn in, in the order of the page.
-  void each(Paint Function(MNode word) wordInk, Paint? Function(MNode word, MNode path, int? letter) letterInk, void Function(MNode path, Paint p) out) {
-    final gold = Paint()..color = _gold;
+  /// [mark]: draws the theme's own mark of an ayah, where the page wears one.
+  void each(
+    Paint Function(MNode word) wordInk,
+    Paint? Function(MNode word, MNode path, int? letter) letterInk,
+    void Function(MNode path, Paint p) out,
+    void Function(OrnArt art, MNode mark) mark,
+  ) {
+    final art = wearing, gold = Paint()..color = _gold;
     void draw(MNode n, Paint p, MNode? word, int? at) {
       if (n.isWord) {
         word = n;
@@ -248,7 +255,9 @@ class _Piece {
       }
       if (n.cls == 'banner') return;
       at = int.tryParse(n['data-at'] ?? '') ?? at;
+      if (art != null && n.cls == 'ayah-mark') mark(art, n);
       if (n.path != null) {
+        if (art != null && n['data-kind'] == 'ayah_mark_ornament') return;
         out(n, n['data-kind'] == 'ayah_mark_ornament' ? gold : ((word == null ? null : letterInk(word, n, at)) ?? p));
         return;
       }
@@ -269,7 +278,8 @@ class _Piece {
     g.clipRect(Rect.fromLTWH(0, 0, w, h));
     g.scale(w / view.width, h / view.height);
     g.translate(-view.left, -view.top);
-    each(wordInk, letterInk, (n, p) => g.drawPath(n.path!, p));
+    // (always in its colours by day: Ahmad, 31 Dec 2026, «يكفي الترويسة» and the ayah's mark, with no border)
+    each(wordInk, letterInk, (n, p) => g.drawPath(n.path!, p), (art, m) => art.drawMark(g, m, dark: false));
     g.restore();
   }
 }
@@ -289,6 +299,7 @@ Future<({List<(String, _Piece)> strips, int lines})> _rangeStrips(ShareRange r, 
       for (final x in n.all) {
         if (x.path != null && x.box != null) all = all?.expandToInclude(x.box!) ?? x.box;
       }
+      if (n.cls == 'ayah-mark' && all != null) all = all.expandToInclude(wearing?.inkOf(n) ?? all);
     }
     return all;
   }
@@ -312,20 +323,19 @@ Future<({List<(String, _Piece)> strips, int lines})> _rangeStrips(ShareRange r, 
   for (final pg in pages) {
     final page = await pageOf(pg);
     if (page == null) continue;
-    final cw = page.content?.box?.width ?? page.width, lastLine = <String, MNode>{}, hits = PageHits.of(page, PageLayout.printed(page, page.height));
-    for (final f in page.root.byClass('ayah-fragment')) {
-      final k = f['data-ayah-key'];
-      if (want.contains(k)) lastLine[k!] = f.closest('line') ?? f;
+    final cw = page.content?.box?.width ?? page.width, lineOf = Map<MNode, MNode?>.identity(), hits = PageHits.of(page, PageLayout.printed(page, page.height));
+    // (each ayah's mark with the line it stands level with, which may be the line after its last words)
+    for (final m in page.root.byClass('ayah-mark')) {
+      if (want.contains(m['data-ayah-key'])) lineOf[m] = markLine(page, m);
     }
     final lines = [...page.root.byClass('line')]..sort((a, b) => (int.tryParse(a['data-line'] ?? '') ?? 0).compareTo(int.tryParse(b['data-line'] ?? '') ?? 0));
     for (final line in lines) {
       final frags = line.byClass('ayah-fragment').where((f) => want.contains(f['data-ayah-key'])).toList();
-      if (frags.isEmpty) continue;
-      final keys = {for (final f in frags) f['data-ayah-key']!};
       final marks = [
-        for (final k in keys)
-          if (identical(lastLine[k], line)) ...page.root.byClass('ayah-mark').where((m) => m['data-ayah-key'] == k).take(1),
+        for (final e in lineOf.entries)
+          if (identical(e.value, line)) e.key,
       ];
+      if (frags.isEmpty && marks.isEmpty) continue;
       final nodes = [...frags, ...marks], ink = inkOf(nodes);
       if (ink == null) continue;
       Rect? band;
@@ -367,8 +377,26 @@ Future<CardPaint> paintDoc(ShareDoc d, CardArt art, {int pageH = 0, required int
     final got = await _rangeStrips(r, art.page, pageOfAyah);
     count = got.lines;
     Paint plain(MNode w) => Paint()..color = _ink;
+    final cards = art;
     for (final (si, (kind, x)) in got.strips.indexed) {
       if (kind == 'hdr') {
+        if (wearing case final art?) {
+          // the theme's own header, the name within it
+          const w = _inner - 40;
+          final h = (w * 100 / art.headWide).roundToDouble(), f = math.min(1.0, h / 1.5 / x.h);
+          items.add(
+            _Item(h + 16, (g, y) {
+              art.drawHead(g, Rect.fromLTWH(_p + 20, y + 6, w, h), dark: false);
+              g
+                ..save()
+                ..translate((_w - x.w * f) / 2, y + 6 + (h - x.h * f) / 2)
+                ..scale(f);
+              x.paint(g, Offset.zero, plain, _tjInk(cards));
+              g.restore();
+            }),
+          );
+          continue;
+        }
         items.add(
           _Item(x.h + 40, (g, y) {
             final box = Rect.fromLTWH(_p + 20, y + 6, _inner - 40, x.h + 24);

@@ -48,6 +48,8 @@ flutter:
     - assets/pages/
     - assets/seed/
     - assets/surah-names/
+    - assets/juz-names/
+    - assets/ornaments/
     - assets/mobin-sign.png
   fonts:
     - family: IBM Plex Sans Arabic

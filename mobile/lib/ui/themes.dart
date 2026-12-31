@@ -1,0 +1,409 @@
+// «زخرفة المصحف» (Ahmad, 31 Dec 2026: «كل مجموعة عبارة عن سمة وفي كل سمة خيار إظهار الإطار أو إخفاء الإطار»): the ayah's mark, the
+// surah's header, the marks beside the page, the frame of its number and its border, of one printed mushaf, from quran.ws's
+// quran-assets (the web app's ORNS, and the files it reads: public/ornaments). They are vectors, drawn as such at every size but
+// for the border, which is far too rich to be drawn at each step of a turning page: it is kept as a picture at the screen's own
+// measure. By night each colour keeps its hue and changes its lightness.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/store.dart';
+import '../mushaf/page_data.dart';
+import 'border.dart';
+import 'colors.dart';
+import 'ornament.dart';
+
+/// One theme. [field]: the inside of the ayah's mark, for the reader's own mark there; [line]: the colour of the page's thin
+/// lines, by day and by night; [page]: the page's colour, the light colour of the ornament («مثل مصاحف مجمع الملك فهد»);
+/// [thin]: the wide borders of the two premium prints are drawn at this part of their printed width, for the writing's sake.
+class OrnTheme {
+  const OrnTheme(this.key, this.name, this.field, this.line, this.page, {this.thin, this.bordered = true});
+  final String key, name;
+  final (double, double) field;
+  final (int, int) line, page;
+  final double? thin;
+  final bool bordered;
+}
+
+const ownThemeName = 'زخرفة مبين';
+const ornThemes = [
+  OrnTheme('m1441', 'مصحف ١٤٤١', (27, 19), (0xFF2F8230, 0xFF6FBF68), (0xFFE6F2DD, 0xFF18211A)),
+  OrnTheme('m1405', 'مصحف ١٤٠٥', (21, 16), (0xFF85703A, 0xFFC9B27C), (0xFFEAF5E0, 0xFF19211A)),
+  OrnTheme('m1405c', '١٤٠٥ الملوّن', (21, 16), (0xFF94713C, 0xFFCFAE7C), (0xFFE3F2F4, 0xFF162022), bordered: false),
+  OrnTheme('m1405g', '١٤٠٥ الأخضر', (25, 25), (0xFF4F8A68, 0xFF85C29C), (0xFFDEEDE0, 0xFF17211B)),
+  OrnTheme('m1414', 'الفاخر ١٤١٤', (23, 23), (0xFF98764F, 0xFFC9A684), (0xFFF0FBEA, 0xFF18211A), thin: .62),
+  OrnTheme('m1443', 'الفاخر ١٤٤٣', (26, 18), (0xFF4D8A6E, 0xFF7CBA9B), (0xFFE8F3EC, 0xFF18201D), thin: .6),
+  OrnTheme('m1440', 'الكبير ١٤٤٠', (26, 18), (0xFF1779A8, 0xFF4FB0E0), (0xFFE8F6FE, 0xFF161F25)),
+  OrnTheme('yasin', 'ربع يس ١٤٤٠', (27, 19), (0xFF178263, 0xFF3FC69B), (0xFFE8F5EE, 0xFF16211D)),
+];
+OrnTheme? ornTheme(String key) => ornThemes.where((t) => t.key == key).firstOrNull;
+
+/// A colour by night: the same hue, light for dark (the web app's ornNight).
+String nightTone(String hex) {
+  final h = [
+    for (final i in hex.length == 4 ? const [1, 2, 3] : const [1, 3, 5]) int.parse(hex.length == 4 ? hex[i] * 2 : hex.substring(i, i + 2), radix: 16) / 255,
+  ];
+  final a = h.reduce(math.max), b = h.reduce(math.min), l = (a + b) / 2, s = a == b ? 0.0 : (a - b) / (1 - (2 * l - 1).abs());
+  final light = .13 + .7 * (1 - l), c = (1 - (2 * light - 1).abs()) * s * (light < .3 ? .5 : .85);
+  return '#${[for (final v in h) (255 * (a == b ? light : light - c / 2 + (v - b) / (a - b) * c).clamp(0.0, 1.0)).round().toRadixString(16).padLeft(2, '0')].join()}';
+}
+
+final _hexes = RegExp(r'#[0-9a-f]{6}\b|#[0-9a-f]{3}\b(?=")', caseSensitive: false);
+ui.Color _colour(String hex) => ui.Color(0xFF000000 | int.parse(hex.length == 4 ? [for (final x in hex.substring(1).split('')) x * 2].join() : hex.substring(1), radix: 16));
+
+/// The three small drawings of a theme as they are by day, or by night, and the number's frame made of the first.
+class OrnInk {
+  OrnInk(this.mark, this.head, this.tab, this.number);
+  final ui.Picture mark, head, tab, number;
+}
+
+/// A theme with its drawings read.
+class OrnArt {
+  OrnArt._(this.theme, Map<String, dynamic> d, this._day, this._night)
+    : markWide = _d(d['mark']['w']),
+      markMiddle = ui.Offset(_d(d['mark']['cx']), _d(d['mark']['cy'])),
+      markInk = _rect(d['mark']['ink'] as List),
+      markSvg = d['mark']['svg'] as String,
+      headWide = _d(d['head']['w']),
+      headSvg = d['head']['svg'] as String,
+      tabHigh = _d(d['tab']['h']),
+      tabSlot = _rect(d['tab']['slot'] as List),
+      border = d['frame'] == null ? null : BorderArt((d['frame'] as Map)['slices'] as Map<String, dynamic>, (d['frame'] as Map)['pieces'] as Map<String, dynamic>, theme.thin);
+  final OrnTheme theme;
+  final OrnInk _day, _night;
+
+  /// The mark is drawn 100 high and [markWide] wide; its number stands at [markMiddle], and its ink fills [markInk].
+  final double markWide;
+  final ui.Offset markMiddle;
+  final ui.Rect markInk;
+
+  /// The surah's header: 100 high, [headWide] wide. The mark beside the page: 100 wide, [tabHigh] high, its words in [tabSlot].
+  final double headWide, tabHigh;
+  final ui.Rect tabSlot;
+
+  /// The drawings as they came, for a printed document.
+  final String markSvg, headSvg;
+  final BorderArt? border;
+
+  OrnInk ink({required bool dark}) => dark ? _night : _day;
+  ui.Color page({required bool dark}) => ui.Color(dark ? theme.page.$2 : theme.page.$1);
+
+  static double _d(Object? v) => (v as num).toDouble();
+  static ui.Rect _rect(List v) => ui.Rect.fromLTWH(_d(v[0]), _d(v[1]), _d(v[2]), _d(v[3]));
+
+  // ---- the page's number: the upper part of the mark laid at both ends as in a mirror, its middle drawn out between them
+  //      («خلنا على نفس الطريقة اللي عملناها في ثيم مبين») ----
+  static const _numberMiddle = 50.0;
+  double get _cut => markMiddle.dy - .8 - markInk.top;
+  ui.Size get numberSize => ui.Size(2 * _cut + _numberMiddle, markInk.width);
+
+  static ui.Picture _number(ui.Picture mark, ui.Rect ink, double cut) {
+    final rec = ui.PictureRecorder(), c = ui.Canvas(rec), wide = 2 * cut + _numberMiddle, high = ink.width;
+    // the mark laid on its side, its top to the left
+    void laid() => c
+      ..transform((Matrix4.identity()..setValues(0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, -ink.top, ink.right, 0, 1)).storage)
+      ..drawPicture(mark);
+    c
+      ..save()
+      ..clipRect(ui.Rect.fromLTWH(cut - 2, 0, _numberMiddle + 4, high))
+      ..translate(cut - 2, 0)
+      ..scale((_numberMiddle + 4) / .2, 1)
+      ..translate(-(cut - .1), 0);
+    laid();
+    c.restore();
+    for (final far in [false, true]) {
+      c.save();
+      if (far) {
+        c
+          ..translate(wide, 0)
+          ..scale(-1, 1);
+      }
+      // (the finished drawing is cut, not each of its colours: cut one by one, the dark one under them shows as a line)
+      c
+        ..saveLayer(ui.Rect.fromLTWH(-1, -1, wide, high + 2), ui.Paint())
+        ..save();
+      laid();
+      c
+        ..restore()
+        ..drawRect(ui.Rect.fromLTRB(cut + .3, -2, wide * 2, high + 2), ui.Paint()..blendMode = ui.BlendMode.dstOut)
+        ..restore()
+        ..restore();
+    }
+    return rec.endRecording();
+  }
+
+  static final _got = <String, Future<OrnArt>>{};
+
+  /// Reads a theme once, from what the app carries.
+  static Future<OrnArt> load(OrnTheme theme, [Future<String> Function(String key)? read]) => _got[theme.key] ??= _load(theme, read ?? bundled).catchError((Object e) {
+    _got.remove(theme.key);
+    throw e;
+  });
+
+  static Future<String> Function(String key) bundled = (key) => rootBundle.loadString('assets/ornaments/$key.json', cache: false);
+
+  static Future<OrnArt> _load(OrnTheme theme, Future<String> Function(String key) read) async {
+    final d = jsonDecode(await read(theme.key)) as Map<String, dynamic>, mark = d['mark'] as Map, head = d['head'] as Map, tab = d['tab'] as Map, ink = _rect(mark['ink'] as List);
+    Future<OrnInk> make({required bool dark}) async {
+      Future<ui.Picture> draw(String box, String svg) async =>
+          (await vg.loadPicture(SvgStringLoader('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="$box">$svg</svg>'), null)).picture;
+      String tone(Object? svg) => dark ? (svg as String).replaceAllMapped(_hexes, (m) => nightTone(m[0]!)) : svg as String;
+      final page = '#${((dark ? theme.page.$2 : theme.page.$1) & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+      final [m, h, t] = await Future.wait([
+        draw('0 0 ${mark['w']} 100', tone(mark['svg'])),
+        draw('0 0 ${head['w']} 100', tone(head['svg'])),
+        // (filled with the page's own colour)
+        draw(tab['box'] as String, '<path fill="$page" d="${tab['shape']}"/>${tone(tab['svg'])}'),
+      ]);
+      return OrnInk(m, h, t, _number(m, ink, _d(mark['cy']) - .8 - ink.top));
+    }
+
+    final [day, night] = await Future.wait([make(dark: false), make(dark: true)]);
+    return OrnArt._(theme, d, day, night);
+  }
+
+  // ---- the marks on a page ----
+
+  /// Where the theme's mark stands about the number of an ayah's mark [m], and how large: the drawing's scale and its place.
+  (double, ui.Offset)? place(MNode m) {
+    ui.Rect? ring, number;
+    for (final n in m.all) {
+      if (n.path == null || n.box == null) continue;
+      if (n['data-kind'] == 'ayah_mark_ornament') {
+        ring = n.box;
+      } else {
+        number = number?.expandToInclude(n.box!) ?? n.box;
+      }
+    }
+    if (ring == null || ring.height == 0) return null;
+    final k = math.min(ring.height * 1.08 / markInk.height, ring.width * 1.3 / markInk.width);
+    return (k, (number ?? ring).center - markMiddle * k);
+  }
+
+  /// The ink of the theme's mark on the page.
+  ui.Rect? inkOf(MNode m) => switch (place(m)) {
+    (final k, final at) => ui.Rect.fromLTWH(at.dx + markInk.left * k, at.dy + markInk.top * k, markInk.width * k, markInk.height * k),
+    null => null,
+  };
+
+  void drawMark(ui.Canvas canvas, MNode m, {required bool dark}) {
+    final at = place(m);
+    if (at == null) return;
+    canvas
+      ..save()
+      ..translate(at.$2.dx, at.$2.dy)
+      ..scale(at.$1)
+      ..drawPicture(ink(dark: dark).mark)
+      ..restore();
+  }
+
+  /// The surah's header filling [r].
+  void drawHead(ui.Canvas canvas, ui.Rect r, {required bool dark}) => canvas
+    ..save()
+    ..translate(r.left, r.top)
+    ..scale(r.width / headWide, r.height / 100)
+    ..drawPicture(ink(dark: dark).head)
+    ..restore();
+}
+
+/// The theme the mushaf wears; none: Mobin's own ornament. Set as the app starts and when the reader chooses.
+OrnArt? wearing;
+
+/// Whether the border of the theme worn is shown, as the reader chose for that theme on a screen this [wide].
+bool borderOn(Store store, double wide) => wearing != null && store.get('ornframe-${wearing!.theme.key}', wide > 700 ? '1' : '0') == '1';
+
+/// Puts on what the reader's settings say: true once the pages have to be drawn anew. A theme that cannot be read leaves the
+/// one there was.
+Future<bool> wear(Store store) async {
+  numberFramed = store.get('numframe', '1') != '0';
+  final key = store.get('ornament', '');
+  if (key == (wearing?.theme.key ?? '')) return false;
+  final theme = ornTheme(key);
+  if (theme == null) {
+    wearing = null;
+    return true;
+  }
+  try {
+    final art = await OrnArt.load(theme);
+    if (store.get('ornament', '') != key) return false; // (another was chosen meanwhile)
+    wearing = art;
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// The page's number stands in its frame («إطار رقم الصفحة»).
+bool numberFramed = true;
+
+final _dressed = Expando<Map<String, MobinColors>>();
+
+/// The page's colours in the theme worn: its paper, and its thin lines.
+MobinColors dressed(MobinColors c) {
+  final art = wearing;
+  if (art == null) return c;
+  final t = art.theme;
+  return (_dressed[c] ??= {})[t.key] ??= c.dress(line: Color(c.dark ? t.line.$2 : t.line.$1), page: art.page(dark: c.dark));
+}
+
+/// The borders drawn, as pictures of the screen's own dots: the last few, for the pages of one screen share one.
+class BorderPictures {
+  static final _made = <String, ui.Image>{};
+  static final _making = <String, Future<ui.Image?>>{};
+  static String _key(OrnArt a, ui.Size s, double dots, bool dark) => '${a.theme.key} ${s.width} ${s.height} $dots $dark';
+
+  static ui.Image? peek(OrnArt a, ui.Size s, double dots, bool dark) => _made[_key(a, s, dots, dark)];
+
+  static Future<ui.Image?> draw(OrnArt a, ui.Size s, double dots, bool dark) {
+    final key = _key(a, s, dots, dark);
+    if (_made[key] case final have?) return Future.value(have);
+    return _making[key] ??= () async {
+      try {
+        final plan = a.border?.plan(s.width, s.height);
+        if (plan == null) return null;
+        final rec = ui.PictureRecorder(), c = ui.Canvas(rec)..scale(dots), tones = <String, ui.Color>{};
+        a.border!.paint(c, plan, (hex) => tones[hex] ??= _colour(dark ? nightTone(hex) : hex));
+        final picture = rec.endRecording(), image = await picture.toImage((s.width * dots).round(), (s.height * dots).round());
+        picture.dispose();
+        if (_made.length > 3) _made.remove(_made.keys.first)!.dispose();
+        return _made[key] = image;
+      } finally {
+        unawaited(Future.microtask(() => _making.remove(key)));
+      }
+    }();
+  }
+}
+
+/// A page's border in its place. While the page's room opens or closes ([moving]) the border it had is kept, drawn to the
+/// place's measure, and the right one is made when it has come to rest.
+class PageBorder extends StatefulWidget {
+  const PageBorder({super.key, required this.art, required this.dark, this.moving = false});
+  final OrnArt art;
+  final bool dark, moving;
+
+  /// The page is looked at from near: the border is drawn finer (twice the screen's dots).
+  static final near = ValueNotifier(false);
+
+  @override
+  State<PageBorder> createState() => _PageBorderState();
+}
+
+class _PageBorderState extends State<PageBorder> {
+  ui.Image? _image;
+  String? _wanted;
+
+  void _hold(ui.Image? made) {
+    final now = made?.clone();
+    _image?.dispose();
+    _image = now;
+  }
+
+  @override
+  void dispose() {
+    _image?.dispose();
+    super.dispose();
+  }
+
+  void _want(ui.Size size, double dots) {
+    final a = widget.art, dark = widget.dark, key = '${a.theme.key} $size $dots $dark';
+    if (_wanted == key || (widget.moving && _image != null)) return;
+    if (BorderPictures.peek(a, size, dots, dark) case final have?) {
+      _wanted = key;
+      return _hold(have);
+    }
+    if (_wanted != null && !_wanted!.startsWith('${a.theme.key} ')) _hold(null); // (another theme's border is not left up)
+    _wanted = key;
+    BorderPictures.draw(a, size, dots, dark).then((im) {
+      if (mounted && _wanted == key && im != null) setState(() => _hold(im));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: PageBorder.near,
+    builder: (context, near, _) => LayoutBuilder(
+      builder: (context, box) {
+        final size = box.biggest, dots = MediaQuery.devicePixelRatioOf(context);
+        if (size.isFinite && !size.isEmpty) _want(size, near ? math.min(dots * 2.2, 4096 / size.longestSide) : dots);
+        return RepaintBoundary(
+          child: CustomPaint(size: size, painter: _ImagePainter(_image)),
+        );
+      },
+    ),
+  );
+}
+
+class _ImagePainter extends CustomPainter {
+  _ImagePainter(this.image);
+  final ui.Image? image;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final im = image;
+    if (im == null || im.debugDisposed) return;
+    canvas.drawImageRect(im, Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()), Offset.zero & size, Paint()..filterQuality = FilterQuality.medium);
+  }
+
+  @override
+  bool shouldRepaint(_ImagePainter old) => !identical(old.image, image);
+}
+
+/// A drawing of a theme filling its place.
+class OrnPainter extends CustomPainter {
+  OrnPainter(this.picture, this.drawing);
+  final ui.Picture picture;
+  final Size drawing;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas
+    ..scale(size.width / drawing.width, size.height / drawing.height)
+    ..drawPicture(picture);
+
+  @override
+  bool shouldRepaint(OrnPainter old) => !identical(old.picture, picture);
+}
+
+/// The page's number at its foot, in the frame of the theme worn or of Mobin's own ornament, or bare.
+class PageNumberFrame extends StatelessWidget {
+  const PageNumberFrame({super.key, required this.number, required this.size, required this.letters, required this.colors, this.open = false, this.noted});
+  final int number;
+
+  /// Mobin's own frame; a theme's is as high, and as wide as its ornament asks.
+  final Size size;
+  final double letters;
+  final MobinColors colors;
+
+  /// Open in the window; and the colour of the reader's note on the page.
+  final bool open;
+  final Color? noted;
+
+  @override
+  Widget build(BuildContext context) {
+    final art = wearing, fill = open ? colors.tintStrong : noted?.withValues(alpha: .45), ink = open ? colors.accent : colors.ink;
+    if (art == null && numberFramed) return NumberFrame(number: number, size: size, letters: letters, ink: ink, line: open ? colors.accent : colors.mark, fill: fill);
+    final own = art?.numberSize, box = own == null ? size : Size(own.width * size.height / own.height, size.height), text = art != null && numberFramed ? letters * .9 : letters;
+    return CustomPaint(
+      painter: art == null || !numberFramed ? null : OrnPainter(art.ink(dark: colors.dark).number, own!),
+      child: SizedBox.fromSize(
+        size: box,
+        child: Center(
+          child: Transform.translate(
+            offset: Offset(0, art != null && numberFramed ? text * .13 : 0),
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(4)),
+              child: Text(
+                ar(number),
+                style: TextStyle(fontFamily: 'Amiri', fontSize: text, height: 1, color: ink, decoration: open ? TextDecoration.underline : null, decorationColor: ink),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

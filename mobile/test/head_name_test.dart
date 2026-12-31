@@ -59,23 +59,24 @@ void main() {
     expect(find.bySemanticsLabel('سورة البقرة'), findsWidgets);
     final box = tester.getSize(find.descendant(of: drawn, matching: find.byType(CustomPaint)));
     final head = tester.getRect(find.byKey(const ValueKey('page-head'))), at = tester.getRect(drawn);
-    expect(head.height, 36, reason: 'the head grows to hold the name (the web app\'s --head-h)');
-    expect(box.height, inInclusiveRange(34, 36), reason: 'as large as the name drawn inside the page (the web app\'s nameFit)');
+    expect(head.height, 34, reason: 'the head keeps its height');
+    expect(box.height, inInclusiveRange(30, 34), reason: '15% smaller than the name drawn inside the page (the web app\'s nameFit)');
     expect(box.width, closeTo(box.height * oneOutline(_name(2)).width / 23.654, .01));
     expect(at.top, greaterThanOrEqualTo(head.top));
     expect(at.bottom, lessThanOrEqualTo(head.bottom));
     handle.dispose();
   });
 
-  test('the drawn name is as large as the name drawn inside the page, and the head holds it', () {
-    expect(nameHigh(376, fit: true), 36); // a phone of 390: 376 × 31.54 / 333
-    expect(fitHead(376), 36);
-    expect(fitHead(346), 34, reason: 'a phone of 360: the name is 33, the head keeps its 34');
-    expect(nameHigh(434, fit: false), 40); // two pages on a laptop
+  // (Ahmad, 31 Dec 2026: «ممكن تخلي اسم السورة ورقم الجزء أصغر 15 من خط الصفحة ؟»)
+  test('the drawn name is 15% smaller than the name drawn inside the page, and the head holds it', () {
+    expect(nameHigh(376, fit: true), 30); // a phone of 390: 376 × 26.81 / 333
+    expect(fitHead(376), 34);
+    expect(fitHead(786), 63, reason: 'a tablet held upright: the head grows to hold the name');
+    expect(nameHigh(434, fit: false), 34); // two pages on a laptop
     expect(nameHigh(200, fit: false), 18);
     // laid out: the page's own measure, within the head
-    expect(nameFit(const Rect.fromLTWH(0, 0, 333, 480), const Size(376, 700), 36), 36);
-    expect(nameFit(const Rect.fromLTWH(0, 0, 333, 560), const Size(586, 880), 56), 50, reason: 'a tablet held upright: the page is held to the screen\'s height');
+    expect(nameFit(const Rect.fromLTWH(0, 0, 333, 480), const Size(376, 700), 34), 30);
+    expect(nameFit(const Rect.fromLTWH(0, 0, 333, 560), const Size(586, 880), 56), 42, reason: 'a tablet held upright: the page is held to the screen\'s height');
   });
 
   // Ahmad, 24 Dec 2026, a tablet held upright: «اسم الجزء ورقمه صغير غير متناسب مع حجم خط الصفحة ولا اسم السورة».
@@ -88,11 +89,11 @@ void main() {
   });
 
   testWidgets('on a tablet held upright «الجزء» and the bookmark grow with the drawn name; on a phone they are as they were', (tester) async {
-    double writ() => tester.widget<Text>(find.byKey(const ValueKey('head-juz'))).style!.fontSize!;
+    double writ() => tester.widget<HeadName>(find.byKey(const ValueKey('head-juz'))).style.fontSize!;
     await pumpApp(tester, page: 3, size: const Size(800, 1280), source: _pages());
     await tester.pumpAndSettle();
     final name = tester.getSize(find.byKey(const ValueKey('head-name-drawn'))).height;
-    expect(name, greaterThan(60));
+    expect(name, greaterThan(50));
     expect(writ(), headWrit(name, 18));
     expect(tester.getSize(find.byKey(const ValueKey('pmark'))).height, closeTo(28 * writ() / 18, .01));
     final head = tester.getRect(find.byKey(const ValueKey('page-head')));
@@ -104,7 +105,7 @@ void main() {
   testWidgets('on a phone «الجزء» is 18 beside the drawn name, as it was', (tester) async {
     await pumpApp(tester, page: 3, source: _pages());
     await tester.pumpAndSettle();
-    expect(tester.widget<Text>(find.byKey(const ValueKey('head-juz'))).style!.fontSize, 18);
+    expect(tester.widget<HeadName>(find.byKey(const ValueKey('head-juz'))).style.fontSize, 18);
     expect(tester.getSize(find.byKey(const ValueKey('pmark'))), const Size(28, 28));
   });
 

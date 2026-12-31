@@ -10,6 +10,7 @@ import '../data/waqf.dart';
 import '../recite/tasmee.dart' show ReciteLit;
 import '../ui/colors.dart';
 import '../ui/ornament.dart';
+import '../ui/themes.dart';
 import 'page_data.dart';
 import 'page_hits.dart';
 import 'page_layout.dart';
@@ -186,11 +187,17 @@ class PageLit {
 /// Draws the printed page inside its frame the way the browser draws the SVG: the shown part of the page is fitted
 /// whole into the frame and centred (preserveAspectRatio xMidYMid meet).
 class PagePainter extends CustomPainter {
-  PagePainter(this.page, this.layout, this.colors, [this.lit = PageLit.none]);
+  PagePainter(this.page, this.layout, this.colors, [this.lit = PageLit.none, this.airy = true]);
   final MushafPage page;
   final PageLayout layout;
   final MobinColors colors;
   final PageLit lit;
+
+  /// The lines stand apart (a page filling a phone, or set again bigger): the theme's header of a surah has more room.
+  final bool airy;
+
+  /// The theme of ornaments the page is dressed in.
+  final OrnArt? art = wearing;
 
   /// A point of the frame (of [size]) in the drawing's own units.
   static Offset toDrawing(Offset at, Size size, PageLayout layout) {
@@ -346,7 +353,17 @@ class PagePainter extends CustomPainter {
         at = int.tryParse(n['data-at'] ?? '') ?? at;
         if (n.path != null) ink = marks!.letter(tj, at) ?? ink;
       }
-      if (n.path != null) {
+      final art = this.art;
+      if (art != null && n.cls == 'ayah-mark') {
+        // the theme's own mark about the number, and the reader's mark inside it
+        if (hidden) canvas.saveLayer(null, Paint()..color = const Color(0x0F000000));
+        art.drawMark(canvas, n, dark: colors.dark);
+        if (hidden) canvas.restore();
+        if (lit.bookmarks.isNotEmpty) _markFill(canvas, n);
+      }
+      if (art != null && n['data-kind'] == 'ayah_mark_ornament') {
+        // (the page's own ring is not drawn)
+      } else if (n.path != null) {
         if (lit.bookmarks.isNotEmpty && n['data-kind'] == 'ayah_mark_ornament' && n.box != null) _markFill(canvas, n);
         var pen = !identical(ink, accent) && n['data-kind'] == 'ayah_mark_ornament' ? gold : ink;
         // (hidden: six parts in a hundred of its ink, so the learner sees where the passage lies and no more)
@@ -363,8 +380,12 @@ class PagePainter extends CustomPainter {
           // (a surah the reader wrote a note on: its banner in the note's colour)
           final noted = sid == null ? null : ground.noted['surah:$sid'];
           // (in the ayah's own ornament, as wide as the writing: [ornament])
+          if (art != null) {
+            final h = math.min(r.width * 100 / art.headWide, n.box!.height * (airy ? 1.6 : 1.36));
+            art.drawHead(canvas, Rect.fromCenter(center: Offset(r.center.dx, n.box!.center.dy), width: r.width, height: h), dark: colors.dark);
+          }
           canvas.drawPath(ornament(r, silhouette: true), Paint()..color = noted?.withValues(alpha: .42) ?? (open ? colors.tintStrong : (pressed ? colors.tint : colors.banner)));
-          canvas.drawPath(ornament(r), Paint()..color = open ? colors.accent : colors.mark);
+          if (art == null) canvas.drawPath(ornament(r), Paint()..color = open ? colors.accent : colors.mark);
         }
         for (final c in n.children) {
           draw(c, ink, tj, at, hidden);
@@ -455,7 +476,7 @@ class PagePainter extends CustomPainter {
   /// right. The field is a share of the ornament's box, one for each print: the current print's ornament is taller than
   /// wide (0.41 of its width and 0.29 of its height each side of its middle), the 1405 print's wider than tall (0.31, 0.33).
   void _markFill(Canvas canvas, MNode n) {
-    var g = n.parent;
+    MNode? g = n;
     while (g != null && g.cls != 'ayah-mark') {
       g = g.parent;
     }
@@ -466,8 +487,14 @@ class PagePainter extends CustomPainter {
         if (at == key) kind,
     ];
     if (kinds.isEmpty) return;
-    final b = n.box!, tall = b.width < b.height;
-    final field = Rect.fromCenter(center: b.center, width: b.width * (tall ? .817 : .62), height: b.height * (tall ? .581 : .66));
+    final Rect field;
+    if (art?.place(n) case (final k, final at)) {
+      final a = art!;
+      field = Rect.fromCenter(center: at + a.markMiddle * k, width: a.theme.field.$1 * 2 * k, height: a.theme.field.$2 * 2 * k);
+    } else {
+      final b = n.box!, tall = b.width < b.height;
+      field = Rect.fromCenter(center: b.center, width: b.width * (tall ? .817 : .62), height: b.height * (tall ? .581 : .66));
+    }
     final fills = colors.dark ? _fillDark : _fillLight, w = field.width / kinds.length;
     for (final (i, kind) in kinds.indexed) {
       canvas.save();
@@ -478,5 +505,5 @@ class PagePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(PagePainter old) => old.page != page || old.layout != layout || old.colors != colors || old.lit != lit;
+  bool shouldRepaint(PagePainter old) => old.page != page || old.layout != layout || old.colors != colors || old.lit != lit || old.airy != airy || !identical(old.art, art);
 }

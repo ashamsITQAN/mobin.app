@@ -9,6 +9,7 @@ import '../data/meta.dart';
 import '../ui/colors.dart';
 import '../ui/icons.dart';
 import '../ui/ornament.dart';
+import '../ui/themes.dart';
 import 'page_data.dart';
 import 'page_flow.dart';
 import 'margin_tabs.dart';
@@ -72,10 +73,19 @@ class PageShell extends StatelessWidget {
     this.onButtonDown,
     this.nextWord = false,
     this.clock,
+    this.framed = false,
+    this.moving = false,
   });
   final int number;
   final Meta meta;
   final PageSource source;
+
+  /// The page stands in its theme's border; and the room it has is opening or closing at this moment.
+  final bool framed, moving;
+
+  /// What the border took from each side when a page of this width last stood still: kept while its room changes, so that the
+  /// writing does not tremble.
+  static final _rested = <String, Offset>{};
 
   /// The hour in the head, while the phone's own clock is put away.
   final HeadClock? clock;
@@ -124,7 +134,8 @@ class PageShell extends StatelessWidget {
 
   /// The head: the surah's side, the juz's, and between them the hour while there is one. [from]: how far in from the
   /// screen's left edge the head begins.
-  Widget _headRow(Widget surah, Widget juz, {required TextStyle style, required double from}) {
+  /// [stacked]: the hour in two lines, for the drawn names leave it little room on a phone («الساعة فوق بعضها»).
+  Widget _headRow(Widget surah, Widget juz, {required TextStyle style, required double from, required bool stacked}) {
     final hour = clock;
     if (hour == null) return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [surah, juz]);
     final h = hour.hole;
@@ -136,10 +147,10 @@ class PageShell extends StatelessWidget {
         LayoutId(
           id: 'clock',
           child: Padding(
-            padding: const EdgeInsets.only(top: 2),
+            padding: EdgeInsets.only(top: stacked ? 0 : 2),
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: _ClockText(now: hour.now, style: style),
+              child: _ClockText(now: hour.now, style: style, stacked: stacked),
             ),
           ),
         ),
@@ -175,16 +186,17 @@ class PageShell extends StatelessWidget {
       ),
     );
     // ([writ] is the size of this writing: 18, or more beside a large drawn name, see [headWrit])
-    Widget juzAt(double writ) => Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: Transform.translate(
-        offset: Offset(0, headShift),
-        child: Text(
-          'الجزء ${ar(pm.juz)}',
-          key: const ValueKey('head-juz'),
-          style: writ == 18 ? head : head.copyWith(fontSize: writ),
-        ),
-      ),
+    Widget juzAt(double writ, double nameHeight) => HeadName(
+      key: const ValueKey('head-juz'),
+      source: source,
+      surah: pm.juz,
+      juz: true,
+      written: 'الجزء ${ar(pm.juz)}',
+      style: writ == 18 ? head : head.copyWith(fontSize: writ),
+      height: nameHeight,
+      drawnPadding: const EdgeInsets.symmetric(horizontal: 4),
+      writtenPadding: const EdgeInsets.only(top: 2),
+      writtenShift: headShift,
     );
     // The page's bookmark sits by the spine: beside the juz on a right-hand page, beside the surah's name on a left-hand one
     Widget mark(GlobalKey key, double writ) => own(
@@ -224,11 +236,16 @@ class PageShell extends StatelessWidget {
             // (the head goes by the page's width less 6, as the web app's does; the drawing by its own)
             final headWidth = box.maxWidth - left - rightSide - 6, artWidth = box.maxWidth - artLeft - artRight;
             final headH = source.drawsNames ? fitHead(headWidth) : headHeight;
-            final layout = page == null ? null : PageLayout.fit(page, artWidth, room);
+            // (the theme's border goes round the page's writing, from the head to the foot and from side to side)
+            final around = Size((box.maxWidth - left - rightSide).roundToDouble(), (box.maxHeight - top - headH - bottom - footHeight).roundToDouble());
+            final border = framed ? _borderRoom(wearing, around, moving: moving) : null;
             // (the drawing's own room: inside the gold line above and the 7 points clear below)
-            final artRoom = Size(artWidth, box.maxHeight - top - headH - bottom - footHeight - 8);
+            final artRoom = border == null
+                ? Size(artWidth, box.maxHeight - top - headH - bottom - footHeight - 8)
+                : Size(box.maxWidth - left - rightSide - 2 * border.dx, box.maxHeight - top - headH - bottom - footHeight - 2 * border.dy);
+            final layout = page == null ? null : PageLayout.fit(page, artRoom.width, border == null ? room : artRoom.height);
             final nameH = layout == null || artRoom.height <= 0 ? math.min(headH, nameHigh(headWidth, fit: true)) : nameFit(layout.viewBox, artRoom, headH);
-            final surah = surahAt(nameH), writ = source.drawsNames ? headWrit(nameH, 18) : 18.0, juz = juzAt(writ);
+            final surah = surahAt(nameH), writ = source.drawsNames ? headWrit(nameH, 18) : 18.0, juz = juzAt(writ, nameH);
             face?.show(page, layout);
             return Stack(
               children: [
@@ -265,19 +282,29 @@ class PageShell extends StatelessWidget {
                       right ? Row(mainAxisSize: MainAxisSize.min, children: [juz, const SizedBox(width: 4), mark(markKey, writ)]) : juz,
                       style: writ == 18 ? head : head.copyWith(fontSize: writ),
                       from: left + 10,
+                      stacked: source.drawsJuz && headWidth < 600,
                     ),
                   ),
                 ),
                 // the drawing's frame: a gold line above (none over a surah's banner), and 6 points clear above the lower one
+                if (border != null)
+                  Positioned(
+                    key: const ValueKey('page-border'),
+                    top: top + headH,
+                    left: left,
+                    width: around.width,
+                    height: around.height,
+                    child: PageBorder(art: wearing!, dark: colors.dark, moving: moving),
+                  ),
                 Positioned(
                   key: const ValueKey('page-art'),
-                  top: top + headH,
-                  bottom: bottom + footHeight,
-                  left: artLeft,
-                  right: artRight,
+                  top: top + headH + (border?.dy ?? 0),
+                  bottom: bottom + footHeight + (border?.dy ?? 0),
+                  left: border == null ? artLeft : left + border.dx,
+                  right: border == null ? artRight : rightSide + border.dx,
                   child: Container(
-                    padding: const EdgeInsets.only(bottom: 7),
-                    decoration: BoxDecoration(
+                    padding: border != null ? null : const EdgeInsets.only(bottom: 7),
+                    decoration: border != null ? null : BoxDecoration(
                       border: Border(top: BorderSide(color: layout != null && layout.opensWithBanner ? const Color(0x00000000) : colors.mark)),
                     ),
                     child: page == null
@@ -294,13 +321,14 @@ class PageShell extends StatelessWidget {
                           ),
                   ),
                 ),
-                Positioned(
-                  bottom: bottom + footHeight,
-                  left: artLeft,
-                  right: artRight,
-                  height: 1,
-                  child: ColoredBox(color: colors.mark),
-                ),
+                if (border == null)
+                  Positioned(
+                    bottom: bottom + footHeight,
+                    left: artLeft,
+                    right: artRight,
+                    height: 1,
+                    child: ColoredBox(color: colors.mark),
+                  ),
                 Positioned(
                   key: const ValueKey('page-foot'),
                   bottom: bottom,
@@ -358,6 +386,18 @@ class PageShell extends StatelessWidget {
   }
 }
 
+/// What the border of [art] takes from each side of a page's place [box] (the web app's ornRoom); nothing where it has none.
+Offset? _borderRoom(OrnArt? art, Size box, {bool moving = false}) {
+  if (art?.border == null) return null;
+  final key = '${art!.theme.key} ${box.width}', was = PageShell._rested[key];
+  if (moving && was != null) return was;
+  final inside = art.border!.plan(box.width, box.height)?.inside;
+  if (inside == null) return null;
+  final r = Offset(inside.left.ceilToDouble() + 1, inside.top.ceilToDouble() + 1);
+  if (!moving) PageShell._rested[key] = r;
+  return r;
+}
+
 /// The page on a screen wider than a phone held upright (the web app's .page): a box with a line round it and round
 /// corners, its leaves' edges showing on its outer side; a head with the surah and the juz; the printed page whole
 /// between two gold lines, [artHeight] high (the lines included); and a foot with the page's number ([boxHead], [boxFoot]).
@@ -383,9 +423,16 @@ class BoxedPage extends StatelessWidget {
     this.flow,
     this.body,
     this.bare = false,
+    this.framed = false,
+    this.across,
   });
   final int number;
   final Meta meta;
+
+  /// The page stands in its theme's border, wider for it: its own width, and the paper left outside the border on each side
+  /// ([sizeFor]).
+  final bool framed;
+  final (double, double)? across;
 
   /// «مفتاح الصفحة التالية»: the first word of the page after this one, at the foot's left corner.
   final bool nextWord;
@@ -424,6 +471,24 @@ class BoxedPage extends StatelessWidget {
   /// The page's width for a drawing [artHeight] high: Math.round(artH * RATIO + 14).
   static double widthFor(double artHeight) => (artHeight * ratio + 14).roundToDouble();
 
+  /// A page with a border, where the screen has room beside it: wide enough that the writing inside is as large as the height
+  /// allows (its lines' width is .607 of their height as printed), with paper outside the border (Ahmad, 31 Dec 2026: «لو عرضت
+  /// الصفحة شوية لتستوعب الإطار وتترك فراغا أبيض خارج إطار الزخرفة»; the web app's ornPage). [stage] is the screen's width, for
+  /// [n] pages.
+  static (double, double) sizeFor(double artHeight, double stage, int n) {
+    final base = artHeight * ratio + 14, h = artHeight.roundToDouble();
+    if (_borderRoom(wearing, Size(base.roundToDouble() - 2, h)) == null) return (base.roundToDouble(), 0);
+    // (176: the marks beside the pages keep their place)
+    final most = math.max(base, math.min(base * 1.22, (stage - 176) / n)), out = (artHeight * (most > base * 1.04 ? .026 : .01)).roundToDouble();
+    var b = base - 2 - 2 * out;
+    for (var i = 0; i < 3; i++) {
+      final q = _borderRoom(wearing, Size(b.roundToDouble(), h));
+      if (q == null) break;
+      b = .607 * (h - 2 * q.dy) + 2 * q.dx;
+    }
+    return (math.min(most, math.max(base, b + 2 * out + 2)).roundToDouble(), out);
+  }
+
   /// Its height: the head, the drawing, the foot and the line round it.
   static double heightFor(double artHeight) => boxHead(artHeight) + artHeight.roundToDouble() + boxFoot(artHeight) + 2;
 
@@ -444,13 +509,14 @@ class BoxedPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final wide = across?.$1 ?? widthFor(artHeight), outside = across?.$2 ?? 0.0;
     final pm = meta.page(number), right = number.isOdd;
     Widget own(Widget child) => Listener(onPointerDown: (_) => onButtonDown?.call(), child: child);
     final head = TextStyle(fontFamily: 'Amiri', fontSize: 17, color: colors.headInk);
     // (beside a large drawn name, «الجزء» and the bookmark grow with it: [headWrit])
     final printed = flow == null && body == null; // (a page of running text keeps the full head and foot)
     final k = printed ? boxK(artHeight) : 1.0, headH = printed ? boxHead(artHeight) : 57.0, footH = printed ? boxFoot(artHeight) : 38.0;
-    final least = printed ? math.max(13.0, (17 * math.min(1, (widthFor(artHeight) - 14) / 370)).roundToDouble()) : 17.0;
+    final least = printed ? math.max(13.0, (17 * math.min(1, (wide - 14) / 370)).roundToDouble()) : 17.0;
     final nameH = math.min(headH - 2, nameHigh(artHeight * ratio, fit: false)), writ = source.drawsNames ? headWrit(nameH, least) : least;
     final surah = own(
       GestureDetector(
@@ -473,13 +539,16 @@ class BoxedPage extends StatelessWidget {
       ),
     );
     // (the browser's line of these words is 4 points longer at its end, past the number)
-    final juz = Padding(
-      padding: EdgeInsets.only(top: 1, left: right ? 4 : 0), // (on a left-hand page nothing follows it)
-      child: Text(
-        'الجزء ${ar(pm.juz)}',
-        key: const ValueKey('head-juz'),
-        style: writ == 17 ? head : head.copyWith(fontSize: writ),
-      ),
+    final juz = HeadName(
+      key: const ValueKey('head-juz'),
+      source: source,
+      surah: pm.juz,
+      juz: true,
+      written: 'الجزء ${ar(pm.juz)}',
+      style: writ == 17 ? head : head.copyWith(fontSize: writ),
+      height: nameH,
+      drawnPadding: const EdgeInsets.symmetric(horizontal: 4),
+      writtenPadding: EdgeInsets.only(top: 1, left: right ? 4 : 0), // (on a left-hand page nothing follows it)
     );
     Widget mark(GlobalKey key) => own(
       Semantics(
@@ -507,7 +576,7 @@ class BoxedPage extends StatelessWidget {
     return RibbonHost(
       marked: marked,
       builder: (markKey) => SizedBox(
-        width: widthFor(artHeight),
+        width: wide,
         height: grows ? null : heightFor(artHeight),
         child: DecoratedBox(
           decoration: bare
@@ -540,21 +609,25 @@ class BoxedPage extends StatelessWidget {
             builder: (context, snap) {
               final page = snap.data;
               var art = artHeight.roundToDouble();
+              // (the border: the page is trimmed of its margins and its lines fill the height, as on a phone)
+              final around = Size(wide - 2 - 2 * outside, art), border = framed && !grows ? _borderRoom(wearing, around) : null;
               final layout = page == null
                   ? null
+                  : border != null
+                  ? PageLayout.fit(page, around.width - 2 * border.dx, art - 2 * border.dy)
                   : flow != null
                   ? flowLayout(page, flow!)
                   : PageLayout.printed(page, art - 2);
               // (the drawing as wide as the page less its sides, and as tall as its rows: Math.round(clientWidth * H / W))
-              if (flow != null && layout != null) art = ((widthFor(artHeight) - 14) * layout.viewBox.height / layout.viewBox.width).roundToDouble() + 2;
+              if (flow != null && layout != null) art = ((wide - 14) * layout.viewBox.height / layout.viewBox.width).roundToDouble() + 2;
               face?.show(page, body != null ? null : layout);
               // the squares beside the page: the drawing is headH + 2 down (the line round the box and the head), inside the
               // gold lines, 6 in from the sides
-              final width = widthFor(artHeight), size = tabs;
+              final width = wide, size = tabs;
               final squares = <Widget>[];
               if (page != null && size != null) {
-                final w = width - 2 - 12, h = art - 2, vb = layout!.viewBox, k = math.min(w / vb.width, h / vb.height);
-                final onPage = [for (final t in marginItems(page, meta, layout)) t.at(headH + 2 + (h - vb.height * k) / 2 + (t.y - vb.top) * k)];
+                final w = border == null ? width - 2 - 12 : around.width - 2 * border.dx, h = border == null ? art - 2 : art - 2 * border.dy, vb = layout!.viewBox, k = math.min(w / vb.width, h / vb.height);
+                final onPage = [for (final t in marginItems(page, meta, layout)) t.at(headH + (border == null ? 2 : 1 + border.dy) + (h - vb.height * k) / 2 + (t.y - vb.top) * k)];
                 // (placed as the browser places them: by a share of the height inside the line round the box, from its
                 // top, and 14 from that line's inner edge)
                 final height = heightFor(artHeight);
@@ -572,6 +645,15 @@ class BoxedPage extends StatelessWidget {
               return Stack(
                 clipBehavior: Clip.none,
                 children: [
+                  if (border != null)
+                    Positioned(
+                      key: const ValueKey('page-border'),
+                      top: 1 + headH,
+                      left: 1 + outside,
+                      width: around.width,
+                      height: around.height,
+                      child: PageBorder(art: wearing!, dark: colors.dark),
+                    ),
                   Padding(
                     padding: const EdgeInsets.all(1),
                     child: Column(
@@ -598,9 +680,9 @@ class BoxedPage extends StatelessWidget {
                         ),
                         Container(
                           key: const ValueKey('page-art'),
-                          height: body != null && page != null ? null : art,
-                          margin: const EdgeInsets.symmetric(horizontal: 6),
-                          decoration: BoxDecoration(
+                          height: border != null ? art - 2 * border.dy : (body != null && page != null ? null : art),
+                          margin: border != null ? EdgeInsets.symmetric(horizontal: border.dx + outside, vertical: border.dy) : const EdgeInsets.symmetric(horizontal: 6),
+                          decoration: border != null ? null : BoxDecoration(
                             border: Border(
                               top: BorderSide(color: layout != null && layout.opensWithBanner ? const Color(0x00000000) : colors.mark),
                               bottom: BorderSide(color: colors.mark),
@@ -617,7 +699,7 @@ class BoxedPage extends StatelessWidget {
                                   image: true,
                                   label: 'صفحة المصحف $number',
                                   child: RepaintBoundary(
-                                    child: CustomPaint(key: face?.key, painter: PagePainter(page, layout!, colors, lit), size: Size.infinite),
+                                    child: CustomPaint(key: face?.key, painter: PagePainter(page, layout!, colors, lit, flow != null), size: Size.infinite),
                                   ),
                                 ),
                         ),
@@ -634,7 +716,7 @@ class BoxedPage extends StatelessWidget {
                                   top: 0,
                                   bottom: 0,
                                   child: Center(
-                                    child: NextWord(source: source, number: number, last: meta.pages.length, colors: colors, scale: 1, room: Size(math.min(140, (widthFor(artHeight) - 2) / 2 - 50), footH - 5)),
+                                    child: NextWord(source: source, number: number, last: meta.pages.length, colors: colors, scale: 1, room: Size(math.min(140, (wide - 2) / 2 - 50), footH - 5)),
                                   ),
                                 ),
                               own(
@@ -657,7 +739,7 @@ class BoxedPage extends StatelessWidget {
                       bottom: 0,
                       left: right ? 0 : null,
                       right: right ? null : 0,
-                      width: (widthFor(artHeight) - 2) * .09,
+                      width: (wide - 2) * .09,
                       child: IgnorePointer(
                         child: DecoratedBox(
                           decoration: BoxDecoration(
@@ -686,10 +768,13 @@ class BoxedPage extends StatelessWidget {
 /// ink, which the page files draw at 4/3).
 const nameFrame = 31.54;
 
+/// The same at the head of a page: 15% smaller than the page's writing (Ahmad, 31 Dec 2026: «أصغر 15 من خط الصفحة»).
+const headFrame = 26.81;
+
 /// How high the drawn name stands at the head of a page whose drawing is [artWidth] wide, before the page is laid out:
 /// as large as the name drawn in the surah's banner inside the page (Ahmad, 24 Dec 2026: «بنفس حجم اسم السورة في الصفحة
 /// نفسها»). A phone's page is drawn without its side margins, about 333 of its 345 units wide. The web app's nameHigh.
-double nameHigh(double artWidth, {required bool fit}) => math.max(18.0, artWidth * nameFrame / (fit ? 333 : 345)).roundToDouble();
+double nameHigh(double artWidth, {required bool fit}) => math.max(18.0, artWidth * headFrame / (fit ? 333 : 345)).roundToDouble();
 
 /// The head of a phone's page: 34 high, and higher where the drawn name needs it (the web app's fitHead).
 /// The size of the head's writing («الجزء» and its number) beside a drawn name [nameHeight] high: half the name's
@@ -702,7 +787,7 @@ double fitHead(double artWidth) => math.max(headHeight, nameHigh(artWidth, fit: 
 /// The same once the page is laid out and its own measure is known (a page trimmed, or held to the screen's height, is
 /// not drawn at the measure guessed from its width): [art] is the room its drawing has, [most] the head's height. The
 /// web app's nameFit.
-double nameFit(Rect viewBox, Size art, double most) => math.min(most, math.max(18.0, nameFrame * math.min(art.width / viewBox.width, art.height / viewBox.height))).roundToDouble();
+double nameFit(Rect viewBox, Size art, double most) => math.min(most, math.max(18.0, headFrame * math.min(art.width / viewBox.width, art.height / viewBox.height))).roundToDouble();
 
 /// The surah's name at the head of a page (the web app's headName): as the mushaf draws it, [height] high and in the
 /// head's colour, where the app holds the drawings; the written name where it holds none or cannot read this one. While a
@@ -716,9 +801,12 @@ class HeadClock {
 }
 
 class _ClockText extends StatefulWidget {
-  const _ClockText({required this.now, required this.style});
+  const _ClockText({required this.now, required this.style, required this.stacked});
   final int Function() now;
   final TextStyle style;
+
+  /// The hours above the minutes.
+  final bool stacked;
 
   @override
   State<_ClockText> createState() => _ClockTextState();
@@ -743,7 +831,15 @@ class _ClockTextState extends State<_ClockText> {
     return Semantics(
       label: 'الساعة $words',
       excludeSemantics: true,
-      child: Text(words, key: const ValueKey('head-clock'), textDirection: TextDirection.ltr, style: widget.style),
+      child: widget.stacked
+          ? Column(
+              key: const ValueKey('head-clock'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final part in words.split(':')) Text(part, textDirection: TextDirection.ltr, style: widget.style.copyWith(fontSize: 16, height: 1, leadingDistribution: TextLeadingDistribution.even)),
+              ],
+            )
+          : Text(words, key: const ValueKey('head-clock'), textDirection: TextDirection.ltr, style: widget.style),
     );
   }
 }
@@ -787,6 +883,7 @@ class HeadName extends StatefulWidget {
     super.key,
     required this.source,
     required this.surah,
+    this.juz = false,
     required this.written,
     required this.style,
     required this.height,
@@ -796,6 +893,9 @@ class HeadName extends StatefulWidget {
   });
   final PageSource source;
   final int surah;
+
+  /// The name is a juz's ([surah] is its number).
+  final bool juz;
   final String written;
   final TextStyle style;
   final double height;
@@ -821,16 +921,16 @@ class _HeadNameState extends State<HeadName> {
   @override
   void didUpdateWidget(HeadName old) {
     super.didUpdateWidget(old);
-    if (old.surah != widget.surah || old.source != widget.source) _read();
+    if (old.surah != widget.surah || old.juz != widget.juz || old.source != widget.source) _read();
   }
 
   void _read() {
-    final source = widget.source, surah = widget.surah;
-    _ink = source.peekName(surah);
-    _waiting = _ink == null && source.drawsNames;
+    final source = widget.source, surah = widget.surah, juz = widget.juz;
+    _ink = juz ? source.peekJuz(surah) : source.peekName(surah);
+    _waiting = _ink == null && (juz ? source.drawsJuz : source.drawsNames);
     if (!_waiting) return;
-    source.name(surah).then((ink) {
-      if (!mounted || widget.source != source || widget.surah != surah) return;
+    (juz ? source.juzName(surah) : source.name(surah)).then((ink) {
+      if (!mounted || widget.source != source || widget.surah != surah || widget.juz != juz) return;
       setState(() {
         _ink = ink;
         _waiting = false;
@@ -853,7 +953,7 @@ class _HeadNameState extends State<HeadName> {
     return Semantics(
       label: widget.written,
       child: Padding(
-        key: const ValueKey('head-name-drawn'),
+        key: ValueKey(widget.juz ? 'head-juz-drawn' : 'head-name-drawn'),
         padding: widget.drawnPadding,
         child: CustomPaint(size: Size(ink.size.width * widget.height / ink.size.height, widget.height), painter: _NamePainter(ink, widget.style.color!)),
       ),
@@ -997,13 +1097,13 @@ class _PageNumber extends StatelessWidget {
     excludeSemantics: true,
     child: Padding(
       padding: EdgeInsets.symmetric(horizontal: 6, vertical: big ? 1 : 2.5),
-      child: NumberFrame(
+      child: PageNumberFrame(
         number: number,
         size: big ? Size(62, 28) * math.max(.74, k) : const Size(55.5, 25),
         letters: big ? math.max(12, 15.5 * k) : 14.5,
-        ink: open ? colors.accent : colors.ink,
-        line: open ? colors.accent : colors.mark,
-        fill: open ? colors.tintStrong : noted?.withValues(alpha: .45),
+        colors: colors,
+        open: open,
+        noted: noted,
       ),
     ),
   );

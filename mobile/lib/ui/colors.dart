@@ -23,8 +23,12 @@ class MobinColors {
     required this.topicA,
     required this.topicB,
     required this.topicBar,
+    this.leaf,
   });
   final bool dark;
+
+  /// The leaf's paper where a theme of ornaments gives the page its own colour ([dress]).
+  final Color? leaf;
   final Color bg, paper, ink, muted, line, accent, mark, panel, banner, tint, tintStrong;
 
   /// The words of the ghareeb, on the page and where an entry quotes them.
@@ -50,24 +54,31 @@ class MobinColors {
   /// «شكل الكتاب», one page held upright: the table the leaf lies on, the leaf's own paper, and past its outer edge the
   /// edges of the leaves under it with the paper between them (the web app's --bk-table, --bk-paper, --bk-edge, --bk-leaf).
   Color get table => dark ? const Color(0xFF3A2F25) : const Color(0xFFA8927B);
-  Color get leafPaper => dark ? const Color(0xFF171F1D) : const Color(0xFFFFFDF6);
+  Color get leafPaper => leaf ?? (dark ? const Color(0xFF171F1D) : const Color(0xFFFFFDF6));
   Color get leafEdge => dark ? const Color(0xFF56635E) : const Color(0xFFC4B398);
-  Color get leafUnder => dark ? const Color(0xFF222C2A) : const Color(0xFFF3ECDC);
+  Color get leafUnder => leaf ?? (dark ? const Color(0xFF222C2A) : const Color(0xFFF3ECDC));
 
   /// The colours of a page in «شكل الكتاب»: the book's paper for the app's, and the colour of its leaves' edges for the
   /// app's lines (the web app's `body.spine #stage{--paper:var(--bk-paper);--line:var(--bk-edge)}`), so one upright page
   /// and two side by side are the same book (Ahmad, 26 Dec 2026: «شوف الفرق في الألوان بين الوضع الرأسي والأفقي»).
-  MobinColors get book => MobinColors(
+  MobinColors get book => _books[this] ??= _as(paper: leafPaper, line: leafEdge);
+  static final _books = Expando<MobinColors>();
+
+  /// The colours of a page in a theme of ornaments: its thin lines' colour and its own paper; the header of a surah has no
+  /// ground of its own, for the theme's is drawn whole.
+  MobinColors dress({required Color line, required Color page}) => _as(mark: line, banner: line.withValues(alpha: 0), paper: page, leaf: page);
+
+  MobinColors _as({Color? paper, Color? line, Color? mark, Color? banner, Color? leaf}) => MobinColors(
     dark: dark,
     bg: bg,
-    paper: leafPaper,
+    paper: paper ?? this.paper,
     ink: ink,
     muted: muted,
-    line: leafEdge,
+    line: line ?? this.line,
     accent: accent,
-    mark: mark,
+    mark: mark ?? this.mark,
     panel: panel,
-    banner: banner,
+    banner: banner ?? this.banner,
     tint: tint,
     tintStrong: tintStrong,
     gharib: gharib,
@@ -78,6 +89,7 @@ class MobinColors {
     topicA: topicA,
     topicB: topicB,
     topicBar: topicBar,
+    leaf: leaf ?? this.leaf,
   );
 
   /// The surah and juz at the head of a page: color-mix(in srgb, ink 60%, muted).

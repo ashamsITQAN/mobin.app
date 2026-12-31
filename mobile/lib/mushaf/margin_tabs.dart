@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/meta.dart';
 import '../ui/colors.dart';
 import '../ui/ornament.dart';
+import '../ui/themes.dart';
 import 'page_data.dart';
 import 'page_layout.dart';
 
@@ -108,14 +109,48 @@ class MarginSquare extends StatelessWidget {
   final MobinColors colors;
   final double size;
 
-  /// Its size beside a page of the measure [k] (BoxedPage.boxK): 54, and less beside a small page.
-  static double fullSize(double k) => (54 * math.max(.78, k)).roundToDouble();
+  /// Its size beside a page of the measure [k] (BoxedPage.boxK): 54 (62 in a theme), and less beside a small page.
+  static double fullSize(double k) => ((wearing == null ? 54 : 62) * math.max(.78, k)).roundToDouble();
 
   /// How high it stands when [size] wide.
-  static double highOf(double size) => (size * 1.63).roundToDouble();
+  static double highOf(double size) => (size * (wearing == null ? 1.63 : wearing!.tabHigh / 100)).roundToDouble();
+
+  /// In a theme: its own mark, the words in the place it has for them.
+  Widget _dressedIn(OrnArt art) {
+    final k = size / 100, slot = art.tabSlot, em = size * (tab.word ? .265 : .25);
+    Text words(String t, double s, {bool bold = false}) => Text(
+      t,
+      textAlign: TextAlign.center,
+      textDirection: tab.word || !bold ? TextDirection.rtl : TextDirection.ltr,
+      style: TextStyle(fontFamily: 'Amiri', fontSize: s, height: 1.1, leadingDistribution: TextLeadingDistribution.even, fontWeight: bold ? FontWeight.w700 : FontWeight.w400, color: colors.ink),
+    );
+    final big = words(tab.big, em * (tab.word ? .92 : 1.2), bold: true), small = tab.small == null ? null : words(tab.small!, em * .72);
+    return IgnorePointer(
+      child: CustomPaint(
+        painter: OrnPainter(art.ink(dark: colors.dark).tab, Size(100, art.tabHigh)),
+        child: SizedBox(
+          width: size,
+          height: highOf(size),
+          child: Stack(
+            children: [
+              Positioned.fromRect(
+                rect: Rect.fromLTWH(slot.left * k, slot.top * k, slot.width * k, slot.height * k),
+                child: OverflowBox(
+                  maxWidth: size,
+                  maxHeight: size * 2,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [if (small != null && tab.smallFirst) small, big, if (small != null && !tab.smallFirst) small]),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (wearing case final art?) return _dressedIn(art);
     final em = size < 50 ? 13.8 : 16.0;
     TextStyle style(double s, {bool bold = false}) =>
         TextStyle(fontFamily: 'Amiri', fontSize: s, height: 1.15, leadingDistribution: TextLeadingDistribution.even, fontWeight: bold ? FontWeight.w700 : FontWeight.w400, color: colors.ink);

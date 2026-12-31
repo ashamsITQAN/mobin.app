@@ -18,9 +18,12 @@ class NameInk {
 /// the surahs' names as the mushaf draws them, for the head of the page (assets/surah-names/NNN.svg): [PageSource.new]'s
 /// second reader gives them, and with none the head carries the written name.
 class PageSource {
-  PageSource([this._read, this._name]);
+  PageSource([this._read, this._name, this._juz]);
   final Future<ByteData> Function(int page)? _read;
   final Future<String> Function(int surah)? _name;
+
+  /// The third reader: the juz's names as the running heads of the printed mushaf have them (assets/juz-names/NN.svg).
+  final Future<String> Function(int juz)? _juz;
   final _names = <int, NameInk>{};
   final _naming = <int, Future<NameInk?>>{};
 
@@ -33,9 +36,14 @@ class PageSource {
   /// The drawn name of a surah; nothing where the app does not hold it or cannot read it (the written name stands then).
   Future<NameInk?> name(int surah) => _naming[surah] ??= _nameOf(surah);
 
+  /// The same of a juz (kept with the surahs', under numbers below nothing).
+  bool get drawsJuz => _juz != null;
+  NameInk? peekJuz(int juz) => _names[-juz];
+  Future<NameInk?> juzName(int juz) => _naming[-juz] ??= _nameOf(-juz);
+
   Future<NameInk?> _nameOf(int surah) async {
     try {
-      final o = oneOutline(await _name!(surah)), p = Path()..fillType = o.evenOdd ? PathFillType.evenOdd : PathFillType.nonZero;
+      final o = oneOutline(await (surah < 0 ? _juz!(-surah) : _name!(surah))), p = Path()..fillType = o.evenOdd ? PathFillType.evenOdd : PathFillType.nonZero;
       for (final (op, v) in o.steps) {
         switch (op) {
           case 'M':
@@ -58,6 +66,8 @@ class PageSource {
 
   /// The names the app carries in its bundle.
   static Future<String> bundledName(int surah) => rootBundle.loadString('assets/surah-names/${surah.toString().padLeft(3, '0')}.svg');
+
+  static Future<String> bundledJuz(int juz) => rootBundle.loadString('assets/juz-names/${juz.toString().padLeft(2, '0')}.svg');
 
   /// Two pages lie open with two on each side of them, and each shows the first word of the page after it: seven, and two
   /// more are asked for as a turn ends. (With eight kept, the pages just turned back to were let go of as they landed:

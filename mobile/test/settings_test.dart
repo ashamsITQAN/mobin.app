@@ -128,6 +128,8 @@ void main() {
   testWidgets('a switch: the whole row turns it, it says «مفعّل» or «موقوف», and it is kept under the web app\'s key', (tester) async {
     await open(tester);
     expect(said(tester, 'st-book'), 'موقوف');
+    await tester.ensureVisible(key('opt-book'));
+    await tester.pumpAndSettle();
     await tester.tapAt(tester.getRect(key('opt-book')).center); // the middle of the row, on neither name nor switch
     await tester.pumpAndSettle();
     expect(said(tester, 'st-book'), 'مفعّل');

@@ -69,6 +69,8 @@ String _svgOf(_Piece x, double pct, Paint Function(MNode word) wordInk, Paint? F
     if (a < 1) out.write(' fill-opacity="${a.toStringAsFixed(3)}"');
     if (n['fill-rule'] != 'nonzero') out.write(' fill-rule="evenodd"');
     out.write(' d="$d"/>');
+  }, (art, m) {
+    if (art.place(m) case (final k, final at)) out.write('<g transform="translate(${at.dx.toStringAsFixed(3)} ${at.dy.toStringAsFixed(3)}) scale(${k.toStringAsFixed(5)})">${art.markSvg}</g>');
   });
   out.write('</svg>');
   return out.toString();
@@ -136,10 +138,15 @@ Future<String> printHtml(ShareDoc d, CardArt art, {required int Function(String 
     for (final (kind, x) in got.strips) {
       final svg = _svgOf(x, x.w / (_inner - 80) * 100, plain, _tjInk(art));
       if (kind == 'hdr') {
-        // the name inside the ornament's frame, one drawing 1000 wide
-        final w = x.w / (_inner - 80) * 1000, h = w * x.h / x.w, all = Rect.fromLTWH(0, 0, 1000, h + 44);
-        final name = svg.replaceFirst(RegExp(r' width="[^"]*"'), ' x="${_n((1000 - w) / 2)}" y="22" width="${_n(w)}" height="${_n(h)}"');
+        // the name inside the ornament's frame, or the theme's own header, one drawing 1000 wide
+        final w0 = x.w / (_inner - 80) * 1000, h0 = w0 * x.h / x.w, theme = wearing;
+        final all = Rect.fromLTWH(0, 0, 1000, theme == null ? h0 + 44 : 100000 / theme.headWide), z = theme == null ? 1.0 : math.min(1.0, all.height / 1.5 / h0), w = w0 * z, h = h0 * z;
+        final name = svg.replaceFirst(RegExp(r' width="[^"]*"'), ' x="${_n((1000 - w) / 2)}" y="${_n((all.height - h) / 2)}" width="${_n(w)}" height="${_n(h)}"');
         cell.write('<div class="hdr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 ${_n(all.height)}" width="100%">');
+        if (theme != null) {
+          cell.write('<g transform="scale(${(1000 / theme.headWide).toStringAsFixed(5)})">${theme.headSvg}</g>$name</svg></div>');
+          continue;
+        }
         cell.write('<path fill="#f7f1e1" d="${ornamentSvg(all, silhouette: true)}"/><path fill="#a67c2e" d="${ornamentSvg(all)}"/>$name</svg></div>');
       } else {
         cell.write(svg);
