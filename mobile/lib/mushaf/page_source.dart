@@ -93,7 +93,8 @@ class PageSource {
     }
   }
 
-  static final _renewed = DateTime.utc(2026, 12, 31, 13, 50);
+  // (the first two pages changed once more that day: the ayah's ring was too large on them)
+  static DateTime _renewed(int n) => n <= 2 ? DateTime.utc(2026, 12, 31, 16, 30) : DateTime.utc(2026, 12, 31, 13, 50);
 
   static Future<ByteData> _bundled(int n) => rootBundle.load('assets/pages/${n.toString().padLeft(3, '0')}.mbn');
 
@@ -104,7 +105,7 @@ class PageSource {
   static Future<ByteData> Function(int n) site(String dir, Directory? kept, Future<String> Function(String path) fetch, {bool apart = true, DateTime? renewed}) => (n) async {
     final name = n.toString().padLeft(3, '0'), file = kept == null ? null : File('${kept.path}/$dir/$name.mbn');
     final has = file != null && await file.exists();
-    if (has && !(await file.lastModified()).isBefore(renewed ?? _renewed)) return ByteData.sublistView(await file.readAsBytes());
+    if (has && !(await file.lastModified()).isBefore(renewed ?? _renewed(n))) return ByteData.sublistView(await file.readAsBytes());
     final Uint8List bytes;
     try {
       final svg = await fetch('$dir/$name.svg');
