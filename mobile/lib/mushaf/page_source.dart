@@ -93,14 +93,26 @@ class PageSource {
     }
   }
 
+  static final _renewed = DateTime.utc(2026, 12, 31, 13, 50);
+
   static Future<ByteData> _bundled(int n) => rootBundle.load('assets/pages/${n.toString().padLeft(3, '0')}.mbn');
 
   /// The pages of a print the app does not carry (pages-1405): each read from the site as the web app reads it, the
   /// first time it is shown, made into the app's own page file and kept on the phone in [kept].
-  static Future<ByteData> Function(int n) site(String dir, Directory? kept, Future<String> Function(String path) fetch, {bool apart = true}) => (n) async {
+  /// A page kept before [renewed] (when the 1405 print's pages changed on the site: quran.ws's own, divided into letters) is
+  /// read again; without a connection the kept one is shown.
+  static Future<ByteData> Function(int n) site(String dir, Directory? kept, Future<String> Function(String path) fetch, {bool apart = true, DateTime? renewed}) => (n) async {
     final name = n.toString().padLeft(3, '0'), file = kept == null ? null : File('${kept.path}/$dir/$name.mbn');
-    if (file != null && await file.exists()) return ByteData.sublistView(await file.readAsBytes());
-    final svg = await fetch('$dir/$name.svg'), bytes = apart ? await mbnApart(svg) : mbnOf(svg); // (made apart from the screen's work)
+    final has = file != null && await file.exists();
+    if (has && !(await file.lastModified()).isBefore(renewed ?? _renewed)) return ByteData.sublistView(await file.readAsBytes());
+    final Uint8List bytes;
+    try {
+      final svg = await fetch('$dir/$name.svg');
+      bytes = apart ? await mbnApart(svg) : mbnOf(svg); // (made apart from the screen's work)
+    } catch (_) {
+      if (has) return ByteData.sublistView(await file.readAsBytes());
+      rethrow;
+    }
     if (file != null) {
       try {
         await file.parent.create(recursive: true);

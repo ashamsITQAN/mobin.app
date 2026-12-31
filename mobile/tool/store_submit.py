@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Sends a build that is already in TestFlight to App Store review, as a version of its own that the owner releases by
-hand after Apple's approval. Only on Ahmad's word, each time (first: 30 Dec 2026, «قدّمها الآن»). Never releases one. A
+hand after Apple's approval, or, with «auto», that goes out by itself once Apple approves (first on his word of 31 Dec
+2026: «قدمهما للمراجعة والنشر مباشرة»). Only on Ahmad's word, each time (first: 30 Dec 2026, «قدّمها الآن»). A
 version in review stops it, unless «replace» is given: then that one is taken out of review first and this one takes its
 place (his word too: 30 Dec 2026, «قدم النسخة الجديدة للمراجعة بدلا من النسخة الحالية»).
 
-store_submit.py <version> <build number> <what is new, in Arabic> [replace]
+store_submit.py <version> <build number> <what is new, in Arabic> [replace|''] [auto]
 Needs ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8, and the packages pyjwt[crypto] and requests."""
 import os, sys, time
 
@@ -28,7 +29,8 @@ def call(method, path, data=None):
 def to(kind, id): return {'data': {'type': kind, 'id': id}}
 
 
-def main(name, number, notes, how=''):
+def main(name, number, notes, how='', release=''):
+    kind = 'AFTER_APPROVAL' if release == 'auto' else 'MANUAL'
     if not notes.strip(): sys.exit('::error::what is new is empty')
     b = next(iter(call('GET', f'builds?filter[app]={APP}&filter[version]={number}&limit=1')), None)
     if not b or b['attributes']['processingState'] != 'VALID': sys.exit(f'::error::build {number} is not ready')
@@ -53,9 +55,9 @@ def main(name, number, notes, how=''):
     if v and v['attributes']['versionString'] != name:
         v = call('PATCH', f"appStoreVersions/{v['id']}", {'type': 'appStoreVersions', 'id': v['id'], 'attributes': {'versionString': name}})
     if not v:
-        v = call('POST', 'appStoreVersions', {'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', 'versionString': name, 'releaseType': 'MANUAL'},
+        v = call('POST', 'appStoreVersions', {'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', 'versionString': name, 'releaseType': kind},
                                               'relationships': {'app': to('apps', APP)}})
-    call('PATCH', f"appStoreVersions/{v['id']}", {'type': 'appStoreVersions', 'id': v['id'], 'attributes': {'releaseType': 'MANUAL'}})
+    call('PATCH', f"appStoreVersions/{v['id']}", {'type': 'appStoreVersions', 'id': v['id'], 'attributes': {'releaseType': kind}})
     for l in call('GET', f"appStoreVersions/{v['id']}/appStoreVersionLocalizations"):
         call('PATCH', f"appStoreVersionLocalizations/{l['id']}", {'type': 'appStoreVersionLocalizations', 'id': l['id'], 'attributes': {'whatsNew': notes}})
         print('::notice::what is new written in', l['attributes']['locale'])

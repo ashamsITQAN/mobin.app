@@ -35,11 +35,15 @@ on:
         description: "Only that, for a build already sent (its number), or «look» to read how the last builds stand; builds nothing"
         default: ""
       submit:
-        # (only on Ahmad's word, each time; the release after Apple's approval stays his own press)
+        # (only on Ahmad's word, each time; the release after Apple's approval stays his own press, unless `auto`)
         description: "Only that: send this build (its number, already in TestFlight) of `version` to App Store review, with `notes`; builds nothing"
         default: ""
       replace:
         description: "With `submit`: take the version now in review out of it first"
+        type: boolean
+        default: false
+      auto:
+        description: "With `submit`: the version goes out to everyone by itself once Apple approves it"
         type: boolean
         default: false
       notes:
@@ -222,5 +226,6 @@ jobs:
           VERSION: ${{ inputs.version }}
           BUILD: ${{ inputs.submit }}
           HOW: ${{ inputs.replace && 'replace' || '' }}
+          RELEASE: ${{ inputs.auto && 'auto' || '' }}
           NOTES: ${{ inputs.notes }}
-        run: python3 mobile/tool/store_submit.py "$VERSION" "$BUILD" "$NOTES" "$HOW"
+        run: python3 mobile/tool/store_submit.py "$VERSION" "$BUILD" "$NOTES" "$HOW" "$RELEASE"

@@ -17,8 +17,8 @@ import 'page_layout.dart';
 /// The word's key, and whether the pause may be left.
 const sakt = [('18:1:11', false), ('36:52:6', false), ('75:27:2', false), ('83:14:2', false), ('69:28:4', true), ('8:75:22', true)];
 
-/// The fifteen prostrations, as the 1439 print's pages mark them; the 1405 print's files carry no such mark, so there the
-/// sign stands level with the end of the ayah (Ahmad, 31 Dec 2026).
+/// The fifteen prostrations, which both prints' pages mark. A 1405 page kept on the phone from before 31 Dec 2026 carries no
+/// such mark: there the sign stands level with the end of the ayah.
 const sajd = ['7:206', '13:15', '16:50', '17:109', '19:58', '22:18', '22:77', '25:60', '27:26', '32:15', '38:24', '41:38', '53:62', '84:21', '96:19'];
 
 class MarginTab {

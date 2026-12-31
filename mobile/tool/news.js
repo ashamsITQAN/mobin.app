@@ -3,8 +3,8 @@
 const fs = require('fs');
 const src = fs.readFileSync(process.argv[2] || '../public/index.html', 'utf8');
 const at = src.indexOf('const NEWS = ['), end = src.indexOf('\n];', at);
-// what is new on the site alone (58: the mushaf kept in the browser; this app carries it in itself; 65: the way from the site to the store)
-const siteOnly = new Set([58, 65]);
+// what is new on the site alone (58: the mushaf kept in the browser; this app carries it in itself; 65, 74: the way from the site to the stores)
+const siteOnly = new Set([58, 65, 74]);
 const NEWS = Function('return ' + src.slice(at + 'const NEWS = '.length, end + 3))().filter((x) => !siteOnly.has(x.n));
 // what is new in the phone's app alone, told with the entry of the same day
 const phoneOnly = { 69: [['الساعة والأزرار في الجوال', 'الساعة والبطارية ظاهرتان نهارًا وليلًا وفي ملء الشاشة، وأزرار التنقل في أندرويد شفافة فوق الصفحة. ولك أن تخفي شريط الحالة في ملء الشاشة من الإعدادات ← المظهر والتلوين، فتظهر الساعة بين اسم السورة ورقم الجزء.', 0]] };
