@@ -17,6 +17,7 @@ import '../data/dates.dart';
 import '../data/meta.dart';
 import '../data/mine.dart';
 import '../data/plans.dart';
+import '../data/stats.dart';
 import '../mushaf/page_painter.dart' show PagePainter;
 import '../recite/tasmee.dart' show flagNames;
 import '../ui/colors.dart';

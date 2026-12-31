@@ -30,6 +30,31 @@ class BorderPlan {
   final ui.Rect inside;
 }
 
+/// A border as it stands on the screen: planned once for the room the page had first ([size]), and kept while that room opens and
+/// closes. Its top, its foot and its corners are the same at every height, and only its two sides are drawn a little longer or
+/// shorter. (Ahmad, 1 Jan 2027: «هناك اهتزاز عند الدخول في الانتقال لملء الشاشة والخروج منه مع إطارات الصفحات»: a border planned anew
+/// for every height came out thicker or thinner, the writing with it, and the old one was seen until the new one was drawn.)
+class BorderStand {
+  BorderStand(this.plan, this.size, this.cut);
+  final BorderPlan plan;
+  final ui.Size size;
+
+  /// Where the sides begin, under the corner; as far from the foot they end.
+  final double cut;
+
+  /// How much the sides are drawn out in a box of [width] by [height].
+  double stretch(double width, double height) {
+    final k = width / size.width;
+    return (height - 2 * cut * k) / (k * (size.height - 2 * cut));
+  }
+
+  /// What it takes from each side of a page's place [width] wide.
+  ui.Offset room(double width) {
+    final k = width / size.width, i = plan.inside;
+    return k == 1 ? ui.Offset(i.left.ceilToDouble() + 1, i.top.ceilToDouble() + 1) : ui.Offset(i.left * k + 1.5, i.top * k + 1.5);
+  }
+}
+
 class _Shape {
   _Shape(this.along, this.back, [this.paint]);
 
@@ -198,6 +223,23 @@ class BorderArt {
       }
     } catch (_) {}
     return _plans[key] = p;
+  }
+
+  final _stands = <BorderStand>[]; // the last made first
+
+  /// The border standing in a box of [width] by [height]: one that stood in a box as wide while its sides need not be drawn out or
+  /// in by more than a seventh, or, [scaled], in a box of the same shape; else one planned for this box.
+  BorderStand? stand(double width, double height, {bool scaled = false}) {
+    for (final s in _stands) {
+      final k = width / s.size.width, by = s.stretch(width, height) - 1;
+      if (k == 1 ? by.abs() < .15 : scaled && (k - 1).abs() < .25 && by.abs() < .02) return s;
+    }
+    final high = height.roundToDouble(), p = plan(width, high);
+    if (p == null) return null;
+    final made = BorderStand(p, ui.Size(width, high), math.max(p.inside.top, p.y + p.scale * _start(p.side, true)));
+    _stands.insert(0, made);
+    if (_stands.length > 8) _stands.removeLast();
+    return made;
   }
 
   // ---- the pieces ----
