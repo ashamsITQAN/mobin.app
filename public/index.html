@@ -253,6 +253,14 @@ body.fit .nextw{left:9px}
 .art svg path{fill:var(--ink)}
 .art svg path[data-kind="ayah_mark_ornament"]{fill:var(--mark)}
 .art svg .hit{fill:transparent;pointer-events:all;cursor:pointer}
+/* «زخرفة المصحف»: a printed mushaf's own ornaments (ornSet). The page's ornament stays in the drawing, unseen, for what is shared. */
+body.ornt :is(#spread,#beside,#gapbox){--mark:var(--orn-c);--banner:transparent}
+g.ayah-mark.om [data-kind="ayah_mark_ornament"],.art svg path.bn-orn.om{fill:transparent !important}
+.art svg use.ou,.ayah-block svg use.ou{pointer-events:none}
+.art.framed{border-block:0;background:none}body.fit .art.framed{padding-bottom:0}
+.art.framed::before{content:"";position:absolute;inset:calc(-1 * var(--fy)) calc(-1 * var(--fx));background:var(--orn-frame,none) center/100% 100% no-repeat;pointer-events:none}
+.mtab.ot{display:block;padding:0}.mtab.ot>span{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}.mtab.ot svg{filter:none}
+.tv-quote .ayah-block svg:has(.ou){overflow:visible}.tv-surah svg.oth{display:block;width:min(340px,86vw);height:auto}
 .art svg .banner{fill:var(--banner);pointer-events:all;cursor:pointer}.art svg path.bn-orn{fill:var(--mark);pointer-events:none}
 .art svg g.surah-name{cursor:pointer}
 @media (hover:hover){
@@ -930,6 +938,15 @@ input.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #settings .opt.cc{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:6px 12px;margin:0;min-height:52px;box-sizing:border-box}
 #settings .opt.cc > h3{flex:1 1 0;min-width:0;font-size:14px;line-height:1.45;display:flex;align-items:center;gap:0}
 #settings .opt.cc > h3 label{cursor:pointer}
+/* the ornament themes: a card each, the chosen one told by its tick and its thick edge */
+#orn-row{border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px;background:var(--panel)}#orn-row>h3{font-size:14px;margin:0}#orn-row>p{margin:2px 0 10px;font-size:12.5px;line-height:1.7;color:var(--muted)}
+#orn-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#orn-list button{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:7px;min-width:0;min-height:88px;padding:9px 6px 7px;border:1px solid var(--line);border-radius:10px;background:#fcfcf8;color:#1b2321;font:inherit;cursor:pointer}
+#orn-list button[aria-pressed="true"]{border:3px solid var(--accent);padding:7px 4px 5px}#orn-list img{display:block;width:100%;height:auto}
+#orn-list .own{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%}#orn-list .own .orn{width:96%;height:auto}#orn-list .own .orn .o-ln{fill:#a17a22}#orn-list .own .ring{height:30px;width:auto;fill:#a17a22}
+#orn-list b{font-size:12.5px;font-weight:600;line-height:1.3;text-align:center}#orn-list button[aria-pressed="true"] b::before{content:"✓ "}
+#orn-list button.busy{opacity:.55}
+#orn-fr{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}#orn-fr small{display:block;color:var(--muted);font-size:12px}
 #settings .opt.cc > .seg,#settings .opt.cc > .opt-info,#settings .opt.cc > .zoomer.wide{flex:1 1 100%}
 #settings .opt.cc > .seg{display:flex;flex-wrap:wrap;box-sizing:border-box;margin:2px 0 4px}
 #settings .opt.cc > .seg button{flex:1 1 0;min-width:0;white-space:normal;min-height:36px;padding:6px 6px;line-height:1.3}
@@ -1423,6 +1440,11 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
       <div class="seg" id="seg-ed" role="group" aria-label="المصحف">
         <button type="button" data-v="1439">طبعة ١٤٣٩</button><button type="button" data-v="1405">طبعة ١٤٠٥</button>
       </div></div>
+    <section id="orn-row" aria-labelledby="orn-h"><h3 id="orn-h">زخرفة المصحف</h3><p>كل سمة تغيّر رأس الآية وترويسة السورة وعلامات الهامش معًا، بزخرفة مصحف مطبوع في مجمع الملك فهد. ونص المصحف لا يتغيّر.</p>
+      <div id="orn-list" role="group" aria-labelledby="orn-h"></div>
+      <div id="orn-fr"><div><b id="orn-fr-h">إطار الصفحة</b><small id="orn-fr-s" role="status"></small></div>
+        <div class="seg" id="seg-ornfr" role="group" aria-labelledby="orn-fr-h"><button type="button" data-v="1">إظهار</button><button type="button" data-v="0">إخفاء</button></div></div>
+    </section>
     <div class="opt"><h3>طريقة عرض المصحف</h3>
       <div class="seg" id="seg-view" role="group" aria-label="طريقة عرض المصحف">
         <button type="button" data-v="print">مطابق للمطبوع</button><button type="button" data-v="flow">تكبير وتصغير النص</button><button type="button" data-v="tafsir">آية وتفسير</button>
@@ -1656,7 +1678,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
   <div class="sh-body">
     <div class="mqal" id="ab-art" role="tabpanel"></div>
     <dl class="ab-src" id="ab-src" role="tabpanel" hidden>
-      <dt>نص المصحف وصفحاته</dt><dd>مجمع الملك فهد لطباعة المصحف الشريف، والصفحات المرسومة من quran.ws</dd>
+      <dt>نص المصحف وصفحاته</dt><dd>مجمع الملك فهد لطباعة المصحف الشريف، والصفحات المرسومة وزخارف المصاحف من quran.ws</dd>
       <dt>التفاسير والغريب والتلاوات</dt><dd>منصة فنار: المختصر، والميسر، والوجيز، والسعدي، وابن كثير، والبغوي، والطبري، وتلاوات القرّاء وتزمينها</dd>
       <dt>الإعراب والصرف والقراءات</dt><dd>موقع سورة</dd>
       <dt>المتشابهات ومواضع الركوع</dt><dd>المكتبة القرآنية الشاملة QUL من ترتيل</dd>
@@ -1996,7 +2018,7 @@ let showGharib = wmark === "gharib", showAyat = store.get("ayat", "1") === "1", 
 const darkMQ = matchMedia("(prefers-color-scheme:dark)"), isDark = () => theme === "dark" || (theme === "auto" && darkMQ.matches);
 function applyTheme() { if (theme === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", theme);
   const b = document.getElementById("theme-go"); if (b) { b.classList.toggle("dark", isDark()); b.setAttribute("aria-label", isDark() ? "الوضع النهاري" : "الوضع الليلي"); } }
-darkMQ.addEventListener("change", () => applyTheme());
+darkMQ.addEventListener("change", () => { applyTheme(); ornHour(); });
 applyTheme();
 let found = [];
 let meta, projects, cur = 1, cols = 1, ctx = null, level = null, swiped = false;
@@ -2084,6 +2106,102 @@ function tallPath(w, h, bg) {
 }
 const tallSVG = (w, h) => { const bg = tallPath(w, h, 1); return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path class="m-pn" d="${bg}"/><path class="m-bn" d="${bg}"/><path class="m-ln" d="${tallPath(w, h)}"/></svg>`; };
 const ornSVG = (w, h) => `<svg class="orn" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path class="o-bg" d="${ornPath(0, 0, w, h, 1)}"/><path class="o-ln" d="${ornPath(0, 0, w, h)}"/></svg>`;
+
+/* «زخرفة المصحف» (Ahmad, 31 Dec 2026: «كل مجموعة عبارة عن سمة وفي كل سمة خيار إظهار الإطار أو إخفاء الإطار»): the ayah's mark, the
+   surah's header, the marks beside the page and the page's border of one printed mushaf, from quran.ws's quran-assets
+   (tools/ornaments/build.mjs makes the files, one for each theme, fetched only when it is chosen). They are vectors kept once in
+   the document (#orn-ink) and used wherever they stand; by night each colour keeps its hue and changes its lightness.
+   field: the inside of the ayah's mark, for a reader's own mark there; c: the theme's colour for the page's thin lines. */
+const ORNS = [
+  { k: "", name: "زخرفة مبين" },
+  { k: "m1441", name: "مصحف ١٤٤١", field: [27, 19], c: ["#2f8230", "#6fbf68"] },
+  { k: "m1405", name: "مصحف ١٤٠٥", field: [21, 16], c: ["#85703a", "#c9b27c"] },
+  { k: "m1405c", name: "١٤٠٥ الملوّن", field: [21, 16], c: ["#94713c", "#cfae7c"], noFrame: 1 },
+  { k: "m1405g", name: "١٤٠٥ الأخضر", field: [25, 25], c: ["#4f8a68", "#85c29c"] },
+  { k: "m1414", name: "الفاخر ١٤١٤", field: [23, 23], c: ["#98764f", "#c9a684"] },
+  { k: "m1443", name: "الفاخر ١٤٤٣", field: [26, 18], c: ["#4d8a6e", "#7cba9b"] },
+  { k: "m1440", name: "الكبير ١٤٤٠", field: [26, 18], c: ["#1779a8", "#4fb0e0"] },
+  { k: "yasin", name: "ربع يس ١٤٤٠", field: [27, 19], c: ["#178263", "#3fc69b"] },
+];
+const ORN_DIR = "ornaments/", ornGot = new Map(), ornFrames = new Map();
+let ornK = store.get("ornament", ""), ornD = null, ornF = null, ornWork = null;   // the theme chosen; its file once here; their layout code; the worker that draws borders
+if (!ORNS.some((o) => o.k === ornK)) ornK = "";
+const ornOf = (k) => ORNS.find((o) => o.k === k);
+const ornFrameOn = (k = ornK) => !!k && !ornOf(k).noFrame && store.get("ornframe-" + k, innerWidth > 700 ? "1" : "0") === "1";   // (at first shown on a wide screen and hidden on a phone, where it takes from the writing's size)
+const ornInk = document.createElementNS("http://www.w3.org/2000/svg", "svg"); ornInk.id = "orn-ink"; ornInk.setAttribute("aria-hidden", "true"); ornInk.style.cssText = "position:absolute;width:0;height:0;overflow:hidden"; document.body.append(ornInk);
+// a colour by night: the same hue, light for dark
+function ornNight(hex) {
+  const h = hex.length === 4 ? [1, 2, 3].map((i) => parseInt(hex[i] + hex[i], 16) / 255) : [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const a = Math.max(...h), b = Math.min(...h), l = (a + b) / 2, s = a === b ? 0 : (a - b) / (1 - Math.abs(2 * l - 1)), L = 0.13 + 0.7 * (1 - l), S = s * (L < 0.3 ? 0.5 : 0.85), C = (1 - Math.abs(2 * L - 1)) * S;
+  return "#" + h.map((v) => Math.round(255 * Math.min(1, Math.max(0, a === b ? L : L - C / 2 + ((v - b) / (a - b)) * C))).toString(16).padStart(2, "0")).join("");
+}
+const ornTone = (t) => (isDark() ? t.replace(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b(?=")/gi, ornNight) : t);
+function ornSymbols() {
+  const d = ornD; document.body.classList.toggle("ornt", !!d); if (!d) { ornInk.replaceChildren(); return; }
+  document.documentElement.style.setProperty("--orn-c", ornOf(ornK).c[isDark() ? 1 : 0]);
+  ornInk.innerHTML = ornTone(`<symbol id="orn-mark" viewBox="0 0 ${d.mark.w} 100">${d.mark.svg}</symbol><symbol id="orn-head" viewBox="0 0 ${d.head.w} 100" preserveAspectRatio="none">${d.head.svg}</symbol><symbol id="orn-tab" viewBox="${d.tab.box}">${d.tab.svg}</symbol>`);
+}
+// The theme's file, and with it the code that lays its border out. A copy is kept for use without a connection.
+function ornLoad(k) {
+  if (!ornGot.has(k)) ornGot.set(k, Promise.all([fetch(ORN_DIR + k + ".json" + VQ).then((r) => { if (!r.ok) throw new Error("ornament " + k); if ("caches" in window) { const c = r.clone(); caches.open("iqra-offline").then((x) => x.put(ORN_DIR + k + ".json", c)).catch(() => {}); } return r.json(); }),
+    ornF || import(new URL(ORN_DIR + "frame.js" + VQ, location.href).href).then((m) => { ornF = m; }).catch(() => {})]).then(([d]) => d).catch((e) => { ornGot.delete(k); throw e; }));
+  return ornGot.get(k);
+}
+async function ornSet(k, draw = true) {
+  let d = null;
+  if (k) try { d = await ornLoad(k); } catch (e) { return false; }
+  if (k !== ornK) return false;   // another was chosen meanwhile
+  ornD = d; ornSymbols(); if (draw) { besideDrop(); render(); }
+  return true;
+}
+// The border for a box, as an address of its drawing; drawn in a worker, and kept while the theme, the hour and the size last.
+function ornFrame(el, w, h) {
+  const key = [ornK, isDark() ? 1 : 0, w, h].join();
+  if (!ornFrames.has(key)) {
+    if (ornFrames.size > 7) { const [old, p] = ornFrames.entries().next().value; ornFrames.delete(old); p.then((u) => setTimeout(() => URL.revokeObjectURL(u), 4000), () => {}); }
+    const { slices, pieces } = ornD.frame, own = Object.fromEntries(Object.entries(pieces).map(([n, t]) => [n, ornTone(t)]));
+    const p = new Promise((res, rej) => {
+      const here = () => setTimeout(() => { try { res(ornF.markup(slices, own, { width: w, height: h })); } catch (e) { rej(e); } });
+      try {
+        if (!ornWork) { ornWork = new Worker(ORN_DIR + "worker.js" + VQ, { type: "module" }); ornWork.jobs = new Map(); ornWork.onmessage = (e) => { const j = ornWork.jobs.get(e.data.id); ornWork.jobs.delete(e.data.id); if (j) (e.data.svg ? j.res(e.data.svg) : j.here()); }; ornWork.onerror = () => { ornWork.dead = 1; ornWork.jobs.forEach((j) => j.here()); ornWork.jobs.clear(); }; }
+        if (ornWork.dead) { here(); return; }
+        ornWork.jobs.set(key, { res, here }); ornWork.postMessage({ id: key, slices, pieces: own, w, h });
+      } catch (e) { here(); }
+    }).then((t) => URL.createObjectURL(new Blob([t], { type: "image/svg+xml" })));
+    p.catch(() => ornFrames.delete(key)); ornFrames.set(key, p);
+  }
+  ornFrames.get(key).then((u) => { if (el.dataset.frame === key) el.style.setProperty("--orn-frame", `url("${u}")`); }, () => {});
+  el.dataset.frame = key;
+}
+// The page's drawing goes inside its border: what the border takes from each side of a box w by h.
+function ornRoom(w, h) {
+  if (view !== "print" || !ornD || !ornD.frame || !ornF || !ornFrameOn()) return null;
+  try { const s = ornF.layout(ornD.frame.slices, { width: w, height: h }).slots[0]; return { x: Math.ceil(s.x) + 1, y: Math.ceil(s.y) + 1 }; } catch (e) { return null; }
+}
+const ornUse = (id, x, y, w, h) => { const u = document.createElementNS("http://www.w3.org/2000/svg", "use"); Object.entries({ href: "#" + id, x, y, width: w, height: h }).forEach(([k, v]) => u.setAttribute(k, typeof v === "number" ? +v.toFixed(3) : v)); u.setAttribute("class", "ou"); return u; };
+// A page dressed in the theme: each ayah's mark about its number, and each surah's header about its name.
+function ornDress(svg) {
+  if (!ornD) return;
+  const m = ornD.mark;
+  svg.querySelectorAll("g.ayah-mark").forEach((g) => {
+    const o = g.querySelector('[data-kind="ayah_mark_ornament"]'), n = [...g.querySelectorAll('path')].filter((p) => p !== o); if (!o) return;
+    const at = (els) => { const M = g.getScreenCTM(); if (!M) return null; const I = DOMMatrix.fromMatrix(M).inverse(), ps = els.flatMap((e) => { const b = e.getBBox(), T = I.multiply(DOMMatrix.fromMatrix(e.getScreenCTM())); return [[b.x, b.y], [b.x + b.width, b.y + b.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(T)); }); const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y); return { cx: (Math.min(...xs) + Math.max(...xs)) / 2, cy: (Math.min(...ys) + Math.max(...ys)) / 2, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; };
+    const b = at([o]); if (!b || !b.h) return; const c = n.length ? at(n) : b;
+    const up = DOMMatrix.fromMatrix(svg.getScreenCTM()).inverse().multiply(DOMMatrix.fromMatrix(g.getScreenCTM())).d < 0 ? -1 : 1;   // (a page whose drawing runs upward)
+    const k = Math.min((b.h * 1.08) / m.ink[3], (b.w * 1.3) / m.ink[2]), u = ornUse("orn-mark", -m.cx * k, -m.cy * k, m.w * k, 100 * k);
+    u.setAttribute("transform", `translate(${c.cx.toFixed(3)} ${c.cy.toFixed(3)}) scale(1 ${up})`);
+    const holder = o.parentNode === g ? o : o.parentNode; holder.after(u); g.classList.add("om");
+    const [rx, ry] = ornOf(ornK).field; g.ornField = [c.cx, c.cy, rx * k, ry * k];
+  });
+  svg.querySelectorAll("path.bn-orn").forEach((o) => {
+    const b = o.getBBox(), nm = o.parentNode.querySelector("g.surah-name"), n = nm.getBBox(), h = Math.min((b.width * 100) / ornD.head.w, n.height * (render.fit || view === "flow" ? 1.6 : 1.36));
+    o.parentNode.insertBefore(ornUse("orn-head", b.x, n.y + n.height / 2 - h / 2, b.width, h), o.parentNode.querySelector(".banner")); o.classList.add("om");
+  });
+}
+// What is shared keeps the page's own ornament, in one ink.
+const ornBare = (c) => { c.querySelectorAll(".ou").forEach((n) => n.remove()); c.querySelectorAll(".om").forEach((n) => n.classList.remove("om")); };
+const ornHead = () => (ornD ? `<svg class="oth" viewBox="0 0 ${ornD.head.w} 100" aria-hidden="true"><use href="#orn-head" width="${ornD.head.w}" height="100"/></svg>` : ornSVG(260, 42));
+function ornHour() { if (!ornD) return; ornSymbols(); document.querySelectorAll(".art.framed[data-frame]").forEach((a) => { const [, , w, h] = a.dataset.frame.split(","); ornFrame(a, +w, +h); }); }   // day to night and back
 
 /* «مفتاح الصفحة التالية» (Ahmad, 30 Dec 2026): the first word of the page after this one, in the mushaf's own drawing (without
    the sign of a quarter that may stand before it), at the foot's left corner. Off until the reader turns it on. A word of three
@@ -2245,6 +2363,8 @@ function pageShell(n, artH, artW) {
     <div class="art" style="height:${Math.round(artH)}px"><div class="wait">جارٍ تحميل الصفحة…</div></div>
     <div class="foot"><button type="button" data-pnum="${n}" title="مشروعات الصفحة" aria-label="الصفحة ${n}">${render.fit ? ornSVG(55.5, 25) : ornSVG(+(62 * ornK).toFixed(1), +(28 * ornK).toFixed(1))}<b>${ar(n)}</b></button></div>`;
   headName(el.querySelector(".head button[data-surah]"), s);
+  const fw = Math.round(parseFloat(el.style.width)) - (render.fit ? 0 : 2), fh = Math.round(artH), room = ornRoom(fw, fh);
+  if (room) { const a = el.querySelector(".art"); a.classList.add("framed"); a.style.margin = `${room.y}px ${room.x}px`; a.style.height = fh - 2 * room.y + "px"; a.style.setProperty("--fx", room.x + "px"); a.style.setProperty("--fy", room.y + "px"); ornFrame(a, fw, fh); }
   return el;
 }
 
@@ -2263,7 +2383,7 @@ async function fillPage(n, root = spread) {   // root: the pages on screen, or a
   if (view === "tafsir") return fillTafsir(n, art, svg);
   art.replaceChildren(svg);
   if (view === "flow") { keepInk(n, svg); reflow(svg, art); }
-  else if (render.fit) { if (root === spread) keepInk(n, svg); fitPage(svg, art, render.artH); }
+  else if (render.fit) { if (root === spread) keepInk(n, svg); fitPage(svg, art, art.classList.contains("framed") ? art.clientHeight : render.artH); }
   nameFit(art, svg);
   decorate(svg);
   markTopics(svg);
@@ -2629,6 +2749,7 @@ function decorate(svg) {
     markers.querySelectorAll("g.ayah-mark").forEach((g) => { if (!g.querySelector(":scope > .hit")) g.appendChild(rect(g.getBBox(), 1.2, 1.2, "hit")); });
     content.parentNode.appendChild(markers); // markers win the tap where a word's target touches them
   }
+  ornDress(svg);
 }
 
 /* A phone held upright. The printed page is narrower than the screen is tall, so it is shown without its side margins,
@@ -2770,7 +2891,7 @@ async function fillTafsir(n, art, svg) {
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   for (const key of keys) {
     const [s, a] = key.split(":").map(Number), c = { ayah: key, page: n, surah: s }, sec = el("section", "tv-ayah");
-    if (a === 1 && svg.querySelector(`g.word[data-word-key="${key}:1"]`)) { const b = el("button", "tv-surah"); b.innerHTML = ornSVG(260, 42); b.append(el("b", "", surahName(s))); b.type = "button"; b.dataset.surah = s; list.append(b); }
+    if (a === 1 && svg.querySelector(`g.word[data-word-key="${key}:1"]`)) { const b = el("button", "tv-surah"); b.innerHTML = ornHead(); b.append(el("b", "", surahName(s))); b.type = "button"; b.dataset.surah = s; list.append(b); }
     const quote = ayahBlock(key, null, ink), tap = el("button", "tv-quote"); tap.type = "button"; tap.dataset.tvAyah = key; tap.title = "افتح نافذة الآية";
     if (quote) tap.append(quote); else tap.textContent = `${surahName(s)} · الآية ${ar(a)}`;
     sec.append(tap);
@@ -2798,7 +2919,7 @@ async function fillTafsir(n, art, svg) {
         } catch (e) { box.remove(); }
       })();
     });
-    list.append(sec);
+    list.append(sec); sec.querySelectorAll(".ayah-block svg").forEach(ornDress);
   }
   paintMarks();
 }
@@ -2829,7 +2950,7 @@ function marginTabs(n, svg) {
   const room = cols === 1 && pageEl.closest("#beside") ? (sr.width - pr.width) / 2 : pageEl.classList.contains("rt") ? sr.right - pr.right : pr.left - sr.left;
   // No room beside the page (a phone): the square waits just outside the page's outer edge and is seen in the empty strip
   // that opens while a finger moves the page to turn it, and stays there while the finger rests (Ahmad, 12 Dec 2026).
-  const gap = Math.floor(room - 24) < 40, full = Math.round(54 * Math.max(0.78, render.fit ? 1 : boxK(render.artH))), size = gap ? 50 : Math.min(full, Math.floor(room - 24)), high = Math.round(size * 1.63), half = high / 2;   // 14px from the page, 10px from the edge
+  const gap = Math.floor(room - 24) < 40, full = Math.round((ornD ? 62 : 54) * Math.max(0.78, render.fit ? 1 : boxK(render.artH))), size = gap ? 50 : Math.min(full, Math.floor(room - 24)), high = Math.round(size * (ornD ? ornD.tab.h / 100 : 1.63)), half = high / 2;   // 14px from the page, 10px from the edge
   if (!pr.height) return;
   (meta.rub || []).filter((r) => r.page === n).forEach((r) => {
     const w = svg.querySelector(`g.word[data-word-key="${r.ayah}:1"]`); if (!w) return;
@@ -2848,6 +2969,11 @@ function marginTabs(n, svg) {
     if (it.first === "small") t.append(sm, b); else if (it.small) t.append(b, sm); else t.append(b);
     t.style.top = (it.y / pr.height) * 100 + "%"; t.style.width = size + "px"; t.style.height = high + "px"; if (size < 50) t.style.fontSize = "13.8px";
     if (gap) t.classList.add("gap", pageEl.classList.contains("rt") ? "gap-r" : "gap-l");   // a right-hand page has it on its right, a left-hand page on its left (Ahmad)
+    if (ornD) {   // the theme's own mark: the words in its place for them
+      const [x, y, w, h] = ornD.tab.slot.map((v) => (v * size) / 100), s = document.createElement("span"); t.querySelector("svg").remove(); s.append(...t.childNodes); t.classList.add("ot");
+      s.style.cssText = `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;font-size:${(size * (it.cls ? 0.265 : 0.25)).toFixed(1)}px`; t.append(s);
+      t.insertAdjacentHTML("afterbegin", `<svg viewBox="${ornD.tab.box}" aria-hidden="true"><use href="#orn-tab" width="100" height="${ornD.tab.h}"/></svg>`);
+    }
     pageEl.append(t);
   });
 }
@@ -3431,7 +3557,7 @@ function ayahBlock(key, activeWord, root) {
     const out = svg.cloneNode(false), pageG = svg.firstElementChild.cloneNode(false);
     row.fs.forEach((f) => { const wrap = f.parentNode.cloneNode(false); wrap.append(strip(f.cloneNode(true))); pageG.append(wrap); });
     if (mk) pageG.append(strip(mk.cloneNode(true)));
-    out.append(pageG);
+    ornBare(pageG); out.append(pageG);
     out.removeAttribute("style"); out.removeAttribute("role"); out.removeAttribute("aria-label"); out.setAttribute("aria-hidden", "true");
     out.setAttribute("viewBox", `${(L - sr.left) * k - 1} ${(T - sr.top) * k - 1} ${(R - L) * k + 2} ${(B - T) * k + 2}`);
     out.style.width = Math.min(100, ((R - L) / cr.width) * 100) + "%";
@@ -3855,7 +3981,7 @@ function besidePlace(i) {
 function besideDrop() { if (TURN.on) { TURN.stale = true; return; } TURN.pages.forEach((p) => p.el.remove()); TURN.pages.clear(); besidePrep(); }
 store.after = (k) => { if (!/^(page|stat|activity|recentq|l|news|drive|qid|rec|bar-|offt|dock|ts)/.test(k) && TURN.pages.size) besideDrop(); };
 function besideFresh() {   // the pages made ready are of use only for the page's present size and place
-  const st = stage.getBoundingClientRect(), key = [st.left, st.top, st.width, st.height, render.artH, render.artW, cols, view, spineOn(), ED].join();
+  const st = stage.getBoundingClientRect(), key = [st.left, st.top, st.width, st.height, render.artH, render.artW, cols, view, spineOn(), ED, ornK, ornFrameOn()].join();
   if (key === TURN.key) return;
   TURN.key = key; TURN.pages.forEach((p) => p.el.remove()); TURN.pages.clear();
   Object.assign(TURN.box.style, { left: st.left + "px", top: st.top + "px", width: st.width + "px", height: st.height + "px" });
@@ -5804,9 +5930,9 @@ const MARK_FIELD = { 1439: [776, 494, 600, 530], 1405: [1274, 605, 789, 778] };
 let markClip = 0;
 function markFill(g, ks) {
   const o = g.querySelector('[data-kind="ayah_mark_ornament"]'); if (!o) return;
-  const NS = "http://www.w3.org/2000/svg", holder = o.parentNode === g ? o : o.parentNode, [cx, cy, rx, ry] = MARK_FIELD[ED];
+  const NS = "http://www.w3.org/2000/svg", holder = o.parentNode === g ? o : o.parentNode, own = g.ornField, [cx, cy, rx, ry] = own || MARK_FIELD[ED];
   const f = document.createElementNS(NS, "g");
-  f.setAttribute("class", "bmf"); f.setAttribute("transform", [holder.getAttribute("transform"), holder === o ? "" : o.getAttribute("transform")].filter(Boolean).join(" "));
+  f.setAttribute("class", "bmf"); if (!own) f.setAttribute("transform", [holder.getAttribute("transform"), holder === o ? "" : o.getAttribute("transform")].filter(Boolean).join(" "));
   ks.forEach((k, i) => {
     const e = document.createElementNS(NS, "ellipse");
     e.setAttribute("class", "bmf-" + k); e.setAttribute("cx", cx); e.setAttribute("cy", cy); e.setAttribute("rx", rx); e.setAttribute("ry", ry);
@@ -5818,7 +5944,7 @@ function markFill(g, ks) {
     f.append(e);
   });
   const t = document.createElementNS(NS, "title"); t.textContent = ks.map((k) => "علامة " + KINDS.find((x) => x[0] === k)[2]).join("، "); f.append(t);
-  g.insertBefore(f, holder);
+  if (own) g.querySelector(":scope > .ou").after(f); else g.insertBefore(f, holder);
 }
 function marksRow(key) {
   const row = document.createElement("div"), lab = document.createElement("span");
@@ -5980,7 +6106,7 @@ function inkAyah(c, mark) {
 const shareMark = (d) => (d.sections ? "" : d.mark || "");
 function svgImage(svg, f, mark) {
   const r = svg.getBoundingClientRect(), c = svg.cloneNode(true);
-  c.querySelectorAll(".hit,.tpbar,.banner,.bn-orn,.mtu,.qru").forEach((n) => n.remove());
+  c.querySelectorAll(".hit,.tpbar,.banner,.bn-orn,.mtu,.qru").forEach((n) => n.remove()); ornBare(c);
   inkAyah(c, mark);
   c.removeAttribute("style"); c.setAttribute("width", r.width * f); c.setAttribute("height", r.height * f);
   return new Promise((res, rej) => { const im = new Image(); im.onload = () => res({ im, w: r.width * f, h: r.height * f }); im.onerror = rej; im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(c)); });
@@ -6171,7 +6297,7 @@ function printDoc(d) {
     const block = d.range.block, full = Math.max(1, block.clientWidth - 28), q = mk("div", "mushaf");
     [...block.querySelectorAll("svg")].forEach((sv) => {
       const c = sv.cloneNode(true), r = sv.getBoundingClientRect(), kind = sv.dataset.kind;
-      c.querySelectorAll(".hit,.tpbar,.banner,.bn-orn,.mtu,.qru").forEach((n) => n.remove());
+      c.querySelectorAll(".hit,.tpbar,.banner,.bn-orn,.mtu,.qru").forEach((n) => n.remove()); ornBare(c);
       inkAyah(c, ""); c.querySelectorAll("[class]").forEach((n) => n.removeAttribute("class"));
       c.removeAttribute("style"); c.removeAttribute("height"); c.removeAttribute("class"); c.removeAttribute("data-kind"); c.setAttribute("width", Math.min(100, (r.width / full) * 100).toFixed(2) + "%");
       if (kind === "hdr") {   // the name inside the ornament's frame, one drawing 1000 wide
@@ -6188,7 +6314,7 @@ function printDoc(d) {
       const q = mk("div", block.classList.contains("oneline") ? "q oneline" : "q"), full = Math.max(1, block.clientWidth - 28);
       svgs.forEach((sv) => {
         const c = sv.cloneNode(true), r = sv.getBoundingClientRect();
-        c.querySelectorAll(".hit,.tpbar,.banner,.bn-orn,.mtu,.qru").forEach((n) => n.remove());
+        c.querySelectorAll(".hit,.tpbar,.banner,.bn-orn,.mtu,.qru").forEach((n) => n.remove()); ornBare(c);
         inkAyah(c, shareMark(d));
         c.querySelectorAll("[class]").forEach((n) => n.removeAttribute("class"));
         c.removeAttribute("style"); c.removeAttribute("height"); c.removeAttribute("class"); c.setAttribute("width", Math.min(100, (r.width / full) * 100).toFixed(2) + "%");
@@ -6523,7 +6649,7 @@ async function rangeBlock(su, from, to) {
       const wrap = it.parentNode.cloneNode(false); wrap.append(it.cloneNode(true)); pageG.append(wrap);
     });
     pageG.querySelectorAll(".sel,.found,.prs,.noted,.notedw").forEach((x) => x.classList.remove("sel", "found", "prs", "noted", "notedw"));
-    out.append(pageG);
+    ornBare(pageG); out.append(pageG);
     out.removeAttribute("style"); out.removeAttribute("role"); out.removeAttribute("aria-label"); out.setAttribute("aria-hidden", "true");
     out.setAttribute("viewBox", `${(g.L - g.sr.left) * k - 1} ${(T - g.sr.top) * k - 1} ${(g.R - g.L) * k + 2} ${(B - T) * k + 2}`);
     out.style.width = Math.min(100, ((g.R - g.L) / g.cr.width) * 100) + "%";
@@ -8043,6 +8169,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    An item ending in 0 (a mended fault, a change of design) is told in the settings' list alone: the window at the opening is
    for new features only (Ahmad, 30 Dec 2026). */
 const NEWS = [
+  { n: 76, d: "٣١ ديسمبر ٢٠٢٦", items: [
+    ["زخرفة المصحف", "ثماني سمات من زخارف المصاحف المطبوعة في مجمع الملك فهد، منها مصحف ١٤٤١ ومصحف ١٤٠٥ والمصحفان الفاخران. كل سمة تغيّر رأس الآية وترويسة السورة وعلامات الهامش، ومعها إطار للصفحة تظهره أو تخفيه. اختر من الإعدادات ← عرض المصحف ← «زخرفة المصحف»."],
+  ] },
   { n: 75, d: "٣١ ديسمبر ٢٠٢٦", items: [
     ["التجويد الملوّن في مصحف ١٤٠٥", "صفحات مصحف ١٤٠٥ صارت مقسّمة إلى حروف كالمصحف الحالي، فيعمل عليها تلوين أحكام التجويد، وخطّها أنعم عند التكبير، وفيها علامات الأحزاب والسجدات. اختر المصحف من الإعدادات ← عرض المصحف ← «المصحف»."],
   ] },
@@ -8426,6 +8555,25 @@ async function keepAwake() {
 function holdAwake(on) { wakeHolds = Math.max(0, wakeHolds + (on ? 1 : -1)); keepAwake(); }
 document.addEventListener("visibilitychange", keepAwake); keepAwake();
 ["pointerup", "touchend", "keydown"].forEach((t) => document.addEventListener(t, () => { if (wakeVid && wakeVid.paused && wakeWanted()) keepAwake(); }, { passive: true, capture: true }));
+function paintOrn() {
+  const list = $("#orn-list");
+  if (!list.children.length) list.append(...ORNS.map((o) => { const b = document.createElement("button"), n = document.createElement("b"); b.type = "button"; b.dataset.v = o.k; n.textContent = o.name;
+    if (o.k) { const im = new Image(); im.src = ORN_DIR + o.k + ".webp" + VQ; im.alt = ""; im.width = 300; im.height = 140; im.loading = "lazy"; b.append(im); }
+    else { const s = document.createElement("span"); s.className = "own"; s.innerHTML = ornSVG(220, 26); b.append(s); }
+    b.append(n); return b; }));
+  const own = list.querySelector(".own"), ring = !own.querySelector(".ring") && spread.querySelector('.art [data-kind="ayah_mark_ornament"]');
+  if (ring) { const q = ring.getBBox(), s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path"), up = DOMMatrix.fromMatrix(ring.getScreenCTM()).d < 0; p.setAttribute("d", ring.getAttribute("d")); p.setAttribute("fill-rule", "evenodd"); if (up) p.setAttribute("transform", `translate(0 ${2 * q.y + q.height}) scale(1 -1)`); s.setAttribute("viewBox", [q.x, q.y, q.width, q.height].join(" ")); s.setAttribute("class", "ring"); s.setAttribute("aria-hidden", "true"); s.append(p); own.append(s); }
+  list.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === ornK)));
+  const o = ornOf(ornK), can = !!ornK && !o.noFrame; $("#orn-fr").hidden = !ornK; $("#seg-ornfr").hidden = !can;
+  $("#orn-fr-s").textContent = !can ? "لا إطار لهذه الطبعة في مصدر الزخارف." : view === "print" ? `في سمة «${o.name}»` : "يظهر في العرض المطابق للمطبوع.";
+  document.querySelectorAll("#seg-ornfr button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.v === "1") === ornFrameOn())));
+}
+$("#orn-list").addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-v]"); if (!b || b.dataset.v === ornK) return; const was = ornK;
+  ornK = b.dataset.v; paintOrn(); b.classList.add("busy"); const ok = await ornSet(ornK); b.classList.remove("busy");
+  if (ok) store.set("ornament", ornK); else if (ornK === b.dataset.v) { ornK = was; paintOrn(); $("#orn-fr").hidden = false; $("#orn-fr-s").textContent = "تعذّر تحميل السمة. تحقّق من الاتصال ثم أعد المحاولة."; }
+});
+$("#seg-ornfr").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; store.set("ornframe-" + ornK, b.dataset.v); paintOrn(); besideDrop(); render(); });
 $("#set-nextw").addEventListener("change", (e) => { nextWord = e.target.checked; store.set("nextw", nextWord ? "1" : "0"); spread.querySelectorAll(".page[data-page]").forEach((p) => paintNext(+p.dataset.page, spread)); });
 async function nextPic() {   // the option's small picture: this page's own number and the word that begins the page after it
   if (!meta) return; const el = $("#nextw-pic"), pg = spread.querySelector(".page[data-page]"), n = Math.min(pg ? +pg.dataset.page : 1, meta.last - 1); if (el.dataset.n === String(n)) return;
@@ -9336,7 +9484,7 @@ function paintSettings() {
   $("#wtapon-row").hidden = touch !== "word"; $("#set-wtapon").checked = wtapUse; $("#wtap-row").hidden = touch !== "word" || !wtapUse;
   if (!$("#wtap-list").children.length) $("#wtap-list").append(...WTAP_ALL.map(([id, label]) => { const lb = document.createElement("label"), cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "wtap-" + id; lb.append(cb, " " + label); return lb; }));
   WTAP_ALL.forEach(([id]) => { $("#wtap-" + id).checked = wtap.includes(id); });
-  press("seg-ed", ED); press("seg-mode", mode); press("seg-theme", theme); press("seg-touch", touch); press("seg-dock", sheetDock); press("seg-tpi", tpi);
+  press("seg-ed", ED); paintOrn(); press("seg-mode", mode); press("seg-theme", theme); press("seg-touch", touch); press("seg-dock", sheetDock); press("seg-tpi", tpi);
   $("#touch-hint").textContent = touch === "word" ? "لمس الكلمة يفتح ما يخصها، ولمس رأس الآية يفتح ما يخص الآية. ونقرتان سريعتان على رأس الآية تضعان عليها علامة القراءة، فيتلوّن من داخله." : "لمس أي موضع في الآية يفتح ما يخصها كلها، ومعاني كلماتها تظهر مجتمعة في تبويب داخل نافذة الآية. ونقرتان سريعتان على الآية تضعان عليها علامة القراءة، فيتلوّن رأسها من داخله.";
   $("#set-tsfb").checked = tsFb; $("#set-tsrec").checked = tsRec; $("#set-tshint").checked = tsHint; $("#set-tsvoice").checked = tsVoice; press("seg-tsvoicew", tsVoiceWait); $("#tsvoicew-row").hidden = !tsVoice;
   $("#set-nhl").checked = noteHl;
@@ -9459,8 +9607,8 @@ $("#seg-dock").addEventListener("click", (e) => { const b = e.target.closest("bu
 // the other mushaf opens at the ayah at the top of the page shown now (the app loads again: pages, meta and search are its own)
 $("#seg-ed").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b || b.dataset.v === ED) return; const pm = pageMeta(cur); store.set("mushaf", b.dataset.v); if (pm) store.set("mushaf-at", pm.first); location.replace(location.pathname + location.search); });
 $("#seg-mode").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; mode = b.dataset.v; store.set("mode", mode); paintSettings(); render(); });
-$("#theme-go").addEventListener("click", () => { theme = isDark() ? "light" : "dark"; store.set("theme", theme); applyTheme(); if (settings.classList.contains("open")) paintSettings(); });
-$("#seg-theme").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; theme = b.dataset.v; store.set("theme", theme); applyTheme(); paintSettings(); });
+$("#theme-go").addEventListener("click", () => { theme = isDark() ? "light" : "dark"; store.set("theme", theme); applyTheme(); ornHour(); if (settings.classList.contains("open")) paintSettings(); });
+$("#seg-theme").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; theme = b.dataset.v; store.set("theme", theme); applyTheme(); ornHour(); paintSettings(); });
 $("#set-open").addEventListener("click", () => { ctx = null; show(sheet, false); show(indexBox, false); applySelection(); if (setSec === "bar") setSec = "look"; paintSettings(); show(settings, true); });
 $("#set-close").addEventListener("click", close);
 $("#set-wtapon").addEventListener("change", (e) => { wtapUse = e.target.checked; store.set("wtapon", wtapUse ? "1" : "0"); if (!wtapUse) wordPopClose(); paintSettings(); });
@@ -9902,6 +10050,7 @@ window.addEventListener("hashchange", () => { const n = +location.hash.replace("
   const h = +location.hash.replace("#p", ""), was = +store.get("page", "0");
   if (h) cur = h; else if (was) cur = was;   // a link to a page wins; else the page read last
   { const at = store.get("mushaf-at", ""); if (at) { store.set("mushaf-at", ""); gIdx(); cur = gPage(gOf(at)); history.replaceState(null, "", "#p" + cur); } }
+  if (ornK) await Promise.race([ornSet(ornK, false), new Promise((r) => setTimeout(r, 2500))]).then((ok) => { if (!ok) ornSet(ornK); });   // (on a weak connection the page does not wait for its ornaments)
   render();
   // The move from the old address is off (Ahmad, 8 Dec 2026): its card met the app's round on a first visit, and on an
   // iPhone the app opened from the home screen never sees what Safari kept. moveOffer and moveIn stay, unused.

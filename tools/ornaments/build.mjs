@@ -1,0 +1,38 @@
+// The mushaf ornament themes («زخرفة المصحف»): one file for each printed mushaf, cut from quran.ws's quran-assets.
+//   git clone --depth 1 https://github.com/quran-ws/quran-assets <dir>
+//   node tools/ornaments/build.mjs <dir>
+// Writes public/ornaments/<key>.json (the ayah's mark, the surah's header, the margin's mark, the pieces of the page's border),
+// public/ornaments/<key>.webp (the settings' picture) and public/ornaments/frame.js (their code that lays a border at any size).
+// The designs belong to the King Fahd Complex, which permits all use except printing inside Saudi Arabia (their LICENSE.md).
+import fs from "fs"; import path from "path"; import { createRequire } from "module"; import { pathToFileURL } from "url";
+const src = process.argv[2], out = path.join(path.dirname(new URL(import.meta.url).pathname), "../../public/ornaments");
+const THEMES = { m1441: "hafs-kfgqpc-1441", m1405: "hafs-kfgqpc-1405", m1405c: "hafs-kfgqpc-1405-coloured", m1405g: "hafs-kfgqpc-1405-green", m1414: "hafs-kfgqpc-1414", m1443: "hafs-kfgqpc-1443-premium", m1440: "hafs-kfgqpc-1440-large", yasin: "hafs-kfgqpc-1440-quarter-yasin" };
+const cat = JSON.parse(fs.readFileSync(path.join(src, "catalog.json"), "utf8")), get = (t, s) => cat.assets.find((a) => a.id === t + "/" + s);
+const rd = (f) => fs.readFileSync(path.join(src, f), "utf8").replace(/<metadata>[\s\S]*?<\/metadata>\s*/g, "");
+const inner = (t) => t.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "").replace(/\s*\n\s*/g, "").replace(/ (?:class|data-[a-z-]+)="[^"]*"/g, "").trim();   // (no class of theirs meets the app's own style sheet)
+const n2 = (v) => +(+v).toFixed(3);
+fs.writeFileSync(path.join(out, "frame.js"), "// quran-assets, qa/frame/frame.js, unchanged. Copyright 2026 Quran.ws, MIT License: https://github.com/quran-ws/quran-assets\n" + fs.readFileSync(path.join(src, "qa/frame/frame.js"), "utf8"));
+const F = await import(pathToFileURL(path.join(src, "qa/frame/frame.js")).href.replace(/$/, "")).catch(async () => { fs.copyFileSync(path.join(src, "qa/frame/frame.js"), "/tmp/frame-build.mjs"); return import("/tmp/frame-build.mjs"); });
+const { chromium } = createRequire(import.meta.url)("playwright"), b = await chromium.launch(), p = await b.newPage({ viewport: { width: 300, height: 140 }, deviceScaleFactor: 1 });
+for (const [key, id] of Object.entries(THEMES)) {
+  const mk = get("ayah-markers", id), hd = get("surah-headers", id), mf = get("margin-frames", id), pf = get("page-frames", id);
+  if ([mk, hd, mf, pf].some((a) => a && a.license.status !== "confirmed")) throw new Error(id + ": a licence is not confirmed");
+  const o = { width: 100 }, tab = F.markup(mf.slices, Object.fromEntries(Object.entries(mf.slices.files).map(([k, f]) => [k, rd(f)])), o), lay = F.layout(mf.slices, o), s = lay.slots[0];
+  const box = tab.match(/viewBox="([^"]*)"/)[1];
+  const v = { source: id, mark: { w: n2(mk.aspect * 100), cx: n2(mk.slots[0].cx), cy: n2(mk.slots[0].cy), svg: inner(rd(mk.variants.color)) },
+    head: { w: n2(hd.aspect * 100), svg: inner(rd(hd.variants.color)) },
+    tab: { box, w: n2(lay.box[0]), h: n2(lay.box[1]), slot: [s.x, s.y, s.w, s.h].map(n2), svg: inner(tab) } };
+  if (pf) { const { files, grey, printed, ...g } = pf.slices; v.frame = { slices: { ...g, printed, files }, pieces: Object.fromEntries(Object.entries(files).map(([k, f]) => [k, rd(f)])) }; }
+  // the drawing of an ayah's mark has a blank margin around it: the box of its ink
+  await p.setContent(`<svg id="m" style="width:400px;height:400px" viewBox="0 0 100 100"><g>${v.mark.svg}</g></svg>`);
+  v.mark.ink = (await p.evaluate(() => { const s = document.querySelector("#m"), r = s.firstChild.getBoundingClientRect(), o = s.getBoundingClientRect(); return [(r.left - o.left) / 4, (r.top - o.top) / 4, r.width / 4, r.height / 4]; })).map(n2);
+  const uri = (a) => "data:image/svg+xml;base64," + Buffer.from(rd(a.variants.color)).toString("base64");
+  const [ix, iy, iw, ih] = v.mark.ink, ms = `<svg height="86" width="${(86 * iw) / ih}" viewBox="${ix} ${iy} ${iw} ${ih}">${v.mark.svg}</svg>`;
+  await p.setContent(`<body style="margin:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:space-between;height:140px;width:300px"><img style="width:300px" src="${uri(hd)}">${ms}</body>`); await p.waitForTimeout(150);
+  fs.writeFileSync("/tmp/orn-thumb.png", await p.screenshot({ omitBackground: true }));
+  fs.writeFileSync(path.join(out, key + ".json"), JSON.stringify(v));
+  const url = await p.evaluate(async (d) => { const im = new Image(); im.src = d; await im.decode(); const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").drawImage(im, 0, 0); return c.toDataURL("image/webp", 0.86); }, "data:image/png;base64," + fs.readFileSync("/tmp/orn-thumb.png").toString("base64"));
+  fs.writeFileSync(path.join(out, key + ".webp"), Buffer.from(url.split(",")[1], "base64"));
+  console.log(key, JSON.stringify({ mark: [v.mark.w, v.mark.cx, v.mark.cy, v.mark.ink], head: v.head.w, tab: [v.tab.box, v.tab.w, v.tab.h, v.tab.slot] }));
+}
+await b.close();
