@@ -2814,8 +2814,8 @@ const divName = (pm) => ((meta.rub || []).some((r) => r.page === pm.page) ? ["",
 // Hafs's pauses without breath (سكتات): four that must be made, on the word before the pause, and two that may be
 // (Ahmad, 19 Dec 2026, from islamqa.info/ar/answers/298693): ماليه هلك, and the end of al-Anfal when it is joined to at-Tawba.
 const SAKT = [{ k: "18:1:11" }, { k: "36:52:6" }, { k: "75:27:2" }, { k: "83:14:2" }, { k: "69:28:4", ok: 1 }, { k: "8:75:22", ok: 1 }];
-// The fifteen prostrations, as the 1439 print's pages mark them (g.sajdah-mark); the 1405 print's files carry no such mark, so
-// there the sign stands level with the end of the ayah (Ahmad, 31 Dec 2026).
+// The fifteen prostrations, which both prints' pages mark (g.sajdah-mark). A 1405 page a device kept from before 31 Dec 2026
+// carries no such mark: there the sign stands level with the end of the ayah.
 const SAJD = ["7:206", "13:15", "16:50", "17:109", "19:58", "22:18", "22:77", "25:60", "27:26", "32:15", "38:24", "41:38", "53:62", "84:21", "96:19"];
 // A small floating mark outside the page, level with the line where a division begins, a prostration or a pause falls.
 // Shown only where the screen has room beside the page.
@@ -7673,7 +7673,7 @@ const KEPT = "iqra-offline", offBusy = new Map();   // pack unit id -> [done, to
 const offFetchList = () => fetch("data/offline.json?t=" + Date.now(), { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error("list"); return r.json(); });
 const offState = async (c, id) => { const r = await c.match("__state/" + id); return r ? r.json() : null; };
 const offSave = (c, id, files) => c.put("__state/" + id, new Response(JSON.stringify({ files }), { headers: { "Content-Type": "application/json" } }));
-const offSize = (f, b) => (/\.svg$/.test(f) && window.CompressionStream ? b * (/^pages-1405/.test(f) ? .41 : .3) : b);   // the pages are kept compressed: so much is left of each print's files
+const offSize = (f, b) => (/\.svg$/.test(f) && window.CompressionStream ? b * (/^pages-1405/.test(f) ? .39 : .3) : b);   // the pages are kept compressed: so much is left of each print's files
 const offDir = (p) => { const m = /^content\/([^/]+)\/\{page\}\.json$/.exec(p.file || ""); return m ? m[1] : p.surah ? "surah-" + p.surah : p.tj ? "tajweed" : null; };   // the pack a project's text is in
 function offUnits(list) {   // what the reader sees: the two prints of the mushaf (the one shown with the indexes and the search), then each content project that has files. With no list (no connection): the same, without sizes
   const own = ED === "1405" ? "mushaf-1405" : "mushaf", other = ED === "1405" ? "mushaf" : "mushaf-1405", has = (k) => !list || !!list.packs[k], seen = new Set();
@@ -8041,6 +8041,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    An item ending in 0 (a mended fault, a change of design) is told in the settings' list alone: the window at the opening is
    for new features only (Ahmad, 30 Dec 2026). */
 const NEWS = [
+  { n: 75, d: "٣١ ديسمبر ٢٠٢٦", items: [
+    ["التجويد الملوّن في مصحف ١٤٠٥", "صفحات مصحف ١٤٠٥ صارت مقسّمة إلى حروف كالمصحف الحالي، فيعمل عليها تلوين أحكام التجويد، وخطّها أنعم عند التكبير، وفيها علامات الأحزاب والسجدات. اختر المصحف من الإعدادات ← عرض المصحف ← «المصحف»."],
+  ] },
   { n: 74, d: "٣١ ديسمبر ٢٠٢٦", items: [
     ["«مبين» في Google Play", "صار لمبين تطبيق لأجهزة أندرويد في متجر Google Play. تجد زر تنزيله بجانب زر App Store في الإعدادات ← «جديد التطبيق»، وفي صفحة «حول التطبيق»."],
   ] },
