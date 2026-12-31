@@ -762,13 +762,14 @@ button.news-one{width:100%;font:inherit;color:inherit;text-align:start;cursor:po
 .ab-tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:600;text-decoration:underline;text-underline-offset:5px}
 #about .sh-body{flex:1 1 auto;min-height:0;padding:4px 24px 12px}
 #about [hidden]{display:none}
+.ab-art-no{text-align:center;padding:28px 0}#ab-art{font-size:15.5px;padding-top:8px}
 .ab-src{margin:0;display:grid;grid-template-columns:200px 1fr}
 .ab-src dt,.ab-src dd{margin:0;padding:9px 0;border-bottom:1px solid var(--line);font-size:14.5px;line-height:1.7}
 .ab-src dt{font-weight:600;padding-inline-end:12px}.ab-src dd{color:var(--muted)}
 .ab-src dt:last-of-type,.ab-src dd:last-of-type{border-bottom:0}
 .ab-how{margin:6px 0;padding-inline-start:20px;font-size:15px;line-height:1.85}.ab-how li{margin:8px 0}.ab-how li::marker{color:var(--mark)}
 #about .sh-nav{justify-content:center;flex-wrap:wrap}#about .sh-nav a{text-decoration:none;color:var(--ink)}
-@media (max-width:560px){.ab-src{grid-template-columns:1fr}.ab-src dt{border:0;padding:9px 0 0}.ab-src dd{padding:0 0 9px}#about .sh-body{padding-inline:18px}.ab-top{padding-top:16px}.ab-top .mobin-mark{height:74px}}
+@media (max-width:560px){.ab-tabs{gap:6px;padding-inline:10px}.ab-tabs button{padding-inline:12px}.ab-src{grid-template-columns:1fr}.ab-src dt{border:0;padding:9px 0 0}.ab-src dd{padding:0 0 9px}#about .sh-body{padding-inline:18px}.ab-top{padding-top:16px}.ab-top .mobin-mark{height:74px}}
 @media (max-height:520px){#about{max-height:calc(100% - 12px)}.ab-top{flex-direction:row;justify-content:center;gap:16px;padding-block:8px}.ab-top .mobin-mark{height:36px}.ab-line{width:150px}.ab-top .stores{margin:0;flex:none;flex-wrap:nowrap;gap:8px}.ab-top .stores a,.ab-top .stores span.st-soon,.ab-top .stores a img{width:120px;height:40px}.ab-tabs{padding-top:8px}#about .sh-nav{padding-block:6px}}
 .nw-day{margin:0 0 16px}.nw-day h4{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:600}
 .nw-day .news-one{margin-bottom:8px}.nw-day .news-one p{margin:0}
@@ -1309,7 +1310,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 <!-- the app's logo for the page itself (the top bar and #about): the letters and dots take the theme's green and gold -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mobin-mark" viewBox="8 112 655 492"><path fill="var(--accent)" d="M105.4 261.2 C120.2 261.2 132.8 248 141.2 232.2 L145.8 234.2 L160 219.6 L160 218.2 L148.6 213.4 C150.6 206.6 151.6 199.8 151.6 194.2 C151.6 184.6 148.2 171 136.4 171 C123.2 171 108.4 187.2 108.4 201.4 C108.4 214 120.8 222.2 134 228.8 C130 230.6 124.8 231.6 118 231.6 C105.6 231.6 91.2 226.6 85.8 211.8 C83.8 206.4 81.8 197.6 77 197.6 C69.2 197.6 63.4 210.6 63.4 225.4 L64.8 226.8 L83.8 223.2 C83.8 246.4 90 261.2 105.4 261.2 Z M113.2 191 C113.2 189.6 116.4 189.2 118.4 189.2 C129.8 189.2 142 198 144.6 211.6 C128 203.8 113.2 194.6 113.2 191 Z M113.8 546.8 C185 546.8 231.8 499.4 231.8 427.4 C231.8 408 230.2 383.8 226.4 354.8 L235.6 355.2 C255.2 355.2 278.6 349.6 293.8 328.8 C294.8 396.4 314.8 426.8 362.2 426.8 L372.4 421.8 L383.6 365 L375.2 356.8 C334 357.2 325.6 346.2 322.2 314.6 L313.2 230.6 L311 230.6 L309 235.2 C296.6 266.6 274.6 288.6 233.6 288.6 C227.8 288.6 221.2 287.8 214.2 286.6 L212.6 286.6 L188.8 359.6 C208.2 386.6 227.2 417.8 227.2 428.4 C227.2 446.4 187.4 477 122 477 C62.6 477 30.2 447.6 30.2 400.8 C30.2 382.6 34.2 362.8 42.6 337.8 L39.2 336 C21.8 369.8 12.2 407.4 12.2 441.2 C12.2 508.6 49.4 546.8 113.8 546.8 Z M375.2 356.8 L362.2 426.8 C386.4 426.6 407.6 414.2 419.2 392.6 C428.6 409.8 451.4 425 481 424.6 L491.2 419.6 L502.4 362.8 L494 354.6 C470 355.2 446.8 350.6 439.4 345.4 L445 281.4 L440.6 281.4 L425.4 335.6 C422 347.6 405 356.8 375.2 356.8 Z M579 207.2 C600.6 202.4 615.6 190 625.2 176.4 L631.8 179.6 L646 165 L646 163.6 L634.4 158.8 C636.6 152.4 637.6 146.6 637.6 141.6 C637.6 130 634 116.4 622.6 116.4 C609.4 116.4 594.4 132.4 594.4 147.2 C594.4 159 606.6 167.2 619 173.4 C617.2 173.6 614.6 173.8 611.8 173.8 C596.6 173.8 581.6 171.6 570.8 168 L569.4 169.4 Z M599.2 136.6 C599.2 135 602 134.6 604 134.6 C615.6 134.6 627.8 143.4 630.2 156.8 C613.8 149 599.2 139.6 599.2 136.6 Z M494 354.6 L481 424.6 C505.4 424.2 521.6 415.6 532.6 386.6 C564.2 405.4 595.2 416.6 611.8 416.6 C635.2 416.6 658.8 375.8 658.8 334.8 C658.8 283.4 634.2 242.2 606 242.2 C576.8 242.2 554.8 289.6 540.6 320.8 C528.8 346.2 521.4 354.2 494 354.6 Z M545.2 322 C554.4 310 567.2 304.4 583.6 304.4 C621.8 304.4 653 336.4 653 350.6 C653 355 649.6 356.4 644 356.4 C623.6 356.4 576.2 338.4 545.2 322 Z"/><path fill="var(--mark)" d="M320.4 512.6 L321.2 512.6 L349.4 483.8 L349.4 483 L321.2 454.2 L320.4 454.2 L293.8 481.4 L267 454.2 L266.2 454.2 L238 483 L238 483.8 L266.2 512.6 L267 512.6 L293.8 485.4 Z M120.6 360.2 L121.4 360.2 L155 325.8 L155 325.2 L121.4 291 L120.6 291 L87 325.2 L87 325.8 Z M377.8 599.8 L452.2 571.2 L458.4 551.8 L457.6 550.6 L382.8 579.2 L377.2 598.8 Z M422 518.4 L422.8 518.4 L456.4 484 L456.4 483.4 L422.8 449 L422 449 L388.4 483.4 L388.4 484 Z"/></symbol></svg>
 <header class="bar">
-  <h1><button type="button" id="about-open" aria-label="تطبيق مبين: المصادر وكيف بُني التطبيق" title="حول تطبيق مبين"><svg class="mobin-mark" aria-hidden="true"><use href="#mobin-mark"/></svg></button></h1>
+  <h1><button type="button" id="about-open" aria-label="تطبيق مبين: تعرّف عليه، ومصادره، وكيف بُني" title="حول تطبيق مبين"><svg class="mobin-mark" aria-hidden="true"><use href="#mobin-mark"/></svg></button></h1>
   <span class="grow"></span>
   <button type="button" id="sync-chip" class="btn ico" hidden title="المزامنة مع Google Drive تحتاج ضغطة" aria-label="مزامنة"><svg viewBox="0.71 0.71 22.59 22.59" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4.5v4.2h-4.2"/></svg><span>مزامنة</span></button>
   <button type="button" id="bar-idx" class="btn ico" aria-label="الفهرس" title="الفهرس"><svg viewBox="0.69 0.64 22.73 22.73" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h11"/><circle cx="19.5" cy="6" r=".6"/><circle cx="19.5" cy="12" r=".6"/><circle cx="19.5" cy="18" r=".6"/></svg></button>
@@ -1546,7 +1547,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     </div>
   </div>
   <div class="sh-body" id="set-news" hidden>
-    <section class="nw-day" id="news-about"><h4>حول التطبيق</h4><button type="button" class="news-one" id="about-more"><b>مبين – القرآن الكريم</b><p id="about-line">نسخة الموقع</p><span class="ab-go">المصادر وكيف بُني التطبيق ←</span></button><div class="stores" data-stores></div></section>
+    <section class="nw-day" id="news-about"><h4>حول التطبيق</h4><button type="button" class="news-one" id="about-more"><b>مبين – القرآن الكريم</b><p id="about-line">نسخة الموقع</p><span class="ab-go">تعرّف على مبين، والمصادر، وكيف بُني التطبيق ←</span></button><div class="stores" data-stores></div></section>
     <p class="note" style="margin:0 0 10px">ما أُضيف إلى التطبيق، الأحدث أولًا.</p>
     <div id="news-all"></div>
     <button type="button" class="btn" id="news-more" style="width:100%;min-height:44px" hidden>المزيد</button>
@@ -1649,9 +1650,10 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 </section>
 <section id="about" class="modal" role="dialog" aria-label="حول تطبيق مبين" aria-hidden="true">
   <div class="ab-top"><svg class="mobin-mark" role="img" aria-label="مبين"><use href="#mobin-mark"/></svg><div class="ab-line" id="ab-line" role="img" aria-label="قد جاءكم من الله نور وكتاب مبين"></div><div class="stores" data-stores></div><p id="ab-ver"></p><button class="sh-close" id="about-close" type="button" aria-label="إغلاق">×</button></div>
-  <div class="ab-tabs" role="tablist"><button type="button" role="tab" data-v="src" aria-selected="true" aria-controls="ab-src">المصادر</button><button type="button" role="tab" data-v="how" aria-selected="false" aria-controls="ab-how">كيف بُني التطبيق</button></div>
+  <div class="ab-tabs" role="tablist"><button type="button" role="tab" data-v="art" aria-selected="true" aria-controls="ab-art">تعرّف على مبين</button><button type="button" role="tab" data-v="src" aria-selected="false" aria-controls="ab-src">المصادر</button><button type="button" role="tab" data-v="how" aria-selected="false" aria-controls="ab-how">كيف بُني التطبيق</button></div>
   <div class="sh-body">
-    <dl class="ab-src" id="ab-src" role="tabpanel">
+    <div class="mqal" id="ab-art" role="tabpanel"></div>
+    <dl class="ab-src" id="ab-src" role="tabpanel" hidden>
       <dt>نص المصحف وصفحاته</dt><dd>مجمع الملك فهد لطباعة المصحف الشريف، والصفحات المرسومة من quran.ws</dd>
       <dt>التفاسير والغريب والتلاوات</dt><dd>منصة فنار: المختصر، والميسر، والوجيز، والسعدي، وابن كثير، والبغوي، والطبري، وتلاوات القرّاء وتزمينها</dd>
       <dt>الإعراب والصرف والقراءات</dt><dd>موقع سورة</dd>
@@ -8333,9 +8335,25 @@ function paintStores(box) {
   });
   return box;
 }
-function aboutTab(v) { aboutBox.querySelectorAll(".ab-tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.v === v))); $("#ab-src").hidden = v !== "src"; $("#ab-how").hidden = v !== "how"; aboutBox.querySelector(".sh-body").scrollTop = 0; }
+function aboutTab(v) { aboutBox.querySelectorAll(".ab-tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.v === v))); $("#ab-art").hidden = v !== "art"; $("#ab-src").hidden = v !== "src"; $("#ab-how").hidden = v !== "how"; aboutBox.querySelector(".sh-body").scrollTop = 0; if (v === "art") aboutArt(); }
+// The article «تعرّف على مبين» (Ahmad, 31 Dec 2026): read from about.html when its tab is first seen (made by tools/article/build.js)
+async function aboutArt() {
+  const box = $("#ab-art"); if (box.dataset.on) return; box.dataset.on = "1";
+  const say = (t) => { box.innerHTML = ""; const p = document.createElement("p"); p.className = "ab-art-no"; p.textContent = t; box.append(p); return p; };
+  say("يُفتح المقال…");
+  if (!$("#art-css")) { const l = document.createElement("link"); l.id = "art-css"; l.rel = "stylesheet"; l.href = "article/article.css"; document.head.append(l); }
+  try {
+    const r = await fetch("about.html"); if (!r.ok) throw new Error(r.status);
+    const art = new DOMParser().parseFromString(await r.text(), "text/html").getElementById("art"); if (!art) throw new Error("shape");
+    box.innerHTML = ""; box.append(...art.childNodes);
+  } catch (e) {
+    delete box.dataset.on; const p = say("تعذّر فتح المقال. يحتاج إلى اتصال بالإنترنت أول مرة. "), b = document.createElement("button");
+    b.type = "button"; b.className = "btn"; b.textContent = "أعد المحاولة"; b.addEventListener("click", aboutArt); p.append(b);
+  }
+}
+$("#ab-art").addEventListener("click", (e) => { const a = e.target.closest('a[href^="#"]'); if (!a) return; e.preventDefault(); const t = $(a.getAttribute("href")); if (t) t.scrollIntoView({ block: "start" }); });   // the address' # is the mushaf's page
 function openAbout() {
-  close(); aboutTab("src"); paintStores(aboutBox.querySelector("[data-stores]")); $("#ab-ver").textContent = aboutLine(); show(aboutBox, true); $("#about-close").focus({ preventScroll: true });
+  close(); aboutTab("art"); paintStores(aboutBox.querySelector("[data-stores]")); $("#ab-ver").textContent = aboutLine(); show(aboutBox, true); $("#about-close").focus({ preventScroll: true });
   const box = $("#ab-line"); if (box.firstChild) return;
   fetch("splash-line.svg").then((r) => (r.ok ? r.text() : Promise.reject())).then((t) => {   // the opening screen's line, cropped to its ink
     if (box.firstChild) return;
