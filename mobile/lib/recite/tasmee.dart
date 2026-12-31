@@ -14,6 +14,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../media/sounds.dart';
+import '../data/stats.dart';
 import '../data/ayat.dart';
 import '../data/mine.dart';
 import '../data/plans.dart' show stretchesOf;
@@ -673,6 +674,7 @@ class Tasmee extends ChangeNotifier implements FollowHost {
   // One session of the reader's activity, if at least one whole ayah was read (the web app's actSave).
   void _keep(_Session s, Set<int> read, int notes, int hints) {
     if (read.isEmpty) return;
+    unawaited(stats?.session(math.max(1, ((s.ended - s.t0) / 1000).round()), {...read}));
     mine?.session(
       t0: s.t0,
       seconds: math.max(1, ((s.ended - s.t0) / 1000).round()),

@@ -13,6 +13,7 @@ import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../data/stats.dart';
 import '../audio/reciter_list.dart';
 import '../audio/recitations.dart';
 import '../ui/colors.dart';
@@ -205,7 +206,8 @@ class ShareWindowState extends State<ShareWindow> {
   }
 
   void _shareMade() => unawaited(_madeDo((b, n) async => await widget.sender.send(b, n, 'video/mp4') == 'shared' ? 'تمت المشاركة.' : ''));
-  void _keepMade() => unawaited(_madeDo((b, n) async => await widget.sender.keepVideo(b, n) ? 'حُفظ الفيديو في معرض الصور والفيديو بجهازك.' : 'لم يُحفظ: اسمح لـ«مبين» بالحفظ في الصور من إعدادات الجهاز.'));
+  void _keepMade() =>
+      unawaited(_madeDo((b, n) async => await widget.sender.keepVideo(b, n) ? 'حُفظ الفيديو في معرض الصور والفيديو بجهازك.' : 'لم يُحفظ: اسمح لـ«مبين» بالحفظ في الصور من إعدادات الجهاز.'));
 
   Future<void> _rvFill() async {
     final d = doc, r = d?.range, list = widget.reciters, ok = widget.video != null && r != null && r.lines <= rangePngLines;
@@ -288,15 +290,18 @@ class ShareWindowState extends State<ShareWindow> {
     try {
       if (kind == 'copy') {
         await Clipboard.setData(ClipboardData(text: await widget.text(d)));
+        stats?.shared(reciter: false, bare: d.bare);
         setState(() => msg = 'نُسخ النص.');
         return;
       }
       if (kind == 'txt') {
         final r = await widget.sender.send(utf8.encode(await widget.text(d)), '${d.name}.txt', 'text/plain');
+        if (r == 'shared') stats?.shared(reciter: false, bare: d.bare);
         if (mounted) setState(() => msg = r == 'shared' ? 'تمت المشاركة.' : '');
         return;
       }
       void done(String r) {
+        if (r == 'shared') stats?.shared(reciter: false, bare: d.bare);
         if (mounted) setState(() => msg = r == 'shared' ? 'تمت المشاركة.' : '');
       }
 
@@ -316,6 +321,7 @@ class ShareWindowState extends State<ShareWindow> {
             _step = '${(f * 100).floor()}%';
             if (mounted) setState(() => busy = f);
           });
+          stats?.shared(reciter: who != null, bare: d.bare); // (made to be shared or kept: counted once, as it is ready)
           if (mounted) {
             setState(() {
               msg = madeMsg = '';
@@ -332,6 +338,7 @@ class ShareWindowState extends State<ShareWindow> {
         if (make == null) return;
         setState(() => msg = 'في نافذة الطباعة اختر الوجهة «حفظ بتنسيق PDF» ثم اضغط «حفظ».');
         await widget.sender.printDoc(await make(d), d.name);
+        stats?.shared(reciter: false, bare: d.bare);
         return;
       }
       final paint = widget.paint;

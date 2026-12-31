@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart';
 import '../data/ayat.dart';
 import '../data/meta.dart';
 import '../data/mine.dart';
+import '../data/stats.dart';
 import '../data/store.dart';
 import '../recite/ear.dart';
 import '../recite/mic_feed.dart';
@@ -475,6 +476,10 @@ class _Session {
   // what was really heard of the file, for the listening khatma
   final heard = <(int, int)>[];
   int? heardFrom;
+
+  // when that began by the clock, and the ayat counted as heard (for the usage counts: lib/data/stats.dart)
+  int soundFrom = 0;
+  final said = <int>{};
   final counted = <int>{};
 }
 
@@ -616,7 +621,10 @@ class Recital extends ChangeNotifier {
   TikrarSession _listenTk(Hz c, PlayStep s) => TikrarSession([TikrarUnit(s.st, s.en)], TikrarOptions(talqin: 1, wasl: 0, sard: 0, listen: true, speed: num.tryParse(c.speed) ?? 1));
 
   /// Starts a session: plain listening ([Hz.listen]) or memorising.
-  Future<void> start(Hz c) => _start(c);
+  Future<void> start(Hz c) {
+    if (!c.listen) stats?.ev('rp');
+    return _start(c);
+  }
 
   // One session after another ([_stay]: another reciter, or the surah after the one just heard to its end). The bar and
   // the phone's own controls stay while it is fetched: a phone whose screen is locked does not let an app that put
@@ -1081,6 +1089,7 @@ class Recital extends ChangeNotifier {
       return;
     }
     me.heardFrom = me.from.round() - me.pad.$1;
+    me.soundFrom = _clock();
     _tickOn();
     _saying();
     tick();
@@ -1118,6 +1127,7 @@ class Recital extends ChangeNotifier {
       if (now != s.now) {
         s.now = now;
         changed = true;
+        if (s.said.add(now)) stats?.ev('ah');
         onAyah?.call(s.c.surah, now);
         if (s.c.listen) _count(s);
       }
@@ -1196,6 +1206,7 @@ class Recital extends ChangeNotifier {
             .then((_) {
               if (!identical(_s, s) || s.paused || s.phase != 'play') return;
               s.heardFrom = out.at;
+              s.soundFrom = _clock();
               if (_ticker == null) _tickOn();
             })
             .catchError((_) {
@@ -1428,6 +1439,7 @@ class Recital extends ChangeNotifier {
     final from = s.heardFrom;
     if (from == null) return;
     s.heardFrom = null;
+    stats?.heard(math.max(0, _clock() - s.soundFrom));
     if (out.at > from) s.heard.add((from, out.at));
   }
 
@@ -1462,6 +1474,7 @@ class Recital extends ChangeNotifier {
       for (var a = step.a; a <= step.b; a++) {
         if (s.counted.add(a)) fresh.add(a);
       }
+      if (fresh.isNotEmpty) stats?.ev('ah', fresh.length); // (a surah with no moments: its ayat are counted at its end)
     }
     if (fresh.isEmpty) return;
     var first = 0, total = 0;

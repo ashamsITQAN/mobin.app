@@ -1,11 +1,13 @@
 // «حول التطبيق» (the web app's #about; Ahmad, 27 Dec 2026): the logo in the top bar opens it, and on an upright phone,
-// whose bar has no logo, the card at the head of the settings' «جديد التطبيق». The sources, and how the app is built;
+// whose bar has no logo, the card at the head of the settings' «جديد التطبيق». The article «تعرّف على مبين» (Ahmad, 31 Dec
+// 2026), the sources, and how the app is built;
 // under them what is new, the way to write to us, and the privacy page.
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../mushaf/page_data.dart';
+import 'article.dart';
 import 'colors.dart';
 import 'exact_text.dart';
 import 'mobin_mark.dart';
@@ -36,7 +38,18 @@ const aboutHow = <String>[
 ];
 
 class AboutWindow extends StatefulWidget {
-  const AboutWindow({super.key, required this.colors, this.version, required this.page, required this.onClose, required this.onNews, required this.onContact, required this.onPrivacy});
+  const AboutWindow({
+    super.key,
+    required this.colors,
+    this.version,
+    required this.page,
+    required this.onClose,
+    required this.onNews,
+    required this.onContact,
+    required this.onPrivacy,
+    required this.article,
+    required this.openLink,
+  });
   final MobinColors colors;
   final String? version;
 
@@ -44,12 +57,16 @@ class AboutWindow extends StatefulWidget {
   final Future<MushafPage> Function() page;
   final VoidCallback onClose, onNews, onContact, onPrivacy;
 
+  /// The article, as the site's data/about.json has it, and what opens its links.
+  final Future<dynamic> Function() article;
+  final void Function(Uri) openLink;
+
   @override
   State<AboutWindow> createState() => _AboutWindowState();
 }
 
 class _AboutWindowState extends State<AboutWindow> {
-  bool _how = false;
+  String _tab = 'art';
   (List<Path>, Rect)? _line;
 
   @override
@@ -74,10 +91,7 @@ class _AboutWindowState extends State<AboutWindow> {
       label: 'قد جاءكم من الله نور وكتاب مبين',
       child: SizedBox(
         width: short ? 230 : 380,
-        child: AspectRatio(
-          aspectRatio: 9,
-          child: _line == null ? null : CustomPaint(painter: _LinePainter(_line!.$1, _line!.$2, c.accent)),
-        ),
+        child: AspectRatio(aspectRatio: 9, child: _line == null ? null : CustomPaint(painter: _LinePainter(_line!.$1, _line!.$2, c.accent))),
       ),
     );
     final version = Text(
@@ -86,20 +100,20 @@ class _AboutWindowState extends State<AboutWindow> {
       textAlign: TextAlign.center,
       style: ui.copyWith(fontSize: 13, color: c.muted),
     );
-    Widget tab(String name, bool how) => Semantics(
+    Widget tab(String name, String how) => Semantics(
       button: true,
-      selected: _how == how,
+      selected: _tab == how,
       label: name,
       excludeSemantics: true,
       child: GestureDetector(
-        key: ValueKey(how ? 'about-how' : 'about-src'),
+        key: ValueKey('about-$how'),
         behavior: HitTestBehavior.opaque,
-        onTap: () => setState(() => _how = how),
+        onTap: () => setState(() => _tab = how),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
+          padding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 18, vertical: 7),
           decoration: BoxDecoration(
-            color: _how == how ? c.accent : c.paper,
-            border: Border.all(color: _how == how ? c.accent : c.line),
+            color: _tab == how ? c.accent : c.paper,
+            border: Border.all(color: _tab == how ? c.accent : c.line),
             borderRadius: BorderRadius.circular(20),
           ),
           // (the chosen one is underlined too: never by colour alone)
@@ -107,28 +121,20 @@ class _AboutWindowState extends State<AboutWindow> {
             name,
             style: ui.copyWith(
               fontSize: 14,
-              color: _how == how ? c.panel : c.ink,
-              fontWeight: _how == how ? FontWeight.w600 : FontWeight.w400,
-              decoration: _how == how ? TextDecoration.underline : null,
+              color: _tab == how ? c.panel : c.ink,
+              fontWeight: _tab == how ? FontWeight.w600 : FontWeight.w400,
+              decoration: _tab == how ? TextDecoration.underline : null,
               decorationColor: c.panel,
             ),
           ),
         ),
       ),
     );
-    Widget name(String t) => ExactText(
-      t,
-      style: ui.copyWith(fontSize: 14.5, fontWeight: FontWeight.w600),
-      lineHeight: 24.65,
-      onPoint: true,
-    );
-    Widget words(String t) => ExactText(
-      t,
-      style: ui.copyWith(fontSize: 14.5, color: c.muted),
-      lineHeight: 24.65,
-      onPoint: true,
-    );
-    final body = _how
+    Widget name(String t) => ExactText(t, style: ui.copyWith(fontSize: 14.5, fontWeight: FontWeight.w600), lineHeight: 24.65, onPoint: true);
+    Widget words(String t) => ExactText(t, style: ui.copyWith(fontSize: 14.5, color: c.muted), lineHeight: 24.65, onPoint: true);
+    final body = _tab == 'art'
+        ? [Article(read: widget.article, colors: c, openLink: widget.openLink)]
+        : _tab == 'how'
         ? [
             for (final t in aboutHow)
               Padding(
@@ -144,9 +150,7 @@ class _AboutWindowState extends State<AboutWindow> {
                         decoration: BoxDecoration(color: c.mark, shape: BoxShape.circle),
                       ),
                     ),
-                    Expanded(
-                      child: ExactText(t, style: ui.copyWith(fontSize: 15), lineHeight: 27.75, onPoint: true),
-                    ),
+                    Expanded(child: ExactText(t, style: ui.copyWith(fontSize: 15), lineHeight: 27.75, onPoint: true)),
                   ],
                 ),
               ),
@@ -196,11 +200,15 @@ class _AboutWindowState extends State<AboutWindow> {
                     child: short
                         ? Row(
                             mainAxisAlignment: MainAxisAlignment.center,
-                            children: [logo, const SizedBox(width: 16), Flexible(child: line), const SizedBox(width: 16), Flexible(child: version)],
+                            children: [
+                              logo,
+                              const SizedBox(width: 16),
+                              Flexible(child: line),
+                              const SizedBox(width: 16),
+                              Flexible(child: version),
+                            ],
                           )
-                        : Center(
-                            child: Column(children: [logo, const SizedBox(height: 8), line, const SizedBox(height: 8), version]),
-                          ),
+                        : Center(child: Column(children: [logo, const SizedBox(height: 8), line, const SizedBox(height: 8), version])),
                   ),
                   PositionedDirectional(
                     top: 12,
@@ -211,12 +219,12 @@ class _AboutWindowState extends State<AboutWindow> {
               ),
             ),
             Padding(
-              padding: EdgeInsets.fromLTRB(16, short ? 8 : 12, 16, 4),
-              child: Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 6, children: [tab('المصادر', false), tab('كيف بُني التطبيق', true)]),
+              padding: EdgeInsets.fromLTRB(narrow ? 10 : 16, short ? 8 : 12, narrow ? 10 : 16, 4),
+              child: Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 6, children: [tab('تعرّف على مبين', 'art'), tab('المصادر', 'src'), tab('كيف بُني التطبيق', 'how')]),
             ),
             Flexible(
               child: SingleChildScrollView(
-                key: ValueKey('about-body-$_how'),
+                key: ValueKey('about-body-$_tab'),
                 padding: EdgeInsets.fromLTRB(narrow ? 18 : 24, 4, narrow ? 18 : 24, 12),
                 child: PointOrigin(
                   pixelRatio: MediaQuery.devicePixelRatioOf(context),

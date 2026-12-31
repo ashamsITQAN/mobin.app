@@ -15,10 +15,12 @@ import 'dart:math' as math;
 import 'dart:ui' show DisplayFeatureType;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
+import '../data/stats.dart';
 import '../audio/hifz_window.dart';
 import '../audio/kept.dart';
 import '../audio/listen_now.dart';
@@ -400,6 +402,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     };
     if (widget.greet) _greet();
     unawaited(_askUpdate());
+    if (stats != null) _statStart();
   }
 
   @override
@@ -409,6 +412,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       _tellStatusBar();
     }
     WidgetsBinding.instance.removeObserver(this);
+    _statTimer?.cancel();
+    if (stats != null) GestureBinding.instance.pointerRouter.removeGlobalRoute(_statTouch);
     widget.kept?.removeListener(_keptMoved);
     recital.removeListener(_recitalMoved);
     recital.dispose();
@@ -762,6 +767,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   /// leaf folds over by itself, or the new pages come in from their side.
   Future<void> go(int dir) async {
     if (_busy || !_canGo(dir) || _turnNow != null) return;
+    if (dir > 0) stats?.read(); // turned on by the reader's own hand
     _busy = true;
     try {
       if (view != 'print') return await _turn(dir);
@@ -1991,14 +1997,38 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     _warm();
   }
 
+  // ---------- the usage counts (lib/data/stats.dart) ----------
+  Timer? _statTimer;
+  Map<int, PageSum>? _pageSums;
+
+  void _statTouch(PointerEvent _) => stats?.touched();
+
+  void _statStart() {
+    if (WidgetsBinding.instance.lifecycleState case null || AppLifecycleState.resumed || AppLifecycleState.inactive) stats?.shown();
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_statTouch);
+    // (not while the app is opening)
+    _statTimer = Timer(const Duration(seconds: 5), () async {
+      if (await pageSums(widget.ayat) case final sums? when mounted) {
+        _pageSums = sums;
+        _statTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+          // a page read in «تسميع» is recited, not read by the eye; and a page under a window is not being read
+          if (_reciting || _windowOpen) return;
+          stats?.second([_start, if (_cols == 2) _start + 1].where(_inBook).toList(), _pageSums!);
+        });
+      }
+    });
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // (what was heard is counted before the app may be put away for good)
     if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
       recital.leaving();
       tasmee.leaving();
+      if (state == AppLifecycleState.paused) unawaited(stats?.hidden());
     }
     if (state == AppLifecycleState.resumed) {
+      stats?.shown();
       if (_statusPut) _tellStatusBar(); // (the phone may have brought its bar back meanwhile)
       drive?.resumed();
       qid?.resumed();
@@ -2884,6 +2914,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
     final dir = dx > 0 ? 1 : -1, quick = ms < 300 && dx.abs() > 40; // a flick turns the page
     final t = d.turn, far = dx.abs() > math.min(110, _stageWidth * 0.25) || quick;
     if (t != null) {
+      if (far && dir > 0 && (t.kind != TurnKind.fold || dir == t.dir)) stats?.read();
       _busy = true;
       try {
         if (t.kind == TurnKind.fold) {
@@ -2897,6 +2928,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       return;
     }
     if ((dx.abs() > math.min(110, _stageWidth * 0.25) || quick) && _canGo(dir)) {
+      if (dir > 0) stats?.read();
       _busy = true;
       try {
         await _turn(dir);
@@ -3908,6 +3940,8 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     onClose: closeAbout,
                                     onNews: () => _aboutTo(SettingsTab.news),
                                     onContact: () => _aboutTo(SettingsTab.contact),
+                                    article: () => widget.content.json('data/about.json'),
+                                    openLink: (u) => widget.openLink?.call(u),
                                     onPrivacy: () => widget.openLink?.call(Uri.parse('https://mobin.app/privacy.html')),
                                   ),
                                 ),

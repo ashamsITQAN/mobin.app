@@ -244,7 +244,7 @@ class TopBar extends StatelessWidget {
     // the logo in the name's place (Ahmad, 27 Dec 2026: «الشعار وحده»)
     final title = Semantics(
       button: true,
-      label: 'تطبيق مبين: المصادر وكيف بُني التطبيق',
+      label: 'تطبيق مبين: تعرّف عليه، ومصادره، وكيف بُني',
       excludeSemantics: true,
       child: GestureDetector(
         key: const ValueKey('about-open'),

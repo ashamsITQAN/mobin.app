@@ -165,7 +165,7 @@ void main() {
       tester.widget<SettingsSheet>(find.byType(SettingsSheet)).onTab(SettingsTab.news);
       await settle(tester);
       final said = [for (final e in find.descendant(of: find.byKey(const ValueKey('news-about')), matching: find.byType(ExactText)).evaluate()) (e.widget as ExactText).text];
-      expect(said, ['حول التطبيق', 'مبين – القرآن الكريم', 'نسخة الجوال · رقم الإصدار: ١.٠.٠ (١٠٣)', 'المصادر وكيف بُني التطبيق ←']);
+      expect(said, ['حول التطبيق', 'مبين – القرآن الكريم', 'نسخة الجوال · رقم الإصدار: ١.٠.٠ (١٠٣)', 'تعرّف على مبين، والمصادر، وكيف بُني التطبيق ←']);
     });
 
     testWidgets('set-news', (tester) async {

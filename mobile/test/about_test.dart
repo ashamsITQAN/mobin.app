@@ -5,7 +5,9 @@ import 'package:mobin/app.dart';
 import 'package:mobin/mushaf/reader_screen.dart';
 import 'package:mobin/settings/settings_sheet.dart';
 import 'package:mobin/ui/about_window.dart';
+import 'package:mobin/ui/article.dart';
 import 'package:mobin/ui/exact_text.dart';
+import 'package:mobin/ui/window.dart';
 
 import 'support.dart';
 
@@ -34,6 +36,12 @@ void main() {
       await tester.tap(key('about-open'));
       await settle(tester);
       expect(tester.takeException(), isNull);
+      // the article first, then the sources, then how it is built
+      expect(find.byType(Article), findsOneWidget);
+      expect(find.textContaining('تطبيق ذكي وعصري وسلس', findRichText: true), findsOneWidget);
+      if (name == 'tablet') await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/about-article-tablet.png'));
+      await tester.tap(key('about-src'));
+      await settle(tester);
       expect(says('المصادر'), findsNothing); // (the tabs are plain words)
       expect(says(aboutSources.first.$1), findsOneWidget);
       if (name == 'tablet') await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/about-tablet.png'));
@@ -69,6 +77,26 @@ void main() {
     expect(reader(tester).aboutOpen, isFalse);
     expect(tester.widget<SettingsSheet>(find.byType(SettingsSheet)).tab, SettingsTab.contact);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the article: a section chosen at its head is brought up, a link opens, and no store but the reader\'s own is named', (tester) async {
+    final opened = <Uri>[];
+    await pumpApp(tester, page: 3, openLink: opened.add);
+    await tester.pumpAndSettle();
+    reader(tester).openAbout();
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    final go = find.byWidgetPredicate((w) => w is PlainButton && w.name == 'التسميع');
+    await tester.ensureVisible(go);
+    await settle(tester);
+    await tester.tap(go);
+    await settle(tester);
+    final body = tester.getRect(key('about-body-art')), head = tester.getRect(find.textContaining('٩. التسميع', findRichText: true));
+    expect(head.top - body.top, inInclusiveRange(0, 60));
+    await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/about-article-phone.png'));
+    for (final s in ['Google Play', 'أندرويد', 'App Store']) {
+      expect(find.textContaining(s, findRichText: true), findsNothing);
+    }
   });
 
   testWidgets('the device\'s back closes it', (tester) async {

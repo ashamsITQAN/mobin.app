@@ -4,10 +4,13 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:mobin/audio/player.dart';
 import 'package:mobin/audio/recitations.dart';
 import 'package:mobin/audio/tikrar.dart';
 import 'package:mobin/data/mine.dart';
+import 'package:mobin/data/stats.dart';
 import 'package:mobin/data/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -281,6 +284,23 @@ void main() {
       await run(4240); // 9800: after ayah 1 (to 9570), before ayah 2 (from 10500)
       final f = r.following.value;
       expect([f.now, f.breath, f.word], ['1:1', isEmpty, '1:1:4']);
+    });
+
+    test('is counted: each ayah once a session, and the time of sound; memorising is a sitting of its own', () async {
+      final st = stats = Stats(store, MockClient((_) async => http.Response('', 200)), letters: () async => const []);
+      addTearDown(() => stats = null);
+      num count(String k) => (((jsonDecode(store.get('statq', '{}')) as Map).values.single as Map)['e'] as Map)[k] as num? ?? 0;
+      await r.start(listen(1, 2, times: 2));
+      final from = clock.ms;
+      await run(60000);
+      expect(r.on, isFalse);
+      expect(count('ah'), 2);
+      expect(count('ls'), greaterThan(4));
+      expect(count('ls'), lessThan((clock.ms - from) / 1000));
+      expect(count('rp'), 0);
+      await r.start(fatiha.copyWith(from: 2, to: 3));
+      expect(count('rp'), 1);
+      expect(st.system, '');
     });
 
     test('several times: «المرة ٢ من ٣», the same file from the passage\'s start', () async {

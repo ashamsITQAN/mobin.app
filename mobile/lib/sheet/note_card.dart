@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/stats.dart';
 import '../data/dates.dart';
 import '../data/mine.dart';
 import '../data/place.dart';
@@ -228,6 +229,7 @@ class NoteCardState extends State<NoteCard> {
         final old = _voice;
         if (old != null) await _voiceFile(old)?.delete().catchError((Object _) => File(''));
         _voice = {'id': nid, 'ms': ms, 'type': 'audio/mp4'};
+        stats?.ev('nv');
         flush();
       } catch (_) {}
     }
@@ -263,6 +265,7 @@ class NoteCardState extends State<NoteCard> {
       final same =
           old != null && old['t'] == t && '${old['title'] ?? ''}' == title && '${old['col'] ?? ''}' == _col && _sameTags(Mine.tagsOf(old), _tags) && jsonEncode(old['voice']) == jsonEncode(_voice);
       if (same) return;
+      if ((t.isNotEmpty || title.isNotEmpty) && '${old?['t'] ?? ''}${old?['title'] ?? ''}'.isEmpty) stats?.ev('nt');
       widget.mine.setNote(id, {
         't': t,
         if (_voice != null) 'voice': _voice,
@@ -288,7 +291,10 @@ class NoteCardState extends State<NoteCard> {
   void addTag() {
     final t = _tag.text.replaceFirst(RegExp(r'^#+'), '').trim().replaceAll(RegExp(r'\s+'), ' ');
     if (t.isEmpty) return _tagFocus.requestFocus();
-    if (!_tags.contains(t)) _tags.add(t);
+    if (!_tags.contains(t)) {
+      _tags.add(t);
+      stats?.ev('tg');
+    }
     _tag.clear();
     flush();
     setState(() {});
@@ -511,7 +517,15 @@ class NoteCardState extends State<NoteCard> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 6,
               children: [
-                button(live ? '■ إيقاف التسجيل' : (v != null ? 'تسجيل جديد بدل هذا' : 'تعليق صوتي (٣ دقائق)'), _voiceGo, height: 40, size: 14, line: 18.2, dotted: v == null && !live, key: const ValueKey('note-voice')),
+                button(
+                  live ? '■ إيقاف التسجيل' : (v != null ? 'تسجيل جديد بدل هذا' : 'تعليق صوتي (٣ دقائق)'),
+                  _voiceGo,
+                  height: 40,
+                  size: 14,
+                  line: 18.2,
+                  dotted: v == null && !live,
+                  key: const ValueKey('note-voice'),
+                ),
                 if (label.isNotEmpty)
                   ExactText(
                     label,

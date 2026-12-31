@@ -8,6 +8,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/stats.dart';
 import '../data/ayat.dart';
 import '../data/content.dart';
 import '../data/meta.dart';
@@ -344,6 +345,7 @@ class PlaceSheetState extends State<PlaceSheet> {
       _picked = null;
     });
     if (_body.hasClients) _body.jumpTo(0);
+    if (!active.notes && !active.act && !active.player) stats?.viewed(active.id);
   }
 
   /// The entry of [p] for the place, or the line that stands for it.

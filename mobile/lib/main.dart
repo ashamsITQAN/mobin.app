@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
@@ -20,6 +21,7 @@ import 'audio/kept.dart';
 import 'data/offline.dart';
 import 'data/projects.dart';
 import 'data/reminders.dart';
+import 'data/stats.dart';
 import 'data/store.dart';
 import 'data/update.dart';
 import 'media/sounds.dart';
@@ -72,6 +74,8 @@ Future<void> main() async {
     version = versionWords(info.version, info.buildNumber, info.packageName);
     // a newer one in the store (a trial build is not the store's app, and is told of none)
     if (!info.packageName.endsWith('.preview')) {
+      // the usage counts, as the site has them (nor is a trial build counted)
+      stats = Stats(store, http.Client(), letters: AyatSource().letters, system: Platform.isIOS ? 'ios' : 'andr');
       update = () async => updateIn(await site.fetchNow('app-version.json'), Platform.isIOS ? 'ios' : 'android', info.version);
     }
   } catch (_) {

@@ -13,3 +13,5 @@ python3 scripts/surah_names.py public mobile/assets   # (public/pages are the qu
 cp public/data/meta.json public/data/search.json public/data/projects.json public/data/surah-intro.json public/data/letters.json mobile/assets/data/
 # and the first copy of what colours the words of the page, as the site has it today (tool/seed.py says what and why)
 python3 mobile/tool/seed.py mobile/assets/data/projects.json mobile/assets/seed
+# the article «تعرّف على مبين», for a first reading with no connection (read again from the site after)
+cp public/data/about.json "mobile/assets/seed/data~about.json"
