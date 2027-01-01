@@ -2251,19 +2251,24 @@ function ornPast(mk) {
   const [, , w, h] = ornD.mark.ink; return Math.max(0, (w * Math.min((b.height * 1.08) / h, (b.width * 1.3) / w) - b.width) / 2 + 1);
 }
 const ornBare = (c) => { c.querySelectorAll(".ou").forEach((n) => n.remove()); c.querySelectorAll(".om").forEach((n) => n.classList.remove("om")); };
-// The page's number as in «زخرفة مبين» (Ahmad, 31 Dec 2026: «خلنا على نفس الطريقة اللي عملناها في ثيم مبين»): the upper part of the
-// theme's own ayah mark laid at both ends as in a mirror, joined by what stands at the mark's middle, drawn out between them.
+// The page's number (Ahmad, 1 Jan 2027): the theme's own ayah mark laid on its side and its middle drawn out, as in a mirror between
+// the two pages: the mark's upper part stands at the right of a right page's number and at the left of a left page's, its lower part
+// at the other end (`mark.num` where the number has a drawing of its own: a round inner end). Its opening is in the middle whatever the lengths of the two parts.
 const NUM_MID = 50;
+const rightPage = (n) => n % 2 === 1;
+const ornNumBox = ({ ink: [, y, w, h], cy }) => { const top = cy - 0.8 - y, side = Math.max(top, h - top); return { top, side, w, T: 2 * side + NUM_MID }; };
 function ornNumArt(d) {
-  const [x, y, w] = d.mark.ink, cut = d.mark.cy - 0.8, L = cut - y, T = 2 * L + NUM_MID, e = 0.1;
-  const u = `<use href="#orn-mark" width="${d.mark.w}" height="100" transform="matrix(0 -1 1 0 ${-y} ${x + w})"/>`;
-  const end = `<g mask="url(#orn-cut)">${u}</g>`;   // (a mask cuts the finished drawing; a clip cuts each colour, and the dark one under it shows as a line)
-  return `<symbol id="orn-num" viewBox="0 0 ${T} ${w}"><mask id="orn-cut" maskUnits="userSpaceOnUse" x="-1" y="-1" width="${L + 1.3}" height="${w + 2}"><rect x="-1" y="-1" width="${L + 1.3}" height="${w + 2}" fill="white"/></mask><svg x="${L - 2}" width="${NUM_MID + 4}" height="${w}" viewBox="${L - e} 0 ${2 * e} ${w}" preserveAspectRatio="none">${u}</svg>${end}<g transform="matrix(-1 0 0 1 ${T} 0)">${end}</g></symbol>`;
+  const [x, y, w] = d.mark.ink, { top, side, T } = ornNumBox(d.mark), e = 0.1;
+  const u = `<use href="#${d.mark.num ? "orn-nmark" : "orn-mark"}" width="${d.mark.w}" height="100" transform="matrix(0 -1 1 0 ${-y} ${x + w})"/>`;   // (laid with its top to the left)
+  const end = (id, from, to, at) => `<mask id="${id}" maskUnits="userSpaceOnUse" x="${from}" y="-1" width="${to - from}" height="${w + 2}"><rect x="${from}" y="-1" width="${to - from}" height="${w + 2}" fill="white"/></mask><g transform="translate(${at} 0)"><g mask="url(#${id})">${u}</g></g>`;   // (a mask cuts the finished drawing; a clip cuts each colour, and the dark one under it shows as a line)
+  return `${d.mark.num ? `<symbol id="orn-nmark" viewBox="0 0 ${d.mark.w} 100">${d.mark.num}</symbol>` : ""}<symbol id="orn-num" viewBox="0 0 ${T} ${w}"><svg x="${side - 2}" width="${NUM_MID + 4}" height="${w}" viewBox="${top - e} 0 ${2 * e} ${w}" preserveAspectRatio="none">${u}</svg>${end("orn-cut", -1, top + 0.3, side - top)}${end("orn-cut2", top - 0.3, 101, side + NUM_MID - top)}</symbol>`;
 }
-function ornNum(h) {
-  const [, y, w] = ornD.mark.ink, T = 2 * (ornD.mark.cy - 0.8 - y) + NUM_MID;
-  return `<svg class="orn own" width="${(T * h / w).toFixed(1)}" height="${h}" viewBox="0 0 ${T} ${w}" aria-hidden="true"><use href="#orn-num" width="${T}" height="${w}"/></svg>`;
+function ornNum(h, n) {
+  const { w, T } = ornNumBox(ornD.mark);
+  return `<svg class="orn own" width="${(T * h / w).toFixed(1)}" height="${h}" viewBox="0 0 ${T} ${w}" aria-hidden="true"><use href="#orn-num" width="${T}" height="${w}"${rightPage(n) ? ` transform="matrix(-1 0 0 1 ${T} 0)"` : ""}/></svg>`;
 }
+// The same in Mobin's own ornament: the tall mark of the margin, laid on its side.
+const numSVG = (w, h, n) => `<svg class="orn" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><g transform="${rightPage(n) ? `matrix(0 1 -1 0 ${w} 0)` : `matrix(0 -1 1 0 0 ${h})`}"><path class="o-bg" d="${tallPath(h, w, 1)}"/><path class="o-ln" d="${tallPath(h, w)}"/></g></svg>`;
 const ornHead = () => (ornD ? `<svg class="oth" viewBox="0 0 ${ornD.head.w} 100" aria-hidden="true"><use href="#orn-head" width="${ornD.head.w}" height="100"/></svg>` : ornSVG(260, 42));
 function ornHour() { if (!ornD) return; ornSymbols(); document.querySelectorAll(".art.framed[data-frame]").forEach((a) => { const [, , w, h] = a.dataset.frame.split(","); ornFrame(a, +w, +h); }); }   // day to night and back
 
@@ -2426,7 +2431,7 @@ function pageShell(n, artH, artW) {
   const sur = `<button type="button" data-surah="${s}" title="مشروعات السورة">${surahName(s)}</button>`, juz = `الجزء ${ar(pm.juz)}`;
   el.innerHTML = (n % 2 ? `<div class="head">${sur}<span class="hj"><span class="juz" role="img">${juz}</span>${mark}</span></div>` : `<div class="head"><span class="hj">${mark}${sur}</span><span class="juz" role="img">${juz}</span></div>`) + `
     <div class="art" style="height:${Math.round(artH)}px"><div class="wait">جارٍ تحميل الصفحة…</div></div>
-    <div class="foot"><button type="button" data-pnum="${n}" title="مشروعات الصفحة" aria-label="الصفحة ${n}">${ornD ? ornNum(render.fit ? 25 : +(28 * numK).toFixed(1)) : render.fit ? ornSVG(55.5, 25) : ornSVG(+(62 * numK).toFixed(1), +(28 * numK).toFixed(1))}<b>${ar(n)}</b></button></div>`;
+    <div class="foot"><button type="button" data-pnum="${n}" title="مشروعات الصفحة" aria-label="الصفحة ${n}">${ornD ? ornNum(render.fit ? 25 : +(28 * numK).toFixed(1), n) : render.fit ? numSVG(55.5, 25, n) : numSVG(+(62 * numK).toFixed(1), +(28 * numK).toFixed(1), n)}<b>${ar(n)}</b></button></div>`;
   headName(el.querySelector(".head button[data-surah]"), `surah-names/${pad(s)}.svg`, surahName(s));
   headName(el.querySelector(".head .juz"), `juz-names/${String(pm.juz).padStart(2, "0")}.svg`, juz);
   const fw = Math.round(parseFloat(el.style.width)) - (render.fit ? 0 : 2) - 2 * own.out, fh = Math.round(artH), stands = render.fit ? ornStand(fw, fh) : null, room = stands ? stands.room : ornRoom(fw, fh);
@@ -8664,7 +8669,7 @@ $("#seg-ornfr").addEventListener("click", (e) => { const b = e.target.closest("b
 $("#set-nextw").addEventListener("change", (e) => { nextWord = e.target.checked; store.set("nextw", nextWord ? "1" : "0"); spread.querySelectorAll(".page[data-page]").forEach((p) => paintNext(+p.dataset.page, spread)); });
 async function nextPic() {   // the option's small picture: this page's own number and the word that begins the page after it
   if (!meta) return; const el = $("#nextw-pic"), pg = spread.querySelector(".page[data-page]"), n = Math.min(pg ? +pg.dataset.page : 1, meta.last - 1); if (el.dataset.n === String(n)) return;
-  el.dataset.n = n; el.innerHTML = ornSVG(46, 21) + `<b>${ar(n)}</b>`;
+  el.dataset.n = n; el.innerHTML = numSVG(46, 21, n) + `<b>${ar(n)}</b>`;
   try { const v = await firstWordOf(n + 1); if (v && el.dataset.n === String(n) && !el.querySelector(".nextw")) { const w = document.createElement("span"); w.className = "nextw"; w.innerHTML = wordPic(v, Math.min(0.66, 42 / v.w, 28 / v.h)); el.append(w); } } catch (e) {}
 }
 $("#set-book").addEventListener("change", (e) => { book = e.target.checked; store.set("book", book ? "1" : "0"); paintSettings(); render(); });

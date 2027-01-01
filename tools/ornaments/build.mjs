@@ -22,15 +22,34 @@ async function shape({ svg, box, h }) {
 }
 // Two prints' ayah marks are only to be had as pictures 60 dots wide, and their drawings, traced from those, have thick broken lines
 // (Ahmad, 1 Jan 2027: «تصميم إطار رقم الآية وكذلك إطار رقم الصفحة تالف»). The printed design is the 1441 mushaf's own, which came as
-// a drawing: it is taken from there, in the colours of each print: the flowers, the stone, the page, and white under the leaves.
-const AS_1441 = { m1440: { flower: ["#cf6398", "#eda3c4"], stone: "#2689b1", page: "#e8f6fe" }, m1443: { flower: ["#62ab86", "#86c7a6"], stone: "#cf3d19", page: "#e8f3ec" } };
+// a drawing: it is taken from there (the same uncoloured outline),
+// in the colours of each print's own mark beside the page and border (Ahmad, the same day): flowers, stone, page, lines, and white under the leaves.
+const AS_1441 = { m1440: { flower: ["#d5057d", "#f3b4d3"], stone: "#00a2e7", page: "#e8f6fe", line: "#323235" }, m1443: { flower: ["#5aa079", "#9ccdb2"], stone: "#d1411d", page: "#e8f3ec", line: "#323235" } };
 function recolour(svg, key, c) {
   const mix = (t) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(c.flower[0].slice(i, i + 2), 16) * (1 - t) + parseInt(c.flower[1].slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
   const black = svg.match(/<g fill="#231f20"><path d="([^"]*)"/)[1], whole = black.match(/M[^M]*/g);
   let n = 0;
   const t = svg.replace('<g fill="#231f20">', `<g fill="#fff"><path d="${whole[0].match(/^[^zZ]*[zZ]/)[0]}"/></g><g fill="#231f20">`).replace("#dcecd0", c.page).replace("#48a13e", c.stone)
     .replace(/<(radial|linear)Gradient[\s\S]*?<\/\1Gradient>/g, (g) => { const out = n++ % 2 === 0; return g.replace(/offset="([^"]*)" stop-color="#\w+"/g, (_, o) => `offset="${o}" stop-color="${mix(out ? +o : 1 - o)}"`); });
-  return t.replaceAll("hafs-kfgqpc-1441", THEMES[key]);
+  return t.replaceAll("#231f20", c.line).replaceAll("hafs-kfgqpc-1441", THEMES[key]);
+}
+// The page's number has the ornament at the outer side of the page alone, and a round end at the inner (Ahmad, 1 Jan 2027: «اجعل
+// الزخرفة من اتجاه الخارج ومن الداخل تشكيل دائري»). Most marks have a lower part of another shape and keep it; where the lower part is the
+// upper one again, the drawing for the number has the ring carried round in its place: [half the ring's width, colour] from outside in.
+// 1414's ring has no band of its own at the end: its outer point is darkened and the round end is of the same brown, lighter.
+const ROUND = {
+  m1405: { rings: [[28.85, "#73a976"], [22.15, null]] },
+  m1405c: { rings: [[29.13, "#4a4241"], [26.53, "#3e9eb5"], [24.53, "#4a4241"], [21.88, null]] },
+  m1414: { rings: [[31.85, "#231f20"], [30.7, "#dcc8a6"], [24.9, "#231f20"], [23.76, null]], dark: ["#b09068", "#7d5c33"], page: "#f0fbea" },
+};
+function numberMark(key, { w, cx, cy, svg }) {
+  const r = ROUND[key]; if (!r) return null;
+  const arc = (R, to) => `M${n2(cx - R)} ${n2(cy - 0.6)}v.6a${R} ${R} 0 0 0 ${2 * R} 0v-.6` + (to ? `h${n2(to - R)}v.6a${to} ${to} 0 0 1 ${n2(-2 * to)} 0v-.6z` : "z"), id = "num-" + key;
+  const up = r.dark ? svg.replaceAll(...r.dark) : svg;
+  return `<clipPath id="${id}"><path d="M0 0h${w}v${n2(cy)}h-${w}z"/></clipPath><g clip-path="url(#${id})">${up}</g>`
+    + (r.page ? `<path fill="${r.page}" d="${arc(r.rings.at(-1)[0] + 0.3)}"/>` : "")
+    + r.rings.slice(0, -1).map(([R, c], i) => `<path fill="${c}" d="${arc(R, r.rings[i + 1][0])}"/>`).join("")
+    + (r.dark ? [-1, 1].map((i) => `<path fill="${r.rings[0][1]}" d="M${n2(cx + i * r.rings[0][0])} ${n2(cy - 0.5)}h${n2(-i * (r.rings[0][0] - r.rings.at(-1)[0]))}v1.15h${n2(i * (r.rings[0][0] - r.rings.at(-1)[0]))}z"/>`).join("") : "");   // (a line where the band changes its colour)
 }
 const n2 = (v) => +(+v).toFixed(3);
 fs.writeFileSync(path.join(out, "frame.js"), "// quran-assets, qa/frame/frame.js, unchanged. Copyright 2026 Quran.ws, MIT License: https://github.com/quran-ws/quran-assets\n" + fs.readFileSync(path.join(src, "qa/frame/frame.js"), "utf8"));
@@ -45,6 +64,7 @@ for (const [key, id] of Object.entries(THEMES)) {
     head: { w: n2(hd.aspect * 100), svg: inner(rd(hd.variants.color)) },
     tab: { box, w: n2(lay.box[0]), h: n2(lay.box[1]), slot: [s.x, s.y, s.w, s.h].map(n2), svg: inner(tab) } };
   if (pf) { const { files, grey, printed, ...g } = pf.slices; v.frame = { slices: { ...g, printed, files }, pieces: Object.fromEntries(Object.entries(files).map(([k, f]) => [k, rd(f)])) }; }
+  v.mark.num = numberMark(key, v.mark) || undefined;
   // the drawing of an ayah's mark has a blank margin around it: the box of its ink
   await p.setContent(`<svg id="m" style="width:400px;height:400px" viewBox="0 0 100 100"><g>${v.mark.svg}</g></svg>`);
   v.mark.ink = (await p.evaluate(() => { const s = document.querySelector("#m"), r = s.firstChild.getBoundingClientRect(), o = s.getBoundingClientRect(); return [(r.left - o.left) / 4, (r.top - o.top) / 4, r.width / 4, r.height / 4]; })).map(n2);
