@@ -784,6 +784,17 @@ button.news-one{width:100%;font:inherit;color:inherit;text-align:start;cursor:po
 #about .sh-nav{justify-content:center;flex-wrap:wrap}#about .sh-nav a{text-decoration:none;color:var(--ink)}
 @media (max-width:560px){.ab-tabs{gap:6px;padding-inline:10px}.ab-tabs button{padding-inline:12px}.ab-src{grid-template-columns:1fr}.ab-src dt{border:0;padding:9px 0 0}.ab-src dd{padding:0 0 9px}#about .sh-body{padding-inline:18px}.ab-top{padding-top:16px}.ab-top .mobin-mark{height:74px}}
 @media (max-height:520px){#about{max-height:calc(100% - 12px)}.ab-top{flex-direction:row;justify-content:center;gap:16px;padding-block:8px}.ab-top .mobin-mark{height:36px}.ab-line{width:150px}.ab-top .stores{margin:0;flex:none;flex-wrap:nowrap;gap:8px}.ab-top .stores a,.ab-top .stores span.st-soon,.ab-top .stores a img{width:120px;height:40px}.ab-tabs{padding-top:8px}#about .sh-nav{padding-block:6px}}
+/* «شارك التطبيق»: the card, and beside it (under it on a phone) what is said with it and the links */
+.as-go{display:inline-flex;align-items:center;gap:6px}.as-go svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8}
+#settings .as-go{min-height:34px;color:var(--accent);font-weight:600}#settings .as-go+.sh-help{margin-inline-start:0}
+#appshare{width:min(720px,calc(100% - 24px));max-height:min(94%,760px)}
+#appshare .sh-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:row;align-items:center;gap:20px;padding:4px 16px 12px}
+#as-card{display:block;flex:none;width:min(320px,46%);height:auto;border-radius:14px;border:1px solid var(--line);background:#f9ecd3}
+.as-side{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px}.as-say{margin:0;font-size:15px;line-height:1.85;text-align:center}
+.as-links{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.as-links a{text-decoration:none;color:var(--ink);padding:9px 14px}
+#as-msg{margin:0;padding:0 16px;text-align:center}#as-msg:empty{display:none}#appshare .sh-nav{justify-content:center;flex-wrap:wrap}#appshare .sh-nav .btn{min-height:40px}
+@media (max-height:520px){#appshare{max-height:calc(100% - 12px)}#appshare .sh-top{padding-bottom:2px}#appshare .sh-body{align-items:flex-start}#as-card{width:220px}.as-side{gap:8px}.as-say{line-height:1.6}#appshare .sh-nav{padding-block:6px}}
+@media (max-width:600px){#appshare .sh-body{display:block;overflow-y:auto}#as-card{width:min(300px,66%);margin:0 auto 14px}}
 .nw-day{margin:0 0 16px}.nw-day h4{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:600}
 .nw-day .news-one{margin-bottom:8px}.nw-day .news-one p{margin:0}
 .news-one b{font-size:18px;color:var(--accent)}
@@ -1404,6 +1415,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
 <section id="settings" class="modal" role="dialog" aria-label="الإعدادات" aria-hidden="true">
   <div class="sh-top">
     <div class="sh-title"><p class="big plain">الإعدادات</p></div>
+    <button class="btn as-go" id="set-share" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.3 10.7 7.4-4.3M8.3 13.3l7.4 4.3"/></svg>شارك التطبيق</button>
     <button class="sh-close sh-help" id="set-help" type="button" aria-label="تلميحات هذا القسم" title="تلميحات هذا القسم">؟</button>
     <button class="sh-close" id="set-close" type="button" aria-label="إغلاق الإعدادات">×</button>
   </div>
@@ -1701,7 +1713,23 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
       <li>لا حساب مطلوب ولا إعلانات.</li>
     </ul>
   </div>
-  <div class="sh-nav"><button type="button" class="btn" id="ab-news">جديد التطبيق</button><button type="button" class="btn" id="ab-contact">تواصل معنا</button><a class="btn" href="https://www.youtube.com/@mobin_app" target="_blank" rel="noopener">قناة يوتيوب</a><a class="btn" href="https://t.me/mobindotapp" target="_blank" rel="noopener">قناة تليجرام</a><a class="btn" href="privacy.html" target="_blank" rel="noopener">الخصوصية</a></div>
+  <div class="sh-nav"><button type="button" class="btn main as-go" id="ab-share"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.3 10.7 7.4-4.3M8.3 13.3l7.4 4.3"/></svg>شارك التطبيق</button><button type="button" class="btn" id="ab-news">جديد التطبيق</button><button type="button" class="btn" id="ab-contact">تواصل معنا</button><a class="btn" href="https://www.youtube.com/@mobin_app" target="_blank" rel="noopener">قناة يوتيوب</a><a class="btn" href="https://t.me/mobindotapp" target="_blank" rel="noopener">قناة تليجرام</a><a class="btn" href="privacy.html" target="_blank" rel="noopener">الخصوصية</a></div>
+</section>
+<section id="appshare" class="modal" role="dialog" aria-label="شارك التطبيق" aria-hidden="true">   <!-- Ahmad, 1 Jan 2027: a card that tells of Mobin, with the stores, the site and the channels; the picture is made by tools/share-card/build.js -->
+  <div class="sh-top">
+    <div class="sh-title"><p class="big plain">شارك التطبيق</p></div>
+    <button class="sh-close" id="as-close" type="button" aria-label="إغلاق">×</button>
+  </div>
+  <div class="sh-body">
+    <img id="as-card" width="1080" height="1350" alt="بطاقة مبين: تطبيق قرآن عصري وذكي. فيها عنوان الموقع mobin.app واسما المتجرين وقناتا يوتيوب وتليجرام، ورمز يُمسح بالهاتف فيفتح الموقع">
+    <div class="as-side">
+      <p class="as-say" id="as-say"></p>
+      <div class="stores" data-stores></div>
+      <div class="as-links"><a class="btn" href="https://mobin.app/" target="_blank" rel="noopener">الموقع <span dir="ltr">mobin.app</span></a><a class="btn" href="https://www.youtube.com/@mobin_app" target="_blank" rel="noopener">قناة يوتيوب</a><a class="btn" href="https://t.me/mobindotapp" target="_blank" rel="noopener">قناة تليجرام</a></div>
+    </div>
+  </div>
+  <p class="note" id="as-msg" role="status"></p>
+  <div class="sh-nav"><button type="button" class="btn main" id="as-send">مشاركة</button><button type="button" class="btn" id="as-copy">نسخ النص</button><button type="button" class="btn" id="as-save">حفظ البطاقة</button></div>
 </section>
 <section id="lisbox" class="modal" role="dialog" aria-label="الاستماع" aria-hidden="true">
   <div class="sh-top">
@@ -3372,7 +3400,7 @@ spread.addEventListener("pointerover", (e) => {
 });
 spread.addEventListener("pointerleave", () => hoverAyah(""));
 function open(c, lv) { ctx = c; level = lv; show(settings, false); show(indexBox, false); show(sheet, true); paintSheet(); applySelection(); }
-function close() { found = []; ctx = null; show($("#lisbox"), false); show($("#lisnow"), false); show(sheet, false); show($("#news"), false); show($("#about"), false); show(settings, false); show(indexBox, false); show(hifzBox, false); show(reportBox, false); show(shareBox, false); show($("#activity"), false); show($("#fb"), false); show($("#tsguide"), false); show($("#hzguide"), false); applySelection(); }
+function close() { found = []; ctx = null; show($("#lisbox"), false); show($("#lisnow"), false); show(sheet, false); show($("#news"), false); show($("#about"), false); show($("#appshare"), false); show(settings, false); show(indexBox, false); show(hifzBox, false); show(reportBox, false); show(shareBox, false); show($("#activity"), false); show($("#fb"), false); show($("#tsguide"), false); show($("#hzguide"), false); applySelection(); }
 veil.addEventListener("click", () => ($("#lisbox").classList.contains("open") ? show($("#lisbox"), false) : close()));
 /* The phone's back gesture (or button) closes what is open, a window or the search panel, instead of leaving the app
    (Ahmad). While something is open one extra step stands in the browser's history; the back gesture takes it, and that
@@ -8259,6 +8287,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    An item ending in 0 (a mended fault, a change of design) is told in the settings' list alone: the window at the opening is
    for new features only (Ahmad, 30 Dec 2026). */
 const NEWS = [
+  { n: 78, d: "١ يناير ٢٠٢٧", items: [
+    ["شارك التطبيق", "زر جديد أعلى الإعدادات وفي نافذة الشعار: يفتح بطاقة جميلة تعرّف بمبين، ومعها روابط المتجرين والموقع وقناتي يوتيوب وتليجرام. ترسلها لمن تحب، أو تنسخ التعريف والروابط، أو تحفظ البطاقة صورة."],
+  ] },
   { n: 77, d: "٣١ ديسمبر ٢٠٢٦", items: [
     ["إظهار إطار رقم الصفحة أو إخفاؤه", "مفتاح جديد في الإعدادات ← عرض المصحف ← «زخرفة المصحف»: يبقى الرقم داخل إطاره، أو يظهر وحده بلا إطار."],
     ["اسم الجزء بخط المصحف", "صار اسم الجزء أعلى الصفحة مرسومًا كما في المصحف المطبوع، من «الجزء الأول» إلى «الجزء الثلاثون»، بخط اسم السورة وحجمه، وهما أصغر قليلًا من خط الصفحة.", 0],
@@ -8599,6 +8630,29 @@ $("#about-open").addEventListener("click", openAbout); $("#about-more").addEvent
 $("#about-close").addEventListener("click", () => show(aboutBox, false));
 aboutBox.querySelector(".ab-tabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (b) aboutTab(b.dataset.v); });
 $("#ab-news").addEventListener("click", () => aboutTo("news")); $("#ab-contact").addEventListener("click", () => aboutTo("contact"));
+// «شارك التطبيق» (Ahmad, 1 Jan 2027): the card (share-card.jpg) with what Mobin is and where it is found. The picture is fetched
+// when the window opens, because a phone lets the sharing sheet open only right at the press.
+const APP_SAY = "مبين تطبيق قرآن عصري وذكي: مصحف كالكتاب المطبوع، وتفاسير وتلاوات، وتسميع وتلقين للحفظ. مجاني، بلا إعلانات ولا اشتراكات.";
+const appShareText = () => [APP_SAY, "", "الموقع: https://mobin.app/", "للآيفون والآيباد: " + STORES[0][0], "لأجهزة أندرويد: " + STORES[1][0], "قناة يوتيوب: https://www.youtube.com/@mobin_app", "قناة تليجرام: https://t.me/mobindotapp"].join("\n");
+const appShareBox = $("#appshare"); let appCard = null;
+const appSheet = HANDHELD && !!navigator.share;   // a computer copies and saves instead
+function openAppShare() {
+  close(); $("#as-msg").textContent = ""; $("#as-say").textContent = APP_SAY; $("#as-card").src = "share-card.jpg"; paintStores(appShareBox.querySelector("[data-stores]"));
+  $("#as-send").hidden = !appSheet; $("#as-copy").classList.toggle("main", !appSheet);
+  show(appShareBox, true); appShareBox.querySelector(".sh-body").scrollTop = 0; $("#as-close").focus({ preventScroll: true });
+  if (!appCard) fetch("share-card.jpg").then((r) => (r.ok ? r.blob() : Promise.reject())).then((b) => { appCard = new File([b], "mobin.jpg", { type: "image/jpeg" }); }).catch(() => {});
+}
+$("#set-share").addEventListener("click", openAppShare); $("#ab-share").addEventListener("click", openAppShare);
+$("#as-close").addEventListener("click", () => show(appShareBox, false));
+$("#as-send").addEventListener("click", async () => {
+  const text = appShareText(), files = appCard && navigator.canShare && navigator.canShare({ files: [appCard] }) ? { files: [appCard] } : {};
+  try { await navigator.share({ ...files, text }); } catch (e) { if (!e || e.name !== "AbortError") $("#as-msg").textContent = "تعذّرت المشاركة. انسخ التعريف والروابط بدلًا منها."; }
+});
+$("#as-copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(appShareText()); $("#as-msg").textContent = "نُسخ التعريف والروابط."; } catch (e) { $("#as-msg").textContent = "تعذّر النسخ."; } });
+$("#as-save").addEventListener("click", () => {
+  if (!appCard) { $("#as-msg").textContent = "لم تصل البطاقة بعد. تحقق من الاتصال بالإنترنت ثم أعد المحاولة."; return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(appCard); a.download = appCard.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); $("#as-msg").textContent = "حُفظت البطاقة صورة في التنزيلات.";
+});
 let newsMany = 7;   // the last seven things, and «المزيد» for what came before them (Ahmad, 30 Dec 2026)
 function paintNewsAll(more) {
   newsMany = more ? newsMany + 20 : 7;
