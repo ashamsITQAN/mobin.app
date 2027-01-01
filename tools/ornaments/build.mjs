@@ -84,6 +84,6 @@ for (const [key, id] of Object.entries(THEMES)) {
   fs.writeFileSync(path.join(out, key + ".json"), JSON.stringify(v));
   const url = await p.evaluate(async (d) => { const im = new Image(); im.src = d; await im.decode(); const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").drawImage(im, 0, 0); return c.toDataURL("image/webp", 0.86); }, "data:image/png;base64," + fs.readFileSync("/tmp/orn-thumb.png").toString("base64"));
   fs.writeFileSync(path.join(out, key + ".webp"), Buffer.from(url.split(",")[1], "base64"));
-  console.log(key, v.mark.low, v.mark.open, ((v.mark.open[0] + v.mark.open[1] + 1.544 * v.mark.ink[2] - (v.mark.cy - 0.8 - v.mark.ink[1]) - v.mark.low) * 25 / v.mark.ink[2]).toFixed(1) + "px of 38.6 for the number", JSON.stringify({ mark: [v.mark.w, v.mark.cx, v.mark.cy, v.mark.ink], head: v.head.w, tab: [v.tab.box, v.tab.w, v.tab.h, v.tab.slot] }));
+  console.log(key, v.mark.low, v.mark.open, ((v.mark.open[0] + v.mark.open[1] + 2.196 * v.mark.ink[2] - (v.mark.cy - 0.8 - v.mark.ink[1]) - v.mark.low) * 25 / v.mark.ink[2]).toFixed(1) + "px of 54.9 for the number", JSON.stringify({ mark: [v.mark.w, v.mark.cx, v.mark.cy, v.mark.ink], head: v.head.w, tab: [v.tab.box, v.tab.w, v.tab.h, v.tab.slot] }));
 }
 await b.close();
