@@ -68,6 +68,14 @@ for (const [key, id] of Object.entries(THEMES)) {
   // the drawing of an ayah's mark has a blank margin around it: the box of its ink
   await p.setContent(`<svg id="m" style="width:400px;height:400px" viewBox="0 0 100 100"><g>${v.mark.svg}</g></svg>`);
   v.mark.ink = (await p.evaluate(() => { const s = document.querySelector("#m"), r = s.firstChild.getBoundingClientRect(), o = s.getBoundingClientRect(); return [(r.left - o.left) / 4, (r.top - o.top) / 4, r.width / 4, r.height / 4]; })).map(n2);
+  v.mark.low = n2(ROUND[key] ? ROUND[key].rings[0][0] + 0.8 : v.mark.ink[1] + v.mark.ink[3] - v.mark.cy + 0.8);   // (how far the number's frame reaches past the mark's cut at its inner end)
+  // where the number has room: how far the opening reaches above and below the mark's middle, in the breadth of the number's letters
+  v.mark.open = (await p.evaluate(async ({ svg, w, cx, cy }) => {
+    const S = 8, im = new Image(); im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${Math.round(w * S)}" height="${100 * S}" viewBox="0 0 ${w} 100">${svg}</svg>`); await im.decode();
+    const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d"); g.drawImage(im, 0, 0); const D = g.getImageData(0, 0, c.width, c.height).data, at = (x, y) => (y * c.width + x) * 4, o = at(Math.round(cx * S), Math.round((cy - 2) * S));
+    const same = (i) => [0, 1, 2, 3].every((j) => Math.abs(D[i + j] - D[o + j]) < 40), reach = (dir) => { for (let d = 2 * S; ; d++) for (let x = -9 * S; x <= 9 * S; x += 2) if (!same(at(Math.round(cx * S) + x, Math.round(cy * S) + dir * d))) return d / S; };
+    return [reach(-1), reach(1)];
+  }, { svg: v.mark.num || v.mark.svg, w: v.mark.w, cx: v.mark.cx, cy: v.mark.cy })).map(n2);
   v.tab.shape = await p.evaluate(shape, { svg: v.tab.svg, box, h: v.tab.h });
   const uri = (a) => "data:image/svg+xml;base64," + Buffer.from(rd(a.variants.color)).toString("base64");
   const [ix, iy, iw, ih] = v.mark.ink, ms = `<svg height="86" width="${(86 * iw) / ih}" viewBox="${ix} ${iy} ${iw} ${ih}">${v.mark.svg}</svg>`;
@@ -76,6 +84,6 @@ for (const [key, id] of Object.entries(THEMES)) {
   fs.writeFileSync(path.join(out, key + ".json"), JSON.stringify(v));
   const url = await p.evaluate(async (d) => { const im = new Image(); im.src = d; await im.decode(); const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").drawImage(im, 0, 0); return c.toDataURL("image/webp", 0.86); }, "data:image/png;base64," + fs.readFileSync("/tmp/orn-thumb.png").toString("base64"));
   fs.writeFileSync(path.join(out, key + ".webp"), Buffer.from(url.split(",")[1], "base64"));
-  console.log(key, JSON.stringify({ mark: [v.mark.w, v.mark.cx, v.mark.cy, v.mark.ink], head: v.head.w, tab: [v.tab.box, v.tab.w, v.tab.h, v.tab.slot] }));
+  console.log(key, v.mark.low, v.mark.open, ((v.mark.open[0] + v.mark.open[1] + 1.544 * v.mark.ink[2] - (v.mark.cy - 0.8 - v.mark.ink[1]) - v.mark.low) * 25 / v.mark.ink[2]).toFixed(1) + "px of 38.6 for the number", JSON.stringify({ mark: [v.mark.w, v.mark.cx, v.mark.cy, v.mark.ink], head: v.head.w, tab: [v.tab.box, v.tab.w, v.tab.h, v.tab.slot] }));
 }
 await b.close();

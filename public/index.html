@@ -259,7 +259,7 @@ body.ornt:not(.x) :is(#stage,#beside,#gapbox){--paper:var(--orn-p);--bk-paper:va
 g.ayah-mark.om [data-kind="ayah_mark_ornament"],.art svg path.bn-orn.om{fill:transparent !important}
 .art svg use.ou,.ayah-block svg use.ou{pointer-events:none}
 .art.framed{border-block:0;background:none}body.fit .art.framed{padding-bottom:0}
-.page.sel .foot button b{text-decoration:underline;text-underline-offset:3px}body.num-bare .page .foot .orn{visibility:hidden}.page .foot .orn+b{transform:translateY(.05em)}.page .foot .orn.own+b{font-size:.9em;transform:translateY(.035em)}
+.page.sel .foot button b{text-decoration:underline;text-underline-offset:3px}body.num-bare .page .foot .orn{visibility:hidden}.page .foot .orn+b{transform:translateY(.05em)}.page .foot .orn.own+b{font-size:.74em;transform:translateY(.035em)}
 .art.framed::before{content:"";position:absolute;inset:calc(-1 * var(--fy)) calc(-1 * var(--fx));background:var(--orn-frame,none) center/100% 100% no-repeat;pointer-events:none}
 .art.framed.drawn-out::before{box-sizing:border-box;background:none;border:1px solid transparent;border-image:var(--orn-frame,none) var(--fcut) / calc(var(--fcut) * 1px) stretch}
 .mtab.ot{padding:0}.mtab.ot:not(.gap){display:block}.mtab.ot>span{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}.mtab.ot svg{filter:none}
@@ -2254,14 +2254,18 @@ const ornBare = (c) => { c.querySelectorAll(".ou").forEach((n) => n.remove()); c
 // The page's number (Ahmad, 1 Jan 2027): the theme's own ayah mark laid on its side and its middle drawn out, as in a mirror between
 // the two pages: the mark's upper part stands at the right of a right page's number and at the left of a left page's, its lower part
 // at the other end (`mark.num` where the number has a drawing of its own: a round inner end). Its opening is in the middle whatever the lengths of the two parts.
-const NUM_MID = 50;
+// All the themes' frames are of one size, that of the green 1405 (Ahmad, the same day): NUM_WIDE times as wide as high.
+const NUM_WIDE = 1.544;
 const rightPage = (n) => n % 2 === 1;
-const ornNumBox = ({ ink: [, y, w, h], cy }) => { const top = cy - 0.8 - y, side = Math.max(top, h - top); return { top, side, w, T: 2 * side + NUM_MID }; };
+const ornNumBox = ({ ink: [, y, w], cy, low, open: [up, down] }) => {   // (side: where the middle begins, so that the opening is in the middle of the box)
+  const top = cy - 0.8 - y, mid = NUM_WIDE * w - top - low, half = (up + mid + down) / 2, left = top - up + 0.8 + half, right = low - down - 0.8 + half, most = Math.max(left, right);
+  return { top, mid, w, side: most - left + top, T: 2 * most };
+};
 function ornNumArt(d) {
-  const [x, y, w] = d.mark.ink, { top, side, T } = ornNumBox(d.mark), e = 0.1;
+  const [x, y, w] = d.mark.ink, { top, side, mid, T } = ornNumBox(d.mark), e = 0.1;
   const u = `<use href="#${d.mark.num ? "orn-nmark" : "orn-mark"}" width="${d.mark.w}" height="100" transform="matrix(0 -1 1 0 ${-y} ${x + w})"/>`;   // (laid with its top to the left)
   const end = (id, from, to, at) => `<mask id="${id}" maskUnits="userSpaceOnUse" x="${from}" y="-1" width="${to - from}" height="${w + 2}"><rect x="${from}" y="-1" width="${to - from}" height="${w + 2}" fill="white"/></mask><g transform="translate(${at} 0)"><g mask="url(#${id})">${u}</g></g>`;   // (a mask cuts the finished drawing; a clip cuts each colour, and the dark one under it shows as a line)
-  return `${d.mark.num ? `<symbol id="orn-nmark" viewBox="0 0 ${d.mark.w} 100">${d.mark.num}</symbol>` : ""}<symbol id="orn-num" viewBox="0 0 ${T} ${w}"><svg x="${side - 2}" width="${NUM_MID + 4}" height="${w}" viewBox="${top - e} 0 ${2 * e} ${w}" preserveAspectRatio="none">${u}</svg>${end("orn-cut", -1, top + 0.3, side - top)}${end("orn-cut2", top - 0.3, 101, side + NUM_MID - top)}</symbol>`;
+  return `${d.mark.num ? `<symbol id="orn-nmark" viewBox="0 0 ${d.mark.w} 100">${d.mark.num}</symbol>` : ""}<symbol id="orn-num" viewBox="0 0 ${T} ${w}"><svg x="${side - 2}" width="${mid + 4}" height="${w}" viewBox="${top - e} 0 ${2 * e} ${w}" preserveAspectRatio="none">${u}</svg>${end("orn-cut", -1, top + 0.3, side - top)}${end("orn-cut2", top - 0.3, 101, side + mid - top)}</symbol>`;
 }
 function ornNum(h, n) {
   const { w, T } = ornNumBox(ornD.mark);
