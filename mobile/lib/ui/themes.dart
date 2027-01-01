@@ -37,8 +37,8 @@ const ornThemes = [
   OrnTheme('m1405c', '١٤٠٥ الملوّن', (21, 16), (0xFF94713C, 0xFFCFAE7C), (0xFFE3F2F4, 0xFF162022), bordered: false),
   OrnTheme('m1405g', '١٤٠٥ الأخضر', (25, 25), (0xFF4F8A68, 0xFF85C29C), (0xFFDEEDE0, 0xFF17211B)),
   OrnTheme('m1414', 'الفاخر ١٤١٤', (23, 23), (0xFF98764F, 0xFFC9A684), (0xFFF0FBEA, 0xFF18211A), thin: .62),
-  OrnTheme('m1443', 'الفاخر ١٤٤٣', (26, 18), (0xFF4D8A6E, 0xFF7CBA9B), (0xFFE8F3EC, 0xFF18201D), thin: .6),
-  OrnTheme('m1440', 'الكبير ١٤٤٠', (26, 18), (0xFF1779A8, 0xFF4FB0E0), (0xFFE8F6FE, 0xFF161F25)),
+  OrnTheme('m1443', 'الفاخر ١٤٤٣', (27, 19), (0xFF4D8A6E, 0xFF7CBA9B), (0xFFE8F3EC, 0xFF18201D), thin: .6),
+  OrnTheme('m1440', 'الكبير ١٤٤٠', (27, 19), (0xFF1779A8, 0xFF4FB0E0), (0xFFE8F6FE, 0xFF161F25)),
   OrnTheme('yasin', 'ربع يس ١٤٤٠', (27, 19), (0xFF178263, 0xFF3FC69B), (0xFFE8F5EE, 0xFF16211D)),
 ];
 OrnTheme? ornTheme(String key) => ornThemes.where((t) => t.key == key).firstOrNull;
@@ -435,12 +435,12 @@ class PageNumberFrame extends StatelessWidget {
         size: box,
         child: Center(
           child: Transform.translate(
-            offset: Offset(0, art != null && numberFramed ? text * .13 : 0),
+            offset: Offset(0, -text * numberLow),
             child: DecoratedBox(
               decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(4)),
               child: Text(
                 ar(number),
-                style: TextStyle(fontFamily: 'Amiri', fontSize: text, height: 1, color: ink, decoration: open ? TextDecoration.underline : null, decorationColor: ink),
+                style: TextStyle(fontFamily: 'Amiri', fontSize: text, height: 1, leadingDistribution: TextLeadingDistribution.even, color: ink, decoration: open ? TextDecoration.underline : null, decorationColor: ink),
               ),
             ),
           ),

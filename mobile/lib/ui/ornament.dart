@@ -230,6 +230,10 @@ class OrnamentPainter extends CustomPainter {
   bool shouldRepaint(OrnamentPainter old) => old.line != line || old.fill != fill;
 }
 
+/// How far below the middle of its line the ink of a written number stands, in the letters' size (Amiri's own measures): raised by
+/// this, it stands in the middle of its frame (Ahmad, 1 Jan 2027: «رقم الصفحة غير متوسط في الإطار المحيط به ارتفاعا»).
+const numberLow = .0195;
+
 /// The page's number in the ornament.
 class NumberFrame extends StatelessWidget {
   const NumberFrame({super.key, required this.number, required this.size, required this.letters, required this.ink, required this.line, this.fill});
@@ -245,9 +249,12 @@ class NumberFrame extends StatelessWidget {
     child: SizedBox.fromSize(
       size: size,
       child: Center(
-        child: Text(
-          ar(number),
-          style: TextStyle(fontFamily: 'Amiri', fontSize: letters, height: 1, color: ink),
+        child: Transform.translate(
+          offset: Offset(0, -letters * numberLow),
+          child: Text(
+            ar(number),
+            style: TextStyle(fontFamily: 'Amiri', fontSize: letters, height: 1, leadingDistribution: TextLeadingDistribution.even, color: ink),
+          ),
         ),
       ),
     ),
