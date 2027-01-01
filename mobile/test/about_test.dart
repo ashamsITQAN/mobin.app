@@ -72,6 +72,9 @@ void main() {
     await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/about-phone-night.png'));
     await tester.tap(key('about-privacy'));
     expect('${opened.single}', 'https://mobin.app/privacy.html');
+    await tester.tap(key('about-youtube'));
+    await tester.tap(key('about-telegram'));
+    expect(opened.skip(1).join(' '), 'https://www.youtube.com/@mobin_app https://t.me/mobindotapp');
     await tester.tap(key('about-contact'));
     await settle(tester);
     expect(reader(tester).aboutOpen, isFalse);

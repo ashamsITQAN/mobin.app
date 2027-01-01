@@ -3953,6 +3953,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     article: () => widget.content.json('data/about.json'),
                                     openLink: (u) => widget.openLink?.call(u),
                                     onPrivacy: () => widget.openLink?.call(Uri.parse('https://mobin.app/privacy.html')),
+                                    onChannel: (u) => widget.openLink?.call(u),
                                   ),
                                 ),
                               ),
