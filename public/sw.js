@@ -7,7 +7,7 @@ const CACHE = "iqra-__BUILD__", KEPT = "iqra-offline";
 // connection at the time of a new build never leaves the reader with an app that does not open.
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(async (c) => {
   await c.add(new Request("./", { cache: "reload" }));
-  await Promise.allSettled(["manifest.webmanifest", "mobin-icon3-192.png", "quranlab-key.js", "engine.js?v=__BUILD__", "tikrar.js?v=__BUILD__"].map((f) => c.add(f)));
+  await Promise.allSettled(["manifest.webmanifest", "mobin-icon3-192.png", "quranlab-key.js", "install.js?v=__BUILD__", "engine.js?v=__BUILD__", "tikrar.js?v=__BUILD__"].map((f) => c.add(f)));
 })); });
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== KEPT).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 // a kept copy as the page stored it: some are stored compressed to spare the device

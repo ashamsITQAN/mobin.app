@@ -37,6 +37,7 @@ try { (() => { const q = new URLSearchParams(location.search); if (!/^app\./.tes
 try { (() => { const k = "mobin-landing-seen", L = localStorage; if (location.search || location.hash || L.getItem(k) || Object.keys(L).some((x) => x.startsWith("iqra-"))) return;
   if (navigator.standalone || matchMedia("(display-mode: standalone),(display-mode: fullscreen)").matches || navigator.webdriver || /bot|crawl|spider|slurp|externalhit|whatsapp|telegram|preview|lighthouse/i.test(navigator.userAgent)) return;
   L.setItem(k, "1"); if (L.getItem(k) !== "1") return; window.stop(); location.replace("landing/"); })(); } catch (e) {}</script>
+<script src="install.js?v=__BUILD__"></script>
 <script src="quranlab-key.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
@@ -759,6 +760,10 @@ button.news-one{width:100%;font:inherit;color:inherit;text-align:start;cursor:po
 /* the stores (Ahmad, 28 Dec 2026): Apple's own Arabic badge, and beside it Google Play's (published 31 Dec 2026) */
 .stores{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .stores a{box-sizing:border-box;height:48px;min-width:144px;border-radius:8px;display:flex;align-items:center;justify-content:center;text-decoration:none;line-height:1.25;background:#000;color:#fff;font:600 15px var(--ui);direction:rtl}.stores a img{height:48px;display:block}
+/* «تثبيت نسخة الويب» (public/install.js): under the stores' badges, and at the head of the settings */
+.pwa-b{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:6px 18px;border:1.5px solid var(--accent);border-radius:8px;background:var(--paper);color:var(--accent);font:600 15px/1.3 var(--ui);cursor:pointer}
+.pwa-b svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.stores .pwa-b{flex:0 0 min(314px,100%)}#set-mushaf>.pwa-b{width:100%;flex:none;border-radius:12px}
 .ab-top .stores{margin-inline:-50px}
 #news-about .stores{justify-content:flex-start;margin:10px 0 0}
 /* «حول التطبيق»: the logo, the sources, and how the app is built */
@@ -783,7 +788,8 @@ button.news-one{width:100%;font:inherit;color:inherit;text-align:start;cursor:po
 .ab-how{margin:6px 0;padding-inline-start:20px;font-size:15px;line-height:1.85}.ab-how li{margin:8px 0}.ab-how li::marker{color:var(--mark)}
 #about .sh-nav{justify-content:center;flex-wrap:wrap}#about .sh-nav a{text-decoration:none;color:var(--ink)}
 @media (max-width:560px){.ab-tabs{gap:6px;padding-inline:10px}.ab-tabs button{padding-inline:12px}.ab-src{grid-template-columns:1fr}.ab-src dt{border:0;padding:9px 0 0}.ab-src dd{padding:0 0 9px}#about .sh-body{padding-inline:18px}.ab-top{padding-top:16px}.ab-top .mobin-mark{height:74px}}
-@media (max-height:520px){#about{max-height:calc(100% - 12px)}.ab-top{flex-direction:row;justify-content:center;gap:16px;padding-block:8px}.ab-top .mobin-mark{height:36px}.ab-line{width:150px}.ab-top .stores{margin:0;flex:none;flex-wrap:nowrap;gap:8px}.ab-top .stores a,.ab-top .stores span.st-soon,.ab-top .stores a img{width:120px;height:40px}.ab-tabs{padding-top:8px}#about .sh-nav{padding-block:6px}}
+@media (max-height:520px){#about{max-height:calc(100% - 12px)}.ab-top{flex-direction:row;justify-content:center;gap:16px;padding-block:8px}.ab-top .mobin-mark{height:36px}.ab-line{width:150px}.ab-top .stores{margin:0;flex:none;flex-wrap:nowrap;gap:8px}.ab-top .stores a,.ab-top .stores span.st-soon,.ab-top .stores a img{width:120px;height:40px}.ab-top .stores .pwa-b{flex:none;min-height:40px;padding:4px 10px;font-size:13px}.ab-top .mobin-mark{flex:none}html:not(.pwa-on) .ab-top{padding-inline-start:20px}html:not(.pwa-on) .ab-line{display:none}.ab-tabs{padding-top:8px}#about .sh-nav{padding-block:6px}}
+@media (max-height:520px) and (max-width:700px){html:not(.pwa-on) .ab-top{gap:10px}.ab-top .stores a{min-width:0;font-size:12.5px;text-align:center}html:not(.pwa-on) #ab-ver{display:none}}
 /* «شارك التطبيق»: the card, and beside it (under it on a phone) what is said with it and the links */
 .as-go{display:inline-flex;align-items:center;gap:6px}.as-go svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8}
 #settings .as-go{min-height:34px;color:var(--accent);font-weight:600}#settings .as-go+.sh-help{margin-inline-start:0}
@@ -1451,6 +1457,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
     </fieldset>
   </div>
   <div class="sh-body" id="set-mushaf">
+    <button type="button" class="pwa-b" data-install><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.5 10.5l4.5 4.5 4.5-4.5M4.5 16.5v4h15v-4"/></svg>تثبيت نسخة الويب</button>
     <div class="opt"><h3>المصحف<p>كلاهما مصحف المدينة من مجمع الملك فهد. طبعة ١٤٠٥ القديمة تختلف عن الحالية في رسم الحروف، وفي بداية ٣٦ صفحة من ٦٠٤.</p></h3>
       <div class="seg" id="seg-ed" role="group" aria-label="المصحف">
         <button type="button" data-v="1439">طبعة ١٤٣٩</button><button type="button" data-v="1405">طبعة ١٤٠٥</button>
@@ -8287,6 +8294,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    An item ending in 0 (a mended fault, a change of design) is told in the settings' list alone: the window at the opening is
    for new features only (Ahmad, 30 Dec 2026). */
 const NEWS = [
+  { n: 79, d: "١ يناير ٢٠٢٧", items: [
+    ["تثبيت نسخة الويب", "زر جديد يضع نسخة الموقع على جهازك تطبيقًا بأيقونته، على الحاسوب والجوال. تجده أول الإعدادات، وفي نافذة شعار مبين تحت زرّي المتجرين. وحيث لا يثبّت المتصفح بضغطة، كسفاري، يبيّن لك الزر الخطوات."],
+  ] },
   { n: 78, d: "١ يناير ٢٠٢٧", items: [
     ["شارك التطبيق", "زر جديد أعلى الإعدادات وفي نافذة الشعار: يفتح بطاقة جميلة تعرّف بمبين، ومعها روابط المتجرين والموقع وقناتي يوتيوب وتليجرام. ترسلها لمن تحب، أو تنسخ التعريف والروابط، أو تحفظ البطاقة صورة."],
   ] },
@@ -8595,6 +8605,7 @@ function paintStores(box) {
     a.href = page; a.target = "_blank"; a.rel = "noopener"; a.setAttribute("aria-label", words + whom);
     im.alt = ""; im.referrerPolicy = "no-referrer"; im.onerror = () => { a.textContent = words; }; im.src = badge; a.append(im); box.append(a);
   });
+  if (!box.querySelector("[data-install]") && !box.closest("#appshare")) box.append($("#set-mushaf > [data-install]").cloneNode(true));   // and the site itself as an app (install.js)
   return box;
 }
 function aboutTab(v) { aboutBox.querySelectorAll(".ab-tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.v === v))); $("#ab-art").hidden = v !== "art"; $("#ab-src").hidden = v !== "src"; $("#ab-how").hidden = v !== "how"; aboutBox.querySelector(".sh-body").scrollTop = 0; if (v === "art") aboutArt(); }

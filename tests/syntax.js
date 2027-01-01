@@ -4,7 +4,7 @@ const html = fs.readFileSync(__dirname + "/../public/index.html", "utf8");
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 if (!scripts.length) { console.error("no inline script found"); process.exit(1); }
 scripts.forEach((s, i) => { new vm.Script(s, { filename: "index.html script " + i }); });
-for (const f of ["engine.js", "sw.js"]) new vm.Script(fs.readFileSync(__dirname + "/../public/" + f, "utf8"), { filename: f });
+for (const f of ["engine.js", "install.js", "sw.js"]) new vm.Script(fs.readFileSync(__dirname + "/../public/" + f, "utf8"), { filename: f });
 // tikrar.js is the Tikrar component (an ES module, a copy of its release): it must load and give its plan.
 import(require("url").pathToFileURL(__dirname + "/../public/tikrar.js").href).then((T) => {
   const got = T.planText(T.plan([{ start: 0, end: 1000 }, { start: 1000, end: 2500 }], { talqin: 2, wasl: 1, sard: 1 }));
