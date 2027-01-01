@@ -2154,7 +2154,11 @@ function ornSymbols() {
 }
 // The theme's file, and with it the code that lays its border out. A copy is kept for use without a connection.
 function ornLoad(k) {
-  if (!ornGot.has(k)) ornGot.set(k, Promise.all([fetch(ORN_DIR + k + ".json" + VQ).then((r) => { if (!r.ok) throw new Error("ornament " + k); if ("caches" in window) { const c = r.clone(); caches.open("iqra-offline").then((x) => x.put(ORN_DIR + k + ".json", c)).catch(() => {}); } return r.json(); }),
+  // «h=» asks the service worker for the file of this very build: the copy kept for use without a connection is for that alone. It was once
+  // given in its place, and a new page that met an older file showed no mushaf at all (Ahmad, 1 Jan 2027).
+  const at = ORN_DIR + k + ".json", kept = async (e) => { const r = "caches" in window && await caches.open("iqra-offline").then((c) => c.match(at, { ignoreSearch: true })); if (!r) throw e; return r.json(); };
+  const now = async () => { const r = await fetch(at + (VQ ? VQ.replace("v=", "h=") : "?h=0")); if (!r.ok) throw new Error("ornament " + k); if ("caches" in window) { const c = r.clone(); caches.open("iqra-offline").then((x) => x.put(at, c)).catch(() => {}); } return r.json(); };
+  if (!ornGot.has(k)) ornGot.set(k, Promise.all([now().catch(kept),
     ornF || import(new URL(ORN_DIR + "frame.js" + VQ, location.href).href).then((m) => { ornF = m; }).catch(() => {})]).then(([d]) => d).catch((e) => { ornGot.delete(k); throw e; }));
   return ornGot.get(k);
 }
@@ -2162,7 +2166,8 @@ async function ornSet(k, draw = true) {
   let d = null;
   if (k) try { d = await ornLoad(k); } catch (e) { return false; }
   if (k !== ornK) return false;   // another was chosen meanwhile
-  ornD = d; ornSymbols(); if (draw) { besideDrop(); render(); }
+  ornD = d; try { ornSymbols(); } catch (e) { ornD = null; ornSymbols(); }   // (a drawing that cannot be read never stands before the mushaf)
+  if (draw) { besideDrop(); render(); }
   return true;
 }
 const ornBox = (w, h) => { const o = { width: w, height: h }, thin = ornOf(ornK).thin; return thin ? { ...o, scale: ornF.layout(ornD.frame.slices, o).scale * thin } : o; };   // (what frame.js is asked for)
@@ -2257,7 +2262,7 @@ const ornBare = (c) => { c.querySelectorAll(".ou").forEach((n) => n.remove()); c
 // All the themes' frames are of one size, that of 1440 (Ahmad, the same day): NUM_WIDE times as wide as high.
 const NUM_WIDE = 2.196;
 const rightPage = (n) => n % 2 === 1;
-const ornNumBox = ({ ink: [, y, w], cy, low, open: [up, down] }) => {   // (side: where the middle begins, so that the opening is in the middle of the box)
+const ornNumBox = ({ ink: [, y, w, h], cy, low = y + h - cy + 0.8, open: [up, down] = [16, 16] }) => {   // (side: where the middle begins, so that the opening is in the middle of the box)
   const top = cy - 0.8 - y, mid = NUM_WIDE * w - top - low, half = (up + mid + down) / 2, left = top - up + 0.8 + half, right = low - down - 0.8 + half, most = Math.max(left, right);
   return { top, mid, w, side: most - left + top, T: 2 * most };
 };
