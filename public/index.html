@@ -6922,7 +6922,7 @@ function qlLoader() {
     sc.onload = res; sc.onerror = () => { qlLoader.p = null; rej(Object.assign(new Error("loader"), { code: "needs_connection" })); }; document.head.append(sc);
   }));
 }
-const qlWords = { needs_connection: "اتصل بالإنترنت ثم حاول مرة أخرى.", download_failed: "تعذّر التنزيل الآن؛ حاول لاحقًا.", microphone_denied: "لم يُسمح باستعمال الميكروفون. اسمح به من إعدادات المتصفح ثم حاول.", microphone_unavailable: "لا يوجد ميكروفون متاح على هذا الجهاز.", storage_full: "لا توجد مساحة كافية لتنزيل النموذج.", runtime_unsupported: "هذا المتصفح لا يدعم تشغيل النموذج؛ جرّب متصفحًا أحدث.", interrupted: "انقطعت التلاوة؛ ابدأ من جديد.", invalid_key: "التسميع غير مفعّل في هذه النسخة.", server_rejected: "رفض خادم Quran Lab هذا الموقع." };
+const qlWords = { needs_connection: "اتصل بالإنترنت ثم حاول مرة أخرى.", download_failed: "تعذّر التنزيل الآن؛ حاول لاحقًا.", microphone_denied: "لم يُسمح باستعمال الميكروفون. اسمح به من إعدادات المتصفح ثم حاول.", microphone_unavailable: "لا يوجد ميكروفون متاح على هذا الجهاز.", storage_full: "لا توجد مساحة كافية لتنزيل النموذج.", runtime_unsupported: "هذا المتصفح لا يدعم تشغيل النموذج؛ جرّب متصفحًا أحدث.", interrupted: "انقطعت التلاوة؛ ابدأ من جديد.", invalid_key: "التسميع غير مفعّل في هذه النسخة.", server_rejected: "التسميع غير متاح في الوقت الحالي." };
 const qlSay = (e) => (e && qlWords[e.code]) || "تعذّر تشغيل التسميع" + (e && e.code ? " (" + e.code + ")." : ".");
 const tsSay = (t) => { $("#ts-status").textContent = t; };
 const fSay = (t) => { if (!imam) tsSay(t); };   // what the following says to a reader: nothing of it to the imam in his prayer
