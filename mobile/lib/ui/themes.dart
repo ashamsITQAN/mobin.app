@@ -64,7 +64,7 @@ class OrnInk {
 
 /// A theme with its drawings read.
 class OrnArt {
-  OrnArt._(this.theme, Map<String, dynamic> d, this._day, this._night)
+  OrnArt._(this.theme, Map<String, dynamic> d, this._day, this._night, this.numberSize)
     : markWide = _d(d['mark']['w']),
       markMiddle = ui.Offset(_d(d['mark']['cx']), _d(d['mark']['cy'])),
       markInk = _rect(d['mark']['ink'] as List),
@@ -98,22 +98,32 @@ class OrnArt {
 
   // ---- the page's number (Ahmad, 1 Jan 2027): the mark laid on its side and its middle drawn out, its upper part at the left as a
   //      left page's has it; a right page's is its reflection. The opening is in the middle whatever the two parts' lengths ----
-  static const _numberMiddle = 50.0;
-  double get _cut => markMiddle.dy - .8 - markInk.top;
-  ui.Size get numberSize => _numberBox(markInk, _cut);
-  static ui.Size _numberBox(ui.Rect ink, double cut) => ui.Size(2 * math.max(cut, ink.height - cut) + _numberMiddle, ink.width);
+  /// All the themes' frames are of one size, that of the green 1405 (Ahmad, the same day): so many times as wide as high.
+  static const numberWide = 1.544;
+  final ui.Size numberSize;
 
-  static ui.Picture _number(ui.Picture mark, ui.Rect ink, double cut) {
-    final rec = ui.PictureRecorder(), c = ui.Canvas(rec), box = _numberBox(ink, cut), high = box.height, side = (box.width - _numberMiddle) / 2;
+  /// The mark is cut a little above its middle. Its parts: what stands above the cut, the middle drawn out, where that begins (so
+  /// that the opening, where the number has room, is in the middle of the frame's box), and the box.
+  static ({double cut, double middle, double side, ui.Size box}) _numberParts(Map mark) {
+    final ink = _rect(mark['ink'] as List), low = _d(mark['low']);
+    final [up, down] = [for (final v in mark['open'] as List) _d(v)];
+    final cut = _d(mark['cy']) - .8 - ink.top, middle = numberWide * ink.width - cut - low, half = (up + middle + down) / 2;
+    final left = cut - up + .8 + half, most = math.max(left, low - down - .8 + half);
+    return (cut: cut, middle: middle, side: most - left + cut, box: ui.Size(2 * most, ink.width));
+  }
+
+  static ui.Picture _number(ui.Picture mark, Map about) {
+    final rec = ui.PictureRecorder(), c = ui.Canvas(rec), ink = _rect(about['ink'] as List), high = ink.width;
+    final (:cut, :side, :middle, box: _) = _numberParts(about);
     // the mark laid on its side, its top to the left
     void laid() => c
       ..transform((Matrix4.identity()..setValues(0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, -ink.top, ink.right, 0, 1)).storage)
       ..drawPicture(mark);
     c
       ..save()
-      ..clipRect(ui.Rect.fromLTWH(side - 2, 0, _numberMiddle + 4, high))
+      ..clipRect(ui.Rect.fromLTWH(side - 2, 0, middle + 4, high))
       ..translate(side - 2, 0)
-      ..scale((_numberMiddle + 4) / .2, 1)
+      ..scale((middle + 4) / .2, 1)
       ..translate(-(cut - .1), 0);
     laid();
     c.restore();
@@ -121,7 +131,7 @@ class OrnArt {
       // (the finished drawing is cut, not each of its colours: cut one by one, the dark one under them shows as a line)
       c
         ..save()
-        ..translate(lower ? side + _numberMiddle - cut : side - cut, 0)
+        ..translate(lower ? side + middle - cut : side - cut, 0)
         ..saveLayer(ui.Rect.fromLTWH(-1, -1, ink.height + 2, high + 2), ui.Paint())
         ..save();
       laid();
@@ -145,7 +155,7 @@ class OrnArt {
   static Future<String> Function(String key) bundled = (key) => rootBundle.loadString('assets/ornaments/$key.json', cache: false);
 
   static Future<OrnArt> _load(OrnTheme theme, Future<String> Function(String key) read) async {
-    final d = jsonDecode(await read(theme.key)) as Map<String, dynamic>, mark = d['mark'] as Map, head = d['head'] as Map, tab = d['tab'] as Map, ink = _rect(mark['ink'] as List);
+    final d = jsonDecode(await read(theme.key)) as Map<String, dynamic>, mark = d['mark'] as Map, head = d['head'] as Map, tab = d['tab'] as Map;
     Future<OrnInk> make({required bool dark}) async {
       Future<ui.Picture> draw(String box, String svg) async => (await vg.loadPicture(SvgStringLoader('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="$box">$svg</svg>'), null)).picture;
       String tone(Object? svg) => dark ? (svg as String).replaceAllMapped(_hexes, (m) => nightTone(m[0]!)) : svg as String;
@@ -158,11 +168,11 @@ class OrnArt {
         // (the number's own drawing of the mark, where its inner end is round)
         draw('0 0 ${mark['w']} 100', tone(mark['num'] ?? mark['svg'])),
       ]);
-      return OrnInk(m, h, t, _number(n, ink, _d(mark['cy']) - .8 - ink.top));
+      return OrnInk(m, h, t, _number(n, mark));
     }
 
     final [day, night] = await Future.wait([make(dark: false), make(dark: true)]);
-    return OrnArt._(theme, d, day, night);
+    return OrnArt._(theme, d, day, night, _numberParts(mark).box);
   }
 
   // ---- the marks on a page ----
@@ -435,7 +445,7 @@ class PageNumberFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final art = wearing, fill = open ? colors.tintStrong : noted?.withValues(alpha: .45), ink = open ? colors.accent : colors.ink;
     if (art == null && numberFramed) return NumberFrame(number: number, size: size, letters: letters, ink: ink, line: open ? colors.accent : colors.mark, fill: fill);
-    final own = art?.numberSize, box = own == null ? size : Size(own.width * size.height / own.height, size.height), text = art != null && numberFramed ? letters * .9 : letters;
+    final own = art?.numberSize, box = own == null ? size : Size(own.width * size.height / own.height, size.height), text = art != null && numberFramed ? letters * .74 : letters;
     return CustomPaint(
       painter: art == null || !numberFramed ? null : OrnPainter(art.ink(dark: colors.dark).number, own!, mirrored: rightPage(number)),
       child: SizedBox.fromSize(
