@@ -165,7 +165,7 @@ const _errorWords = {
   'runtime_unsupported': 'هذا الجهاز لا يدعم تشغيل النموذج.',
   'interrupted': 'انقطعت التلاوة؛ ابدأ من جديد.',
   'invalid_key': 'التسميع غير مفعّل في هذه النسخة.',
-  'server_rejected': 'رفض خادم Quran Lab هذا التطبيق.',
+  'server_rejected': 'التسميع غير متاح في الوقت الحالي.',
 };
 
 /// What is said of a failure (the SDK's code in brackets when it has no words of its own here).
