@@ -96,41 +96,38 @@ class OrnArt {
   static double _d(Object? v) => (v as num).toDouble();
   static ui.Rect _rect(List v) => ui.Rect.fromLTWH(_d(v[0]), _d(v[1]), _d(v[2]), _d(v[3]));
 
-  // ---- the page's number: the upper part of the mark laid at both ends as in a mirror, its middle drawn out between them
-  //      («خلنا على نفس الطريقة اللي عملناها في ثيم مبين») ----
+  // ---- the page's number (Ahmad, 1 Jan 2027): the mark laid on its side and its middle drawn out, its upper part at the left as a
+  //      left page's has it; a right page's is its reflection. The opening is in the middle whatever the two parts' lengths ----
   static const _numberMiddle = 50.0;
   double get _cut => markMiddle.dy - .8 - markInk.top;
-  ui.Size get numberSize => ui.Size(2 * _cut + _numberMiddle, markInk.width);
+  ui.Size get numberSize => _numberBox(markInk, _cut);
+  static ui.Size _numberBox(ui.Rect ink, double cut) => ui.Size(2 * math.max(cut, ink.height - cut) + _numberMiddle, ink.width);
 
   static ui.Picture _number(ui.Picture mark, ui.Rect ink, double cut) {
-    final rec = ui.PictureRecorder(), c = ui.Canvas(rec), wide = 2 * cut + _numberMiddle, high = ink.width;
+    final rec = ui.PictureRecorder(), c = ui.Canvas(rec), box = _numberBox(ink, cut), high = box.height, side = (box.width - _numberMiddle) / 2;
     // the mark laid on its side, its top to the left
     void laid() => c
       ..transform((Matrix4.identity()..setValues(0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, -ink.top, ink.right, 0, 1)).storage)
       ..drawPicture(mark);
     c
       ..save()
-      ..clipRect(ui.Rect.fromLTWH(cut - 2, 0, _numberMiddle + 4, high))
-      ..translate(cut - 2, 0)
+      ..clipRect(ui.Rect.fromLTWH(side - 2, 0, _numberMiddle + 4, high))
+      ..translate(side - 2, 0)
       ..scale((_numberMiddle + 4) / .2, 1)
       ..translate(-(cut - .1), 0);
     laid();
     c.restore();
-    for (final far in [false, true]) {
-      c.save();
-      if (far) {
-        c
-          ..translate(wide, 0)
-          ..scale(-1, 1);
-      }
+    for (final lower in [false, true]) {
       // (the finished drawing is cut, not each of its colours: cut one by one, the dark one under them shows as a line)
       c
-        ..saveLayer(ui.Rect.fromLTWH(-1, -1, wide, high + 2), ui.Paint())
+        ..save()
+        ..translate(lower ? side + _numberMiddle - cut : side - cut, 0)
+        ..saveLayer(ui.Rect.fromLTWH(-1, -1, ink.height + 2, high + 2), ui.Paint())
         ..save();
       laid();
       c
         ..restore()
-        ..drawRect(ui.Rect.fromLTRB(cut + .3, -2, wide * 2, high + 2), ui.Paint()..blendMode = ui.BlendMode.dstOut)
+        ..drawRect(lower ? ui.Rect.fromLTRB(-200, -2, cut - .3, high + 2) : ui.Rect.fromLTRB(cut + .3, -2, 300, high + 2), ui.Paint()..blendMode = ui.BlendMode.dstOut)
         ..restore()
         ..restore();
     }
@@ -153,13 +150,15 @@ class OrnArt {
       Future<ui.Picture> draw(String box, String svg) async => (await vg.loadPicture(SvgStringLoader('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="$box">$svg</svg>'), null)).picture;
       String tone(Object? svg) => dark ? (svg as String).replaceAllMapped(_hexes, (m) => nightTone(m[0]!)) : svg as String;
       final page = '#${((dark ? theme.page.$2 : theme.page.$1) & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
-      final [m, h, t] = await Future.wait([
+      final [m, h, t, n] = await Future.wait([
         draw('0 0 ${mark['w']} 100', tone(mark['svg'])),
         draw('0 0 ${head['w']} 100', tone(head['svg'])),
         // (filled with the page's own colour)
         draw(tab['box'] as String, '<path fill="$page" d="${tab['shape']}"/>${tone(tab['svg'])}'),
+        // (the number's own drawing of the mark, where its inner end is round)
+        draw('0 0 ${mark['w']} 100', tone(mark['num'] ?? mark['svg'])),
       ]);
-      return OrnInk(m, h, t, _number(m, ink, _d(mark['cy']) - .8 - ink.top));
+      return OrnInk(m, h, t, _number(n, ink, _d(mark['cy']) - .8 - ink.top));
     }
 
     final [day, night] = await Future.wait([make(dark: false), make(dark: true)]);
@@ -397,17 +396,25 @@ class _BorderPainter extends CustomPainter {
 
 /// A drawing of a theme filling its place.
 class OrnPainter extends CustomPainter {
-  OrnPainter(this.picture, this.drawing);
+  OrnPainter(this.picture, this.drawing, {this.mirrored = false});
   final ui.Picture picture;
   final Size drawing;
+  final bool mirrored;
 
   @override
-  void paint(Canvas canvas, Size size) => canvas
-    ..scale(size.width / drawing.width, size.height / drawing.height)
-    ..drawPicture(picture);
+  void paint(Canvas canvas, Size size) {
+    if (mirrored) {
+      canvas
+        ..translate(size.width, 0)
+        ..scale(-1, 1);
+    }
+    canvas
+      ..scale(size.width / drawing.width, size.height / drawing.height)
+      ..drawPicture(picture);
+  }
 
   @override
-  bool shouldRepaint(OrnPainter old) => !identical(old.picture, picture);
+  bool shouldRepaint(OrnPainter old) => !identical(old.picture, picture) || old.mirrored != mirrored;
 }
 
 /// The page's number at its foot, in the frame of the theme worn or of Mobin's own ornament, or bare.
@@ -430,7 +437,7 @@ class PageNumberFrame extends StatelessWidget {
     if (art == null && numberFramed) return NumberFrame(number: number, size: size, letters: letters, ink: ink, line: open ? colors.accent : colors.mark, fill: fill);
     final own = art?.numberSize, box = own == null ? size : Size(own.width * size.height / own.height, size.height), text = art != null && numberFramed ? letters * .9 : letters;
     return CustomPaint(
-      painter: art == null || !numberFramed ? null : OrnPainter(art.ink(dark: colors.dark).number, own!),
+      painter: art == null || !numberFramed ? null : OrnPainter(art.ink(dark: colors.dark).number, own!, mirrored: rightPage(number)),
       child: SizedBox.fromSize(
         size: box,
         child: Center(

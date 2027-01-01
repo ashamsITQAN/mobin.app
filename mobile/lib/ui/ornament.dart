@@ -2,6 +2,7 @@
 // number, laid at both ends as in a mirror, joined by two straight lines. It is one outline, cut once from the mushaf's
 // glyph and 100 high (the web app's ORN): what stands right of its middle moves with the width, so the ornament keeps its
 // shape and its line's weight at every size, on the page and in what is shared. Always drawn as an outline, never a picture.
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -230,6 +231,40 @@ class OrnamentPainter extends CustomPainter {
   bool shouldRepaint(OrnamentPainter old) => old.line != line || old.fill != fill;
 }
 
+/// Odd pages stand at the right of the open mushaf.
+bool rightPage(int number) => number.isOdd;
+
+/// The page's number's frame (Ahmad, 1 Jan 2027): the taller mark laid on its side, its upper part at the right of a right page's
+/// number and at the left of a left page's, its lower part at the other end, so two facing pages are as in a mirror.
+class _NumberPainter extends CustomPainter {
+  _NumberPainter(this.line, this.fill, this.right);
+  final Color line;
+  final Color? fill;
+  final bool right;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = Rect.fromLTWH(0, 0, size.height, size.width);
+    canvas.save();
+    if (right) {
+      canvas
+        ..translate(size.width, 0)
+        ..rotate(math.pi / 2);
+    } else {
+      canvas
+        ..translate(0, size.height)
+        ..rotate(-math.pi / 2);
+    }
+    if (fill != null) canvas.drawPath(tallOrnament(box, silhouette: true), Paint()..color = fill!);
+    canvas
+      ..drawPath(tallOrnament(box), Paint()..color = line)
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_NumberPainter old) => old.line != line || old.fill != fill || old.right != right;
+}
+
 /// How far below the middle of its line the ink of a written number stands, in the letters' size (Amiri's own measures): raised by
 /// this, it stands in the middle of its frame (Ahmad, 1 Jan 2027: «رقم الصفحة غير متوسط في الإطار المحيط به ارتفاعا»).
 const numberLow = .0195;
@@ -245,7 +280,7 @@ class NumberFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    painter: OrnamentPainter(line, fill),
+    painter: _NumberPainter(line, fill, rightPage(number)),
     child: SizedBox.fromSize(
       size: size,
       child: Center(
