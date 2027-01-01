@@ -20,16 +20,28 @@ async function shape({ svg, box, h }) {
   for (let y = 2; y < H - 3; y += 3) for (let x = 0, a = -1; x <= W; x++) { const on = x < W && !away[y * W + x] && !away[(y + 2) * W + x]; if (on && a < 0) a = x; if (!on && a >= 0) { if (x - a > 9) d += `M${F(a + 2)} ${F(y - 1)}h${F(x - a - 5)}v.6h-${F(x - a - 5)}z`; a = -1; } }
   return d;
 }
+// Two prints' ayah marks are only to be had as pictures 60 dots wide, and their drawings, traced from those, have thick broken lines
+// (Ahmad, 1 Jan 2027: «تصميم إطار رقم الآية وكذلك إطار رقم الصفحة تالف»). The printed design is the 1441 mushaf's own, which came as
+// a drawing: it is taken from there, in the colours of each print: the flowers, the stone, the page, and white under the leaves.
+const AS_1441 = { m1440: { flower: ["#cf6398", "#eda3c4"], stone: "#2689b1", page: "#e8f6fe" }, m1443: { flower: ["#62ab86", "#86c7a6"], stone: "#cf3d19", page: "#e8f3ec" } };
+function recolour(svg, key, c) {
+  const mix = (t) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(c.flower[0].slice(i, i + 2), 16) * (1 - t) + parseInt(c.flower[1].slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
+  const black = svg.match(/<g fill="#231f20"><path d="([^"]*)"/)[1], whole = black.match(/M[^M]*/g);
+  let n = 0;
+  const t = svg.replace('<g fill="#231f20">', `<g fill="#fff"><path d="${whole[0].match(/^[^zZ]*[zZ]/)[0]}"/></g><g fill="#231f20">`).replace("#dcecd0", c.page).replace("#48a13e", c.stone)
+    .replace(/<(radial|linear)Gradient[\s\S]*?<\/\1Gradient>/g, (g) => { const out = n++ % 2 === 0; return g.replace(/offset="([^"]*)" stop-color="#\w+"/g, (_, o) => `offset="${o}" stop-color="${mix(out ? +o : 1 - o)}"`); });
+  return t.replaceAll("hafs-kfgqpc-1441", THEMES[key]);
+}
 const n2 = (v) => +(+v).toFixed(3);
 fs.writeFileSync(path.join(out, "frame.js"), "// quran-assets, qa/frame/frame.js, unchanged. Copyright 2026 Quran.ws, MIT License: https://github.com/quran-ws/quran-assets\n" + fs.readFileSync(path.join(src, "qa/frame/frame.js"), "utf8"));
 const F = await import(pathToFileURL(path.join(src, "qa/frame/frame.js")).href.replace(/$/, "")).catch(async () => { fs.copyFileSync(path.join(src, "qa/frame/frame.js"), "/tmp/frame-build.mjs"); return import("/tmp/frame-build.mjs"); });
 const { chromium } = createRequire(import.meta.url)("playwright"), b = await chromium.launch(), p = await b.newPage({ viewport: { width: 300, height: 140 }, deviceScaleFactor: 1 });
 for (const [key, id] of Object.entries(THEMES)) {
-  const mk = get("ayah-markers", id), hd = get("surah-headers", id), mf = get("margin-frames", id), pf = get("page-frames", id);
+  const as = AS_1441[key], mk = get("ayah-markers", as ? THEMES.m1441 : id), hd = get("surah-headers", id), mf = get("margin-frames", id), pf = get("page-frames", id);
   if ([mk, hd, mf, pf].some((a) => a && a.license.status !== "confirmed")) throw new Error(id + ": a licence is not confirmed");
   const o = { width: 100 }, tab = F.markup(mf.slices, Object.fromEntries(Object.entries(mf.slices.files).map(([k, f]) => [k, rd(f)])), o), lay = F.layout(mf.slices, o), s = lay.slots[0];
   const box = tab.match(/viewBox="([^"]*)"/)[1];
-  const v = { source: id, mark: { w: n2(mk.aspect * 100), cx: n2(mk.slots[0].cx), cy: n2(mk.slots[0].cy), svg: inner(rd(mk.variants.color)) },
+  const v = { source: id, mark: { w: n2(mk.aspect * 100), cx: n2(mk.slots[0].cx), cy: n2(mk.slots[0].cy), svg: as ? recolour(inner(rd(mk.variants.color)), key, as) : inner(rd(mk.variants.color)) },
     head: { w: n2(hd.aspect * 100), svg: inner(rd(hd.variants.color)) },
     tab: { box, w: n2(lay.box[0]), h: n2(lay.box[1]), slot: [s.x, s.y, s.w, s.h].map(n2), svg: inner(tab) } };
   if (pf) { const { files, grey, printed, ...g } = pf.slices; v.frame = { slices: { ...g, printed, files }, pieces: Object.fromEntries(Object.entries(files).map(([k, f]) => [k, rd(f)])) }; }

@@ -259,7 +259,7 @@ body.ornt:not(.x) :is(#stage,#beside,#gapbox){--paper:var(--orn-p);--bk-paper:va
 g.ayah-mark.om [data-kind="ayah_mark_ornament"],.art svg path.bn-orn.om{fill:transparent !important}
 .art svg use.ou,.ayah-block svg use.ou{pointer-events:none}
 .art.framed{border-block:0;background:none}body.fit .art.framed{padding-bottom:0}
-.page.sel .foot button b{text-decoration:underline;text-underline-offset:3px}body.num-bare .page .foot .orn{visibility:hidden}.page .foot .orn.own+b{font-size:.9em;transform:translateY(.13em)}
+.page.sel .foot button b{text-decoration:underline;text-underline-offset:3px}body.num-bare .page .foot .orn{visibility:hidden}.page .foot .orn+b{transform:translateY(.05em)}.page .foot .orn.own+b{font-size:.9em;transform:translateY(.035em)}
 .art.framed::before{content:"";position:absolute;inset:calc(-1 * var(--fy)) calc(-1 * var(--fx));background:var(--orn-frame,none) center/100% 100% no-repeat;pointer-events:none}
 .art.framed.drawn-out::before{box-sizing:border-box;background:none;border:1px solid transparent;border-image:var(--orn-frame,none) var(--fcut) / calc(var(--fcut) * 1px) stretch}
 .mtab.ot{padding:0}.mtab.ot:not(.gap){display:block}.mtab.ot>span{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}.mtab.ot svg{filter:none}
@@ -2130,8 +2130,8 @@ const ORNS = [
   { k: "m1405c", name: "١٤٠٥ الملوّن", field: [21, 16], c: ["#94713c", "#cfae7c"], p: ["#e3f2f4", "#162022"], noFrame: 1 },
   { k: "m1405g", name: "١٤٠٥ الأخضر", field: [25, 25], c: ["#4f8a68", "#85c29c"], p: ["#deede0", "#17211b"] },
   { k: "m1414", name: "الفاخر ١٤١٤", field: [23, 23], c: ["#98764f", "#c9a684"], p: ["#f0fbea", "#18211a"], thin: 0.62 },
-  { k: "m1443", name: "الفاخر ١٤٤٣", field: [26, 18], c: ["#4d8a6e", "#7cba9b"], p: ["#e8f3ec", "#18201d"], thin: 0.6 },
-  { k: "m1440", name: "الكبير ١٤٤٠", field: [26, 18], c: ["#1779a8", "#4fb0e0"], p: ["#e8f6fe", "#161f25"] },
+  { k: "m1443", name: "الفاخر ١٤٤٣", field: [27, 19], c: ["#4d8a6e", "#7cba9b"], p: ["#e8f3ec", "#18201d"], thin: 0.6 },
+  { k: "m1440", name: "الكبير ١٤٤٠", field: [27, 19], c: ["#1779a8", "#4fb0e0"], p: ["#e8f6fe", "#161f25"] },
   { k: "yasin", name: "ربع يس ١٤٤٠", field: [27, 19], c: ["#178263", "#3fc69b"], p: ["#e8f5ee", "#16211d"] },
 ];
 const ORN_DIR = "ornaments/", ornGot = new Map(), ornFrames = new Map();
