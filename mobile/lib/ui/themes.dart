@@ -98,8 +98,8 @@ class OrnArt {
 
   // ---- the page's number (Ahmad, 1 Jan 2027): the mark laid on its side and its middle drawn out, its upper part at the left as a
   //      left page's has it; a right page's is its reflection. The opening is in the middle whatever the two parts' lengths ----
-  /// All the themes' frames are of one size, that of the green 1405 (Ahmad, the same day): so many times as wide as high.
-  static const numberWide = 1.544;
+  /// All the themes' frames are of one size, that of 1440 (Ahmad, the same day): so many times as wide as high.
+  static const numberWide = 2.196;
   final ui.Size numberSize;
 
   /// The mark is cut a little above its middle. Its parts: what stands above the cut, the middle drawn out, where that begins (so
@@ -445,7 +445,7 @@ class PageNumberFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final art = wearing, fill = open ? colors.tintStrong : noted?.withValues(alpha: .45), ink = open ? colors.accent : colors.ink;
     if (art == null && numberFramed) return NumberFrame(number: number, size: size, letters: letters, ink: ink, line: open ? colors.accent : colors.mark, fill: fill);
-    final own = art?.numberSize, box = own == null ? size : Size(own.width * size.height / own.height, size.height), text = art != null && numberFramed ? letters * .74 : letters;
+    final own = art?.numberSize, box = own == null ? size : Size(own.width * size.height / own.height, size.height), text = art != null && numberFramed ? letters * .9 : letters;
     return CustomPaint(
       painter: art == null || !numberFramed ? null : OrnPainter(art.ink(dark: colors.dark).number, own!, mirrored: rightPage(number)),
       child: SizedBox.fromSize(
