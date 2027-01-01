@@ -31,6 +31,9 @@ abstract class Sender {
 
   /// Keeps a video among the phone's own pictures and videos; false when the reader does not allow it.
   Future<bool> keepVideo(Uint8List bytes, String name);
+
+  /// The same for a picture.
+  Future<bool> keepPicture(Uint8List bytes, String name);
   Future<void> printDoc(String html, String name);
 }
 
@@ -63,6 +66,18 @@ class PhoneSender implements Sender {
     }
   }
 
+  @override
+  Future<bool> keepPicture(Uint8List bytes, String name) async {
+    if (!await Gal.hasPermission() && !await Gal.requestPermission()) return false;
+    try {
+      await Gal.putImageBytes(bytes, name: name);
+      return true;
+    } on GalException catch (e) {
+      if (e.type == GalExceptionType.permissionDenied) return false;
+      rethrow;
+    }
+  }
+
   // (the page made by the phone's own web view, as the browser makes it on the web; the document carries its margins.
   // convertHtml is marked as going away, yet it is the only way to have the phone's web engine set the same HTML)
   @override
@@ -83,6 +98,8 @@ class NoSender implements Sender {
   Future<String> send(Uint8List bytes, String name, String mime, {String? text}) async => 'cancelled';
   @override
   Future<bool> keepVideo(Uint8List bytes, String name) async => false;
+  @override
+  Future<bool> keepPicture(Uint8List bytes, String name) async => false;
   @override
   Future<void> printDoc(String html, String name) async {}
 }

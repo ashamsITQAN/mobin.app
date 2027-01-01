@@ -41,6 +41,7 @@ import '../sync/drive.dart';
 import '../sync/files.dart';
 import '../sync/quran_id.dart';
 import '../sync/sync_intro.dart';
+import '../share/app_share.dart';
 import '../share/share_card.dart';
 import '../share/share_doc.dart';
 import '../share/share_video.dart';
@@ -998,6 +999,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       _sharing ||
       _over != null ||
       _about ||
+      _appShare ||
       _welcome != null ||
       _news != null ||
       _updateShown;
@@ -1653,6 +1655,20 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
   }
 
   void closeAbout() => setState(() => _about = false);
+
+  // ---------- «شارك التطبيق» ----------
+  bool _appShare = false;
+  bool get appShareOpen => _appShare;
+
+  void openAppShare() {
+    close();
+    setState(() {
+      _about = false;
+      _appShare = true;
+    });
+  }
+
+  void closeAppShare() => setState(() => _appShare = false);
 
   /// From its foot to a section of the settings.
   void _aboutTo(SettingsTab t) {
@@ -2507,6 +2523,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
       _space ||
       _find ||
       _about ||
+      _appShare ||
       _welcome != null ||
       _news != null ||
       _updateShown;
@@ -3040,6 +3057,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
           _news == null &&
           !_updateShown &&
           !_about &&
+          !_appShare &&
           !_space, // the device's back closes an open window first
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
@@ -3051,6 +3069,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
         if (_welcome != null) return endWelcome(false);
         if (_news != null) return closeNews();
         if (_updateShown) return closeUpdate();
+        if (_appShare) return closeAppShare();
         if (_about) return closeAbout();
         if (_sharing) return closeShare();
         if (_report != null) return closeReport();
@@ -3538,6 +3557,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     openLink: widget.openLink,
                                     version: widget.version,
                                     onAbout: openAbout,
+                                    onShareApp: openAppShare,
                                     update: _update,
                                     onUpdate: _openUpdate,
                                     projects: widget.projects,
@@ -3949,12 +3969,36 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                     page: () => PageSource().page(110), // (the app's own pages, whatever print is shown)
                                     onClose: closeAbout,
                                     onNews: () => _aboutTo(SettingsTab.news),
+                                    onShare: openAppShare,
                                     onContact: () => _aboutTo(SettingsTab.contact),
                                     article: () => widget.content.json('data/about.json'),
                                     openLink: (u) => widget.openLink?.call(u),
                                     onPrivacy: () => widget.openLink?.call(Uri.parse('https://mobin.app/privacy.html')),
                                     onChannel: (u) => widget.openLink?.call(u),
                                   ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      // «شارك التطبيق»: 720 wide at most; a touch on the veil closes it
+                      if (_appShare) ...[
+                        Positioned.fill(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: closeAppShare,
+                            child: const ColoredBox(color: Color.fromRGBO(0, 0, 0, .38)),
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: LayoutBuilder(
+                            builder: (context, box) => Center(
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(maxHeight: box.maxHeight <= 520 ? box.maxHeight - 12 : math.min(box.maxHeight * .94, 760)),
+                                child: SizedBox(
+                                  width: math.min(720, box.maxWidth - 24),
+                                  child: AppShareWindow(colors: c, sender: widget.sender ?? const NoSender(), onClose: closeAppShare, openLink: (u) => widget.openLink?.call(u)),
                                 ),
                               ),
                             ),

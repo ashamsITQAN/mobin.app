@@ -32,6 +32,12 @@ class FakeSender implements Sender {
   final kept = <String>[];
   bool mayKeep = true;
   @override
+  Future<bool> keepPicture(Uint8List bytes, String name) async {
+    if (mayKeep) kept.add(name);
+    return mayKeep;
+  }
+
+  @override
   Future<bool> keepVideo(Uint8List bytes, String name) async {
     if (mayKeep) kept.add(name);
     return mayKeep;

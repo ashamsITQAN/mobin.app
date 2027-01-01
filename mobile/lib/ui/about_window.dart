@@ -48,6 +48,7 @@ class AboutWindow extends StatefulWidget {
     required this.onContact,
     required this.onPrivacy,
     required this.onChannel,
+    required this.onShare,
     required this.article,
     required this.openLink,
   });
@@ -56,7 +57,7 @@ class AboutWindow extends StatefulWidget {
 
   /// Page 110 of the app's own mushaf: its seventh line stands under the logo, as on the opening screen.
   final Future<MushafPage> Function() page;
-  final VoidCallback onClose, onNews, onContact, onPrivacy;
+  final VoidCallback onClose, onNews, onContact, onPrivacy, onShare;
 
   /// Opens one of Mobin's channels (Ahmad, 1 Jan 2027).
   final void Function(Uri) onChannel;
@@ -247,6 +248,7 @@ class _AboutWindowState extends State<AboutWindow> {
                 spacing: 8,
                 runSpacing: 6,
                 children: [
+                  PlainButton('شارك التطبيق', key: const ValueKey('about-share'), colors: c, main: true, onTap: widget.onShare),
                   PlainButton('جديد التطبيق', key: const ValueKey('about-news'), colors: c, onTap: widget.onNews),
                   PlainButton('تواصل معنا', key: const ValueKey('about-contact'), colors: c, onTap: widget.onContact),
                   PlainButton('قناة يوتيوب', key: const ValueKey('about-youtube'), colors: c, onTap: () => widget.onChannel(Uri.parse('https://www.youtube.com/@mobin_app'))),

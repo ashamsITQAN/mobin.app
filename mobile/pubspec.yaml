@@ -51,6 +51,8 @@ flutter:
     - assets/juz-names/
     - assets/ornaments/
     - assets/mobin-sign.png
+    - assets/share-card.jpg
+    - assets/share-card-ios.jpg
   fonts:
     - family: IBM Plex Sans Arabic
       fonts:

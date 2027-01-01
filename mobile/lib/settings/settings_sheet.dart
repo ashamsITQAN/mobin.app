@@ -108,6 +108,7 @@ class SettingsSheet extends StatefulWidget {
     this.openLink,
     this.version,
     this.onAbout,
+    this.onShareApp,
     this.update,
     this.onUpdate,
     this.projects,
@@ -142,6 +143,9 @@ class SettingsSheet extends StatefulWidget {
 
   /// Opens «حول التطبيق»: the sources and how the app is built.
   final VoidCallback? onAbout;
+
+  /// «شارك التطبيق», at the head of every section (Ahmad, 1 Jan 2027).
+  final VoidCallback? onShareApp;
 
   /// A newer app in the store, and what opens its page there.
   final AppUpdate? update;
@@ -1987,6 +1991,10 @@ class SettingsSheetState extends State<SettingsSheet> with _ContentTab {
                   Expanded(
                     child: Text('الإعدادات', style: _ui.copyWith(fontSize: 18, height: 1.5, fontWeight: FontWeight.w600)),
                   ),
+                  if (widget.onShareApp != null) ...[
+                    const SizedBox(width: 10),
+                    PlainButton('شارك التطبيق', key: const ValueKey('set-share'), colors: c, accent: true, height: 34, onTap: widget.onShareApp),
+                  ],
                   const SizedBox(width: 10),
                   corner('؟', 'تلميحات هذا القسم', widget.onHelp ?? () => widget.onToast(SettingsSheet.noTour), size: 17, color: c.accent, weight: FontWeight.w700, key: const ValueKey('set-help')),
                   const SizedBox(width: 10),
