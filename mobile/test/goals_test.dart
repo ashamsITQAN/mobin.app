@@ -24,6 +24,18 @@ class _Rects implements Canvas {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+/// A phone that answers the question with these, one after another.
+class _Asked extends NoReminders {
+  _Asked(this.says, {this.let = false});
+  final List<bool> says;
+  final bool let;
+  int asked = 0;
+  @override
+  Future<bool> ask() async => says[asked++];
+  @override
+  Future<bool> allowed() async => let;
+}
+
 void main() {
   setUpAll(loadFonts);
   ReaderScreenState reader(WidgetTester tester) => tester.state<ReaderScreenState>(find.byType(ReaderScreen));
@@ -208,7 +220,15 @@ void main() {
     final painter = tester.widgetList<CustomPaint>(find.byType(CustomPaint)).map((w) => w.painter).whereType<PagePainter>().first;
     const note = Color(0xFFF2C200);
     final page = painter.page, layout = painter.layout;
-    final noted = PagePainter(page, layout, painter.colors, const PageLit(wird: {'2:1', '2:2', '2:3'}, ground: PageGround(noted: {'ayah:2:2': note, 'word:2:3:1': note})));
+    final noted = PagePainter(
+      page,
+      layout,
+      painter.colors,
+      const PageLit(
+        wird: {'2:1', '2:2', '2:3'},
+        ground: PageGround(noted: {'ayah:2:2': note, 'word:2:3:1': note}),
+      ),
+    );
     final canvas = _Rects();
     noted.paint(canvas, const Size(400, 600));
     final hits = PageHits.of(page, layout);
@@ -237,6 +257,73 @@ void main() {
     expect(rem.set_.single.body, startsWith('الورد ٢ من ٧: من المائدة ١ (ص ١٠٦)'));
     expect((rem.set_.single.hour, rem.set_.single.minute), (6, 0));
     expect(rem.set_.single.page, 106);
+  });
+
+  group('after «ابدأ الخطة»', () {
+    Future<void> tap(WidgetTester tester, Finder f) async {
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> start(WidgetTester tester, Reminders rem) async {
+      await open(tester, tab: SpaceTab.goals, activity: {}, reminders: rem);
+      final go = find.byKey(const ValueKey('plan-start-go'));
+      await tester.ensureVisible(go);
+      await tester.pumpAndSettle();
+      await tap(tester, go);
+    }
+
+    final yes = find.byKey(const ValueKey('rem-step-yes')), no = find.byKey(const ValueKey('rem-step-no'));
+
+    testWidgets('«نعم», the time, the phone\'s leave: the reminder is set', (tester) async {
+      final rem = _Asked([true]);
+      await start(tester, rem);
+      expect(find.text('هل تريد الإشعار بالورد اليومي؟'), findsOneWidget);
+      expect(reader(tester).mine.planOf('read'), isNotNull);
+      await expectLater(find.byType(MobinApp), matchesGoldenFile('goldens/rem-step.png'));
+      await tap(tester, yes);
+      expect(find.text('متى يصلك الإشعار كل يوم؟'), findsOneWidget);
+      // back from the time: the question again
+      await tap(tester, find.text('رجوع'));
+      await tap(tester, yes);
+      await tap(tester, find.text('التالي'));
+      expect(find.text('فعّل الإشعارات على هاتفك'), findsOneWidget);
+      expect(rem.asked, 0);
+      await tap(tester, yes);
+      expect(rem.asked, 1);
+      expect((rem.set_.single.hour, rem.set_.single.minute), (6, 0));
+      expect(reader(tester).mine.planOf('read')!['rem'], {'on': true, 'at': '06:00'});
+    });
+
+    testWidgets('«لا»: the plan goes on with no reminder, and the phone is not asked', (tester) async {
+      final rem = _Asked([true]);
+      await start(tester, rem);
+      await tap(tester, no);
+      expect(find.byKey(const ValueKey('rem-step')), findsNothing);
+      expect(reader(tester).mine.planOf('read')!['rem'], isNull);
+      expect((rem.asked, rem.set_.length), (0, 0));
+    });
+
+    testWidgets('the leave there already: no third step', (tester) async {
+      final rem = _Asked([], let: true);
+      await start(tester, rem);
+      await tap(tester, yes);
+      await tap(tester, find.text('التالي'));
+      expect(find.byKey(const ValueKey('rem-step')), findsNothing);
+      expect((rem.asked, rem.set_.length), (0, 1));
+    });
+
+    testWidgets('refused: where to allow it, then set once allowed', (tester) async {
+      final rem = _Asked([false, true]);
+      await start(tester, rem);
+      await tap(tester, yes);
+      await tap(tester, find.text('التالي'));
+      await tap(tester, yes);
+      expect(find.text('الإشعارات ممنوعة لمبين على هذا الهاتف'), findsOneWidget);
+      expect(rem.set_, isEmpty);
+      await tap(tester, yes);
+      expect(rem.set_.length, 1);
+    });
   });
 
   testWidgets('«ابدأ الورد» of a reading plan goes to the first ayah of the wird', (tester) async {

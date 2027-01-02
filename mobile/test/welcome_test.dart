@@ -324,8 +324,8 @@ void main() {
   });
 
   test('the news is the site\'s, word for word', () {
-    expect(newsTop, 78);
-    expect(newsDays().first.$1, '١ يناير ٢٠٢٧');
+    expect(newsTop, 80);
+    expect(newsDays().first.$1, '٢ يناير ٢٠٢٧');
     expect(welcomePages, hasLength(7));
   });
 }

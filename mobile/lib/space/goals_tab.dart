@@ -139,6 +139,122 @@ mixin _GoalsTab on State<SpaceWindow> {
     if (on) _say('سيصلك التذكير ${ev > 1 ? 'يوم الورد' : 'كل يوم'} الساعة $at على هذا الجهاز.');
   }
 
+  /// One of the steps after «ابدأ الخطة»: its place, its question, its words and its two buttons. True for the main one,
+  /// false for the other, null when it is left.
+  Future<bool?> _remStep(String place, String title, String words, String yes, String no) {
+    final btn = _ui.copyWith(fontSize: 15, fontWeight: FontWeight.w600);
+    Widget button(BuildContext context, String name, bool main) => Expanded(
+      child: Semantics(
+        button: true,
+        label: name,
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: ValueKey(main ? 'rem-step-yes' : 'rem-step-no'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.of(context).pop(main),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: main ? c.accent : null,
+              border: Border.all(color: main ? c.accent : c.line),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              name,
+              textAlign: TextAlign.center,
+              style: btn.copyWith(color: main ? c.paper : c.ink),
+            ),
+          ),
+        ),
+      ),
+    );
+    return showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: const Color(0x66000000),
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Center(
+            child: Material(
+              type: MaterialType.transparency,
+              child: Container(
+                key: const ValueKey('rem-step'),
+                width: 360,
+                margin: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: c.panel,
+                  border: Border.all(color: c.line),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(place, style: _ui.copyWith(fontSize: 13, color: c.muted)),
+                      const SizedBox(height: 8),
+                      Text(title, style: _ui.copyWith(fontSize: 18, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 8),
+                      Text(words, style: _ui.copyWith(fontSize: 15, height: 1.7)),
+                      const SizedBox(height: 14),
+                      Row(children: [button(context, yes, true), const SizedBox(width: 8), button(context, no, false)]),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The wird's notification as the steps after «ابدأ الخطة» (Ahmad, 2 Jan 2027; the web's remSteps): «هل تريد الإشعار؟»,
+  /// then the time the reader chooses, then the phone's leave to send, passed over where the app has it already. The plan
+  /// has begun before the first step, so leaving at any of them loses nothing.
+  Future<void> _remSteps(String id, String at0) async {
+    Map<String, dynamic>? plan() => _mine.plans.where((x) => '${x['id']}' == id).firstOrNull; // (a sync may bring the plans anew meanwhile)
+    final daily = planEvery(plan()!) == 1, p = at0.split(':');
+    var t = TimeOfDay(hour: int.tryParse(p[0]) ?? 6, minute: int.tryParse(p.length > 1 ? p[1] : '0') ?? 0);
+    while (true) {
+      final want = await _remStep('بدأت خطتك ✓', daily ? 'هل تريد الإشعار بالورد اليومي؟' : 'هل تريد إشعارًا يوم كل ورد؟', 'يصلك في الوقت الذي تختاره، وفيه موضع وردك من المصحف.', 'نعم', 'لا، شكرًا');
+      if (want != true || !mounted) return;
+      final got = await showTimePicker(context: context, initialTime: t, helpText: daily ? 'متى يصلك الإشعار كل يوم؟' : 'متى يصلك الإشعار يوم الورد؟', confirmText: 'التالي', cancelText: 'رجوع');
+      if (!mounted) return;
+      if (got == null) continue; // (back to the question)
+      t = got;
+      break;
+    }
+    final at = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    var may = widget.onAskReminders == null || await (widget.onRemindersAllowed?.call() ?? Future.value(false)), refused = false;
+    while (!may) {
+      if (!mounted) return;
+      final go = refused
+          ? await _remStep(
+              'الإشعار: الخطوة الأخيرة',
+              'الإشعارات ممنوعة لمبين على هذا الهاتف',
+              'افتح إعدادات الهاتف ← التطبيقات ← مبين ← الإشعارات، واسمح بها، ثم ارجع واضغط «سمحتُ بها».',
+              'سمحتُ بها',
+              'ليس الآن',
+            )
+          : await _remStep('الإشعار: الخطوة الأخيرة', 'فعّل الإشعارات على هاتفك', 'موعدك ${_clock(at)}. اضغط الزر، ثم اختر «السماح» حين يسألك هاتفك.', 'تفعيل الإشعارات', 'ليس الآن');
+      if (go != true) return;
+      may = await widget.onAskReminders!();
+      refused = true;
+    }
+    final pl = plan();
+    if (pl == null || !mounted) return;
+    pl['rem'] = {'on': true, 'at': at};
+    _mine.plansChanged(now: _now);
+    widget.onPlans?.call();
+    setState(() {});
+    _say('سيصلك التذكير ${daily ? 'كل يوم' : 'يوم الورد'} الساعة ${_clock(at)} على هذا الجهاز.');
+  }
+
   Future<void> _deletePlan(Map<String, dynamic> pl) async {
     if (!await askYesNo(context, c, 'حذف «${planKindName('${pl['kind']}')}» وجدولها؟', 'حذف')) return;
     _mine.deletePlan(pl, now: _now);
@@ -547,6 +663,7 @@ mixin _GoalsTab on State<SpaceWindow> {
       _say('اكتب عدد الأيام من ١ إلى ${ar(pages)}.');
       return;
     }
+    final before = _mine.planOf(k)?['rem'], id = 'p${_now.toRadixString(36)}';
     if (_mine.planOf(k) != null && !await askYesNo(context, c, 'لديك ختمة من هذا النوع. تحلّ هذه محلها؟', 'نعم', danger: false)) return;
     final s = _pStart ?? DateTime.fromMillisecondsSinceEpoch(_now), start = DateTime(s.year, s.month, s.day).millisecondsSinceEpoch;
     var segs = planSegs(_m, tpl, d, un);
@@ -562,7 +679,7 @@ mixin _GoalsTab on State<SpaceWindow> {
       extra['dir'] = _pDir;
     }
     _mine.addPlan({
-      'id': 'p${_now.toRadixString(36)}',
+      'id': id,
       'kind': k,
       'tpl': tpl,
       'days': d,
@@ -577,7 +694,7 @@ mixin _GoalsTab on State<SpaceWindow> {
     stats?.ev('kn');
     widget.onPlans?.call();
     setState(() => _planFormOpen = false);
-    _say('بدأت الخطة. تجد ورد اليوم هنا وفي «نظرة عامة».');
+    if (mounted) await _remSteps(id, '${before is Map ? before['at'] ?? '06:00' : '06:00'}');
   }
 
   static String _westernDigits(String s) => s.replaceAllMapped(RegExp('[٠-٩]'), (m) => '${m[0]!.codeUnitAt(0) - 0x660}');

@@ -76,6 +76,7 @@ class SpaceWindow extends StatefulWidget {
     this.onPlanGo,
     this.onChoices,
     this.onAskReminders,
+    this.onRemindersAllowed,
     this.now,
     this.sounds,
     this.soundFiles,
@@ -126,6 +127,9 @@ class SpaceWindow extends StatefulWidget {
 
   /// Asks the phone to let the app send reminders: true when it may.
   final Future<bool> Function()? onAskReminders;
+
+  /// Whether the phone lets the app send them already, without asking.
+  final Future<bool> Function()? onRemindersAllowed;
 
   /// The moment to count «اليوم» and «هذا الأسبوع» from (the clock's own when not given).
   final DateTime? now;

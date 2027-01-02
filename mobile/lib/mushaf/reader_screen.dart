@@ -3725,6 +3725,7 @@ class ReaderScreenState extends State<ReaderScreen> with TickerProviderStateMixi
                                   onPlanGo: planGo,
                                   onChoices: _openChoices,
                                   onAskReminders: _reminders.ask,
+                                  onRemindersAllowed: _reminders.allowed,
                                   onClose: close,
                                 ),
                               ),

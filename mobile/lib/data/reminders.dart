@@ -90,6 +90,9 @@ abstract class Reminders {
   /// Asks to send them: true when the phone lets the app.
   Future<bool> ask();
 
+  /// Whether the phone lets the app already, without asking the reader.
+  Future<bool> allowed();
+
   /// Sets these and only these.
   Future<void> set(List<Reminder> all);
 
@@ -105,6 +108,9 @@ class NoReminders implements Reminders {
 
   @override
   Future<bool> ask() async => true;
+
+  @override
+  Future<bool> allowed() async => false;
 
   @override
   Future<void> set(List<Reminder> all) async => set_
@@ -168,6 +174,19 @@ class PhoneReminders implements Reminders {
       final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
       if (ios != null) return await ios.requestPermissions(alert: true, sound: true) ?? false;
       return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> allowed() async {
+    try {
+      await _start();
+      final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (android != null) return await android.areNotificationsEnabled() ?? false;
+      final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+      return (await ios?.checkPermissions())?.isEnabled ?? false;
     } catch (_) {
       return false;
     }
