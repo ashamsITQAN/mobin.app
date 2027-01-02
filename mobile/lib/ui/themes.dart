@@ -189,7 +189,9 @@ class OrnArt {
       }
     }
     if (ring == null || ring.height == 0) return null;
-    final k = math.min(ring.height * 1.08 / markInk.height, ring.width * 1.3 / markInk.width);
+    // On the 1405 pages the mark follows their own ring (Ahmad, 2 Jan 2027: «لا تغير في المقاسات شيء مع مصحف ١٤٠٥»). On the current ones,
+    // whose ring is taller than wide, the letters crowded it: .905 of the ring's height, and no wider than 1.07 of its width.
+    final tall = ring.height > ring.width, k = math.min(ring.height * (tall ? .905 : 1.08) / markInk.height, ring.width * (tall ? 1.07 : 1.3) / markInk.width);
     return (k, (number ?? ring).center - markMiddle * k);
   }
 
