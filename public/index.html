@@ -713,6 +713,12 @@ body.full .bar #full-open.bar-off{display:inline-flex !important}   /* the way o
 .hz label[for="hz-reciter"],.hz label[for="hz-reciter-btn"],.hz #hz-reciter,.hz .rp-btn{grid-column:1/-1}
 .hz #hz-reciter,.hz .rp-btn{max-width:none}
 .pl-pick:has(.rp-btn){flex-wrap:wrap}.pl-pick .opt:first-child:has(> .rp-btn){flex:1 1 100%}.opt > .rp-btn{flex:1 1 auto;width:auto}   /* in the ayah window the reciter takes the whole row (the speed under it), so the name and source read on few lines */
+/* after «ابدأ الخطة»: the wird's notification, asked for step by step */
+#remstep{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.38)}#remstep[hidden]{display:none}
+#remstep .rs-panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;display:flex;flex-direction:column;gap:10px;padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.28)}
+#remstep p{margin:0;line-height:1.7}#remstep .rs-n{font-size:13px;color:var(--muted)}#remstep h3{margin:0;font-size:18px;line-height:1.6}#remstep h3:focus{outline:none}
+#remstep input{font:inherit;font-size:22px;text-align:center;box-sizing:border-box;width:100%;min-height:52px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink)}
+#remstep .rs-acts{display:flex;gap:8px;margin-top:4px}#remstep .rs-acts .btn{flex:1;min-height:44px;font-size:15px}
 #recpick{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.38)}
 #recpick[hidden]{display:none}
 #recpick .rp-panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(520px,calc(100% - 24px));max-height:min(84vh,84dvh,760px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.28)}
@@ -1871,6 +1877,7 @@ textarea.ct-in{resize:vertical;line-height:1.7}.ct-row{display:flex;gap:8px;alig
   <div class="sh-body" id="ac-body"></div>
 </section>
 
+<div id="remstep" hidden><div class="rs-panel" role="dialog" aria-modal="true" aria-labelledby="rs-t"></div></div>
 <div id="recpick" hidden><div class="rp-panel" role="dialog" aria-modal="true" aria-labelledby="rp-title">
   <div class="sh-top"><div class="sh-title"><p class="big plain" id="rp-title">اختر القارئ</p><p class="sub" id="rp-sub"></p></div><button class="sh-close" id="rpick-close" type="button" aria-label="إغلاق">×</button></div>
   <ul id="rp-list"></ul>
@@ -3428,7 +3435,7 @@ window.addEventListener("popstate", () => {
   // the step below may name the page the window was opened on: the page being read now stays (its hashchange then finds nothing new)
   if (location.hash !== "#p" + cur) { try { history.replaceState(null, "", "#p" + cur); } catch (e) {} }
   if (!backStep) return;
-  backStep = false;
+  backStep = false; $("#remstep").hidden = true;
   if (openNow()) { close(); $("#find").hidden = true; }
 });
 if (window.MutationObserver) {
@@ -5552,6 +5559,53 @@ function planMark(pl, i, done) {
   }
   planTouch();
 }
+/* The wird's notification as the steps after «ابدأ الخطة» (Ahmad, 2 Jan 2027: «اجعل هذه خطوة تالية لعملية إنشاء الخطة»):
+   «هل تريد الإشعار؟», then the time the reader chooses, then the device's own leave to send, asked from the reader's tap
+   (browsers allow the question only then). Where the browser already has the leave, the third step is passed over. The plan
+   has begun before the first step, so leaving at any of them loses nothing; its card keeps the tick and the time. */
+const IOS_REM = "على آيفون لا تصل الإشعارات والموقع مفتوح في المتصفح. أضف «مبين» إلى الشاشة الرئيسية (زر المشاركة ← إضافة إلى الشاشة الرئيسية) أو نزّله من آب ستور، ثم افتحه من هناك وأنشئ خطتك وفعّل الإشعار.";
+const clockText = (at) => { const [h, m] = at.split(":"); return `${ar(h % 12 || 12)}:${ar(m)} ${h < 12 ? "صباحًا" : "مساءً"}`; };
+async function remSet(pl, at) {   // turned on at this time, and told to the worker
+  pl.rem = { on: true, at }; planTouch();
+  toast((await pushSync(true)) ? `سيصلك التذكير ${planEvery(pl) > 1 ? "يوم الورد" : "كل يوم"} الساعة ${clockText(at)} على هذا الجهاز.` : "تعذّر تسجيل التذكير الآن. سيُعاد حين تفتح التطبيق.");
+}
+function remSteps(id, at0) {
+  const box = $("#remstep"), panel = box.firstElementChild, plan = () => plansOf().find((x) => x.id === id);   // (by its id: a sync may bring the plans anew meanwhile)
+  const daily = planEvery(plan()) === 1; let at = at0 || "06:00";
+  const end = () => { box.hidden = true; const b = $("#activity .plan-btns .btn"); if (b) b.focus({ preventScroll: true }); };
+  const step = (n, title, text, field, ...acts) => {
+    const h = acEl("h3", "", title), row = acEl("div", "rs-acts"); h.id = "rs-t"; h.tabIndex = -1;
+    acts.forEach(([name, fn, main]) => { const b = acEl("button", main ? "btn main" : "btn", name); b.type = "button"; b.addEventListener("click", fn); row.append(b); });
+    panel.replaceChildren(acEl("p", "rs-n", n), h, ...(text ? [acEl("p", "", text)] : []), ...(field ? [field] : []), row); box.hidden = false; h.focus({ preventScroll: true });
+  };
+  const done = () => { const pl = plan(); end(); if (pl) remSet(pl, at); };
+  const ask = () => step("بدأت خطتك ✓", daily ? "هل تريد الإشعار بالورد اليومي؟" : "هل تريد إشعارًا يوم كل ورد؟", "يصلك في الوقت الذي تختاره، وفيه موضع وردك من المصحف.", null,
+    ["نعم", () => (iosTab() ? stop(IOS_REM) : !pushOk() ? stop("هذا المتصفح لا يدعم الإشعارات. خطتك تعمل من دونها، وتجد وردك في «مساحتي».") : time()), true], ["لا، شكرًا", end]);
+  const stop = (why) => step("الإشعار", "لا يمكن تفعيل الإشعار هنا", why, null, ["حسنًا", end, true]);
+  const time = () => {
+    const f = acEl("input"); f.type = "time"; f.value = at; f.setAttribute("aria-label", "موعد الإشعار");
+    step("الإشعار: الخطوة ١ من ٢", daily ? "متى يصلك الإشعار كل يوم؟" : "متى يصلك الإشعار يوم الورد؟", "اضغط الوقت لتختار ما يناسبك.", f,
+      ["التالي", () => { if (!f.value) { toast("اختر الوقت أولًا."); f.focus(); return; } at = f.value; if (Notification.permission === "granted") done(); else leave(); }, true], ["رجوع", ask]);
+  };
+  const leave = () => {
+    if (Notification.permission === "denied") return step("الإشعار: الخطوة ٢ من ٢", "الإشعارات ممنوعة لمبين على هذا الجهاز", "افتح إعدادات الموقع في المتصفح (العلامة بجانب العنوان، أو إعدادات التطبيق على الهاتف)، واسمح بالإشعارات، ثم ارجع واضغط «سمحتُ بها».", null,
+      ["سمحتُ بها", () => { if (Notification.permission === "granted") done(); else toast("ما زالت الإشعارات ممنوعة."); }, true], ["ليس الآن", end]);
+    step("الإشعار: الخطوة ٢ من ٢", "فعّل الإشعارات على جهازك", `موعدك ${clockText(at)}. اضغط الزر، ثم اختر «السماح» حين يسألك جهازك.`, null,
+      ["تفعيل الإشعارات", async (e) => {
+        const b = e.currentTarget; b.disabled = true; let perm = ""; try { perm = await Notification.requestPermission(); } catch (x) {}
+        b.disabled = false; if (box.hidden) return;
+        if (perm === "granted") done(); else if (perm === "denied") leave(); else toast("لم يُسمح بالإشعارات بعد. اضغط الزر ثم اختر «السماح».");
+      }, true], ["رجوع", time]);
+  };
+  remSteps.end = end; ask();
+}
+document.addEventListener("keydown", (e) => {
+  const box = $("#remstep"); if (box.hidden) return;
+  if (e.key === "Escape") { e.stopImmediatePropagation(); e.preventDefault(); remSteps.end(); return; }
+  if (e.key !== "Tab") return;   // the steps hold the keyboard until they are left
+  const all = [...box.querySelectorAll("input,button")], i = all.indexOf(document.activeElement);
+  if (e.shiftKey ? i <= 0 : i === all.length - 1) { if (document.activeElement.type === "time") return; e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
+}, true);
 function planView(pl) {
   const box = acEl("div", "plan"), k = PLAN_KINDS.find((x) => x[0] === pl.kind), n = pl.segs.length, cur = planCur(pl), ev = planEvery(pl);
   const ti = Math.floor((dayOf(Date.now()) - pl.start) / (DAY * ev)), done = Object.keys(pl.done).length;
@@ -5599,8 +5653,8 @@ function planView(pl) {
       const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
       if (perm !== "granted") { rcb.checked = false; toast("لم يُسمح بالإشعارات. فعّلها لهذا الموقع من إعدادات المتصفح."); return; }
     }
-    pl.rem = { on: rcb.checked, at: at.value || "06:00" }; planTouch();
-    if (rcb.checked) toast((await pushSync(true)) ? `سيصلك التذكير ${ev > 1 ? "يوم الورد" : "كل يوم"} الساعة ${at.value || "06:00"} على هذا الجهاز.` : "تعذّر تسجيل التذكير الآن. سيُعاد حين تفتح التطبيق.");
+    if (rcb.checked) return remSet(pl, at.value || "06:00");
+    pl.rem = { on: false, at: at.value || "06:00" }; planTouch();
   });
   at.addEventListener("change", () => { if (!pl.rem) return; pl.rem.at = at.value || "06:00"; planTouch(); });
   if (pl.rem && pl.rem.on && pushOk() && Notification.permission !== "granted") rm.append(acEl("small", "", "التذكير مفعّل، لكن الإشعارات غير مسموحة على هذا الجهاز. أعد تفعيله هنا لتصلك."));
@@ -5645,8 +5699,9 @@ function planForm() {
     gIdx(); let segs = planSegs(tp, d, un), extra = {};
     if (k === "rev") { const s1 = Math.min(+rFrom.value, +rTo.value), s2 = Math.max(+rFrom.value, +rTo.value), range = [surahFirst[s1], surahFirst[s2] + meta.surahs[s2].ayahs - 1]; segs = planClip(segs, range); extra = { range }; }
     if (k === "mem") { if (dir === "end") segs = planBack(segs); extra = { dir }; }
-    rawAct.plans.push({ id: "p" + Date.now().toString(36), kind: k, tpl: tp, days: d, start: st, segs, done: {}, hl: k === "read" && hcb.checked, n: 0, ...(mem ? { unit: un, every } : {}), ...extra });
-    statEv("kn"); planTouch(); toast("بدأت الخطة. تجد ورد اليوم هنا وفي «نظرة عامة».");
+    const id = "p" + Date.now().toString(36);
+    rawAct.plans.push({ id, kind: k, tpl: tp, days: d, start: st, segs, done: {}, hl: k === "read" && hcb.checked, n: 0, ...(mem ? { unit: un, every } : {}), ...extra });
+    statEv("kn"); planTouch(); remSteps(id, old && old.rem && old.rem.at);
   });
   const r1 = acEl("div", "plan-row"); r1.append(acEl("label", "", "الختمة"), kind);
   const r2 = acEl("div", "plan-row"); r2.append(acEl("label", "", "تبدأ يوم"), start);
@@ -8299,6 +8354,9 @@ if (firstVisit && store.get("welcome", "0") !== "1" && (!navigator.webdriver || 
    An item ending in 0 (a mended fault, a change of design) is told in the settings' list alone: the window at the opening is
    for new features only (Ahmad, 30 Dec 2026). */
 const NEWS = [
+  { n: 80, d: "٢ يناير ٢٠٢٧", items: [
+    ["الإشعار بالورد بعد إنشاء الخطة", "حين تبدأ خطة جديدة يسألك التطبيق: هل تريد الإشعار بالورد اليومي؟ فإن قلت نعم اخترت موعده بنفسك، ثم سمحت بالإشعارات على جهازك. وتغيّر الموعد أو توقفه متى شئت من بطاقة الخطة.", 0],
+  ] },
   { n: 79, d: "١ يناير ٢٠٢٧", items: [
     ["تثبيت نسخة الويب", "زر جديد يضع نسخة الموقع على جهازك تطبيقًا بأيقونته، على الحاسوب والجوال. تجده أول الإعدادات، وفي نافذة شعار مبين تحت زرّي المتجرين. وحيث لا يثبّت المتصفح بضغطة، كسفاري، يبيّن لك الزر الخطوات."],
   ] },
