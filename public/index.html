@@ -2251,6 +2251,11 @@ function ornPage(artH, fit, n) {
   return { w: Math.round(Math.min(most, Math.max(base, b + 2 * out + 2))), out };
 }
 const ornUse = (id, x, y, w, h) => { const u = document.createElementNS("http://www.w3.org/2000/svg", "use"); Object.entries({ href: "#" + id, x, y, width: w, height: h }).forEach(([k, v]) => u.setAttribute(k, typeof v === "number" ? +v.toFixed(3) : v)); u.setAttribute("class", "ou"); return u; };
+// How large a theme's ayah mark is drawn about a page's own ring (w, h). On the 1405 pages it follows their ring, whose size
+// quran.ws varies from line to line (Ahmad, 2 Jan 2027: «لا تغير في المقاسات شيء مع مصحف ١٤٠٥»). On the current ones, whose ring is taller than
+// wide and whose lines are close set, the letters crowded it («الحروف زاحمت الإطارات في خط ١٤٣٩»): 0.905 of the ring's height (20 page units),
+// and no wider than 1.07 of its width (18: the green 1405's mark is round and wide).
+const ornScale = (w, h) => { const [, , iw, ih] = ornD.mark.ink; return h > w ? Math.min((h * 0.905) / ih, (w * 1.07) / iw) : Math.min((h * 1.08) / ih, (w * 1.3) / iw); };
 // A page dressed in the theme: each ayah's mark about its number, and each surah's header about its name.
 function ornDress(svg) {
   if (!ornD) return;
@@ -2260,7 +2265,7 @@ function ornDress(svg) {
     const at = (els) => { const M = g.getScreenCTM(); if (!M) return null; const I = DOMMatrix.fromMatrix(M).inverse(), ps = els.flatMap((e) => { const b = e.getBBox(), T = I.multiply(DOMMatrix.fromMatrix(e.getScreenCTM())); return [[b.x, b.y], [b.x + b.width, b.y + b.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(T)); }); const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y); return { cx: (Math.min(...xs) + Math.max(...xs)) / 2, cy: (Math.min(...ys) + Math.max(...ys)) / 2, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; };
     const b = at([o]); if (!b || !b.h) return; const c = n.length ? at(n) : b;
     const up = DOMMatrix.fromMatrix(svg.getScreenCTM()).inverse().multiply(DOMMatrix.fromMatrix(g.getScreenCTM())).d < 0 ? -1 : 1;   // (a page whose drawing runs upward)
-    const k = Math.min((b.h * 1.08) / m.ink[3], (b.w * 1.3) / m.ink[2]), u = ornUse("orn-mark", -m.cx * k, -m.cy * k, m.w * k, 100 * k);
+    const k = ornScale(b.w, b.h), u = ornUse("orn-mark", -m.cx * k, -m.cy * k, m.w * k, 100 * k);
     u.setAttribute("transform", `translate(${c.cx.toFixed(3)} ${c.cy.toFixed(3)}) scale(1 ${up})`);
     const holder = o.parentNode === g ? o : o.parentNode; holder.after(u); g.classList.add("om");
     const [rx, ry] = ornOf(ornK).field; g.ornField = [c.cx, c.cy, rx * k, ry * k];
@@ -2288,7 +2293,7 @@ function ornCopy(svg, ink) {
 // How far a theme's mark reaches past the page's own on each side, in the screen's pixels: the strip cut for it takes that in.
 function ornPast(mk) {
   const o = ornD && mk.querySelector('[data-kind="ayah_mark_ornament"]'), b = o && o.getBoundingClientRect(); if (!b || !b.width) return 0;
-  const [, , w, h] = ornD.mark.ink; return Math.max(0, (w * Math.min((b.height * 1.08) / h, (b.width * 1.3) / w) - b.width) / 2 + 1);
+  return Math.max(0, (ornD.mark.ink[2] * ornScale(b.width, b.height) - b.width) / 2 + 1);
 }
 const ornBare = (c) => { c.querySelectorAll(".ou").forEach((n) => n.remove()); c.querySelectorAll(".om").forEach((n) => n.classList.remove("om")); };
 // The page's number (Ahmad, 1 Jan 2027): the theme's own ayah mark laid on its side and its middle drawn out, as in a mirror between
