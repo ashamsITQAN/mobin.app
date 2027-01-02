@@ -62,8 +62,8 @@ def play_rows(raw, dim=None):
     text = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
     # (Google writes the same column «Package Name» in one file and «Package name» in another: the names are read in small letters)
     rows = [{(k or "").strip().lower(): v for k, v in r.items()} for r in csv.DictReader(io.StringIO(text))]
-    if rows and not {"date", "package name", "daily user installs", "current device installs"} <= rows[0].keys(): raise ValueError("columns: " + ", ".join(rows[0]))
-    return [(r["date"], r.get(dim.lower(), "") if dim else "", int(r["daily user installs"] or 0), int(r["current device installs"] or 0))
+    if rows and not {"date", "package name", "daily user installs", "active device installs"} <= rows[0].keys(): raise ValueError("columns: " + ", ".join(rows[0]))
+    return [(r["date"], r.get(dim.lower(), "") if dim else "", int(r["daily user installs"] or 0), int(r["active device installs"] or 0))
             for r in rows if r["package name"] == PACKAGE]
 
 
