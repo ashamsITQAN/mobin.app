@@ -368,7 +368,7 @@ class PagePainter extends CustomPainter {
         var pen = !identical(ink, accent) && n['data-kind'] == 'ayah_mark_ornament' ? gold : ink;
         // (hidden: six parts in a hundred of its ink, so the learner sees where the passage lies and no more)
         if (hidden) pen = faded[pen] ??= (Paint()..color = pen.color.withValues(alpha: pen.color.a * .06));
-        canvas.drawPath(n.path!, pen);
+        OrnArt.drawPath(art, canvas, n, pen);
       } else {
         // the surah's banner lies under its name, as wide as the page's writing
         if (n.cls == 'surah-name' && n.box != null && content != null) {

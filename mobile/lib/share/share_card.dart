@@ -279,7 +279,7 @@ class _Piece {
     g.scale(w / view.width, h / view.height);
     g.translate(-view.left, -view.top);
     // (always in its colours by day: Ahmad, 31 Dec 2026, «يكفي الترويسة» and the ayah's mark, with no border)
-    each(wordInk, letterInk, (n, p) => g.drawPath(n.path!, p), (art, m) => art.drawMark(g, m, dark: false));
+    each(wordInk, letterInk, (n, p) => OrnArt.drawPath(wearing, g, n, p), (art, m) => art.drawMark(g, m, dark: false));
     g.restore();
   }
 }

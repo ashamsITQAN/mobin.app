@@ -68,6 +68,9 @@ String _svgOf(_Piece x, double pct, Paint Function(MNode word) wordInk, Paint? F
     out.write('<path fill="${_hex(p.color)}"');
     if (a < 1) out.write(' fill-opacity="${a.toStringAsFixed(3)}"');
     if (n['fill-rule'] != 'nonzero') out.write(' fill-rule="evenodd"');
+    if (wearing?.numberFit(n) case (final s, final c)) {
+      out.write(' transform="translate(${c.dx.toStringAsFixed(3)} ${c.dy.toStringAsFixed(3)}) scale(${s.toStringAsFixed(4)}) translate(${(-c.dx).toStringAsFixed(3)} ${(-c.dy).toStringAsFixed(3)})"');
+    }
     out.write(' d="$d"/>');
   }, (art, m) {
     if (art.place(m) case (final k, final at)) out.write('<g transform="translate(${at.dx.toStringAsFixed(3)} ${at.dy.toStringAsFixed(3)}) scale(${k.toStringAsFixed(5)})">${art.markSvg}</g>');

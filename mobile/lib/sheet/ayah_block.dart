@@ -234,7 +234,7 @@ class _StripPainter extends CustomPainter {
       if (art != null && n.cls == 'ayah-mark') art!.drawMark(canvas, n, dark: colors.dark);
       if (n.path != null) {
         if (art != null && n['data-kind'] == 'ayah_mark_ornament') return;
-        canvas.drawPath(n.path!, n['data-kind'] == 'ayah_mark_ornament' ? gold : (inks?.letter(tj, at) ?? p));
+        OrnArt.drawPath(art, canvas, n, n['data-kind'] == 'ayah_mark_ornament' ? gold : (inks?.letter(tj, at) ?? p));
         return;
       }
       for (final c in n.children) {

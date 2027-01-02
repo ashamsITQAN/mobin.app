@@ -135,6 +135,7 @@ void main() {
     ('theme-m1441-293', 'm1441', 293, const Size(390, 844), Brightness.light, {'iqra-ornframe-m1441': '1'}),
     ('theme-m1440-604-dark', 'm1440', 604, const Size(390, 844), Brightness.dark, {}),
     ('theme-m1414-wide', 'm1414', 176, const Size(1000, 800), Brightness.light, {}),
+    ('theme-m1405c-293', 'm1405c', 293, const Size(390, 844), Brightness.light, {}),
   ]) {
     testWidgets(name, (t) async {
       debugDisableShadows = false;

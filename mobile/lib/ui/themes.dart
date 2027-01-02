@@ -190,9 +190,49 @@ class OrnArt {
     }
     if (ring == null || ring.height == 0) return null;
     // On the 1405 pages the mark follows their own ring (Ahmad, 2 Jan 2027: «لا تغير في المقاسات شيء مع مصحف ١٤٠٥»). On the current ones,
-    // whose ring is taller than wide, the letters crowded it: .905 of the ring's height, and no wider than 1.07 of its width.
-    final tall = ring.height > ring.width, k = math.min(ring.height * (tall ? .905 : 1.08) / markInk.height, ring.width * (tall ? 1.07 : 1.3) / markInk.width);
+    // whose ring is taller than wide, the letters crowded it: .95 of the ring's height, and no wider than 1.07 of its width.
+    final tall = ring.height > ring.width, k = math.min(ring.height * (tall ? .95 : 1.08) / markInk.height, ring.width * (tall ? 1.07 : 1.3) / markInk.width);
     return (k, (number ?? ring).center - markMiddle * k);
+  }
+
+  /// How much smaller the number [n] of an ayah's mark is drawn, and about which point; null where it is drawn as it is. On the
+  /// current pages a number of three digits, wider than .86 of the mark's inside, stands clear of its sides (Ahmad, 2 Jan 2027:
+  /// «ضاق إطار الآية على الرقم»).
+  (double, ui.Offset)? numberFit(MNode n) {
+    if (n.path == null || n['data-kind'] == 'ayah_mark_ornament') return null;
+    MNode? m = n.parent;
+    for (var i = 0; m != null && m.cls != 'ayah-mark'; i++) {
+      if (i == 3 || m.isWord) return null;
+      m = m.parent;
+    }
+    if (m == null) return null;
+    ui.Rect? ring, number;
+    for (final x in m.all) {
+      if (x.path == null || x.box == null) continue;
+      if (x['data-kind'] == 'ayah_mark_ornament') {
+        ring = x.box;
+      } else {
+        number = number?.expandToInclude(x.box!) ?? x.box;
+      }
+    }
+    final at = place(m);
+    if (at == null || number == null || ring!.height <= ring.width) return null;
+    final s = theme.field.$1 * 2 * at.$1 * .86 / number.width;
+    return s < 1 ? (s, number.center) : null;
+  }
+
+  /// Draws the outline [n], the number of an ayah's mark at its fitting size.
+  static void drawPath(OrnArt? art, ui.Canvas canvas, MNode n, ui.Paint p) {
+    final fit = art?.numberFit(n);
+    if (fit == null) return canvas.drawPath(n.path!, p);
+    final (s, c) = fit;
+    canvas
+      ..save()
+      ..translate(c.dx, c.dy)
+      ..scale(s)
+      ..translate(-c.dx, -c.dy)
+      ..drawPath(n.path!, p)
+      ..restore();
   }
 
   /// The ink of the theme's mark on the page.
