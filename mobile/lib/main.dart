@@ -36,9 +36,6 @@ import 'ui/news_window.dart' show versionWords;
 import 'ui/ornament.dart' show oldMark;
 import 'ui/themes.dart' show wear;
 
-/// Built for Huawei's store (AppGallery): the workflow says so.
-const _huawei = String.fromEnvironment('MOBIN_STORE') == 'huawei';
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // the app has the whole screen, under the phone's clock and its buttons, on every Android from 10 on (15 does so itself)
@@ -71,7 +68,7 @@ Future<void> main() async {
   final ear = QuranLabEar(), mic = PhoneMic(), reminders = PhoneReminders(), files = PhoneFiles(), sender = PhoneSender();
   Future<Uri> signIn(Uri page, String scheme) async => Uri.parse(await FlutterWebAuth2.authenticate(url: page.toString(), callbackUrlScheme: scheme));
   // Huawei's phones have no Google services: there the Google account is signed in to in the browser
-  final GoogleAuth google = _huawei
+  final GoogleAuth google = huaweiBuild
       ? BrowserGoogle(store: store, open: signIn, client: const String.fromEnvironment('MOBIN_GOOGLE_CLIENT'))
       : PhoneGoogle(lastEmail: () => store.get('gmail', ''));
 
@@ -86,7 +83,7 @@ Future<void> main() async {
     if (!info.packageName.endsWith('.preview')) {
       // the usage counts, as the site has them (nor is a trial build counted)
       stats = Stats(store, http.Client(), letters: AyatSource().letters, system: Platform.isIOS ? 'ios' : 'andr');
-      update = () async => updateIn(await site.fetchNow('app-version.json'), Platform.isIOS ? 'ios' : (_huawei ? 'huawei' : 'android'), info.version);
+      update = () async => updateIn(await site.fetchNow('app-version.json'), Platform.isIOS ? 'ios' : (huaweiBuild ? 'huawei' : 'android'), info.version);
     }
   } catch (_) {
     // (not said, then)

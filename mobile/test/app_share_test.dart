@@ -29,6 +29,10 @@ void main() {
     }
   }
 
+  test('the build for Huawei names no store: the site and the channels alone', () {
+    expect([for (final p in appPlaces(TargetPlatform.android, huawei: true)) Uri.parse(p.$3).host], ['mobin.app', 'www.youtube.com', 't.me']);
+  });
+
   testWidgets('a phone: from the settings; the card goes with its words, and is kept', (tester) async {
     final sender = _Sender(), opened = <Uri>[];
     await pumpApp(tester, page: 3, size: const Size(360, 740), sender: sender, openLink: opened.add);

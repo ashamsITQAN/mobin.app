@@ -17,6 +17,9 @@ bool versionAfter(String a, String b) {
   return false;
 }
 
+/// Built for Huawei's store (AppGallery): mobile-store-huawei.yml says so.
+const huaweiBuild = String.fromEnvironment('MOBIN_STORE') == 'huawei';
+
 /// Where each store's page is. Huawei's own store (AppGallery) takes the app built with MOBIN_STORE=huawei.
 const _hosts = {'ios': 'apps.apple.com', 'android': 'play.google.com', 'huawei': 'appgallery.huawei.com'};
 

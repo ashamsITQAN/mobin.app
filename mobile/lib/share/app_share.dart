@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/update.dart' show huaweiBuild;
 import '../ui/colors.dart';
 import '../ui/exact_text.dart';
 import '../ui/window.dart';
@@ -13,11 +14,11 @@ import 'share_window.dart' show Sender;
 const appSay = 'مبين تطبيق قرآن عصري وذكي: مصحف كالكتاب المطبوع، وتفاسير وتلاوات، وتسميع وتلقين للحفظ. مجاني، بلا إعلانات ولا اشتراكات.';
 
 /// Where Mobin is found: the words sent before the address, the button's name, and the address. On an iPhone its own store
-/// alone is named (Apple refuses an app that names another's); the site leads to both.
-List<(String, String, String)> appPlaces(TargetPlatform system) => [
+/// alone is named (Apple refuses an app that names another's), and the build for Huawei's store names none; the site leads to all.
+List<(String, String, String)> appPlaces(TargetPlatform system, {bool huawei = huaweiBuild}) => [
   ('الموقع', 'الموقع mobin.app', 'https://mobin.app/'),
-  ('للآيفون والآيباد', 'App Store', 'https://apps.apple.com/app/id6851667647'),
-  if (system != TargetPlatform.iOS) ('لأجهزة أندرويد', 'Google Play', 'https://play.google.com/store/apps/details?id=mobin.app'),
+  if (!huawei) ('للآيفون والآيباد', 'App Store', 'https://apps.apple.com/app/id6851667647'),
+  if (system != TargetPlatform.iOS && !huawei) ('لأجهزة أندرويد', 'Google Play', 'https://play.google.com/store/apps/details?id=mobin.app'),
   ('قناة يوتيوب', 'قناة يوتيوب', 'https://www.youtube.com/@mobin_app'),
   ('قناة تليجرام', 'قناة تليجرام', 'https://t.me/mobindotapp'),
 ];
@@ -39,7 +40,7 @@ class _AppShareWindowState extends State<AppShareWindow> {
   String _msg = '';
   bool _busy = false;
   final _system = defaultTargetPlatform;
-  String get _card => _system == TargetPlatform.iOS ? 'assets/share-card-ios.jpg' : 'assets/share-card.jpg';
+  String get _card => _system == TargetPlatform.iOS || huaweiBuild ? 'assets/share-card-ios.jpg' : 'assets/share-card.jpg';
 
   Future<void> _do(Future<String> Function() work, String failed) async {
     if (_busy) return;
