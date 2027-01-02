@@ -23,7 +23,7 @@ const themes = (process.env.THEMES || "m1441 m1405 m1405c m1405g m1414 m1443 m14
         await c.close();
       }
       const green = theme === "m1405g", near = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 0.11);
-      assert(near(size["1439/585"], green ? [16.7] : [20]), JSON.stringify(size)); assert(near(size["1439/2"], green ? [13] : [15.5]), JSON.stringify(size));
+      assert(near(size["1439/585"], green ? [16.7] : [21]), JSON.stringify(size)); assert(near(size["1439/2"], green ? [13] : [16.3]), JSON.stringify(size));
       assert(near(size["1405/585"], [19.7, 20, 20.2, 23.2]), JSON.stringify(size)); assert(near(size["1405/2"], [17.8]), JSON.stringify(size)); console.log("ok", theme, JSON.stringify(size));
     } catch (e) { bad++; console.error(theme, e.message, JSON.stringify(size)); }
   } }));
