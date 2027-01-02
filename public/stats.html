@@ -68,6 +68,8 @@ const bars = (ol, rows, empty) => {
 const card = (n, t) => { const c = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span"); c.className = "card"; b.textContent = fmt(n); s.textContent = t; c.append(b, s); return c; };
 // what the stores count themselves (data/downloads.json, scripts/store_downloads.py); a store without numbers is left out
 let dl = null;
+// Google gives a system by its API number: 28 is Android 9, and from 33 (Android 13) on each number is one version
+const android = (k) => { const n = +k, v = { 26: "8", 27: "8.1", 28: "9", 29: "10", 30: "11", 31: "12", 32: "12L" }[n] || (n >= 33 ? String(n - 20) : ""); return v ? `أندرويد ${v.replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d])}` : n > 0 ? `أندرويد (واجهة ${k})` : "غير معروف"; };
 function paintDl() {
   const has = (x) => x && x.days && Object.keys(x.days).length, a = dl && has(dl.apple) ? dl.apple : null, g = dl && has(dl.play) ? dl.play : null;
   document.getElementById("dl").hidden = !a && !g;
@@ -75,7 +77,7 @@ function paintDl() {
   const from = new Date(Date.now() - span * 864e5).toISOString().slice(0, 10), cards = [], notes = [], devs = [];
   const last = (x) => new Date(Object.keys(x.days).sort().pop() + "T12:00:00Z").toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" });
   const add = (x, of, name) => { let whole = 0, part = 0; Object.entries(x.days).forEach(([d, v]) => { whole += of(v); if (d > from) part += of(v); }); cards.push(card(whole, `تحميل من ${name}${part === whole ? "" : `، منها ${fmt(part)} في المدة المختارة`}`)); };
-  if (g) { add(g, (v) => v, "Google Play"); notes.push(`أعداد Google Play حتى ${last(g)}، وتتأخر من ٣ إلى ٧ أيام، ومجموعها يشمل مدة الاختبار قبل النشر.`); if (Object.keys(g.os || {}).length) devs.push(["إصدارات أندرويد في الأجهزة التي عليها «مبين» الآن", Object.entries(g.os).map(([k, n]) => [k === "?" ? "غير معروف" : k, n])]); }
+  if (g) { add(g, (v) => v, "Google Play"); notes.push(`أعداد Google Play حتى ${last(g)}، وتتأخر من ٣ إلى ٧ أيام، ومجموعها يشمل مدة الاختبار قبل النشر.`); if (Object.keys(g.os || {}).length) devs.push(["إصدارات أندرويد في الأجهزة التي عليها «مبين» (في آخر يوم وصلت أعداده)", Object.entries(g.os).map(([k, n]) => [android(k), n])]); }
   if (a) {
     add(a, (v) => v.n, "App Store"); notes.push(`أعداد App Store حتى ${last(a)}، وهي التحميل أول مرة، دون التحديثات وإعادة التحميل.`);
     const t = {}; Object.values(a.days).forEach((v) => Object.entries(v.dev || {}).forEach(([k, n]) => { t[k] = (t[k] || 0) + n; }));
