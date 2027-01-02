@@ -60,8 +60,11 @@ def apple(days):
 def play_rows(raw, dim=None):
     """An install file -> [(day, the dimension's value, users who installed that day, devices that have it now)]"""
     text = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
-    return [(r["Date"], r.get(dim, "") if dim else "", int(r["Daily User Installs"] or 0), int(r["Current Device Installs"] or 0))
-            for r in csv.DictReader(io.StringIO(text)) if r["Package Name"] == PACKAGE]
+    # (Google writes the same column «Package Name» in one file and «Package name» in another: the names are read in small letters)
+    rows = [{(k or "").strip().lower(): v for k, v in r.items()} for r in csv.DictReader(io.StringIO(text))]
+    if rows and not {"date", "package name", "daily user installs", "current device installs"} <= rows[0].keys(): raise ValueError("columns: " + ", ".join(rows[0]))
+    return [(r["date"], r.get(dim.lower(), "") if dim else "", int(r["daily user installs"] or 0), int(r["current device installs"] or 0))
+            for r in rows if r["package name"] == PACKAGE]
 
 
 def play(had):
